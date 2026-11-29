@@ -62,6 +62,8 @@ public class OrderLineRepository : IOrderLineRepository
                 .ThenInclude(o => o.Table)
             .Include(x => x.Order)
                 .ThenInclude(o => o.Restaurant)
+            .Include(x => x.Order)
+                .ThenInclude(o => o.Waiter)
             .Include(x => x.MenuItem)
             .Where(x =>
                 x.CompanyId == companyId &&
@@ -84,6 +86,8 @@ public class OrderLineRepository : IOrderLineRepository
                 .ThenInclude(o => o.Table)
             .Include(x => x.Order)
                 .ThenInclude(o => o.Restaurant)
+            .Include(x => x.Order)
+                .ThenInclude(o => o.Waiter)
             .Include(x => x.MenuItem)
             .Where(x =>
                 x.CompanyId == companyId &&

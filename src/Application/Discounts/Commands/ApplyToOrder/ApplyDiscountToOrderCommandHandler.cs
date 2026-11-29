@@ -35,9 +35,16 @@ public class ApplyDiscountToOrderCommandHandler : IRequestHandler<ApplyDiscountT
         if (order.IsPaid || order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
             throw new Exception("Ödənilmiş və ya ləğv edilmiş sifarişə endirim tətbiq etmək olmaz.");
 
-        var code = request.Code.Trim().ToUpperInvariant();
-        var discount = await _discountRepository.GetByCodeAsync(code, companyId, cancellationToken)
-            ?? throw new Exception($"'{code}' kodlu endirim tapılmadı.");
+        var code = (request.Code ?? string.Empty).Trim().ToUpperInvariant();
+        Domain.Entities.Discount discount;
+        if (request.DiscountId is > 0)
+            discount = await _discountRepository.GetByIdAsync(request.DiscountId.Value, companyId, cancellationToken)
+                ?? throw new Exception("Endirim tapılmadı.");
+        else if (code.Length == 0)
+            throw new Exception("Kupon kodunu yazın.");
+        else
+            discount = await _discountRepository.GetByCodeAsync(code, companyId, cancellationToken)
+                ?? throw new Exception($"'{code}' kodlu endirim tapılmadı.");
 
         var now = DateTime.UtcNow;
 

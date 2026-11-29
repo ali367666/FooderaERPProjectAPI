@@ -15,5 +15,10 @@ public interface IQrMenuRepository
     /// <summary>The active table of the branch that owns this QR token, or null.</summary>
     Task<Domain.Entities.RestaurantTable?> FindTableByTokenAsync(int restaurantId, string token, CancellationToken cancellationToken);
 
+    Task AddScanAsync(QrMenuScan scan, CancellationToken cancellationToken);
+
+    /// <summary>Openings per table of the branch since the given moment.</summary>
+    Task<Dictionary<int, int>> CountScansByTableAsync(int restaurantId, DateTime fromUtc, CancellationToken cancellationToken);
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

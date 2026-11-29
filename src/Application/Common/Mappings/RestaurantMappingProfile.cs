@@ -9,8 +9,10 @@ public class RestaurantMappingProfile : Profile
 {
     public RestaurantMappingProfile()
     {
-        CreateMap<CreateRestaurantRequest, Domain.Entities.Restaurant>();
-        CreateMap<UpdateRestaurantRequest, Domain.Entities.Restaurant>();
+        CreateMap<CreateRestaurantRequest, Domain.Entities.Restaurant>()
+            .ForMember(dest => dest.IsActive, opt => opt.MapFrom(src => src.IsActive ?? true));
+        CreateMap<UpdateRestaurantRequest, Domain.Entities.Restaurant>()
+            .ForMember(dest => dest.IsActive, opt => opt.Condition(src => src.IsActive.HasValue));
 
         CreateMap<Domain.Entities.Restaurant, CreateRestaurantResponse>();
         CreateMap<Domain.Entities.Restaurant, GetRestaurantByIdResponce>();

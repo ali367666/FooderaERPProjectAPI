@@ -21,12 +21,12 @@ public class UpdateDiscountCommandHandler : IRequestHandler<UpdateDiscountComman
     {
         var companyId = _currentUser.CompanyId;
         var dto = request.Request;
-        var code = dto.Code.Trim().ToUpperInvariant();
+        var code = (dto.Code ?? string.Empty).Trim().ToUpperInvariant();
 
         var discount = await _repo.GetByIdAsync(request.Id, companyId, cancellationToken)
             ?? throw new Exception("Endirim tapılmadı.");
 
-        if (await _repo.CodeExistsAsync(code, companyId, request.Id, cancellationToken))
+        if (code.Length > 0 && await _repo.CodeExistsAsync(code, companyId, request.Id, cancellationToken))
             throw new Exception($"'{code}' kodlu endirim artıq mövcuddur.");
 
         if (!Enum.TryParse<DiscountType>(dto.Type, true, out var type))

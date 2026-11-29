@@ -19,4 +19,8 @@ public class KitchenOrderLineResponse
     public OrderStatus OrderStatus { get; set; }
     public OrderLineStatus KitchenStatus { get; set; }
     public DateTime CreatedAt { get; set; }
+    public int RestaurantId { get; set; }
+    public string WaiterName { get; set; } = string.Empty;
+    public DateTime? StartedAtUtc { get; set; }
+    public DateTime? ReadyAtUtc { get; set; }
 }

@@ -93,6 +93,7 @@ public sealed class UpdateRestaurantCommandHandler
         restaurant.Address = dto.Address;
         restaurant.Phone = dto.Phone;
         restaurant.Email = dto.Email;
+        restaurant.IsActive = dto.IsActive ?? restaurant.IsActive;
         restaurant.CompanyId = dto.CompanyId;
 
         _restaurantRepository.Update(restaurant);

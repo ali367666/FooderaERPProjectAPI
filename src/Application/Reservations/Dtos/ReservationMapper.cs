@@ -15,6 +15,7 @@ public static class ReservationMapper
         GuestPhone = r.GuestPhone,
         GuestEmail = r.GuestEmail,
         GuestCount = r.GuestCount,
+        DepositAmount = r.DepositAmount,
         ReservationDate = r.ReservationDate,
         ReservationTime = r.ReservationTime.ToString(@"hh\:mm"),
         DurationMinutes = r.DurationMinutes,

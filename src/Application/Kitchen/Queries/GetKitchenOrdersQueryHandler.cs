@@ -50,6 +50,10 @@ public class GetKitchenOrdersQueryHandler : IRequestHandler<GetKitchenOrdersQuer
                 Quantity = x.Quantity,
                 Note = x.Note,
                 HoldUntilUtc = x.HoldUntilUtc,
+                RestaurantId = x.Order.RestaurantId,
+                WaiterName = x.Order.Waiter is null ? string.Empty : $"{x.Order.Waiter.FirstName} {x.Order.Waiter.LastName}".Trim(),
+                StartedAtUtc = x.KitchenStartedAtUtc,
+                ReadyAtUtc = x.KitchenReadyAtUtc,
                 OrderStatus = x.Order.Status,
                 KitchenStatus = x.Status,
                 CreatedAt = x.CreatedAtUtc

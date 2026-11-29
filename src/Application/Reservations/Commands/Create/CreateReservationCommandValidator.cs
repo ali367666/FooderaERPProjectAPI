@@ -6,6 +6,9 @@ public class CreateReservationCommandValidator : AbstractValidator<CreateReserva
 {
     public CreateReservationCommandValidator()
     {
+        RuleFor(x => x.Request.DepositAmount)
+            .GreaterThanOrEqualTo(0).WithMessage("Depozit mənfi ola bilməz.");
+
         RuleFor(x => x.Request.RestaurantId)
             .GreaterThan(0).WithMessage("Filialı seçin.");
 

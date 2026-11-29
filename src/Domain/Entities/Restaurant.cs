@@ -15,4 +15,6 @@ public class Restaurant : CompanyEntity<int>
 
     // Navigation
     public Company Company { get; set; } = default!;
+
+    public bool IsActive { get; set; } = true;
 }

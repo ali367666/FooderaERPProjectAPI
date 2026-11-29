@@ -8,6 +8,8 @@ public class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
 {
     public void Configure(EntityTypeBuilder<Reservation> builder)
     {
+        builder.Property(x => x.DepositAmount).HasColumnType("decimal(18,2)");
+
         builder.ToTable("Reservations");
         builder.HasKey(x => x.Id);
 

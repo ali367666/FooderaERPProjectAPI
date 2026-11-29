@@ -41,6 +41,7 @@ public class AppDbContext : IdentityDbContext<User, AppRole, int>
     public DbSet<Workstation> Workstations { get; set; } = null!;
     public DbSet<DeliveryIntegration> DeliveryIntegrations { get; set; } = null!;
     public DbSet<CashMovement> CashMovements { get; set; } = null!;
+    public DbSet<QrMenuScan> QrMenuScans { get; set; } = null!;
     public DbSet<CashExpenseCategory> CashExpenseCategories { get; set; } = null!;
     public DbSet<EmployeeLeave> EmployeeLeaves { get; set; } = null!;
     public DbSet<FinanceEntry> FinanceEntries { get; set; } = null!;

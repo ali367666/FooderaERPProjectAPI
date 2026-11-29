@@ -387,9 +387,9 @@ public class OrdersController : ControllerBase
 
     [Authorize(Policy = AppPermissions.DiscountApply)]
     [HttpPost("{id:int}/apply-discount")]
-    public async Task<ActionResult<OrderResponse>> ApplyDiscount(int id, [FromQuery] string code)
+    public async Task<ActionResult<OrderResponse>> ApplyDiscount(int id, [FromQuery] string? code, [FromQuery] int? discountId)
     {
-        var result = await _mediator.Send(new ApplyDiscountToOrderCommand { OrderId = id, Code = code });
+        var result = await _mediator.Send(new ApplyDiscountToOrderCommand { OrderId = id, Code = code, DiscountId = discountId });
         return Ok(result);
     }
 

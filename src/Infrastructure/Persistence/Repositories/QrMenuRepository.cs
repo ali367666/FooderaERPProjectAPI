@@ -37,6 +37,20 @@ public class QrMenuRepository : IQrMenuRepository
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.RestaurantId == restaurantId && x.IsActive && x.QrToken == token, cancellationToken);
 
+    public async Task AddScanAsync(Domain.Entities.QrMenuScan scan, CancellationToken cancellationToken)
+    {
+        await _context.QrMenuScans.AddAsync(scan, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<Dictionary<int, int>> CountScansByTableAsync(
+        int restaurantId, DateTime fromUtc, CancellationToken cancellationToken)
+        => await _context.QrMenuScans.AsNoTracking()
+            .Where(s => s.RestaurantId == restaurantId && s.TableId != null && s.ScannedAtUtc >= fromUtc)
+            .GroupBy(s => s.TableId!.Value)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
+
     public Task SaveChangesAsync(CancellationToken cancellationToken)
         => _context.SaveChangesAsync(cancellationToken);
 }

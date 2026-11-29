@@ -22,9 +22,9 @@ public class CreateDiscountCommandHandler : IRequestHandler<CreateDiscountComman
     {
         var dto = request.Request;
         var companyId = _currentUser.CompanyId;
-        var code = dto.Code.Trim().ToUpperInvariant();
+        var code = (dto.Code ?? string.Empty).Trim().ToUpperInvariant();
 
-        if (await _repo.CodeExistsAsync(code, companyId, null, cancellationToken))
+        if (code.Length > 0 && await _repo.CodeExistsAsync(code, companyId, null, cancellationToken))
             throw new Exception($"'{code}' kodlu endirim artıq mövcuddur.");
 
         if (!Enum.TryParse<DiscountType>(dto.Type, true, out var type))

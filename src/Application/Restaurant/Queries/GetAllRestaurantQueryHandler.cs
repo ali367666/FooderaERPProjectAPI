@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces;
+using Application.BackOffice;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Responce;
 using Application.Restaurant.Dtos.Responce;
@@ -14,12 +15,16 @@ public class GetAllRestaurantsQueryHandler
     private readonly IMapper _mapper;
     private readonly ILogger<GetAllRestaurantsQueryHandler> _logger;
 
+    private readonly IFloorCardsRepository _cards;
+
     public GetAllRestaurantsQueryHandler(
         IRestaurantRepository restaurantRepository,
         ICurrentUserService currentUserService,
         IMapper mapper,
-        ILogger<GetAllRestaurantsQueryHandler> logger)
+        ILogger<GetAllRestaurantsQueryHandler> logger,
+        IFloorCardsRepository cards)
     {
+        _cards = cards;
         _restaurantRepository = restaurantRepository;
         _currentUserService = currentUserService;
         _mapper = mapper;
@@ -52,6 +57,14 @@ public class GetAllRestaurantsQueryHandler
         }
 
         var response = _mapper.Map<List<RestaurantResponse>>(restaurants);
+
+        var figures = await _cards.BranchFiguresAsync(response.Select(x => x.Id).ToList(), cancellationToken);
+        foreach (var branch in response)
+        {
+            var (modules, views) = figures.GetValueOrDefault(branch.Id);
+            branch.ModuleCount = modules;
+            branch.MenuViewCount = views;
+        }
 
         _logger.LogInformation("Retrieved {Count} restaurants", response.Count);
 

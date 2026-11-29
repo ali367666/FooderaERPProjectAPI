@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -47,6 +48,10 @@ public class GetQrMenuStatusQueryHandler : IRequestHandler<GetQrMenuStatusQuery,
         var snapshot = await _qrMenuRepository.GetSnapshotAsync(request.RestaurantId, cancellationToken);
         var liveHash = _menuBuilder.ComputeHash(await _menuBuilder.BuildCategoriesAsync(companyId, cancellationToken));
 
+        var now = BusinessTime.Now;
+        var views = await _qrMenuRepository.CountScansByTableAsync(
+            request.RestaurantId, BusinessTime.ToUtc(new DateTime(now.Year, now.Month, 1)), cancellationToken);
+
         return new QrMenuStatusResponse
         {
             RestaurantId = request.RestaurantId,
@@ -58,7 +63,9 @@ public class GetQrMenuStatusQueryHandler : IRequestHandler<GetQrMenuStatusQuery,
                 Name = t.Name,
                 SectionId = t.SectionId,
                 SectionName = t.Section?.Name,
-                QrToken = t.QrToken!
+                QrToken = t.QrToken!,
+                MenuPath = $"/menu/{request.RestaurantId}?t={t.QrToken}",
+                ViewsThisMonth = views.GetValueOrDefault(t.Id)
             }).ToList()
         };
     }

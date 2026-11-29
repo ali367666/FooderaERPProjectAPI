@@ -30,4 +30,7 @@ public class Reservation : CompanyEntity<int>
     public int? ConfirmedByUserId { get; set; }
     public User? ConfirmedByUser { get; set; }
     public DateTime? ConfirmedAt { get; set; }
+
+    /// <summary>Money taken in advance; a note only - nothing is booked into the till.</summary>
+    public decimal DepositAmount { get; set; }
 }
