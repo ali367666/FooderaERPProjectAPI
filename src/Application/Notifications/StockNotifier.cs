@@ -5,7 +5,7 @@ namespace Application.Notifications;
 
 /// <summary>
 /// Tells the people behind a stock document (or the people who can act on it) what happened to it.
-/// Whoever did it is not told, and a failed notification never fails the operation.
+/// Whoever did it is not told, except about low stock, and a failed notification never fails the operation.
 /// </summary>
 public class StockNotifier
 {
@@ -40,16 +40,25 @@ public class StockNotifier
             () => _identity.GetUserIdsWithPermissionAsync(companyId, permission, ct),
             companyId, title, message, type, referenceId, ct);
 
+    /// <summary>A level alert is about the goods, so whoever used them is told as well.</summary>
+    public Task NotifyLowStockAsync(
+        string permission, int companyId, string title, string message, int stockItemId, CancellationToken ct) =>
+        SendAsync(
+            () => _identity.GetUserIdsWithPermissionAsync(companyId, permission, ct),
+            companyId, title, message, "LowStock", stockItemId, ct, "StockItem", includeActor: true);
+
     private async Task SendAsync(
         Func<Task<List<int>>> recipients,
-        int companyId, string title, string message, string type, int referenceId, CancellationToken ct)
+        int companyId, string title, string message, string type, int referenceId, CancellationToken ct,
+        string? referenceType = null, bool includeActor = false)
     {
         try
         {
             var actor = _currentUser.UserId;
-            foreach (var userId in (await recipients()).Where(x => x != actor).Take(MaxRecipients))
+            foreach (var userId in (await recipients()).Where(x => includeActor || x != actor).Take(MaxRecipients))
                 await _notifications.CreateAsync(
-                    userId, companyId, title, message, type, referenceId, type, actor, ct);
+                    userId, companyId, title, message, type, referenceId, referenceType ?? type,
+                    actor > 0 ? actor : null, ct);
         }
         catch (Exception ex)
         {

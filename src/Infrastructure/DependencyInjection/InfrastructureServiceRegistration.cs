@@ -28,9 +28,12 @@ public static class InfrastructureServiceRegistration
     {
         // 🔹 DbContext
         services.AddScoped<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>();
+        services.AddScoped<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>();
         services.AddDbContext<AppDbContext>((provider, options) => options
             .UseSqlServer(configuration.GetConnectionString("DefaultConnection"))
-            .AddInterceptors(provider.GetRequiredService<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>()));
+            .AddInterceptors(
+                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>(),
+                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>()));
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IIdentityAdminService, IdentityAdminService>();
         services.AddScoped<IProfileService, ProfileService>();
@@ -102,9 +105,6 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IReservationRepository, ReservationRepository>();
         services.AddScoped<IDiscountRepository, DiscountRepository>();
         services.AddScoped<IAuthTokenIssuer, AuthTokenIssuer>();
-        services.AddScoped<IStaffCodeResolver, Application.Auth.Services.StaffCodeResolver>();
-        services.AddScoped<IOrderPaymentService, Application.Orders.Services.OrderPaymentService>();
-        services.AddScoped<Application.Banquets.Services.IBanquetTableChecker, Application.Banquets.Services.BanquetTableChecker>();
         services.AddScoped<IOrderPaymentRepository, OrderPaymentRepository>();
         services.AddScoped<IMailActionTokenService, MailActionTokenService>();
         services.AddScoped<IFileStorageService, MinioFileStorageService>();
@@ -121,21 +121,10 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IStoreCustomerRepository, StoreCustomerRepository>();
         services.AddScoped<IStoreSyncRepository, StoreSyncRepository>();
         services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IStoreAccessRepository, StoreAccessRepository>();
-        services.AddScoped<Application.StoreMode.Access.StoreAccessService>();
         services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IStorePricingRepository, StorePricingRepository>();
-        services.AddScoped<Application.StoreMode.Pricing.StorePricingService>();
         services.AddScoped<IStoreWarehouseOpsRepository, StoreWarehouseOpsRepository>();
-        services.AddScoped<Application.StoreMode.Trade.StorePaymentService>();
-        services.AddScoped<Application.StoreMode.Approvals.StoreApprovalService>();
-        services.AddScoped<Application.Common.Helpers.DepartmentResolver>();
-        services.AddScoped<Application.StoreMode.Customers.StoreBonusExpiryService>();
         services.AddScoped<Application.Common.Interfaces.Abstracts.Services.IStoreFiscalDevice, Infrastructure.Services.NotConfiguredStoreFiscalDevice>();
-        services.AddScoped<Application.StoreMode.Fiscal.StoreFiscalService>();
-        services.AddScoped<Application.StoreMode.Sales.StoreSaleProcessor>();
-        services.AddScoped<Application.StoreMode.Notifications.StoreNotifier>();
-        services.AddScoped<Application.Notifications.StockNotifier>();
-        services.AddScoped<Application.StoreMode.Returns.StoreReturnProcessor>();
-        services.AddScoped<Application.PublicMenu.Services.IPublicMenuBuilder, Application.PublicMenu.Services.PublicMenuBuilder>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IStockAlertRepository, global::Persistence.Repositories.StockAlertRepository>();
         services.AddScoped<IPrinterRepository, PrinterRepository>();
         services.AddScoped<IPrinterStationTypeRepository, PrinterStationTypeRepository>();
         services.AddScoped<IFiscalDeviceRepository, FiscalDeviceRepository>();

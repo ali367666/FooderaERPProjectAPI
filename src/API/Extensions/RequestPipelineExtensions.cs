@@ -1,0 +1,35 @@
+using API.Middlewares;
+using Serilog;
+
+namespace API.Extensions;
+
+public static class RequestPipelineExtensions
+{
+    public static WebApplication UseApiPipeline(this WebApplication app)
+    {
+        app.UseMiddleware<ExceptionMiddleware>();
+        app.UseMiddleware<CorrelationIdMiddleware>();
+
+        if (app.Environment.IsDevelopment())
+        {
+            app.UseSwagger();
+            app.UseSwaggerUI();
+        }
+
+        app.UseSerilogRequestLogging();
+
+        if (!app.Environment.IsDevelopment())
+        {
+            app.UseHttpsRedirection();
+        }
+
+        app.UseCors(CorsExtensions.FrontendPolicy);
+        app.UseAuthentication();
+        app.UseMiddleware<DeviceAccessMiddleware>();
+        app.UseAuthorization();
+        app.MapControllers();
+        app.MapHub<StoreHub>("/hubs/store");
+
+        return app;
+    }
+}
