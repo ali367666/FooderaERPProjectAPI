@@ -1,3 +1,5 @@
+using Application.Reports;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.BackOffice;
 using Application.Common.Helpers;
 using Application.Common.Interfaces;
@@ -17,8 +19,11 @@ public class PageCardsController : ControllerBase
     private readonly IPageCardsRepository _cards;
     private readonly ICurrentUserService _currentUser;
 
-    public PageCardsController(IPageCardsRepository cards, ICurrentUserService currentUser)
+    private readonly IStockPurchaseRepository _purchases;
+
+    public PageCardsController(IPageCardsRepository cards, IStockPurchaseRepository purchases, ICurrentUserService currentUser)
     {
+        _purchases = purchases;
         _cards = cards;
         _currentUser = currentUser;
     }
@@ -47,6 +52,41 @@ public class PageCardsController : ControllerBase
     [HttpGet("api/Employees/summary")]
     public async Task<ActionResult<EmployeeCards>> Employees(CancellationToken ct)
         => Ok(await _cards.EmployeesAsync(_currentUser.CompanyId, BusinessTime.Now.Date, ct));
+
+    [Authorize(Policy = AppPermissions.WarehouseStockView)]
+    [HttpGet("api/WarehouseStockBalance/summary")]
+    public async Task<ActionResult<StockBalanceCards>> StockBalances(CancellationToken ct)
+        => Ok(await _cards.StockBalancesAsync(_currentUser.CompanyId, ct));
+
+    /// <summary>from / to are business days (a time inside them narrows the period); empty = everything.</summary>
+    [Authorize(Policy = AppPermissions.WarehouseStockView)]
+    [HttpGet("api/StockMovements/summary")]
+    public async Task<ActionResult<StockMovementCards>> StockMovements(
+        [FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct)
+    {
+        DateTime? fromUtc = from is { } f ? ReportPeriodResolver.StoreFromUtc(f) : null;
+        DateTime? toUtc = to is { } t ? ReportPeriodResolver.StoreToUtc(t) : null;
+        var today = BusinessTime.ToUtc((BusinessTime.Now - ReportPeriodResolver.DayStart).Date + ReportPeriodResolver.DayStart);
+        return Ok(await _cards.StockMovementsAsync(_currentUser.CompanyId, fromUtc, toUtc, today, ct));
+    }
+
+    [Authorize(Policy = AppPermissions.StockRequestView)]
+    [HttpGet("api/StockRequests/summary")]
+    public async Task<ActionResult<StockRequestCards>> StockRequests(CancellationToken ct)
+        => Ok(await _cards.StockRequestsAsync(_currentUser.CompanyId, ct));
+
+    [Authorize(Policy = AppPermissions.StockPurchaseView)]
+    [HttpGet("api/StockPurchases/summary")]
+    public async Task<ActionResult<StockPurchaseCards>> StockPurchases(CancellationToken ct)
+    {
+        var purchases = (await _purchases.GetAllAsync(ct)).Where(p => p.CompanyId == _currentUser.CompanyId);
+        return Ok(StockPurchaseCardsBuilder.Build(purchases));
+    }
+
+    [Authorize(Policy = AppPermissions.CounterpartyView)]
+    [HttpGet("api/Counterparties/summary")]
+    public async Task<ActionResult<CounterpartyCards>> Counterparties(CancellationToken ct)
+        => Ok(await _cards.CounterpartiesAsync(_currentUser.CompanyId, ct));
 
     [Authorize(Policy = AppPermissions.DepartmentView)]
     [HttpGet("api/Departments/summary")]

@@ -31,6 +31,7 @@ public class StockRequestRepository : IStockRequestRepository
         return await _context.StockRequests
             .Include(x => x.RequestingWarehouse)
             .Include(x => x.SupplyingWarehouse)
+            .Include(x => x.RequestedByUser)
             .Include(x => x.Lines)
                 .ThenInclude(l => l.StockItem)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
@@ -64,6 +65,7 @@ public class StockRequestRepository : IStockRequestRepository
         return await _context.StockRequests
             .Include(x => x.RequestingWarehouse)
             .Include(x => x.SupplyingWarehouse)
+            .Include(x => x.RequestedByUser)
             .Include(x => x.Lines)
                 .ThenInclude(x => x.StockItem)
             .OrderByDescending(x => x.Id)
@@ -87,6 +89,7 @@ public class StockRequestRepository : IStockRequestRepository
         return await _context.StockRequests
             .Include(x => x.RequestingWarehouse)
             .Include(x => x.SupplyingWarehouse)
+            .Include(x => x.RequestedByUser)
             .Include(x => x.Lines)
                 .ThenInclude(x => x.StockItem)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);

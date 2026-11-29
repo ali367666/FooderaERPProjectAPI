@@ -17,4 +17,12 @@ public class StockRequestResponse
     public string? Note { get; set; }
 
     public List<StockRequestLineResponse> Lines { get; set; } = new();
+
+    public DateTime CreatedAtUtc { get; set; }
+    /// <summary>"SR-000001", from the id.</summary>
+    public string DocumentNo { get; set; } = string.Empty;
+    /// <summary>Supply when the goods come from a head-office warehouse, otherwise Transfer.</summary>
+    public string RequestType { get; set; } = "Transfer";
+    public string? RequestedByUserName { get; set; }
+    public int LineCount { get; set; }
 }

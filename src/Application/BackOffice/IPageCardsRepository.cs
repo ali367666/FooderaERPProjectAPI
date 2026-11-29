@@ -22,6 +22,15 @@ public interface IPageCardsRepository
     Task<EmployeeCards> EmployeesAsync(int companyId, DateTime today, CancellationToken ct);
     Task<DepartmentCards> DepartmentsAsync(int companyId, CancellationToken ct);
 
+    Task<StockBalanceCards> StockBalancesAsync(int companyId, CancellationToken ct);
+    Task<StockMovementCards> StockMovementsAsync(
+        int companyId, DateTime? fromUtc, DateTime? toUtcExclusive, DateTime todayFromUtc, CancellationToken ct);
+    Task<StockRequestCards> StockRequestsAsync(int companyId, CancellationToken ct);
+    Task<CounterpartyCards> CounterpartiesAsync(int companyId, CancellationToken ct);
+    /// <summary>Unit cost (average, else last purchase price) and minimum of each stock item.</summary>
+    Task<Dictionary<int, (decimal UnitCostAzn, decimal MinimumStock)>> StockItemFiguresAsync(
+        IReadOnlyCollection<int> stockItemIds, CancellationToken ct);
+
     Task<Dictionary<int, decimal>> StockQuantitiesAsync(IReadOnlyCollection<int> stockItemIds, CancellationToken ct);
     Task<Dictionary<int, int>> ItemCountsByCategoryAsync(IReadOnlyCollection<int> categoryIds, CancellationToken ct);
     Task<Dictionary<int, int>> EmployeeCountsByDepartmentAsync(IReadOnlyCollection<int> departmentIds, CancellationToken ct);

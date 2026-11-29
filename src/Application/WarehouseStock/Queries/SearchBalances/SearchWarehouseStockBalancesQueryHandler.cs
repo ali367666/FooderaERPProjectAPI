@@ -1,3 +1,4 @@
+using Application.BackOffice;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Responce;
@@ -14,11 +15,15 @@ public class SearchWarehouseStockBalancesQueryHandler
     private readonly ICurrentUserService _currentUserService;
     private readonly ILogger<SearchWarehouseStockBalancesQueryHandler> _logger;
 
+    private readonly IPageCardsRepository _cards;
+
     public SearchWarehouseStockBalancesQueryHandler(
         IWarehouseStockRepository warehouseStockRepository,
         ICurrentUserService currentUserService,
-        ILogger<SearchWarehouseStockBalancesQueryHandler> logger)
+        ILogger<SearchWarehouseStockBalancesQueryHandler> logger,
+        IPageCardsRepository cards)
     {
+        _cards = cards;
         _warehouseStockRepository = warehouseStockRepository;
         _currentUserService = currentUserService;
         _logger = logger;
@@ -48,6 +53,20 @@ public class SearchWarehouseStockBalancesQueryHandler
             Quantity = x.Quantity,
             UnitId = x.UnitId
         }).ToList();
+
+        var ids = response.Select(x => x.StockItemId).Distinct().ToList();
+        var figures = await _cards.StockItemFiguresAsync(ids, cancellationToken);
+        var totals = await _cards.StockQuantitiesAsync(ids, cancellationToken);
+        foreach (var row in response)
+        {
+            var (cost, minimum) = figures.GetValueOrDefault(row.StockItemId);
+            row.UnitName = StockLabels.Unit((Domain.Enums.UnitOfMeasure)row.UnitId);
+            row.UnitCostAzn = cost;
+            row.ValueAzn = Math.Round(row.Quantity * cost, 2, MidpointRounding.AwayFromZero);
+            row.MinimumStock = minimum;
+            row.TotalQuantity = totals.GetValueOrDefault(row.StockItemId);
+            row.Level = StockLabels.Level(row.TotalQuantity, minimum);
+        }
 
         _logger.LogInformation(
             "SearchWarehouseStockBalances: company {CompanyId}, count {Count}",

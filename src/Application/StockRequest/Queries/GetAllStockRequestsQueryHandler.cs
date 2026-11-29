@@ -48,6 +48,11 @@ public class GetAllStockRequestsQueryHandler
             SupplyingWarehouseName = stockRequest.SupplyingWarehouse?.Name ?? string.Empty,
             Status = stockRequest.Status,
             Note = stockRequest.Note,
+            CreatedAtUtc = stockRequest.CreatedAtUtc,
+            DocumentNo = $"SR-{stockRequest.Id:D6}",
+            RequestType = stockRequest.SupplyingWarehouse?.Type == Domain.Enums.WarehouseType.HeadOffice ? "Supply" : "Transfer",
+            RequestedByUserName = stockRequest.RequestedByUser?.FullName,
+            LineCount = stockRequest.Lines.Count,
             Lines = stockRequest.Lines.Select(x => new StockRequestLineResponse
             {
                 Id = x.Id,

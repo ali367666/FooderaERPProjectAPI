@@ -36,10 +36,21 @@ public class StockWriteOffResponse
     public string? Note { get; set; }
     public int? StockPurchaseId { get; set; }
     public string? PurchaseDocumentNo { get; set; }
+    public string UnitName { get; set; } = string.Empty;
+}
+
+public class StockWriteOffReasonTotal
+{
+    public StockWriteOffReason Reason { get; set; }
+    public string ReasonName { get; set; } = default!;
+    public int Count { get; set; }
+    public decimal LossAzn { get; set; }
 }
 
 public class StockWriteOffListResponse
 {
+    /// <summary>How many write-offs of the list each reason has.</summary>
+    public List<StockWriteOffReasonTotal> ByReason { get; set; } = new();
     public decimal TotalLossAzn { get; set; }
     public List<StockWriteOffResponse> Items { get; set; } = new();
 }

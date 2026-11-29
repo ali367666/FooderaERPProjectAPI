@@ -1,3 +1,4 @@
+using Application.BackOffice;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Reports;
@@ -42,6 +43,7 @@ public class GetStockWriteOffsQueryHandler : IRequestHandler<GetStockWriteOffsQu
             WarehouseName = r.Warehouse?.Name ?? string.Empty,
             StockItemId = r.StockItemId,
             StockItemName = r.StockItem?.Name ?? string.Empty,
+            UnitName = r.StockItem is null ? string.Empty : StockLabels.Unit(r.StockItem.Unit),
             Quantity = r.Quantity,
             UnitCostAzn = r.UnitCostAzn,
             LossAzn = Math.Round(r.Quantity * r.UnitCostAzn, 2, MidpointRounding.AwayFromZero),
@@ -52,6 +54,18 @@ public class GetStockWriteOffsQueryHandler : IRequestHandler<GetStockWriteOffsQu
             PurchaseDocumentNo = r.StockPurchase?.DocumentNo,
         }).ToList();
 
-        return new StockWriteOffListResponse { TotalLossAzn = items.Sum(i => i.LossAzn), Items = items };
+        var byReason = items
+            .GroupBy(i => i.Reason)
+            .OrderBy(g => g.Key)
+            .Select(g => new StockWriteOffReasonTotal
+            {
+                Reason = g.Key,
+                ReasonName = g.Key.ToString(),
+                Count = g.Count(),
+                LossAzn = g.Sum(i => i.LossAzn),
+            })
+            .ToList();
+
+        return new StockWriteOffListResponse { TotalLossAzn = items.Sum(i => i.LossAzn), ByReason = byReason, Items = items };
     }
 }
