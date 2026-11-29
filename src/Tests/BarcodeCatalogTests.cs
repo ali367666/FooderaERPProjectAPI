@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Tests;
 
-/// <summary>First a product is entered by hand; after that scanning its barcode fills the form for every company.</summary>
+
 public class BarcodeCatalogTests
 {
     private static (AppDbContext Db, BarcodeCatalog Catalog) Create()

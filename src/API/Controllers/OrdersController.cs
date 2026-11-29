@@ -226,18 +226,12 @@ public class OrdersController : ControllerBase
         [FromQuery] TimeSpan? fromTime,
         [FromQuery] TimeSpan? toTime)
     {
-        // period = Today / ThisWeek / ThisMonth / Custom; from / to are calendar days (one date alone = that day);
-        // fromTime / toTime (HH:mm) narrow them to a time range.
+
         var result = await _mediator.Send(new GetAllOrdersQuery(new OrderListFilter(Statuses: status, Period: period, From: from, To: to, FromTime: fromTime, ToTime: toTime)));
         return Ok(result);
     }
 
-    // Orders that occupy a table (draft/open) - lets the POS table map skip loading the whole order history.
-    /// <summary>
-    /// The POS old receipts: paid orders of a period - today (a business day), this week, this month, a date range or one date.
-    /// period = Today / ThisWeek / ThisMonth / Custom; from / to are calendar days (one date alone = that day); none = today.
-    /// fromTime / toTime (HH:mm, or a time inside from / to) narrow the days to a time range, e.g. from=2026-11-04&amp;fromTime=14:00&amp;toTime=18:30.
-    /// </summary>
+
     [Authorize(Policy = AppPermissions.ReceiptView)]
     [HttpGet("receipts")]
     public async Task<ActionResult<Application.Orders.Queries.Receipts.ReceiptListResponse>> GetReceipts(
@@ -259,17 +253,13 @@ public class OrdersController : ControllerBase
         int id, [FromBody] Application.Orders.Commands.EditReceipt.ChangeReceiptPaymentRequest request)
         => Ok(await _mediator.Send(new Application.Orders.Commands.EditReceipt.ChangeReceiptPaymentCommand(id, request)));
 
-    /// <summary>Corrects the quantity of one item of a paid receipt (0 removes it); the totals and the payment follow. Needs Receipt.EditItems and the company's receipt-edit switch (SuperAdmin).</summary>
+    
     [Authorize(Policy = AppPermissions.ReceiptEditItems)]
     [HttpPut("{id:int}/receipt/lines/{lineId:int}")]
     public async Task<ActionResult<Application.Orders.Commands.EditReceipt.ReceiptEditResponse>> EditReceiptLine(
         int id, int lineId, [FromBody] Application.Orders.Commands.EditReceipt.EditReceiptLineRequest request)
         => Ok(await _mediator.Send(new Application.Orders.Commands.EditReceipt.EditReceiptLineCommand(id, lineId, request)));
 
-    /// <summary>
-    /// Sales documents (paid and cancelled orders) with the summary cards, filtered and paged on the server.
-    /// from / to are business days (fromTime / toTime narrow them), status = Paid / Cancelled, search = receipt, order or table.
-    /// </summary>
     [Authorize(Policy = AppPermissions.OrdersView)]
     [HttpGet("sales-documents")]
     public async Task<ActionResult<Application.Orders.Queries.SalesDocuments.SalesDocumentsResponse>> GetSalesDocuments(

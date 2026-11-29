@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
 
-/// <summary>The company's own Gmail account. The company always comes from the token (the SuperAdmin: the company filter).</summary>
 [Route("api/company-settings/email")]
 [ApiController]
 [Authorize]
@@ -22,7 +21,6 @@ public class CompanyEmailSettingsController : ControllerBase
         _currentUser = currentUser;
     }
 
-    /// <summary>The address and sender name; the password is never returned.</summary>
     [Authorize(Policy = AppPermissions.CompanySettingsView)]
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
