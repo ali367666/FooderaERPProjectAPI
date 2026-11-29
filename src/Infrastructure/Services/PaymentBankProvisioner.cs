@@ -1,3 +1,4 @@
+using Application.Common.Models;
 using Application.Common.Interfaces;
 using Domain.Constants;
 using Domain.Entities;

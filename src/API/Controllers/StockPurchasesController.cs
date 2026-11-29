@@ -1,3 +1,4 @@
+using Application.StockPurchase.Queries.GetStockPurchaseCards;
 using Application.Common.Responce;
 using Application.StockPurchase.Commands.Approve;
 using Application.StockPurchase.Commands.Cancel;
@@ -157,4 +158,9 @@ public class StockPurchasesController : ControllerBase
         if (!result.Success) return BadRequest(result);
         return Ok(result);
     }
+
+    [Authorize(Policy = AppPermissions.StockPurchaseView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<StockPurchaseCards>> Summary(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetStockPurchaseCardsQuery(), ct));
 }

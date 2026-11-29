@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Abstracts.Repositories;
+﻿using Application.Restaurant.Dtos.Response;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Infrastructure.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -71,5 +72,54 @@ public class RestaurantRepository : IRestaurantRepository
     {
         return await _context.Restaurants
             .AnyAsync(predicate, cancellationToken);
+    }
+
+    public async Task<BranchCards> GetCardsAsync(int companyId, CancellationToken ct)
+    {
+        var branches = _context.Restaurants.AsNoTracking().Where(r => r.CompanyId == companyId);
+        var views = await _context.QrMenuScans.CountAsync(s => s.Restaurant.CompanyId == companyId, ct);
+        var settings = await _context.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == companyId, ct);
+
+        return new BranchCards(
+            await branches.CountAsync(ct),
+            await branches.CountAsync(r => r.IsActive, ct),
+            views,
+            settings is null ? 0 : CountModules(settings));
+    }
+
+    /// <summary>The number of "Module..." switches that are on.</summary>
+    private static int CountModules(object settings)
+        => settings.GetType().GetProperties()
+            .Count(p => p.PropertyType == typeof(bool) && p.Name.StartsWith("Module", StringComparison.Ordinal)
+                && (bool)p.GetValue(settings)!);
+
+    public async Task<Dictionary<int, (int Modules, int Views)>> GetBranchFiguresAsync(
+        IReadOnlyCollection<int> restaurantIds, CancellationToken ct)
+    {
+        var branches = await _context.Restaurants.AsNoTracking()
+            .Where(r => restaurantIds.Contains(r.Id))
+            .Select(r => new { r.Id, r.CompanyId })
+            .ToListAsync(ct);
+        var companyIds = branches.Select(b => b.CompanyId).Distinct().ToList();
+        var company = await _context.CompanySettings.AsNoTracking()
+            .Where(s => companyIds.Contains(s.CompanyId))
+            .ToListAsync(ct);
+        var own = await _context.RestaurantSettings.AsNoTracking()
+            .Where(s => restaurantIds.Contains(s.RestaurantId))
+            .ToListAsync(ct);
+        var views = await _context.QrMenuScans.AsNoTracking()
+            .Where(s => restaurantIds.Contains(s.RestaurantId))
+            .GroupBy(s => s.RestaurantId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+
+        return branches.ToDictionary(b => b.Id, b =>
+        {
+            var shared = company.FirstOrDefault(s => s.CompanyId == b.CompanyId);
+            // Only in a "complex" company does a branch choose its own modules.
+            var branch = shared?.ModuleKompleks == true ? own.FirstOrDefault(s => s.RestaurantId == b.Id) : null;
+            var modules = branch is not null ? CountModules(branch) : shared is null ? 0 : CountModules(shared);
+            return (modules, views.GetValueOrDefault(b.Id));
+        });
     }
 }

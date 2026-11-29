@@ -1,3 +1,4 @@
+using Application.Departments.Dtos.Response;
 using Domain.Entities;
 
 namespace Application.Abstractions.Repositories;
@@ -17,4 +18,8 @@ public interface IDepartmentRepository
     Task<bool> HasAnyPositionAsync(int departmentId, CancellationToken cancellationToken);
     Task<bool> HasAnyEmployeeAsync(int departmentId, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    Task<DepartmentCards> GetCardsAsync(int companyId, CancellationToken ct);
+
+    Task<Dictionary<int, int>> GetEmployeeCountsAsync(IReadOnlyCollection<int> departmentIds, CancellationToken ct);
 }

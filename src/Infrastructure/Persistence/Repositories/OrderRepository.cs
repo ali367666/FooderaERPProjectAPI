@@ -1,3 +1,5 @@
+using Application.Orders.Dtos.Response;
+using Domain.Enums;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Infrastructure.Persistence.Context;
@@ -58,7 +60,7 @@ public class OrderRepository : IOrderRepository
             .ExecuteUpdateAsync(s => s.SetProperty(l => l.KitchenPrintedAt, (DateTime?)null), cancellationToken);
     }
 
-    public async Task<List<Application.Orders.Queries.Receipts.ReceiptListItem>> GetReceiptsAsync(
+    public async Task<List<Application.Orders.Dtos.Response.ReceiptListItem>> GetReceiptsAsync(
         int companyId, int? restaurantId, DateTime fromUtc, DateTime toUtcExclusive, CancellationToken cancellationToken)
     {
         var rows = await _context.Orders.AsNoTracking()
@@ -84,7 +86,7 @@ public class OrderRepository : IOrderRepository
             })
             .ToListAsync(cancellationToken);
 
-        return rows.Select(r => new Application.Orders.Queries.Receipts.ReceiptListItem
+        return rows.Select(r => new Application.Orders.Dtos.Response.ReceiptListItem
         {
             Id = r.Id,
             OrderNumber = r.OrderNumber,
@@ -100,7 +102,7 @@ public class OrderRepository : IOrderRepository
         }).ToList();
     }
 
-    public async Task<List<Order>> GetAllAsync(int companyId, Application.Orders.Queries.GetAll.OrderListFilter? filter, CancellationToken cancellationToken)
+    public async Task<List<Order>> GetAllAsync(int companyId, Application.Order.Models.OrderListFilter? filter, CancellationToken cancellationToken)
     {
         var query = _context.Orders
             .Include(x => x.Restaurant)
@@ -216,5 +218,19 @@ public class OrderRepository : IOrderRepository
             .Include(x => x.Waiter)
             .Include(x => x.DeliveryDriverEmployee)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+    }
+
+    public async Task<OrderCards> GetCardsAsync(int companyId, int? restaurantId, DateTime todayFromUtc, CancellationToken ct)
+    {
+        var orders = _context.Orders.AsNoTracking()
+            .Where(o => o.CompanyId == companyId && (restaurantId == null || o.RestaurantId == restaurantId)
+                && o.Status != OrderStatus.Cancelled);
+        var paid = orders.Where(o => o.IsPaid && o.PaidAt >= todayFromUtc);
+
+        return new OrderCards(
+            await orders.CountAsync(o => o.OpenedAt >= todayFromUtc, ct),
+            await orders.CountAsync(o => !o.IsPaid && o.Status != OrderStatus.Paid, ct),
+            await paid.CountAsync(ct),
+            await paid.SumAsync(o => o.TotalAmount, ct));
     }
 }

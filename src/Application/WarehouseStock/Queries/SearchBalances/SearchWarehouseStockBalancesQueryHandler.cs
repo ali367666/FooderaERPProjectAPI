@@ -1,4 +1,4 @@
-using Application.BackOffice;
+using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Responce;
@@ -15,15 +15,15 @@ public class SearchWarehouseStockBalancesQueryHandler
     private readonly ICurrentUserService _currentUserService;
     private readonly ILogger<SearchWarehouseStockBalancesQueryHandler> _logger;
 
-    private readonly IPageCardsRepository _cards;
+    private readonly IStockItemRepository _stockItemRepository;
 
     public SearchWarehouseStockBalancesQueryHandler(
         IWarehouseStockRepository warehouseStockRepository,
         ICurrentUserService currentUserService,
         ILogger<SearchWarehouseStockBalancesQueryHandler> logger,
-        IPageCardsRepository cards)
+        IStockItemRepository stockItemRepository)
     {
-        _cards = cards;
+        _stockItemRepository = stockItemRepository;
         _warehouseStockRepository = warehouseStockRepository;
         _currentUserService = currentUserService;
         _logger = logger;
@@ -55,8 +55,8 @@ public class SearchWarehouseStockBalancesQueryHandler
         }).ToList();
 
         var ids = response.Select(x => x.StockItemId).Distinct().ToList();
-        var figures = await _cards.StockItemFiguresAsync(ids, cancellationToken);
-        var totals = await _cards.StockQuantitiesAsync(ids, cancellationToken);
+        var figures = await _stockItemRepository.GetFiguresAsync(ids, cancellationToken);
+        var totals = await _stockItemRepository.GetStockQuantitiesAsync(ids, cancellationToken);
         foreach (var row in response)
         {
             var (cost, minimum) = figures.GetValueOrDefault(row.StockItemId);

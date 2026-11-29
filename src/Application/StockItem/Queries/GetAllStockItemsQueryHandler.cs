@@ -1,4 +1,3 @@
-using Application.BackOffice;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Responce;
@@ -16,16 +15,12 @@ public class GetAllStockItemsQueryHandler
     private readonly IMapper _mapper;
     private readonly ILogger<GetAllStockItemsQueryHandler> _logger;
 
-    private readonly IPageCardsRepository _cards;
-
     public GetAllStockItemsQueryHandler(
         IStockItemRepository stockItemRepository,
         ICurrentUserService currentUserService,
         IMapper mapper,
-        ILogger<GetAllStockItemsQueryHandler> logger,
-        IPageCardsRepository cards)
+        ILogger<GetAllStockItemsQueryHandler> logger)
     {
-        _cards = cards;
         _stockItemRepository = stockItemRepository;
         _currentUserService = currentUserService;
         _mapper = mapper;
@@ -49,7 +44,7 @@ public class GetAllStockItemsQueryHandler
         var stockItems = await _stockItemRepository.GetAllAsync(request.Request, cancellationToken);
         var response = _mapper.Map<List<StockItemResponse>>(stockItems);
 
-        var quantities = await _cards.StockQuantitiesAsync(response.Select(x => x.Id).ToList(), cancellationToken);
+        var quantities = await _stockItemRepository.GetStockQuantitiesAsync(response.Select(x => x.Id).ToList(), cancellationToken);
         foreach (var item in response)
         {
             item.TotalQuantity = quantities.GetValueOrDefault(item.Id);

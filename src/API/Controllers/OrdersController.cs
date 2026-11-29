@@ -1,3 +1,7 @@
+using Application.Orders.Dtos.Response;
+using Application.Orders.Queries.GetOrderCards;
+using Application.Order.Models;
+using Application.Order.Queries.GetAllOrders;
 using Application.Order.Dtos.Request;
 using Application.Order.Commands.Serve;
 using Application.Discounts.Commands.ApplyToOrder;
@@ -234,7 +238,7 @@ public class OrdersController : ControllerBase
 
     [Authorize(Policy = AppPermissions.ReceiptView)]
     [HttpGet("receipts")]
-    public async Task<ActionResult<Application.Orders.Queries.Receipts.ReceiptListResponse>> GetReceipts(
+    public async Task<ActionResult<Application.Orders.Dtos.Response.ReceiptListResponse>> GetReceipts(
         [FromQuery] Domain.Enums.ReportPeriod? period,
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to,
@@ -249,30 +253,30 @@ public class OrdersController : ControllerBase
     /// <summary>Corrects the payment method (cash / card) of a paid receipt. Needs Receipt.EditPayment and the company's receipt-edit switch (SuperAdmin).</summary>
     [Authorize(Policy = AppPermissions.ReceiptEditPayment)]
     [HttpPut("{id:int}/receipt/payment")]
-    public async Task<ActionResult<Application.Orders.Commands.EditReceipt.ReceiptEditResponse>> ChangeReceiptPayment(
-        int id, [FromBody] Application.Orders.Commands.EditReceipt.ChangeReceiptPaymentRequest request)
-        => Ok(await _mediator.Send(new Application.Orders.Commands.EditReceipt.ChangeReceiptPaymentCommand(id, request)));
+    public async Task<ActionResult<Application.Orders.Dtos.Response.ReceiptEditResponse>> ChangeReceiptPayment(
+        int id, [FromBody] Application.Orders.Dtos.Request.ChangeReceiptPaymentRequest request)
+        => Ok(await _mediator.Send(new Application.Orders.Commands.ChangeReceiptPayment.ChangeReceiptPaymentCommand(id, request)));
 
     
     [Authorize(Policy = AppPermissions.ReceiptEditItems)]
     [HttpPut("{id:int}/receipt/lines/{lineId:int}")]
-    public async Task<ActionResult<Application.Orders.Commands.EditReceipt.ReceiptEditResponse>> EditReceiptLine(
-        int id, int lineId, [FromBody] Application.Orders.Commands.EditReceipt.EditReceiptLineRequest request)
-        => Ok(await _mediator.Send(new Application.Orders.Commands.EditReceipt.EditReceiptLineCommand(id, lineId, request)));
+    public async Task<ActionResult<Application.Orders.Dtos.Response.ReceiptEditResponse>> EditReceiptLine(
+        int id, int lineId, [FromBody] Application.Orders.Dtos.Request.EditReceiptLineRequest request)
+        => Ok(await _mediator.Send(new Application.Orders.Commands.EditReceiptLine.EditReceiptLineCommand(id, lineId, request)));
 
     [Authorize(Policy = AppPermissions.OrdersView)]
     [HttpGet("sales-documents")]
-    public async Task<ActionResult<Application.Orders.Queries.SalesDocuments.SalesDocumentsResponse>> GetSalesDocuments(
-        [FromQuery] Application.Orders.Queries.SalesDocuments.SalesDocumentsRequest request, CancellationToken cancellationToken)
-        => Ok(await _mediator.Send(new Application.Orders.Queries.SalesDocuments.GetSalesDocumentsQuery(request), cancellationToken));
+    public async Task<ActionResult<Application.Order.Dtos.Response.SalesDocumentsResponse>> GetSalesDocuments(
+        [FromQuery] Application.Order.Dtos.Request.SalesDocumentsRequest request, CancellationToken cancellationToken)
+        => Ok(await _mediator.Send(new Application.Order.Queries.GetSalesDocuments.GetSalesDocumentsQuery(request), cancellationToken));
 
     /// <summary>The same filtered list as a CSV file.</summary>
     [Authorize(Policy = AppPermissions.OrdersView)]
     [HttpGet("sales-documents/export")]
     public async Task<IActionResult> ExportSalesDocuments(
-        [FromQuery] Application.Orders.Queries.SalesDocuments.SalesDocumentsRequest request, CancellationToken cancellationToken)
+        [FromQuery] Application.Order.Dtos.Request.SalesDocumentsRequest request, CancellationToken cancellationToken)
     {
-        var file = await _mediator.Send(new Application.Orders.Queries.SalesDocuments.ExportSalesDocumentsQuery(request), cancellationToken);
+        var file = await _mediator.Send(new Application.Order.Queries.ExportSalesDocuments.ExportSalesDocumentsQuery(request), cancellationToken);
         return File(file, "text/csv; charset=utf-8", "satis-senedleri.csv");
     }
 
@@ -280,7 +284,7 @@ public class OrdersController : ControllerBase
     [Authorize(Policy = AppPermissions.ReceiptPrint)]
     [HttpPost("{id:int}/receipt/email")]
     public async Task<IActionResult> EmailReceipt(
-        int id, [FromBody] Application.Orders.Commands.EmailReceipt.SendReceiptEmailRequest request, CancellationToken cancellationToken)
+        int id, [FromBody] Application.Order.Dtos.Request.SendReceiptEmailRequest request, CancellationToken cancellationToken)
     {
         await _mediator.Send(new Application.Orders.Commands.EmailReceipt.SendReceiptEmailCommand(id, request), cancellationToken);
         return NoContent();
@@ -436,4 +440,9 @@ public class OrdersController : ControllerBase
         var result = await _mediator.Send(new ReassignOrderWaiterCommand(id, request.NewEmployeeId));
         return Ok(result);
     }
+
+    [Authorize(Policy = AppPermissions.OrdersView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<OrderCards>> Summary([FromQuery] int? restaurantId, CancellationToken ct)
+        => Ok(await _mediator.Send(new GetOrderCardsQuery(restaurantId), ct));
 }

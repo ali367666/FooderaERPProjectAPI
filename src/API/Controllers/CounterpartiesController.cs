@@ -1,3 +1,5 @@
+using Application.Counterparty.Dtos.Response;
+using Application.Counterparty.Queries.GetCounterpartyCards;
 using Application.Counterparty.Commands;
 using Application.Counterparty.Dtos;
 using Application.Counterparty.Queries;
@@ -87,4 +89,9 @@ public class CounterpartiesController : ControllerBase
         var result = await _mediator.Send(new AdjustCounterpartyDebtCommand(id, request));
         return Ok(result);
     }
+
+    [Authorize(Policy = AppPermissions.CounterpartyView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<CounterpartyCards>> Summary(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetCounterpartyCardsQuery(), ct));
 }

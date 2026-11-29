@@ -1,6 +1,5 @@
+using Application.Common.Models;
 namespace Application.Common.Interfaces;
-
-public record BarcodeInfo(string Source, string Name, int Type, int Unit, bool ExistsInCompany, int? ExistingStockItemId);
 
 /// <summary>Fills a new product from its barcode with what the system already knows (the company's own item, else the shared catalog).</summary>
 public interface IBarcodeCatalog

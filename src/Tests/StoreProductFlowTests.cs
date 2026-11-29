@@ -20,14 +20,14 @@ public class StoreProductFlowTests
     [InlineData(StoreStockMovementType.InternalUse, "internalUse")]
     public void Every_movement_kind_has_its_own_column(StoreStockMovementType type, string bucket)
     {
-        Assert.Equal(bucket, StoreProductFlowHandler.BucketOf(type));
-        Assert.Contains(bucket, StoreProductFlowHandler.Buckets);
+        Assert.Equal(bucket, StoreProductFlowHandlerBase.BucketOf(type));
+        Assert.Contains(bucket, StoreProductFlowHandlerBase.Buckets);
     }
 
     [Fact]
     public void Every_movement_kind_maps_to_a_known_column()
     {
         foreach (var type in Enum.GetValues<StoreStockMovementType>())
-            Assert.Contains(StoreProductFlowHandler.BucketOf(type), StoreProductFlowHandler.Buckets);
+            Assert.Contains(StoreProductFlowHandlerBase.BucketOf(type), StoreProductFlowHandlerBase.Buckets);
     }
 }

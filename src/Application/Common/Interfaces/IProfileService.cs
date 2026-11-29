@@ -1,4 +1,4 @@
-using Application.MyProfile;
+using Application.MyProfile.Dtos.Response;
 
 namespace Application.Common.Interfaces;
 

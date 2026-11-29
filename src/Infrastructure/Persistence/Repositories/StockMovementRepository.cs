@@ -1,4 +1,6 @@
-﻿using Application.Common.Interfaces.Abstracts.Repositories;
+﻿using Application.StockMovements.Dtos.Response;
+using Domain.Enums;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities.WarehouseAndStock;
 using Infrastructure.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -69,5 +71,25 @@ public class StockMovementRepository : IStockMovementRepository
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<StockMovementCards> GetCardsAsync(
+        int companyId, DateTime? fromUtc, DateTime? toUtcExclusive, DateTime todayFromUtc, CancellationToken ct)
+    {
+        var all = _context.StockMovements.AsNoTracking().Where(m => m.CompanyId == companyId);
+        var period = all.Where(m => (fromUtc == null || m.MovementDate >= fromUtc)
+            && (toUtcExclusive == null || m.MovementDate < toUtcExclusive));
+        var byType = await period
+            .GroupBy(m => m.Type)
+            .Select(g => new { g.Key, Count = g.Count(), Quantity = g.Sum(m => m.Quantity) })
+            .ToListAsync(ct);
+
+        return new StockMovementCards(
+            byType.Where(t => t.Key is StockMovementType.PurchaseIn or StockMovementType.StockEntryIn or StockMovementType.ManualIn)
+                .Sum(t => t.Quantity),
+            // A transfer is written as a pair (out of one warehouse, into the other): counted once.
+            byType.Where(t => t.Key == StockMovementType.TransferOut).Sum(t => t.Count),
+            byType.Where(t => t.Key == StockMovementType.WriteOffOut).Sum(t => Math.Abs(t.Quantity)),
+            await all.CountAsync(m => m.MovementDate >= todayFromUtc, ct));
     }
 }

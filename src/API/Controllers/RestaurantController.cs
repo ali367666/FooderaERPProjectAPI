@@ -1,3 +1,5 @@
+using Application.Restaurant.Dtos.Response;
+using Application.Restaurant.Queries.GetBranchCards;
 using Application.Restaurant.Commands.Create;
 using Application.Restaurant.Dtos.Request;
 using Application.Restaurant.Queries;
@@ -134,4 +136,9 @@ public class RestaurantController : ControllerBase
         var result = await _mediator.Send(new SetRestaurantModulesCommand(id, request), cancellationToken);
         return result.Success ? Ok(result) : BadRequest(result);
     }
+
+    [Authorize(Policy = AppPermissions.RestaurantView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<BranchCards>> Summary(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetBranchCardsQuery(), ct));
 }

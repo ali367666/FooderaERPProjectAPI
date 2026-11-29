@@ -1,4 +1,5 @@
-﻿using Domain.Entities;
+﻿using Application.Kitchen.Dtos.Response;
+using Domain.Entities;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
 
@@ -23,4 +24,6 @@ public interface IOrderLineRepository
         int companyId,
         int restaurantId,
         CancellationToken cancellationToken);
+
+    Task<KitchenCards> GetKitchenCardsAsync(int companyId, int? restaurantId, DateTime todayFromUtc, CancellationToken ct);
 }

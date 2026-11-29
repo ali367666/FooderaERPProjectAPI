@@ -1,3 +1,5 @@
+using Application.Employees.Dtos.Response;
+using Application.Employees.Queries.GetEmployeeCards;
 using Application.Common.Responce;
 using Application.Employees.Commands.Create;
 using Application.Employees.Commands.Delete;
@@ -102,4 +104,9 @@ public class EmployeesController : ControllerBase
 
         return Ok(result);
     }
+
+    [Authorize(Policy = AppPermissions.EmployeeView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<EmployeeCards>> Summary(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetEmployeeCardsQuery(), ct));
 }

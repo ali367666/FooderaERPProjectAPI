@@ -1,3 +1,5 @@
+using Application.WarehouseStock.Dtos.Response;
+using Domain.Enums;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities.WarehouseAndStock;
 using Infrastructure.Persistence.Context;
@@ -80,5 +82,24 @@ public class WarehouseStockDocumentRepository : IWarehouseStockDocumentRepositor
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<WarehouseDocumentCards> GetCardsAsync(int companyId, CancellationToken ct)
+    {
+        var documents = _context.WarehouseStockDocuments.AsNoTracking().Where(d => d.CompanyId == companyId);
+        var statuses = await documents.GroupBy(d => d.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
+        var lines = await documents
+            .Where(d => d.Status == WarehouseStockDocumentStatus.Approved)
+            .SelectMany(d => d.Lines)
+            .Select(l => new { l.StockItemId, l.Quantity })
+            .ToListAsync(ct);
+
+        int Of(WarehouseStockDocumentStatus status) => statuses.Where(s => s.Key == status).Sum(s => s.Count);
+        return new WarehouseDocumentCards(
+            statuses.Sum(s => s.Count),
+            Of(WarehouseStockDocumentStatus.Approved),
+            Of(WarehouseStockDocumentStatus.Draft),
+            lines.Sum(l => l.Quantity),
+            lines.Select(l => l.StockItemId).Distinct().Count());
     }
 }

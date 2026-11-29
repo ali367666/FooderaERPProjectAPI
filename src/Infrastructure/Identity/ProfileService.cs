@@ -1,5 +1,5 @@
 using Application.Common.Interfaces;
-using Application.MyProfile;
+using Application.MyProfile.Dtos.Response;
 using Infrastructure.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
 

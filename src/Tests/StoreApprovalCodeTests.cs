@@ -1,3 +1,4 @@
+using Application.StoreMode.Dtos.Request;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;

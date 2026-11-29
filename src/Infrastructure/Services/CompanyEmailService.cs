@@ -1,7 +1,6 @@
-using System.Net.Mail;
 using System.Security.Cryptography;
 using Application.Common.Exceptions;
-using Application.CompanyEmail;
+using Application.Common.Interfaces.Abstracts.Services;
 using Domain.Entities;
 using Infrastructure.Options;
 using Infrastructure.Persistence.Context;
@@ -28,65 +27,17 @@ public class CompanyEmailService : ICompanyEmailService
         _logger = logger;
     }
 
-    private Task<CompanyEmailSettings?> FindAsync(int companyId, CancellationToken ct)
-        => _db.CompanyEmailSettings.FirstOrDefaultAsync(x => x.CompanyId == companyId, ct);
-
-    public async Task<CompanyEmailSettingsDto> GetAsync(int companyId, CancellationToken cancellationToken)
-        => Map(await FindAsync(companyId, cancellationToken));
-
-    public Task<bool> IsConfiguredAsync(int companyId, CancellationToken cancellationToken)
-        => _db.CompanyEmailSettings.AnyAsync(x => x.CompanyId == companyId, cancellationToken);
-
-    public async Task<CompanyEmailSettingsDto> SaveAsync(
-        int companyId, SaveCompanyEmailSettingsRequest request, CancellationToken cancellationToken)
-    {
-        var email = ValidAddress(request.Email);
-        var senderName = request.SenderName?.Replace("\r", " ").Replace("\n", " ").Trim();
-        if (senderName?.Length > 100)
-            throw new BadRequestException("Göndərən adı 100 simvoldan çox ola bilməz.");
-        // Google shows the App Password in groups of four; the spaces are not part of it.
-        var password = new string((request.AppPassword ?? string.Empty).Where(c => !char.IsWhiteSpace(c)).ToArray());
-        if (password.Length > 100)
-            throw new BadRequestException("App Password çox uzundur.");
-
-        var row = await FindAsync(companyId, cancellationToken);
-        if (password.Length == 0 && (row is null || !string.Equals(row.Email, email, StringComparison.OrdinalIgnoreCase)))
-            throw new BadRequestException("Bu ünvan üçün App Password yazın.");
-
-        if (row is null)
-        {
-            row = new CompanyEmailSettings { CompanyId = companyId };
-            _db.CompanyEmailSettings.Add(row);
-        }
-
-        row.Email = email;
-        row.SenderName = string.IsNullOrEmpty(senderName) ? null : senderName;
-        if (password.Length > 0)
-            row.ProtectedPassword = _protector.Protect(password);
-
-        await _db.SaveChangesAsync(cancellationToken);
-        return Map(row);
-    }
-
-    public async Task DeleteAsync(int companyId, CancellationToken cancellationToken)
-    {
-        if (await FindAsync(companyId, cancellationToken) is { } row)
-        {
-            _db.CompanyEmailSettings.Remove(row);
-            await _db.SaveChangesAsync(cancellationToken);
-        }
-    }
+    public string Protect(string password) => _protector.Protect(password);
 
     public async Task SendTestAsync(int companyId, string to, CancellationToken cancellationToken)
     {
-        var recipient = ValidAddress(to);
         var settings = await SmtpSettingsAsync(companyId, cancellationToken)
             ?? throw new BadRequestException("Əvvəlcə Gmail ayarlarını yadda saxlayın.");
 
         try
         {
             await SmtpMailer.SendAsync(
-                settings, recipient, "Foodera ERP — test məktubu",
+                settings, to, "Foodera ERP — test məktubu",
                 "<p>Bu test məktubudur. Poçt ayarlarınız işləyir.</p>", cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -131,19 +82,4 @@ public class CompanyEmailService : ICompanyEmailService
             FromName = name
         };
     }
-
-    private static string ValidAddress(string? value)
-    {
-        var address = value?.Trim() ?? string.Empty;
-        if (address.Length is 0 or > 256 || !MailAddress.TryCreate(address, out var parsed) || parsed.Address != address)
-            throw new BadRequestException("E-poçt ünvanı yanlışdır.");
-        return address;
-    }
-
-    private static CompanyEmailSettingsDto Map(CompanyEmailSettings? row) => new()
-    {
-        IsConfigured = row is not null,
-        Email = row?.Email,
-        SenderName = row?.SenderName
-    };
 }

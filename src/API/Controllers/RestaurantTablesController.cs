@@ -1,3 +1,7 @@
+using Domain.Enums;
+using Application.RestaurantTables.Dtos.Response;
+using Application.RestaurantTables.Queries.GetTableCards;
+using Application.RestaurantTable.Dtos.Response;
 using Application.RestaurantTable.Commands.UpdateLayout;
 using Application.RestaurantTable.Commands.UpdateSection;
 using Application.RestaurantTable.Dtos.Request;
@@ -130,4 +134,10 @@ public class RestaurantTablesController : ControllerBase
 
         return Ok(result);
     }
+
+    /// <summary>type = Masa or Kabinet; empty = both.</summary>
+    [Authorize(Policy = AppPermissions.RestaurantTableView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<TableCards>> Summary([FromQuery] int? restaurantId, [FromQuery] RestaurantTableType? type, CancellationToken ct)
+        => Ok(await _mediator.Send(new GetTableCardsQuery(restaurantId, type), ct));
 }

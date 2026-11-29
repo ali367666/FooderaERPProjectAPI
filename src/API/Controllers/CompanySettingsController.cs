@@ -57,7 +57,7 @@ public class CompanySettingsController(IMediator mediator) : BaseController(medi
     [Authorize(Policy = AppPermissions.CompanyUpdate)]
     [HttpGet("payment-banks")]
     public async Task<IActionResult> GetPaymentBanks([FromQuery] int companyId, CancellationToken cancellationToken)
-        => Ok(await Mediator.Send(new Application.CompanySettings.Commands.SetPaymentBanks.GetCompanyPaymentBanksQuery(companyId), cancellationToken));
+        => Ok(await Mediator.Send(new Application.CompanySettings.Queries.GetCompanyPaymentBanks.GetCompanyPaymentBanksQuery(companyId), cancellationToken));
 
     /// <summary>SuperAdmin: gives the company exactly these banks (names from the catalog); the others are switched off.</summary>
     [Authorize(Policy = AppPermissions.CompanyUpdate)]

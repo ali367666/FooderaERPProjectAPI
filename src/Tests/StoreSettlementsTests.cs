@@ -1,3 +1,4 @@
+using Application.StoreMode.Reports.Queries.GetStoreSettlements;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.StoreMode.Reports;
@@ -26,7 +27,7 @@ public class StoreSettlementsTests
         var user = Substitute.For<ICurrentUserService>();
         user.CompanyId.Returns(1);
 
-        var handler = new StoreSettlementsHandler(trade, Substitute.For<IStoreCustomerRepository>(), user);
+        var handler = new GetStoreSettlementsQueryHandler(trade, Substitute.For<IStoreCustomerRepository>(), user);
         var result = await handler.Handle(new GetStoreSettlementsQuery("suppliers", new DateTime(2026, 11, 1), new DateTime(2026, 11, 12)), default);
 
         // Supplier 20 has nothing at the start and nothing in the period: left out. The rows are sorted by name.

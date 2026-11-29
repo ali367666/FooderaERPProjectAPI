@@ -1,3 +1,4 @@
+using Application.WarehouseStock.Queries.GetWarehouseDocumentCards;
 using Application.Common.Responce;
 using Application.WarehouseStock.Commands.ApproveDocument;
 using Application.WarehouseStock.Commands.CreateDocument;
@@ -143,4 +144,9 @@ public class WarehouseStockController : ControllerBase
 
         return Ok(result);
     }
+
+    [Authorize(Policy = AppPermissions.WarehouseStockView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<WarehouseDocumentCards>> Summary(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetWarehouseDocumentCardsQuery(), ct));
 }

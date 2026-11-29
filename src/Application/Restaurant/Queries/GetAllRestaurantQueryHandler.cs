@@ -1,4 +1,3 @@
-using Application.BackOffice;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Responce;
@@ -15,16 +14,12 @@ public class GetAllRestaurantsQueryHandler
     private readonly IMapper _mapper;
     private readonly ILogger<GetAllRestaurantsQueryHandler> _logger;
 
-    private readonly IFloorCardsRepository _cards;
-
     public GetAllRestaurantsQueryHandler(
         IRestaurantRepository restaurantRepository,
         ICurrentUserService currentUserService,
         IMapper mapper,
-        ILogger<GetAllRestaurantsQueryHandler> logger,
-        IFloorCardsRepository cards)
+        ILogger<GetAllRestaurantsQueryHandler> logger)
     {
-        _cards = cards;
         _restaurantRepository = restaurantRepository;
         _currentUserService = currentUserService;
         _mapper = mapper;
@@ -58,7 +53,7 @@ public class GetAllRestaurantsQueryHandler
 
         var response = _mapper.Map<List<RestaurantResponse>>(restaurants);
 
-        var figures = await _cards.BranchFiguresAsync(response.Select(x => x.Id).ToList(), cancellationToken);
+        var figures = await _restaurantRepository.GetBranchFiguresAsync(response.Select(x => x.Id).ToList(), cancellationToken);
         foreach (var branch in response)
         {
             var (modules, views) = figures.GetValueOrDefault(branch.Id);

@@ -1,3 +1,5 @@
+using Application.Common.Interfaces.Abstracts.Services;
+using Application.StoreMode.Fiscal.Models;
 using Application.StoreMode.Fiscal;
 using Domain.Entities.StoreMode;
 

@@ -1,7 +1,12 @@
-using Application.Common.Interfaces;
 using Application.Common.Responce;
-using Application.CompanyEmail;
+using Application.CompanyEmail.Commands.DeleteCompanyEmailSettings;
+using Application.CompanyEmail.Commands.SaveCompanyEmailSettings;
+using Application.CompanyEmail.Commands.SendTestEmail;
+using Application.CompanyEmail.Dtos.Request;
+using Application.CompanyEmail.Dtos.Response;
+using Application.CompanyEmail.Queries.GetCompanyEmailSettings;
 using Domain.Constants;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,31 +17,29 @@ namespace API.Controllers;
 [Authorize]
 public class CompanyEmailSettingsController : ControllerBase
 {
-    private readonly ICompanyEmailService _email;
-    private readonly ICurrentUserService _currentUser;
+    private readonly IMediator _mediator;
 
-    public CompanyEmailSettingsController(ICompanyEmailService email, ICurrentUserService currentUser)
+    public CompanyEmailSettingsController(IMediator mediator)
     {
-        _email = email;
-        _currentUser = currentUser;
+        _mediator = mediator;
     }
 
     [Authorize(Policy = AppPermissions.CompanySettingsView)]
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
-        => Ok(BaseResponse<CompanyEmailSettingsDto>.Ok(await _email.GetAsync(_currentUser.CompanyId, cancellationToken)));
+        => Ok(BaseResponse<CompanyEmailSettingsDto>.Ok(await _mediator.Send(new GetCompanyEmailSettingsQuery(), cancellationToken)));
 
     [Authorize(Policy = AppPermissions.CompanySettingsUpdate)]
     [HttpPut]
     public async Task<IActionResult> Save([FromBody] SaveCompanyEmailSettingsRequest request, CancellationToken cancellationToken)
         => Ok(BaseResponse<CompanyEmailSettingsDto>.Ok(
-            await _email.SaveAsync(_currentUser.CompanyId, request, cancellationToken), "Poçt ayarları yadda saxlanıldı."));
+            await _mediator.Send(new SaveCompanyEmailSettingsCommand(request), cancellationToken), "Poçt ayarları yadda saxlanıldı."));
 
     [Authorize(Policy = AppPermissions.CompanySettingsUpdate)]
     [HttpDelete]
     public async Task<IActionResult> Delete(CancellationToken cancellationToken)
     {
-        await _email.DeleteAsync(_currentUser.CompanyId, cancellationToken);
+        await _mediator.Send(new DeleteCompanyEmailSettingsCommand(), cancellationToken);
         return Ok(BaseResponse.Ok("Poçt ayarları silindi."));
     }
 
@@ -44,7 +47,7 @@ public class CompanyEmailSettingsController : ControllerBase
     [HttpPost("test")]
     public async Task<IActionResult> SendTest([FromBody] SendTestEmailRequest request, CancellationToken cancellationToken)
     {
-        await _email.SendTestAsync(_currentUser.CompanyId, request.To, cancellationToken);
+        await _mediator.Send(new SendTestEmailCommand(request), cancellationToken);
         return Ok(BaseResponse.Ok("Test məktubu göndərildi."));
     }
 }

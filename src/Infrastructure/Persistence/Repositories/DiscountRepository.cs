@@ -1,3 +1,5 @@
+using Application.Discounts.Dtos.Response;
+using Domain.Enums;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Infrastructure.Persistence.Context;
@@ -57,4 +59,17 @@ public class DiscountRepository : IDiscountRepository
     public void Update(Discount discount) => _context.Discounts.Update(discount);
     public void Remove(Discount discount) => _context.Discounts.Remove(discount);
     public Task SaveChangesAsync(CancellationToken ct) => _context.SaveChangesAsync(ct);
+
+    public async Task<DiscountCards> GetCardsAsync(int companyId, DateTime today, DateTime monthFromUtc, CancellationToken ct)
+    {
+        var active = await _context.Discounts.AsNoTracking()
+            .Where(d => d.CompanyId == companyId && d.IsActive && d.EndDate >= today
+                && (d.MaxUsageCount == null || d.UsedCount < d.MaxUsageCount))
+            .Select(d => new { d.Code, HasHours = d.StartTime != null })
+            .ToListAsync(ct);
+        var used = await _context.Orders.CountAsync(o => o.CompanyId == companyId && o.DiscountId != null
+            && o.Status != OrderStatus.Cancelled && o.OpenedAt >= monthFromUtc, ct);
+
+        return new DiscountCards(active.Count, active.Count(d => d.Code != ""), active.Count(d => d.HasHours), used);
+    }
 }

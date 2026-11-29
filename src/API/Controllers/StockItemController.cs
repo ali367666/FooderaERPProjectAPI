@@ -1,3 +1,5 @@
+using Application.StockItem.Dtos.Response;
+using Application.StockItem.Queries.GetStockItemCards;
 using Application.StockItem.Commands.Create;
 using Application.StockItem.Commands.Delete;
 using Application.StockItem.Commands.Patch;
@@ -54,7 +56,7 @@ public class StockItemController : ControllerBase
     [Authorize(Policy = AppPermissions.StockItemCreate)]
     public async Task<IActionResult> LookupBarcode(string barcode, [FromQuery] int? companyId)
     {
-        var result = await _mediator.Send(new Application.StockItem.Queries.LookupBarcode.LookupStockItemBarcodeQuery(barcode, companyId));
+        var result = await _mediator.Send(new Application.StockItem.Queries.LookupStockItemBarcode.LookupStockItemBarcodeQuery(barcode, companyId));
         return Ok(result);
     }
 
@@ -88,4 +90,9 @@ public class StockItemController : ControllerBase
         var result = await _mediator.Send(new PatchStockItemCommand(id, request));
         return Ok(result);
     }
+
+    [Authorize(Policy = AppPermissions.StockItemView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<StockItemCards>> Summary(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetStockItemCardsQuery(), ct));
 }

@@ -1,3 +1,4 @@
+using Application.WarehouseStock.Dtos.Response;
 using Domain.Entities.WarehouseAndStock;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
@@ -17,4 +18,6 @@ public interface IWarehouseStockDocumentRepository
     void Remove(WarehouseStockDocument document);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    Task<WarehouseDocumentCards> GetCardsAsync(int companyId, CancellationToken ct);
 }

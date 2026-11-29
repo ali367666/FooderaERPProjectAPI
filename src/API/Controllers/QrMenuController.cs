@@ -1,3 +1,5 @@
+using Application.QrMenu.Dtos.Response;
+using Application.QrMenu.Queries.GetQrMenuCards;
 using Application.QrMenu.Commands;
 using Application.QrMenu.Dtos;
 using Application.QrMenu.Queries;
@@ -41,4 +43,9 @@ public class QrMenuController : ControllerBase
         var result = await _mediator.Send(new PublishQrMenuCommand(restaurantId), cancellationToken);
         return Ok(result);
     }
+
+    [Authorize(Policy = AppPermissions.MenuItemView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<QrMenuCards>> Summary(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetQrMenuCardsQuery(), ct));
 }

@@ -1,3 +1,4 @@
+using Application.StockMovements.Queries.GetStockMovementCards;
 using Application.Common.Responce;
 using Application.StockMovements.Dtos.Response;
 using Application.StockMovements.Queries.SearchStockMovements;
@@ -30,4 +31,10 @@ public class StockMovementsController : ControllerBase
             return BadRequest(result);
         return Ok(result);
     }
+
+    /// <summary>from / to are business days (a time inside them narrows the period); empty = everything.</summary>
+    [Authorize(Policy = AppPermissions.WarehouseStockView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<StockMovementCards>> Summary([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct)
+        => Ok(await _mediator.Send(new GetStockMovementCardsQuery(from, to), ct));
 }

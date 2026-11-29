@@ -1,3 +1,5 @@
+using Application.Departments.Dtos.Response;
+using Application.Departments.Queries.GetDepartmentCards;
 using Application.Common.Responce;
 using Application.Departments.Commands.Create;
 using Application.Departments.Commands.Delete;
@@ -91,4 +93,9 @@ public class DepartmentsController : ControllerBase
 
         return Ok(result);
     }
+
+    [Authorize(Policy = AppPermissions.DepartmentView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<DepartmentCards>> Summary(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetDepartmentCardsQuery(), ct));
 }

@@ -1,3 +1,4 @@
+using Application.StockCategory.Dtos.Response;
 namespace Application.Common.Interfaces.Abstracts.Repositories;
 
 public interface IStockCategoryRepository
@@ -23,4 +24,8 @@ public interface IStockCategoryRepository
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
     Task<List<Domain.Entities.WarehouseAndStock.StockCategory>> GetByCompanyIdAsync(int companyId, CancellationToken cancellationToken);
+
+    Task<StockCategoryCards> GetCardsAsync(int companyId, CancellationToken ct);
+
+    Task<Dictionary<int, int>> GetItemCountsAsync(IReadOnlyCollection<int> categoryIds, CancellationToken ct);
 }

@@ -1,3 +1,5 @@
+using Application.Kitchen.Dtos.Response;
+using Application.Kitchen.Queries.GetKitchenCards;
 using Application.Kitchen.Commands.MarkReady;
 using Application.Kitchen.Commands.StartPreparation;
 using Application.Kitchen.Queries.GetKitchenLines;
@@ -41,4 +43,9 @@ public class KitchenController : ControllerBase
         await _mediator.Send(new MarkKitchenOrderLineReadyCommand(orderLineId));
         return NoContent();
     }
+
+    [Authorize(Policy = AppPermissions.KitchenView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<KitchenCards>> Summary([FromQuery] int? restaurantId, CancellationToken ct)
+        => Ok(await _mediator.Send(new GetKitchenCardsQuery(restaurantId), ct));
 }

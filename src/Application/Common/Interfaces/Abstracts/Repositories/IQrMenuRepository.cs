@@ -1,3 +1,4 @@
+using Application.QrMenu.Dtos.Response;
 using Domain.Entities;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
@@ -21,4 +22,6 @@ public interface IQrMenuRepository
     Task<Dictionary<int, int>> CountScansByTableAsync(int restaurantId, DateTime fromUtc, CancellationToken cancellationToken);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    Task<QrMenuCards> GetCardsAsync(int companyId, DateTime monthFromUtc, CancellationToken ct);
 }

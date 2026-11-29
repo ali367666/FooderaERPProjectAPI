@@ -1,6 +1,5 @@
+using Application.Common.Models;
 namespace Application.Common.Interfaces;
-
-public record PaymentBankStatus(string Name, bool Enabled);
 
 /// <summary>Gives a company its payment banks. Only the platform SuperAdmin uses it.</summary>
 public interface IPaymentBankProvisioner

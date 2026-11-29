@@ -1,3 +1,5 @@
+using Application.Reservations.Dtos.Response;
+using Application.Reservations.Queries.GetReservationCards;
 using Application.Reservations.Commands.ChangeStatus;
 using Application.Reservations.Commands.Create;
 using Application.Reservations.Commands.Delete;
@@ -95,4 +97,9 @@ public class ReservationsController : ControllerBase
         await _mediator.Send(new DeleteReservationCommand { Id = id }, ct);
         return NoContent();
     }
+
+    [Authorize(Policy = AppPermissions.ReservationView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<ReservationCards>> Summary([FromQuery] DateTime? date, [FromQuery] int? restaurantId, CancellationToken ct)
+        => Ok(await _mediator.Send(new GetReservationCardsQuery(date, restaurantId), ct));
 }

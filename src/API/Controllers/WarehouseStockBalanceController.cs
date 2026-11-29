@@ -1,3 +1,4 @@
+using Application.WarehouseStock.Queries.GetStockBalanceCards;
 using Application.Common.Responce;
 using Application.WarehouseStock.Dtos.Response;
 using Application.WarehouseStock.Queries.SearchBalances;
@@ -38,4 +39,9 @@ public class WarehouseStockBalanceController : ControllerBase
 
         return Ok(result);
     }
+
+    [Authorize(Policy = AppPermissions.WarehouseStockView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<StockBalanceCards>> Summary(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetStockBalanceCardsQuery(), ct));
 }

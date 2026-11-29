@@ -1,6 +1,10 @@
-using Application.BackOffice;
-using Application.Common.Interfaces;
+using Application.EmployeeLeaves.Commands.CreateEmployeeLeave;
+using Application.EmployeeLeaves.Commands.DeleteEmployeeLeave;
+using Application.EmployeeLeaves.Dtos.Request;
+using Application.EmployeeLeaves.Dtos.Response;
+using Application.EmployeeLeaves.Queries.GetEmployeeLeaves;
 using Domain.Constants;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,30 +15,28 @@ namespace API.Controllers;
 [Route("api/Employees/leaves")]
 public class EmployeeLeavesController : ControllerBase
 {
-    private readonly IEmployeeLeaveService _leaves;
-    private readonly ICurrentUserService _currentUser;
+    private readonly IMediator _mediator;
 
-    public EmployeeLeavesController(IEmployeeLeaveService leaves, ICurrentUserService currentUser)
+    public EmployeeLeavesController(IMediator mediator)
     {
-        _leaves = leaves;
-        _currentUser = currentUser;
+        _mediator = mediator;
     }
 
     [Authorize(Policy = AppPermissions.EmployeeView)]
     [HttpGet]
     public async Task<ActionResult<List<EmployeeLeaveResponse>>> Get([FromQuery] int? employeeId, CancellationToken ct)
-        => Ok(await _leaves.GetAsync(_currentUser.CompanyId, employeeId, ct));
+        => Ok(await _mediator.Send(new GetEmployeeLeavesQuery(employeeId), ct));
 
     [Authorize(Policy = AppPermissions.EmployeeUpdate)]
     [HttpPost]
     public async Task<ActionResult<EmployeeLeaveResponse>> Add([FromBody] SaveEmployeeLeaveRequest request, CancellationToken ct)
-        => Ok(await _leaves.AddAsync(_currentUser.CompanyId, request, ct));
+        => Ok(await _mediator.Send(new CreateEmployeeLeaveCommand(request), ct));
 
     [Authorize(Policy = AppPermissions.EmployeeUpdate)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        await _leaves.DeleteAsync(_currentUser.CompanyId, id, ct);
+        await _mediator.Send(new DeleteEmployeeLeaveCommand(id), ct);
         return NoContent();
     }
 }

@@ -94,10 +94,8 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IStockPurchaseRepository, StockPurchaseRepository>();
         services.AddScoped<IAnalyticsRepository, AnalyticsRepository>();
         services.AddScoped<ISalesDocumentRepository, SalesDocumentRepository>();
-        services.AddScoped<Application.BackOffice.IFloorCardsRepository, FloorCardsRepository>();
-        services.AddScoped<Application.BackOffice.IPageCardsRepository, PageCardsRepository>();
-        services.AddScoped<Application.BackOffice.IEmployeeLeaveService, EmployeeLeaveService>();
-        services.AddScoped<Application.BackOffice.ICashDeskService, CashDeskService>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IEmployeeLeaveRepository, EmployeeLeaveRepository>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.ICashExpenseCategoryRepository, CashExpenseCategoryRepository>();
         services.AddScoped<IReportsRepository, ReportsRepository>();
         services.AddScoped<IReservationRepository, ReservationRepository>();
         services.AddScoped<IDiscountRepository, DiscountRepository>();
@@ -120,16 +118,16 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IStoreReportRepository, StoreReportRepository>();
         services.AddScoped<IStoreCustomerRepository, StoreCustomerRepository>();
         services.AddScoped<IStoreSyncRepository, StoreSyncRepository>();
-        services.AddScoped<Application.StoreMode.Access.IStoreAccessRepository, StoreAccessRepository>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IStoreAccessRepository, StoreAccessRepository>();
         services.AddScoped<Application.StoreMode.Access.StoreAccessService>();
-        services.AddScoped<Application.StoreMode.Pricing.IStorePricingRepository, StorePricingRepository>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IStorePricingRepository, StorePricingRepository>();
         services.AddScoped<Application.StoreMode.Pricing.StorePricingService>();
         services.AddScoped<IStoreWarehouseOpsRepository, StoreWarehouseOpsRepository>();
         services.AddScoped<Application.StoreMode.Trade.StorePaymentService>();
         services.AddScoped<Application.StoreMode.Approvals.StoreApprovalService>();
         services.AddScoped<Application.Common.Helpers.DepartmentResolver>();
         services.AddScoped<Application.StoreMode.Customers.StoreBonusExpiryService>();
-        services.AddScoped<Application.StoreMode.Fiscal.IStoreFiscalDevice, Infrastructure.Services.NotConfiguredStoreFiscalDevice>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Services.IStoreFiscalDevice, Infrastructure.Services.NotConfiguredStoreFiscalDevice>();
         services.AddScoped<Application.StoreMode.Fiscal.StoreFiscalService>();
         services.AddScoped<Application.StoreMode.Sales.StoreSaleProcessor>();
         services.AddScoped<Application.StoreMode.Notifications.StoreNotifier>();
@@ -169,7 +167,8 @@ public static class InfrastructureServiceRegistration
 
         services.AddScoped<IEmailService, EmailService>();
         services.AddScoped<CompanyEmailService>();
-        services.AddScoped<Application.CompanyEmail.ICompanyEmailService>(sp => sp.GetRequiredService<CompanyEmailService>());
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Services.ICompanyEmailService>(sp => sp.GetRequiredService<CompanyEmailService>());
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.ICompanyEmailSettingsRepository, CompanyEmailSettingsRepository>();
 
 
         return services;

@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Abstracts.Repositories;
+﻿using Application.Warehouse.Dtos.Response;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Infrastructure.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -171,5 +172,14 @@ public class WarehouseRepository : IWarehouseRepository
             .AsNoTracking()
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<WarehouseCards> GetCardsAsync(int companyId, CancellationToken ct)
+    {
+        var rows = await _context.Warehouses.AsNoTracking()
+            .Where(w => w.CompanyId == companyId)
+            .Select(w => w.IsActive)
+            .ToListAsync(ct);
+        return new WarehouseCards(rows.Count, rows.Count(active => active));
     }
 }

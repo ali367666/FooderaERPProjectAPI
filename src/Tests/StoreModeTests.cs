@@ -1,3 +1,9 @@
+using Application.StoreMode.Catalog.Commands.ImportStoreProducts;
+using Application.StoreMode.Catalog.Commands.SaveStoreProduct;
+using Application.StoreMode.Catalog.Queries.GetStoreProduct;
+using Application.StoreMode.Dtos.Request;
+using Application.StoreMode.Dtos.Response;
+using Application.StoreMode.Sales.Commands.CreateStoreSale;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;

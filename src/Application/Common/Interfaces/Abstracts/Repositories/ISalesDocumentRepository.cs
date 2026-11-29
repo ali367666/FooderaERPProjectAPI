@@ -1,4 +1,5 @@
-using Application.Orders.Queries.SalesDocuments;
+using Application.Order.Dtos.Response;
+using Application.Order.Models;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
 

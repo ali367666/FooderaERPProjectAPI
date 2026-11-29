@@ -1,3 +1,4 @@
+using Application.QrMenu.Dtos.Response;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Domain.Enums;
@@ -53,4 +54,10 @@ public class QrMenuRepository : IQrMenuRepository
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)
         => _context.SaveChangesAsync(cancellationToken);
+
+    public async Task<QrMenuCards> GetCardsAsync(int companyId, DateTime monthFromUtc, CancellationToken ct)
+        => new(
+            await _context.PublicMenuSnapshots.CountAsync(s => s.Restaurant.CompanyId == companyId, ct),
+            await _context.QrMenuScans.CountAsync(s => s.Restaurant.CompanyId == companyId && s.ScannedAtUtc >= monthFromUtc, ct),
+            await _context.RestaurantTables.CountAsync(t => t.CompanyId == companyId && t.IsActive && t.QrToken != null, ct));
 }

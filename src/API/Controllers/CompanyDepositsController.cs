@@ -1,3 +1,7 @@
+using Application.CompanyDeposits.Commands.AddCompanyDeposit;
+using Application.CompanyDeposits.Dtos.Request;
+using Application.CompanyDeposits.Dtos.Response;
+using Application.CompanyDeposits.Queries.GetCompanyDeposits;
 using Application.CompanyDeposits;
 using Application.Common.Responce;
 using Domain.Constants;

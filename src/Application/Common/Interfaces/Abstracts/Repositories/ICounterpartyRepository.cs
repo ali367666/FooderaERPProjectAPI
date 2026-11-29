@@ -1,3 +1,4 @@
+using Application.Counterparty.Dtos.Response;
 namespace Application.Common.Interfaces.Abstracts.Repositories;
 
 public interface ICounterpartyRepository
@@ -15,4 +16,6 @@ public interface ICounterpartyRepository
     void Update(Domain.Entities.Counterparty counterparty);
     void Delete(Domain.Entities.Counterparty counterparty);
     Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    Task<CounterpartyCards> GetCardsAsync(int companyId, CancellationToken ct);
 }
