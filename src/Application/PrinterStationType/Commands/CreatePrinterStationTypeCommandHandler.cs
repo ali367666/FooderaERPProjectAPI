@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.PrinterStationType.Dtos;
@@ -22,7 +23,7 @@ public class CreatePrinterStationTypeCommandHandler : IRequestHandler<CreatePrin
         var name = request.Request.Name.Trim();
 
         if (await _repository.ExistsByNameAsync(companyId, name, null, cancellationToken))
-            throw new Exception("Bu adda stansiya artıq mövcuddur.");
+            throw new BadRequestException("Bu adda stansiya artıq mövcuddur.");
 
         var stationType = new Domain.Entities.PrinterStationType
         {

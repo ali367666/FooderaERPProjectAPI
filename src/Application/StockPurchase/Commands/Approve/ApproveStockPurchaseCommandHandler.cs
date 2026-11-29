@@ -1,3 +1,4 @@
+using Application.Notifications;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -22,6 +23,7 @@ public class ApproveStockPurchaseCommandHandler
     private readonly IAuditLogService _auditLogService;
     private readonly ILogger<ApproveStockPurchaseCommandHandler> _logger;
 
+    private readonly StockNotifier _notifier;
     public ApproveStockPurchaseCommandHandler(
         IStockPurchaseRepository purchaseRepository,
         IWarehouseStockRepository warehouseStockRepository,
@@ -29,8 +31,10 @@ public class ApproveStockPurchaseCommandHandler
         ICurrentUserService currentUserService,
         IUnitOfWork unitOfWork,
         IAuditLogService auditLogService,
-        ILogger<ApproveStockPurchaseCommandHandler> logger)
+        ILogger<ApproveStockPurchaseCommandHandler> logger,
+        StockNotifier notifier)
     {
+        _notifier = notifier;
         _purchaseRepository = purchaseRepository;
         _warehouseStockRepository = warehouseStockRepository;
         _stockMovementRepository = stockMovementRepository;
@@ -145,6 +149,12 @@ public class ApproveStockPurchaseCommandHandler
         }
 
         await LogAsync(purchase, userId, cancellationToken);
+
+        await _notifier.NotifyUserAsync(
+            purchase.CreatedByUserId, purchase.CompanyId,
+            "Mal alışı təsdiqləndi",
+            $"{purchase.DocumentNo} nömrəli alış təsdiqləndi, anbar yeniləndi.",
+            "StockPurchase", purchase.Id, cancellationToken);
 
         return new BaseResponse { Success = true, Message = "Stok alışı təsdiqləndi və anbar yeniləndi." };
     }

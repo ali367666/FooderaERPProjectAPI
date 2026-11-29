@@ -1,6 +1,8 @@
+using Application.AuditLogs.Dtos.Request;
 using Application.AuditLogs.Dtos.Response;
 using Application.AuditLogs.Queries.GetAll;
 using Application.AuditLogs.Queries.GetById;
+using Application.AuditLogs.Queries.GetPage;
 using Application.Common.Responce;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -48,6 +50,14 @@ public class AuditLogsController : ControllerBase
             return BadRequest(result);
 
         return Ok(result);
+    }
+
+    [HttpGet("paged")]
+    [Authorize(Policy = AppPermissions.AuditLogView)]
+    public async Task<ActionResult<BaseResponse<AuditLogPageResponse>>> GetPage([FromQuery] AuditLogPageFilter filter)
+    {
+        var result = await _mediator.Send(new GetAuditLogPageQuery(filter));
+        return result.Success ? Ok(result) : BadRequest(result);
     }
 
     [HttpGet("{id:long}")]

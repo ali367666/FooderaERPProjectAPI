@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.ScaleDevice.Dtos;
@@ -23,11 +24,11 @@ public class UpdateScaleDeviceCommandHandler : IRequestHandler<UpdateScaleDevice
 
         var device = await _repository.GetByIdAsync(dto.Id, companyId, cancellationToken);
         if (device is null)
-            throw new Exception("Tərəzi tapılmadı.");
+            throw new NotFoundException("Tərəzi tapılmadı.");
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(device.RestaurantId, name, device.Id, cancellationToken))
-            throw new Exception("Bu adda tərəzi artıq mövcuddur.");
+            throw new BadRequestException("Bu adda tərəzi artıq mövcuddur.");
 
         device.Name = name;
         device.Brand = string.IsNullOrWhiteSpace(dto.Brand) ? null : dto.Brand.Trim();

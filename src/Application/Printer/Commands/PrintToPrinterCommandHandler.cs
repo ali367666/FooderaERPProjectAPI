@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.İnterfaces;
@@ -27,9 +28,9 @@ public class PrintToPrinterCommandHandler : IRequestHandler<PrintToPrinterComman
         var companyId = _currentUserService.CompanyId;
         var printer = await _repository.GetByIdAsync(request.PrinterId, companyId, cancellationToken);
         if (printer is null)
-            throw new Exception("Printer tapılmadı.");
+            throw new NotFoundException("Printer tapılmadı.");
         if (!printer.IsActive)
-            throw new Exception("Bu printer deaktivdir.");
+            throw new BadRequestException("Bu printer deaktivdir.");
 
         await _networkPrinterService.PrintAsync(printer.IpAddress, printer.Port, request.Content, cancellationToken);
     }

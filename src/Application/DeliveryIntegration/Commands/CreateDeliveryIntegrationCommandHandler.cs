@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.DeliveryIntegration.Dtos;
@@ -23,7 +24,7 @@ public class CreateDeliveryIntegrationCommandHandler : IRequestHandler<CreateDel
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(dto.RestaurantId, name, null, cancellationToken))
-            throw new Exception("Bu adda çatdırılma inteqrasiyası artıq mövcuddur.");
+            throw new BadRequestException("Bu adda çatdırılma inteqrasiyası artıq mövcuddur.");
 
         var integration = new Domain.Entities.DeliveryIntegration
         {

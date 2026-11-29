@@ -12,4 +12,8 @@ public interface IMenuCategoryRepository
     void Delete(MenuCategory menuCategory);
     Task SaveChangesAsync(CancellationToken cancellationToken);
     Task<bool> ExistsByIdAsync(int id, int companyId, CancellationToken cancellationToken);
+    /// <summary>Category id → parent id for every category of the company.</summary>
+    Task<Dictionary<int, int?>> GetParentMapAsync(int companyId, CancellationToken cancellationToken);
+    Task<bool> HasSubCategoriesAsync(int id, CancellationToken cancellationToken);
+    Task<bool> HasMenuItemsAsync(int id, CancellationToken cancellationToken);
 }

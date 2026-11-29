@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.RestaurantSection.Dtos;
@@ -23,11 +24,11 @@ public class UpdateRestaurantSectionCommandHandler : IRequestHandler<UpdateResta
 
         var section = await _repository.GetByIdAsync(dto.Id, companyId, cancellationToken);
         if (section is null)
-            throw new Exception("Bölmə tapılmadı.");
+            throw new NotFoundException("Bölmə tapılmadı.");
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(section.RestaurantId, name, section.Id, cancellationToken))
-            throw new Exception("Bu adda bölmə artıq mövcuddur.");
+            throw new BadRequestException("Bu adda bölmə artıq mövcuddur.");
 
         section.Name = name;
         section.IsActive = dto.IsActive;

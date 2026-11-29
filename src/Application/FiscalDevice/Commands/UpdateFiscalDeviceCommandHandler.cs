@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.FiscalDevice.Dtos;
@@ -23,11 +24,11 @@ public class UpdateFiscalDeviceCommandHandler : IRequestHandler<UpdateFiscalDevi
 
         var device = await _repository.GetByIdAsync(dto.Id, companyId, cancellationToken);
         if (device is null)
-            throw new Exception("Fiskal cihaz tapılmadı.");
+            throw new NotFoundException("Fiskal cihaz tapılmadı.");
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(device.RestaurantId, name, device.Id, cancellationToken))
-            throw new Exception("Bu adda fiskal cihaz artıq mövcuddur.");
+            throw new BadRequestException("Bu adda fiskal cihaz artıq mövcuddur.");
 
         device.Name = name;
         device.Provider = dto.Provider;

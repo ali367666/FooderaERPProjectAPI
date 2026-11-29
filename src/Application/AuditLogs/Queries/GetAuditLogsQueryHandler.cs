@@ -25,6 +25,13 @@ public class GetAuditLogsQueryHandler
         GetAuditLogsQuery request,
         CancellationToken cancellationToken)
     {
+        // A tenant Admin only ever sees their own company's audit trail — platform-level entries
+        // (CompanyId null) and other tenants' entries must never leak. SuperAdmin can target one
+        // company via CompanyId, or omit it to see everything.
+        int? companyId = !_currentUserService.IsSuperAdmin
+            ? _currentUserService.CompanyId
+            : request.CompanyId is > 0 ? request.CompanyId : null;
+
         var logs = await _auditLogRepository.GetAllAsync(
             request.EntityName,
             request.EntityId,
@@ -33,19 +40,8 @@ public class GetAuditLogsQueryHandler
             request.FromUtc,
             request.ToUtc,
             request.Search,
+            companyId,
             cancellationToken);
-
-        // A tenant Admin only ever sees their own company's audit trail — platform-level entries
-        // (CompanyId null) and other tenants' entries must never leak. SuperAdmin can target one
-        // company via CompanyId, or omit it to see everything.
-        if (!_currentUserService.IsSuperAdmin)
-        {
-            logs = logs.Where(x => x.CompanyId == _currentUserService.CompanyId).ToList();
-        }
-        else if (request.CompanyId is > 0)
-        {
-            logs = logs.Where(x => x.CompanyId == request.CompanyId.Value).ToList();
-        }
 
         var response = logs.Select(AuditLogUserMapper.ToResponse).ToList();
 

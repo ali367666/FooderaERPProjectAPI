@@ -1,3 +1,4 @@
+using Application.Notifications;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
@@ -15,11 +16,14 @@ public class RejectStockPurchaseCommandHandler
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuditLogService _auditLogService;
 
+    private readonly StockNotifier _notifier;
     public RejectStockPurchaseCommandHandler(
         IStockPurchaseRepository purchaseRepository,
         ICurrentUserService currentUserService,
-        IAuditLogService auditLogService)
+        IAuditLogService auditLogService,
+        StockNotifier notifier)
     {
+        _notifier = notifier;
         _currentUserService = currentUserService;
         _auditLogService = auditLogService;
         _purchaseRepository = purchaseRepository;
@@ -56,6 +60,12 @@ public class RejectStockPurchaseCommandHandler
         {
             // audit log failures must not block the operation
         }
+
+        await _notifier.NotifyUserAsync(
+            purchase.CreatedByUserId, purchase.CompanyId,
+            "Mal alışı rədd edildi",
+            $"{purchase.DocumentNo} nömrəli alış rədd edildi.",
+            "StockPurchase", purchase.Id, cancellationToken);
 
         return new BaseResponse { Success = true, Message = "Stok alışı rədd edildi." };
     }

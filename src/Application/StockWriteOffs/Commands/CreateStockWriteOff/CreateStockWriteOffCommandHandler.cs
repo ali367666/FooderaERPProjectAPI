@@ -1,3 +1,5 @@
+using Domain.Constants;
+using Application.Notifications;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -17,14 +19,17 @@ public class CreateStockWriteOffCommandHandler : IRequestHandler<CreateStockWrit
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
 
+    private readonly StockNotifier _notifier;
     public CreateStockWriteOffCommandHandler(
         IStockWriteOffRepository writeOffRepository,
         IStockPurchaseRepository purchaseRepository,
         IWarehouseStockRepository warehouseStockRepository,
         IStockMovementRepository stockMovementRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        StockNotifier notifier)
     {
+        _notifier = notifier;
         _writeOffRepository = writeOffRepository;
         _purchaseRepository = purchaseRepository;
         _warehouseStockRepository = warehouseStockRepository;
@@ -60,6 +65,7 @@ public class CreateStockWriteOffCommandHandler : IRequestHandler<CreateStockWrit
         }
 
         await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        var writeOffId = 0;
         try
         {
             var stock = await _warehouseStockRepository.GetByWarehouseAndStockItemAsync(
@@ -89,6 +95,7 @@ public class CreateStockWriteOffCommandHandler : IRequestHandler<CreateStockWrit
             };
             await _writeOffRepository.AddAsync(writeOff, cancellationToken);
             await _writeOffRepository.SaveChangesAsync(cancellationToken);
+            writeOffId = writeOff.Id;
 
             await _stockMovementRepository.AddAsync(
                 new StockMovement
@@ -117,6 +124,12 @@ public class CreateStockWriteOffCommandHandler : IRequestHandler<CreateStockWrit
             await transaction.RollbackAsync(cancellationToken);
             throw;
         }
+
+        await _notifier.NotifyHoldersAsync(
+            AppPermissions.StockWriteOffView, companyId,
+            "Anbardan mal silindi",
+            $"\"{item.Name}\" anbardan silindi. Miqdar: {request.Quantity}.",
+            "StockWriteOff", writeOffId, cancellationToken);
 
         return new BaseResponse { Success = true, Message = "Mal anbardan silindi. Alış borcu dəyişmir." };
     }

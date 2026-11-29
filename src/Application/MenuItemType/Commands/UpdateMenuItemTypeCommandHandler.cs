@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.MenuItemType.Dtos;
@@ -23,11 +24,11 @@ public class UpdateMenuItemTypeCommandHandler : IRequestHandler<UpdateMenuItemTy
 
         var itemType = await _repository.GetByIdAsync(dto.Id, companyId, cancellationToken);
         if (itemType is null)
-            throw new Exception("Məhsul növü tapılmadı.");
+            throw new NotFoundException("Məhsul növü tapılmadı.");
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(companyId, name, itemType.Id, cancellationToken))
-            throw new Exception("Bu adda məhsul növü artıq mövcuddur.");
+            throw new BadRequestException("Bu adda məhsul növü artıq mövcuddur.");
 
         itemType.Name = name;
         itemType.IsActive = dto.IsActive;

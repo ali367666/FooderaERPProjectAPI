@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.MenuItemType.Dtos;
@@ -26,10 +27,10 @@ public class DeleteMenuItemTypeCommandHandler : IRequestHandler<DeleteMenuItemTy
         var companyId = _currentUserService.CompanyId;
         var itemType = await _repository.GetByIdAsync(request.Id, companyId, cancellationToken);
         if (itemType is null)
-            throw new Exception("Məhsul növü tapılmadı.");
+            throw new NotFoundException("Məhsul növü tapılmadı.");
 
         if (await _menuItemRepository.ExistsByItemTypeIdAsync(itemType.Id, cancellationToken))
-            throw new Exception("Bu növü istifadə edən məhsul(lar) var — əvvəlcə onların növünü dəyişin.");
+            throw new BadRequestException("Bu növü istifadə edən məhsul(lar) var — əvvəlcə onların növünü dəyişin.");
 
         _repository.Delete(itemType);
         await _repository.SaveChangesAsync(cancellationToken);

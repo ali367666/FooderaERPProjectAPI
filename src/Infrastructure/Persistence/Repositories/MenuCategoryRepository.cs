@@ -55,6 +55,19 @@ public class MenuCategoryRepository : IMenuCategoryRepository
     {
         await _context.SaveChangesAsync(cancellationToken);
     }
+    public async Task<Dictionary<int, int?>> GetParentMapAsync(int companyId, CancellationToken cancellationToken)
+    {
+        return await _context.MenuCategories
+            .Where(x => x.CompanyId == companyId)
+            .ToDictionaryAsync(x => x.Id, x => x.ParentCategoryId, cancellationToken);
+    }
+
+    public Task<bool> HasSubCategoriesAsync(int id, CancellationToken cancellationToken) =>
+        _context.MenuCategories.AnyAsync(x => x.ParentCategoryId == id, cancellationToken);
+
+    public Task<bool> HasMenuItemsAsync(int id, CancellationToken cancellationToken) =>
+        _context.MenuItems.AnyAsync(x => x.MenuCategoryId == id, cancellationToken);
+
     public async Task<bool> ExistsByIdAsync(int id, int companyId, CancellationToken cancellationToken)
     {
         return await _context.MenuCategories

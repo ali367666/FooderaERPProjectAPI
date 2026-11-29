@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.DeliveryIntegration.Dtos;
@@ -21,7 +22,7 @@ public class DeleteDeliveryIntegrationCommandHandler : IRequestHandler<DeleteDel
         var companyId = _currentUserService.CompanyId;
         var integration = await _repository.GetByIdAsync(request.Id, companyId, cancellationToken);
         if (integration is null)
-            throw new Exception("Çatdırılma inteqrasiyası tapılmadı.");
+            throw new NotFoundException("Çatdırılma inteqrasiyası tapılmadı.");
 
         _repository.Delete(integration);
         await _repository.SaveChangesAsync(cancellationToken);

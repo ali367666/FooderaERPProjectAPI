@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.İnterfaces;
@@ -29,15 +30,15 @@ public class UpdatePrinterCommandHandler : IRequestHandler<UpdatePrinterCommand,
 
         var printer = await _repository.GetByIdAsync(dto.Id, companyId, cancellationToken);
         if (printer is null)
-            throw new Exception("Printer tapılmadı.");
+            throw new NotFoundException("Printer tapılmadı.");
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(printer.RestaurantId, name, printer.Id, cancellationToken))
-            throw new Exception("Bu adda printer artıq mövcuddur.");
+            throw new BadRequestException("Bu adda printer artıq mövcuddur.");
 
         var stationType = await _stationTypeRepository.GetByIdAsync(dto.StationTypeId, companyId, cancellationToken);
         if (stationType is null)
-            throw new Exception("Stansiya tapılmadı.");
+            throw new NotFoundException("Stansiya tapılmadı.");
 
         if (dto.IsPrimary && !printer.IsPrimary)
         {

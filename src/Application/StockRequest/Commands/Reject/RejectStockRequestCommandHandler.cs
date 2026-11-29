@@ -1,3 +1,4 @@
+using Application.Notifications;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -21,6 +22,7 @@ public class RejectStockRequestCommandHandler
     private readonly ILogger<RejectStockRequestCommandHandler> _logger;
     private readonly ICurrentUserService _currentUserService;
 
+    private readonly StockNotifier _notifier;
     public RejectStockRequestCommandHandler(
         IStockRequestRepository stockRequestRepository,
         IWarehouseRepository warehouseRepository,
@@ -28,8 +30,10 @@ public class RejectStockRequestCommandHandler
         IAuditLogService auditLogService,
         IEmailService emailService,
         ILogger<RejectStockRequestCommandHandler> logger,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        StockNotifier notifier)
     {
+        _notifier = notifier;
         _currentUserService = currentUserService;
         _stockRequestRepository = stockRequestRepository;
         _warehouseRepository = warehouseRepository;
@@ -153,6 +157,12 @@ public class RejectStockRequestCommandHandler
         _logger.LogInformation(
             "Stock request uğurla reject olundu. StockRequestId: {StockRequestId}",
             entity.Id);
+
+        await _notifier.NotifyUserAsync(
+            entity.RequestedByUserId, entity.CompanyId,
+            "Stok sorğusu rədd edildi",
+            $"SR-{entity.Id:D5} nömrəli sorğu rədd edildi.",
+            "StockRequest", entity.Id, cancellationToken);
 
         return BaseResponse.Ok("Stock request rejected successfully.");
     }

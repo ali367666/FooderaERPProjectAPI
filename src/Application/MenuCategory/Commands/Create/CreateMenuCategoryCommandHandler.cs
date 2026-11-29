@@ -1,3 +1,4 @@
+using Application.MenuCategories;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -62,6 +63,9 @@ public class CreateMenuCategoryCommandHandler
 
             throw new BadRequestException("Bu adda menu kateqoriyası artıq mövcuddur.");
         }
+
+        await MenuCategoryParentRule.EnsureValidAsync(
+            _menuCategoryRepository, companyId, null, request.Request.ParentCategoryId, cancellationToken);
 
         var entity = new MenuCategory
         {

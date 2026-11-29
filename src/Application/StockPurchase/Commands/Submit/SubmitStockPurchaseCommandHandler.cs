@@ -1,3 +1,5 @@
+using Domain.Constants;
+using Application.Notifications;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
@@ -15,11 +17,14 @@ public class SubmitStockPurchaseCommandHandler
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuditLogService _auditLogService;
 
+    private readonly StockNotifier _notifier;
     public SubmitStockPurchaseCommandHandler(
         IStockPurchaseRepository purchaseRepository,
         ICurrentUserService currentUserService,
-        IAuditLogService auditLogService)
+        IAuditLogService auditLogService,
+        StockNotifier notifier)
     {
+        _notifier = notifier;
         _currentUserService = currentUserService;
         _auditLogService = auditLogService;
         _purchaseRepository = purchaseRepository;
@@ -57,6 +62,12 @@ public class SubmitStockPurchaseCommandHandler
         {
             // audit log failures must not block the operation
         }
+
+        await _notifier.NotifyHoldersAsync(
+            AppPermissions.StockPurchaseApprove, purchase.CompanyId,
+            "Təsdiq gözləyən mal alışı",
+            $"{purchase.DocumentNo} nömrəli alış sizin təsdiqinizi gözləyir.",
+            "StockPurchase", purchase.Id, cancellationToken);
 
         return new BaseResponse { Success = true, Message = "Stok alışı təsdiq üçün göndərildi." };
     }

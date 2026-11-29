@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.İnterfaces;
@@ -26,7 +27,7 @@ public class PrintImageToPrinterCommandHandler : IRequestHandler<PrintImageToPri
     {
         if (request.WidthDots <= 0 || request.WidthDots % 8 != 0 || request.WidthDots > 1024
             || request.Height <= 0 || request.Height > 20000)
-            throw new Exception("Çek şəklinin ölçüsü düzgün deyil.");
+            throw new BadRequestException("Çek şəklinin ölçüsü düzgün deyil.");
 
         byte[] bits;
         try
@@ -35,16 +36,16 @@ public class PrintImageToPrinterCommandHandler : IRequestHandler<PrintImageToPri
         }
         catch (FormatException)
         {
-            throw new Exception("Çek şəkli zədələnib.");
+            throw new BadRequestException("Çek şəkli zədələnib.");
         }
         if (bits.Length != request.WidthDots / 8 * request.Height)
-            throw new Exception("Çek şəklinin ölçüsü məlumatla uyğun gəlmir.");
+            throw new BadRequestException("Çek şəklinin ölçüsü məlumatla uyğun gəlmir.");
 
         var printer = await _repository.GetByIdAsync(request.PrinterId, _currentUserService.CompanyId, cancellationToken);
         if (printer is null)
-            throw new Exception("Printer tapılmadı.");
+            throw new NotFoundException("Printer tapılmadı.");
         if (!printer.IsActive)
-            throw new Exception("Bu printer deaktivdir.");
+            throw new BadRequestException("Bu printer deaktivdir.");
 
         await _networkPrinterService.PrintRasterAsync(
             printer.IpAddress, printer.Port, request.WidthDots, request.Height, bits, request.Trailer, cancellationToken);

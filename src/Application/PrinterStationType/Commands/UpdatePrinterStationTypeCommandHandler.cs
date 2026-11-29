@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.PrinterStationType.Dtos;
@@ -23,11 +24,11 @@ public class UpdatePrinterStationTypeCommandHandler : IRequestHandler<UpdatePrin
 
         var stationType = await _repository.GetByIdAsync(dto.Id, companyId, cancellationToken);
         if (stationType is null)
-            throw new Exception("Stansiya tapılmadı.");
+            throw new NotFoundException("Stansiya tapılmadı.");
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(companyId, name, stationType.Id, cancellationToken))
-            throw new Exception("Bu adda stansiya artıq mövcuddur.");
+            throw new BadRequestException("Bu adda stansiya artıq mövcuddur.");
 
         stationType.Name = name;
         stationType.IsActive = dto.IsActive;

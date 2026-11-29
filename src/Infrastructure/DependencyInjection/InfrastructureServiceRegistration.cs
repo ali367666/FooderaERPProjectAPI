@@ -27,8 +27,10 @@ public static class InfrastructureServiceRegistration
         IConfiguration configuration)
     {
         // 🔹 DbContext
-        services.AddDbContext<AppDbContext>(options =>
-            options.UseSqlServer(configuration.GetConnectionString("DefaultConnection")));
+        services.AddScoped<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>();
+        services.AddDbContext<AppDbContext>((provider, options) => options
+            .UseSqlServer(configuration.GetConnectionString("DefaultConnection"))
+            .AddInterceptors(provider.GetRequiredService<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>()));
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IIdentityAdminService, IdentityAdminService>();
         services.AddScoped<IProfileService, ProfileService>();
@@ -131,6 +133,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<Application.StoreMode.Fiscal.StoreFiscalService>();
         services.AddScoped<Application.StoreMode.Sales.StoreSaleProcessor>();
         services.AddScoped<Application.StoreMode.Notifications.StoreNotifier>();
+        services.AddScoped<Application.Notifications.StockNotifier>();
         services.AddScoped<Application.StoreMode.Returns.StoreReturnProcessor>();
         services.AddScoped<Application.PublicMenu.Services.IPublicMenuBuilder, Application.PublicMenu.Services.PublicMenuBuilder>();
         services.AddScoped<IPrinterRepository, PrinterRepository>();

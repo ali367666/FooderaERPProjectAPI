@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.FiscalDevice.Dtos;
@@ -23,7 +24,7 @@ public class CreateFiscalDeviceCommandHandler : IRequestHandler<CreateFiscalDevi
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(dto.RestaurantId, name, null, cancellationToken))
-            throw new Exception("Bu adda fiskal cihaz artıq mövcuddur.");
+            throw new BadRequestException("Bu adda fiskal cihaz artıq mövcuddur.");
 
         var device = new Domain.Entities.FiscalDevice
         {

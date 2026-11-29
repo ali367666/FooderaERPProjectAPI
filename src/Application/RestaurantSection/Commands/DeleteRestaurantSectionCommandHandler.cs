@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.RestaurantSection.Dtos;
@@ -26,7 +27,7 @@ public class DeleteRestaurantSectionCommandHandler : IRequestHandler<DeleteResta
         var companyId = _currentUserService.CompanyId;
         var section = await _repository.GetByIdAsync(request.Id, companyId, cancellationToken);
         if (section is null)
-            throw new Exception("Bölmə tapılmadı.");
+            throw new NotFoundException("Bölmə tapılmadı.");
 
         var linkedTables = (await _tableRepository.GetAllByRestaurantAsync(companyId, section.RestaurantId, cancellationToken))
             .Where(t => t.SectionId == section.Id)

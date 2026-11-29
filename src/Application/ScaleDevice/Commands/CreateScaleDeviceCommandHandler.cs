@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.ScaleDevice.Dtos;
@@ -23,7 +24,7 @@ public class CreateScaleDeviceCommandHandler : IRequestHandler<CreateScaleDevice
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(dto.RestaurantId, name, null, cancellationToken))
-            throw new Exception("Bu adda tərəzi artıq mövcuddur.");
+            throw new BadRequestException("Bu adda tərəzi artıq mövcuddur.");
 
         var device = new Domain.Entities.ScaleDevice
         {

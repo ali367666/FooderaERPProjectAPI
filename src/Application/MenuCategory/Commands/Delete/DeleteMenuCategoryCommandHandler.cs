@@ -52,6 +52,12 @@ public class DeleteMenuCategoryCommandHandler
             throw new NotFoundException("Menu kateqoriyası tapılmadı.");
         }
 
+        if (await _menuCategoryRepository.HasSubCategoriesAsync(entity.Id, cancellationToken))
+            throw new BadRequestException("Bu kateqoriyanın alt kateqoriyaları var — əvvəlcə onları silin və ya köçürün.");
+
+        if (await _menuCategoryRepository.HasMenuItemsAsync(entity.Id, cancellationToken))
+            throw new BadRequestException("Bu kateqoriyada məhsul var — əvvəlcə onları başqa kateqoriyaya köçürün.");
+
         var oldValues = JsonSerializer.Serialize(new
         {
             entity.Id,

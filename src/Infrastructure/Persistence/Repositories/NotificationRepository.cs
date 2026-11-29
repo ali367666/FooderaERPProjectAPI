@@ -79,6 +79,14 @@ public class NotificationRepository : INotificationRepository
             .CountAsync(x => x.UserId == userId && !x.IsRead, cancellationToken);
     }
 
+    public Task<int> MarkAllReadAsync(int userId, int? companyId, CancellationToken cancellationToken) =>
+        _context.Notifications
+            .Where(x => x.UserId == userId && !x.IsRead && (companyId == null || x.CompanyId == companyId))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.IsRead, true)
+                .SetProperty(x => x.LastModifiedAtUtc, DateTime.UtcNow)
+                .SetProperty(x => x.LastModifiedByUserId, userId), cancellationToken);
+
     public void Update(Notification notification)
     {
         _context.Notifications.Update(notification);
