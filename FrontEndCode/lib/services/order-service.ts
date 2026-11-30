@@ -241,40 +241,40 @@ function normalizeOrder(raw: unknown): OrderDto | null {
   const rawLines = pick<unknown[]>(o, "lines", "Lines");
   const lines = Array.isArray(rawLines)
     ? rawLines
-        .map((line) => {
-          if (!line || typeof line !== "object") return null;
-          const l = line as Record<string, unknown>;
-          const lineId = Number(pick(l, "id", "Id"));
-          if (!Number.isFinite(lineId)) return null;
-          return {
-            id: lineId,
-            menuItemId: Number(pick(l, "menuItemId", "MenuItemId") ?? 0),
-            menuItemName: String(pick(l, "menuItemName", "MenuItemName") ?? ""),
-            menuItemType: String(pick(l, "menuItemType", "MenuItemType") ?? ""),
-            quantity: Number(pick(l, "quantity", "Quantity") ?? 0),
-            unitPrice: Number(pick(l, "unitPrice", "UnitPrice") ?? 0),
-            lineTotal: Number(pick(l, "lineTotal", "LineTotal") ?? 0),
-            preparationType: String(pick(l, "preparationType", "PreparationType") ?? ""),
-            status: String(pick(l, "status", "Status") ?? ""),
-            note: (pick(l, "note", "Note") as string | null | undefined) ?? null,
-            parentLineId: (() => {
-              const v = pick<number | null>(l, "parentLineId", "ParentLineId");
-              return v == null ? null : Number(v);
-            })(),
-            holdUntilUtc: (pick(l, "holdUntilUtc", "HoldUntilUtc") as string | null | undefined) ?? null,
-            kitchenPrintedAt: (pick(l, "kitchenPrintedAt", "KitchenPrintedAt") as string | null | undefined) ?? null,
-            timeBasedStartedAt:
-              (pick(l, "timeBasedStartedAt", "TimeBasedStartedAt") as string | null | undefined) ?? null,
-            timeBasedStoppedAt:
-              (pick(l, "timeBasedStoppedAt", "TimeBasedStoppedAt") as string | null | undefined) ?? null,
-            isTimeBased: Boolean(pick(l, "isTimeBased", "IsTimeBased") ?? false),
-            isWeightBased: Boolean(pick(l, "isWeightBased", "IsWeightBased") ?? false),
-            isGift: Boolean(pick(l, "isGift", "IsGift") ?? false),
-            discountAmount: Number(pick(l, "discountAmount", "DiscountAmount") ?? 0),
-            createdAtUtc: (pick(l, "createdAtUtc", "CreatedAtUtc") as string | null | undefined) ?? null,
-          } satisfies OrderLineDto;
-        })
-        .filter((line): line is OrderLineDto => line !== null)
+      .map((line) => {
+        if (!line || typeof line !== "object") return null;
+        const l = line as Record<string, unknown>;
+        const lineId = Number(pick(l, "id", "Id"));
+        if (!Number.isFinite(lineId)) return null;
+        return {
+          id: lineId,
+          menuItemId: Number(pick(l, "menuItemId", "MenuItemId") ?? 0),
+          menuItemName: String(pick(l, "menuItemName", "MenuItemName") ?? ""),
+          menuItemType: String(pick(l, "menuItemType", "MenuItemType") ?? ""),
+          quantity: Number(pick(l, "quantity", "Quantity") ?? 0),
+          unitPrice: Number(pick(l, "unitPrice", "UnitPrice") ?? 0),
+          lineTotal: Number(pick(l, "lineTotal", "LineTotal") ?? 0),
+          preparationType: String(pick(l, "preparationType", "PreparationType") ?? ""),
+          status: String(pick(l, "status", "Status") ?? ""),
+          note: (pick(l, "note", "Note") as string | null | undefined) ?? null,
+          parentLineId: (() => {
+            const v = pick<number | null>(l, "parentLineId", "ParentLineId");
+            return v == null ? null : Number(v);
+          })(),
+          holdUntilUtc: (pick(l, "holdUntilUtc", "HoldUntilUtc") as string | null | undefined) ?? null,
+          kitchenPrintedAt: (pick(l, "kitchenPrintedAt", "KitchenPrintedAt") as string | null | undefined) ?? null,
+          timeBasedStartedAt:
+            (pick(l, "timeBasedStartedAt", "TimeBasedStartedAt") as string | null | undefined) ?? null,
+          timeBasedStoppedAt:
+            (pick(l, "timeBasedStoppedAt", "TimeBasedStoppedAt") as string | null | undefined) ?? null,
+          isTimeBased: Boolean(pick(l, "isTimeBased", "IsTimeBased") ?? false),
+          isWeightBased: Boolean(pick(l, "isWeightBased", "IsWeightBased") ?? false),
+          isGift: Boolean(pick(l, "isGift", "IsGift") ?? false),
+          discountAmount: Number(pick(l, "discountAmount", "DiscountAmount") ?? 0),
+          createdAtUtc: (pick(l, "createdAtUtc", "CreatedAtUtc") as string | null | undefined) ?? null,
+        } satisfies OrderLineDto;
+      })
+      .filter((line): line is OrderLineDto => line !== null)
     : [];
 
   return {
@@ -368,21 +368,21 @@ function normalizeReceipt(raw: unknown): OrderReceiptDto | null {
     paymentMethod: String(pick(o, "paymentMethod", "PaymentMethod") ?? ""),
     lines: Array.isArray(rawLines)
       ? rawLines
-          .map((line) => {
-            if (!line || typeof line !== "object") return null;
-            const l = line as Record<string, unknown>;
-            return {
-              menuItemName: String(pick(l, "menuItemName", "MenuItemName") ?? ""),
-              menuCategoryId: Number(pick(l, "menuCategoryId", "MenuCategoryId") ?? 0) || null,
-              quantity: Number(pick(l, "quantity", "Quantity") ?? 0),
-              unitPrice: Number(pick(l, "unitPrice", "UnitPrice") ?? 0),
-              lineTotal: Number(pick(l, "lineTotal", "LineTotal") ?? 0),
-              vatAmount: Number(pick(l, "vatAmount", "VatAmount") ?? 0),
-              isGift: Boolean(pick(l, "isGift", "IsGift") ?? false),
-              paidEarlier: Boolean(pick(l, "paidEarlier", "PaidEarlier") ?? false),
-            } satisfies OrderReceiptLineDto;
-          })
-          .filter((x): x is OrderReceiptLineDto => x !== null)
+        .map((line) => {
+          if (!line || typeof line !== "object") return null;
+          const l = line as Record<string, unknown>;
+          return {
+            menuItemName: String(pick(l, "menuItemName", "MenuItemName") ?? ""),
+            menuCategoryId: Number(pick(l, "menuCategoryId", "MenuCategoryId") ?? 0) || null,
+            quantity: Number(pick(l, "quantity", "Quantity") ?? 0),
+            unitPrice: Number(pick(l, "unitPrice", "UnitPrice") ?? 0),
+            lineTotal: Number(pick(l, "lineTotal", "LineTotal") ?? 0),
+            vatAmount: Number(pick(l, "vatAmount", "VatAmount") ?? 0),
+            isGift: Boolean(pick(l, "isGift", "IsGift") ?? false),
+            paidEarlier: Boolean(pick(l, "paidEarlier", "PaidEarlier") ?? false),
+          } satisfies OrderReceiptLineDto;
+        })
+        .filter((x): x is OrderReceiptLineDto => x !== null)
       : [],
     totalAmount: Number(pick(o, "totalAmount", "TotalAmount") ?? 0),
     discountAmount: Number(pick(o, "discountAmount", "DiscountAmount") ?? 0),
@@ -418,6 +418,9 @@ function unwrapData<T>(body: unknown): T | null {
 /** Server-side filters for `GET /Orders`. */
 export type OrderListQuery = {
   status?: "Draft" | "Open" | "InPreparation" | "Ready" | "Served" | "Paid" | "Cancelled";
+  /** Calendar days `yyyy-MM-dd`, both inclusive (one alone = that day). */
+  from?: string;
+  to?: string;
 };
 
 export async function getOrders(query: OrderListQuery = {}): Promise<OrderDto[]> {
@@ -427,6 +430,150 @@ export async function getOrders(query: OrderListQuery = {}): Promise<OrderDto[]>
     return unwrapList<unknown>(response.data).map(normalizeOrder).filter((x): x is OrderDto => x !== null);
   } catch (error) {
     throw toApiFormError(error, "Failed to fetch orders");
+  }
+}
+
+/** Filters of `GET /Orders/sales-documents` (and its CSV export). Empty values are left out. */
+export type SalesDocumentsQuery = {
+  /** Calendar days `yyyy-MM-dd`, both inclusive. */
+  from?: string;
+  to?: string;
+  /** `HH:mm`: from this time on the first day / to the end of this minute on the last day. */
+  fromTime?: string;
+  toTime?: string;
+  status?: "Paid" | "Cancelled";
+  /** Receipt number, order number or table name. */
+  search?: string;
+  restaurantId?: number | null;
+  page?: number;
+  pageSize?: number;
+};
+
+/** The cards above the list: they follow the period, branch and search, not the status filter. */
+export type SalesDocumentsSummaryDto = {
+  totalSales: number;
+  receiptCount: number;
+  cancelledCount: number;
+  totalDiscount: number;
+  /** Null without a start date or without earlier sales. */
+  salesChangePercent: number | null;
+};
+
+export type SalesDocumentRowDto = {
+  id: number;
+  companyId: number;
+  restaurantId: number;
+  restaurantName: string;
+  /** Receipt number, else the order number. */
+  number: string;
+  orderNumber: string;
+  /** Paid time, else when it was closed or opened (ISO, UTC). */
+  dateUtc: string;
+  tableId: number;
+  tableName: string;
+  waiterName: string;
+  totalAmount: number;
+  discountAmount: number;
+  discountPercent: number;
+  cashAmount: number;
+  cardAmount: number;
+  creditAmount: number;
+  returnedAmount: number;
+  status: "Paid" | "Cancelled";
+  processedByUserName: string | null;
+};
+
+export type SalesDocumentsDto = {
+  summary: SalesDocumentsSummaryDto;
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  items: SalesDocumentRowDto[];
+};
+
+function salesDocumentsParams(query: SalesDocumentsQuery): Record<string, string | number> {
+  const params: Record<string, string | number> = {};
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null || value === "") continue;
+    params[key] = typeof value === "string" ? value.trim() : value;
+  }
+  return params;
+}
+
+/** The server stores UTC; a value without a zone suffix is read as UTC too. */
+function utcIso(value: unknown): string {
+  const s = value == null ? "" : String(value);
+  if (!s) return "";
+  return /(Z|[+-]\d\d:?\d\d)$/i.test(s) ? s : `${s}Z`;
+}
+
+/** Sales documents of the admin panel, filtered, summed and paged on the server. */
+export async function getSalesDocuments(query: SalesDocumentsQuery): Promise<SalesDocumentsDto> {
+  try {
+    const response = await api.get<unknown>("/Orders/sales-documents", { params: salesDocumentsParams(query) });
+    assertApiSuccess(response.data);
+    const raw = (unwrapData<unknown>(response.data) ?? {}) as Record<string, unknown>;
+    const s = (pick<unknown>(raw, "summary", "Summary") ?? {}) as Record<string, unknown>;
+    const change = pick<unknown>(s, "salesChangePercent", "SalesChangePercent");
+    const text = (r: Record<string, unknown>, camel: string, pascal: string) => {
+      const v = pick<unknown>(r, camel, pascal);
+      return v === null || v === undefined ? "" : String(v);
+    };
+    return {
+      summary: {
+        totalSales: num(s, "totalSales", "TotalSales"),
+        receiptCount: num(s, "receiptCount", "ReceiptCount"),
+        cancelledCount: num(s, "cancelledCount", "CancelledCount"),
+        totalDiscount: num(s, "totalDiscount", "TotalDiscount"),
+        salesChangePercent: change === null || change === undefined ? null : Number(change),
+      },
+      totalCount: num(raw, "totalCount", "TotalCount"),
+      page: num(raw, "page", "Page"),
+      pageSize: num(raw, "pageSize", "PageSize"),
+      items: (pick<unknown[]>(raw, "items", "Items") ?? []).map((item): SalesDocumentRowDto => {
+        const r = (item ?? {}) as Record<string, unknown>;
+        const processedBy = pick<unknown>(r, "processedByUserName", "ProcessedByUserName");
+        return {
+          id: num(r, "id", "Id"),
+          companyId: num(r, "companyId", "CompanyId"),
+          restaurantId: num(r, "restaurantId", "RestaurantId"),
+          restaurantName: text(r, "restaurantName", "RestaurantName"),
+          number: text(r, "number", "Number"),
+          orderNumber: text(r, "orderNumber", "OrderNumber"),
+          dateUtc: utcIso(pick<unknown>(r, "dateUtc", "DateUtc")),
+          tableId: num(r, "tableId", "TableId"),
+          tableName: text(r, "tableName", "TableName"),
+          waiterName: text(r, "waiterName", "WaiterName"),
+          totalAmount: num(r, "totalAmount", "TotalAmount"),
+          discountAmount: num(r, "discountAmount", "DiscountAmount"),
+          discountPercent: num(r, "discountPercent", "DiscountPercent"),
+          cashAmount: num(r, "cashAmount", "CashAmount"),
+          cardAmount: num(r, "cardAmount", "CardAmount"),
+          creditAmount: num(r, "creditAmount", "CreditAmount"),
+          returnedAmount: num(r, "returnedAmount", "ReturnedAmount"),
+          status: text(r, "status", "Status") === "Cancelled" ? "Cancelled" : "Paid",
+          processedByUserName: processedBy ? String(processedBy) : null,
+        };
+      }),
+    };
+  } catch (error) {
+    throw toApiFormError(error, "Satış sənədləri yüklənmədi.");
+  }
+}
+
+/** The same filtered list as a CSV file from the server (paging is ignored). */
+export async function downloadSalesDocumentsCsv(query: SalesDocumentsQuery, fileName: string): Promise<void> {
+  try {
+    const params = salesDocumentsParams({ ...query, page: undefined, pageSize: undefined });
+    const res = await api.get<Blob>("/Orders/sales-documents/export", { params, responseType: "blob" });
+    const url = URL.createObjectURL(res.data);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    throw toApiFormError(error, "Fayl yüklənmədi.");
   }
 }
 
@@ -885,6 +1032,16 @@ export function cancelOrder(id: number, cancel: CancelReason): Promise<OrderDto>
 
 export function submitOrder(id: number): Promise<OrderDto> {
   return runWorkflow(id, "submit");
+}
+
+/** Sends a paid receipt to the given e-mail address, from the company's own mailbox (`POST /Orders/{id}/receipt/email`). */
+export async function sendReceiptEmail(orderId: number, email: string): Promise<void> {
+  try {
+    const response = await api.post<unknown>(`/Orders/${orderId}/receipt/email`, { email: email.trim() });
+    if (response.data) assertApiSuccess(response.data);
+  } catch (error) {
+    throw toApiFormError(error, "Çek e-poçtla göndərilmədi.");
+  }
 }
 
 export async function deleteOrder(id: number, cancel?: CancelReason): Promise<void> {

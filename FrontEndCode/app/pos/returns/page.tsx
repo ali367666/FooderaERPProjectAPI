@@ -89,6 +89,13 @@ export default function PosReturnsPage() {
     }
   }, []);
 
+  // Opened from a receipt (Hesabatlar → Satış çekləri → Geri qaytar): look that sale up at once.
+  useEffect(() => {
+    const fromLink = new URLSearchParams(window.location.search).get("code");
+    if (fromLink) void lookup(fromLink);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const primaryPrinter = useMemo(() => printers.find((p) => p.isPrimary) ?? null, [printers]);
 
   const lookup = async (value: string) => {

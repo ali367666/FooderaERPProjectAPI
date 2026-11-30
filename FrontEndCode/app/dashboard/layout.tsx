@@ -33,7 +33,8 @@ export default function DashboardLayout({
               <main
                 className={cn(
                   "min-h-screen p-6 transition-all duration-300",
-                  sidebarCollapsed ? "lg:pl-20" : "lg:pl-64",
+                  // The sidebar's width plus the same gap as the other sides (p-6), so pages never touch it.
+                  sidebarCollapsed ? "lg:pl-26" : "lg:pl-70",
                 )}
               >
                 <div className="mb-2 flex flex-col items-end gap-1.5">

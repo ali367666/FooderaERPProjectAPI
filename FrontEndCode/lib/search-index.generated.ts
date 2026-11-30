@@ -2524,6 +2524,7 @@ export const PAGE_SEARCH_INDEX: Record<string, string[]> = {
     "Yenilə"
   ],
   "/dashboard/sales-documents": [
+    "Axtar...",
     "Bağla",
     "Çap et",
     "Çap Nömrəsi",
@@ -2532,7 +2533,13 @@ export const PAGE_SEARCH_INDEX: Record<string, string[]> = {
     "Endirim",
     "Endirim%",
     "Əməliyyat",
+    "Əvvəlki eyni müddətlə müqayisə",
+    "Filtrləri sıfırla",
+    "Hamısı",
     "İmtina",
+    "İxrac et",
+    "Ləğv edilənlər",
+    "Ləğv edilib",
     "Ləğv et",
     "Ləğv səbəbini seçin — ləğvlər hesabatında görünəcək.",
     "Masa",
@@ -2541,6 +2548,7 @@ export const PAGE_SEARCH_INDEX: Record<string, string[]> = {
     "Miqdar",
     "Nağd",
     "Ödənilib",
+    "Ödəniş növü",
     "Pos",
     "Qeyd (istəyə görə)",
     "Qiymət",
@@ -2552,6 +2560,8 @@ export const PAGE_SEARCH_INDEX: Record<string, string[]> = {
     "Tarix",
     "Təmizlə",
     "Toplam",
+    "Toplam Çek",
+    "Ümumi Satış",
     "Yüklənir…"
   ],
   "/dashboard/reports": [

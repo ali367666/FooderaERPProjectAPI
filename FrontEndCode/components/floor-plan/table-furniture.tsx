@@ -169,7 +169,7 @@ export function TableFurniture({
 
 type Chair = { cx: number; cy: number };
 
-function buildChairs(
+export function buildChairs(
   shape: string,
   capacity: number,
   tX: number, tY: number, tW: number, tH: number,

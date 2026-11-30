@@ -253,7 +253,14 @@ export function AppSidebar({ collapsed, onCollapsedChange }: AppSidebarProps) {
         </div>
 
         {/* Navigation */}
-        <nav className={cn("flex-1 overflow-y-auto p-4", collapsed && "lg:px-2")}>
+        {/* Thin scrollbar in the sidebar's own colours instead of the browser's grey. */}
+        <nav
+          className={cn(
+            "flex-1 overflow-y-auto p-4 [scrollbar-color:rgb(255_255_255/0.22)_transparent] [scrollbar-width:thin]",
+            "[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-track]:bg-transparent",
+            collapsed && "lg:px-2",
+          )}
+        >
           {words.length > 0 ? (
             <div className="space-y-1">
               {searchResults.length === 0 && dataResults.length === 0 && (
