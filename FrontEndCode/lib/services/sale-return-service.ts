@@ -32,6 +32,9 @@ export type SaleReturn = {
   reason: string | null;
   createdByUserName: string | null;
   createdAtUtc: string;
+  /** 0 = not a fiscal return, 2 = confirmed by the register, 3 / 4 = it did not get there. */
+  fiscalStatus: number;
+  fiscalError: string | null;
   lines: SaleReturnLine[];
 };
 
@@ -93,6 +96,8 @@ function normalizeReturn(raw: Raw): SaleReturn {
     reason: strOrNull(raw, "reason", "Reason"),
     createdByUserName: strOrNull(raw, "createdByUserName", "CreatedByUserName"),
     createdAtUtc: str(raw, "createdAtUtc", "CreatedAtUtc"),
+    fiscalStatus: num(raw, "fiscalStatus", "FiscalStatus"),
+    fiscalError: strOrNull(raw, "fiscalError", "FiscalError"),
     lines: lines.map((l) => ({
       orderLineId: num(l, "orderLineId", "OrderLineId"),
       menuItemName: str(l, "menuItemName", "MenuItemName"),

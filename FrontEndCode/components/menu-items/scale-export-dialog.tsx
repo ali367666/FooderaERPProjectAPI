@@ -60,26 +60,42 @@ function toPluRows(items: MenuItem[]): PluRow[] {
     .sort((a, b) => a.plu - b.plu);
 }
 
-function csvCell(value: string | number): string {
+function csvCell(value: string | number, delimiter: string): string {
   const text = String(value);
-  return /[;"\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  return text.includes(delimiter) || /["\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function downloadCsv(rows: PluRow[], scale: ScaleOption) {
-  const header = ["PLU", "Kod", "Ad", "Qiymət (1 kq)", "Çəki kodu", "Barkod"];
+const COLUMNS: Record<string, { title: string; value: (r: PluRow) => string | number }> = {
+  plu: { title: "PLU", value: (r) => r.plu },
+  code: { title: "Kod", value: (r) => r.code },
+  name: { title: "Ad", value: (r) => r.name },
+  price: { title: "Qiymət (1 kq)", value: (r) => r.pricePerKg.toFixed(2) },
+  priceMinor: { title: "Qiymət (qəpik)", value: (r) => Math.round(r.pricePerKg * 100) },
+  weightCode: { title: "Çəki kodu", value: (r) => r.weightCode },
+  barcode: { title: "Barkod", value: (r) => r.barcode },
+};
+const DEFAULT_COLUMNS = "plu,code,name,price,weightCode,barcode";
+
+/** The file in the format saved on the scale; without one, the standard CSV. */
+function downloadFile(rows: PluRow[], scale: ScaleOption) {
+  const columns = (scale.exportColumns || DEFAULT_COLUMNS)
+    .split(",")
+    .map((c) => COLUMNS[c.trim()])
+    .filter(Boolean);
+  const delimiter = scale.exportDelimiter === "tab" ? "\t" : scale.exportDelimiter || ";";
+  const extension = scale.exportExtension || "csv";
+  const cell = (value: string | number) => csvCell(value, delimiter);
   const lines = [
-    header.join(";"),
-    ...rows.map((r) =>
-      [r.plu, r.code, r.name, r.pricePerKg.toFixed(2), r.weightCode, r.barcode].map(csvCell).join(";"),
-    ),
+    ...(scale.exportHeader ? [columns.map((c) => cell(c.title)).join(delimiter)] : []),
+    ...rows.map((r) => columns.map((c) => cell(c.value(r))).join(delimiter)),
   ];
-  // BOM so Excel and most scale PC programs read the Azerbaijani letters correctly.
-  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  // A CSV gets a BOM so Excel and most scale PC programs read the Azerbaijani letters correctly.
+  const blob = new Blob([(extension === "csv" ? "\uFEFF" : "") + lines.join("\r\n")], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   const date = new Date().toISOString().slice(0, 10);
   a.href = url;
-  a.download = `terezi-${scale.name.replace(/[^\p{L}\p{N}_-]+/gu, "_")}-${date}.csv`;
+  a.download = `terezi-${scale.name.replace(/[^\p{L}\p{N}_-]+/gu, "_")}-${date}.${extension}`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -194,7 +210,7 @@ export function ScaleExportDialog({ open, onOpenChange, items }: ScaleExportDial
           </Button>
           <Button
             disabled={!selectedScale || rows.length === 0}
-            onClick={() => selectedScale && downloadCsv(rows, selectedScale)}
+            onClick={() => selectedScale && downloadFile(rows, selectedScale)}
           >
             <Download className="mr-2 h-4 w-4" />
             Faylı yüklə ({rows.length})

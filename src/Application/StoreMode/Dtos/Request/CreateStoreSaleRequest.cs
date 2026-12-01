@@ -17,6 +17,8 @@ public class CreateStoreSaleRequest
 
     /// <summary>Complete the sale without printing a receipt (needs the company rule and the cashier's permission).</summary>
     public bool Receiptless { get; set; }
+    /// <summary>Rung through the fiscal (tax) register; needs an active fiscal device in the till's branch.</summary>
+    public bool IsFiscal { get; set; }
 
     /// <summary>A manager's credentials, when the cashier lacks the permission for a discount or price change in this sale.</summary>
     public StoreApprovalRequest? Approval { get; set; }

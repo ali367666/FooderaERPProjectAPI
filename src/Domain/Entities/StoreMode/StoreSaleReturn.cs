@@ -39,6 +39,10 @@ public class StoreSaleReturn : CompanyEntity<int>
 
     /// <summary>The new sale when this return was part of an exchange.</summary>
     public int? ExchangeSaleId { get; set; }
+    /// <summary>What the fiscal register answered; NotRequired when the original sale was not fiscal.</summary>
+    public StoreFiscalStatus FiscalStatus { get; set; } = StoreFiscalStatus.NotRequired;
+    public string? FiscalReceiptNo { get; set; }
+    public string? FiscalError { get; set; }
 
     public ICollection<StoreSaleReturnLine> Lines { get; set; } = new List<StoreSaleReturnLine>();
 }

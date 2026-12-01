@@ -66,7 +66,9 @@ public class CreatePrinterCommandHandler : IRequestHandler<CreatePrinterCommand,
             Port = dto.Port,
             IsActive = dto.IsActive,
             IsPrimary = dto.IsPrimary,
-            IsChiefPrinter = dto.IsChiefPrinter
+            IsChiefPrinter = dto.IsChiefPrinter,
+            Language = dto.Language,
+            OpensDrawer = dto.OpensDrawer
         };
 
         await _repository.AddAsync(printer, cancellationToken);
@@ -87,6 +89,8 @@ public class CreatePrinterCommandHandler : IRequestHandler<CreatePrinterCommand,
         Port = p.Port,
         IsActive = p.IsActive,
         IsPrimary = p.IsPrimary,
-        IsChiefPrinter = p.IsChiefPrinter
+        IsChiefPrinter = p.IsChiefPrinter,
+        Language = p.Language,
+        OpensDrawer = p.OpensDrawer
     };
 }

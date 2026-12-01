@@ -31,6 +31,7 @@ public class StoreSaleResponse
     public DateTime? CancelledAtUtc { get; set; }
     public string? CancelReason { get; set; }
     public bool IsReceiptless { get; set; }
+    public bool IsFiscal { get; set; }
     public bool IsWholesale { get; set; }
     public StoreFiscalStatus FiscalStatus { get; set; }
     public string? FiscalReceiptNo { get; set; }

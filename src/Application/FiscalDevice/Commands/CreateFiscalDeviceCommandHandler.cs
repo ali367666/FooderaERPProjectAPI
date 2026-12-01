@@ -33,22 +33,24 @@ public class CreateFiscalDeviceCommandHandler : IRequestHandler<CreateFiscalDevi
             Name = name,
             Provider = dto.Provider,
             ConnectionInfo = string.IsNullOrWhiteSpace(dto.ConnectionInfo) ? null : dto.ConnectionInfo.Trim(),
-            IsActive = dto.IsActive
+            IsActive = dto.IsActive,
+            Settings = FiscalDeviceSettingsRule.Resolve(_currentUserService.IsSuperAdmin, dto.Provider, dto.Settings, null)
         };
 
         await _repository.AddAsync(device, cancellationToken);
         await _repository.SaveChangesAsync(cancellationToken);
 
-        return Map(device);
+        return Map(device, _currentUserService.IsSuperAdmin);
     }
 
-    internal static FiscalDeviceResponse Map(Domain.Entities.FiscalDevice d) => new()
+    internal static FiscalDeviceResponse Map(Domain.Entities.FiscalDevice d, bool withSettings) => new()
     {
         Id = d.Id,
         RestaurantId = d.RestaurantId,
         Name = d.Name,
         Provider = d.Provider,
         ConnectionInfo = d.ConnectionInfo,
+        Settings = withSettings ? d.Settings : null,
         IsActive = d.IsActive
     };
 }

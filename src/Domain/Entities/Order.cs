@@ -50,6 +50,10 @@ public class Order : CompanyEntity<int>
     /// VAT on the receipt; one rung through the ordinary register does not.
     /// </summary>
     public bool IsFiscal { get; set; }
+    /// <summary>What the fiscal register answered.</summary>
+    public StoreFiscalStatus FiscalStatus { get; set; } = StoreFiscalStatus.NotRequired;
+    public string? FiscalReceiptNo { get; set; }
+    public string? FiscalError { get; set; }
 
     public int? DiscountId { get; set; }
     public Discount? Discount { get; set; }

@@ -8,6 +8,8 @@ public class StoreSaleReturnConfiguration : IEntityTypeConfiguration<StoreSaleRe
 {
     public void Configure(EntityTypeBuilder<StoreSaleReturn> b)
     {
+        b.Property(x => x.FiscalReceiptNo).HasMaxLength(100);
+        b.Property(x => x.FiscalError).HasMaxLength(500);
         b.ToTable("StoreSaleReturns");
         b.HasKey(x => x.Id);
         b.Property(x => x.DocumentNo).IsRequired().HasMaxLength(50);

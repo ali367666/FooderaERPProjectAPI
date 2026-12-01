@@ -123,7 +123,14 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IStoreAccessRepository, StoreAccessRepository>();
         services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IStorePricingRepository, StorePricingRepository>();
         services.AddScoped<IStoreWarehouseOpsRepository, StoreWarehouseOpsRepository>();
-        services.AddScoped<Application.Common.Interfaces.Abstracts.Services.IStoreFiscalDevice, Infrastructure.Services.NotConfiguredStoreFiscalDevice>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IFiscalReturnRepository, global::Persistence.Repositories.FiscalReturnRepository>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Services.IScaleReader, Infrastructure.Services.TcpScaleReader>();
+        // Fiscal registers, one adapter per brand (Services/Fiscal). The HTTP one needs no code for a new register:
+        // it follows the settings saved on the device. Redirects are refused so keys are not sent elsewhere.
+        services.AddHttpClient(Infrastructure.Services.Fiscal.CustomHttpFiscalAdapter.ClientName,
+                client => client.Timeout = TimeSpan.FromSeconds(20))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Services.IFiscalAdapter, Infrastructure.Services.Fiscal.CustomHttpFiscalAdapter>();
         services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IStockAlertRepository, global::Persistence.Repositories.StockAlertRepository>();
         services.AddScoped<IPrinterRepository, PrinterRepository>();
         services.AddScoped<IPrinterStationTypeRepository, PrinterStationTypeRepository>();

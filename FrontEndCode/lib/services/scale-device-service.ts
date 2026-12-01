@@ -9,6 +9,14 @@ export type ScaleDevice = {
   brand: string | null;
   connectionInfo: string | null;
   isActive: boolean;
+  exportColumns: string | null;
+  exportDelimiter: string | null;
+  exportHeader: boolean;
+  exportExtension: string | null;
+  readHost: string | null;
+  readPort: number | null;
+  readCommand: string | null;
+  readPattern: string | null;
 };
 
 function pick<T>(o: Record<string, unknown>, camel: string, pascal: string): T | undefined {
@@ -46,6 +54,14 @@ function normalize(item: unknown): ScaleDevice | null {
     connectionInfo:
       (pick(raw, "connectionInfo", "ConnectionInfo") as string | null | undefined) ?? null,
     isActive: Boolean(pick(raw, "isActive", "IsActive") ?? true),
+    exportColumns: (pick(raw, "exportColumns", "ExportColumns") as string | null | undefined) ?? null,
+    exportDelimiter: (pick(raw, "exportDelimiter", "ExportDelimiter") as string | null | undefined) ?? null,
+    exportHeader: Boolean(pick(raw, "exportHeader", "ExportHeader") ?? true),
+    exportExtension: (pick(raw, "exportExtension", "ExportExtension") as string | null | undefined) ?? null,
+    readHost: (pick(raw, "readHost", "ReadHost") as string | null | undefined) ?? null,
+    readPort: (pick(raw, "readPort", "ReadPort") as number | null | undefined) ?? null,
+    readCommand: (pick(raw, "readCommand", "ReadCommand") as string | null | undefined) ?? null,
+    readPattern: (pick(raw, "readPattern", "ReadPattern") as string | null | undefined) ?? null,
   };
 }
 
@@ -55,6 +71,14 @@ export type ScaleDeviceInput = {
   brand: string | null;
   connectionInfo: string | null;
   isActive: boolean;
+  exportColumns: string | null;
+  exportDelimiter: string | null;
+  exportHeader: boolean;
+  exportExtension: string | null;
+  readHost: string | null;
+  readPort: number | null;
+  readCommand: string | null;
+  readPattern: string | null;
 };
 
 export async function getScaleDevices(restaurantId: number): Promise<ScaleDevice[]> {
@@ -85,6 +109,17 @@ export async function updateScaleDevice(id: number, payload: ScaleDeviceInput): 
     return device;
   } catch (error) {
     throw toApiFormError(error, "Failed to update scale device");
+  }
+}
+
+/** Reads the weight now on the scale; the raw answer helps to set up the reading rule. */
+export async function readScaleWeight(id: number): Promise<{ weight: number; raw: string }> {
+  try {
+    const response = await api.post<unknown>(`/ScaleDevices/${id}/read-weight`, {});
+    const raw = (unwrapData<Record<string, unknown>>(response.data) ?? {}) as Record<string, unknown>;
+    return { weight: Number(pick(raw, "weight", "Weight") ?? 0), raw: String(pick(raw, "raw", "Raw") ?? "") };
+  } catch (error) {
+    throw toApiFormError(error, "Çəki oxunmadı");
   }
 }
 

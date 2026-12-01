@@ -40,6 +40,7 @@ import { getCompanySettingsBranding } from "@/lib/services/company-settings-serv
 import { getMenuCategories } from "@/lib/services/menu-category-service";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
 import { useCancelReason } from "@/components/cancel-reason-dialog";
+import { OrderFiscalPanel } from "@/components/orders/order-fiscal-panel";
 import {
   deleteOrder,
   downloadSalesDocumentsCsv,
@@ -507,6 +508,7 @@ export default function SalesDocumentsPage() {
               ) : (
                 <p className="py-6 text-center text-sm text-muted-foreground">Yüklənir…</p>
               )}
+              {detail.row.status === "Paid" && <OrderFiscalPanel key={detail.row.id} orderId={detail.row.id} />}
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">{new Date(detail.row.dateUtc).toLocaleString("az-AZ")}</span>
                 <span className="text-base font-semibold">Toplam: {formatCurrency(detail.row.totalAmount)}</span>

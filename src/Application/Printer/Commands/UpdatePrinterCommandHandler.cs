@@ -67,6 +67,8 @@ public class UpdatePrinterCommandHandler : IRequestHandler<UpdatePrinterCommand,
         printer.IsActive = dto.IsActive;
         printer.IsPrimary = dto.IsPrimary;
         printer.IsChiefPrinter = dto.IsChiefPrinter;
+        printer.Language = dto.Language;
+        printer.OpensDrawer = dto.OpensDrawer;
 
         _repository.Update(printer);
         await _repository.SaveChangesAsync(cancellationToken);

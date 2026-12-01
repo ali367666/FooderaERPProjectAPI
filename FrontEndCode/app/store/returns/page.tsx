@@ -36,6 +36,12 @@ const num = (s: string) => Number(s.replace(",", ".")) || 0;
 type PickState = { quantity: string; condition: StoreReturnConditionValue; serials: string[] };
 type NewLine = { product: StoreProduct; quantity: number; serialText: string };
 
+/** The goods are back either way; the cashier must know when the register has to be told by hand. */
+function warnFiscalReturn(back: { fiscalStatus: number; fiscalError: string | null }) {
+  if (back.fiscalStatus !== 3 && back.fiscalStatus !== 4) return;
+  toast.warning("Qaytarma vergi kassasına göndərilmədi. Kassada ayrıca vurun.", { description: back.fiscalError ?? undefined, duration: 10000 });
+}
+
 export default function StoreReturnsPage() {
   const approval = useStoreApproval();
   const [shift, setShift] = useState<StoreShift | null>(null);
@@ -181,10 +187,12 @@ export default function StoreReturnsPage() {
           }),
         );
         toast.success(`Dəyişdirmə yazıldı: ${res.return.documentNo} → ${res.sale.documentNo}`);
+        warnFiscalReturn(res.return);
       } else {
         const operationId = crypto.randomUUID();
         const res = await approval.run((appr) => createStoreReturn({ ...buildReturn(operationId), approval: appr ?? null }));
         toast.success(`Qaytarma yazıldı: ${res.documentNo} — ${formatCurrency(res.refundAmount)} geri verilir`);
+        warnFiscalReturn(res);
       }
       setFound(null);
       setDocumentNo("");

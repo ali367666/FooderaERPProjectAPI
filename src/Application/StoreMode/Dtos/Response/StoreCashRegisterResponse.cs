@@ -13,6 +13,8 @@ public class StoreCashRegisterResponse
     public bool IsActive { get; set; }
 
     /// <summary>The open shift on this till, if any.</summary>
+    /// <summary>The branch has an active fiscal device, so the till's fiscal lamp may be switched on.</summary>
+    public bool HasFiscalDevice { get; set; }
     public int? OpenShiftId { get; set; }
     public string? OpenShiftCashierName { get; set; }
 }

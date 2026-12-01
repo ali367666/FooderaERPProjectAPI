@@ -30,6 +30,8 @@ public class UpdateFiscalDeviceCommandHandler : IRequestHandler<UpdateFiscalDevi
         if (await _repository.ExistsByNameAsync(device.RestaurantId, name, device.Id, cancellationToken))
             throw new BadRequestException("Bu adda fiskal cihaz artıq mövcuddur.");
 
+        device.Settings = FiscalDeviceSettingsRule.Resolve(
+            _currentUserService.IsSuperAdmin, dto.Provider, dto.Settings, device.Settings);
         device.Name = name;
         device.Provider = dto.Provider;
         device.ConnectionInfo = string.IsNullOrWhiteSpace(dto.ConnectionInfo) ? null : dto.ConnectionInfo.Trim();
@@ -38,6 +40,6 @@ public class UpdateFiscalDeviceCommandHandler : IRequestHandler<UpdateFiscalDevi
         _repository.Update(device);
         await _repository.SaveChangesAsync(cancellationToken);
 
-        return CreateFiscalDeviceCommandHandler.Map(device);
+        return CreateFiscalDeviceCommandHandler.Map(device, _currentUserService.IsSuperAdmin);
     }
 }

@@ -3,6 +3,20 @@
  * Azerbaijani; when English is chosen, `StoreTranslator` swaps every text it finds here (texts that are not listed stay as they are).
  */
 export const STORE_EN: Record<string, string> = {
+  "Qaytarma vergi kassasına göndərilmədi. Kassada ayrıca vurun.": "The return was not sent to the tax register. Ring it up there separately.",
+  "Göndərilməyib (inteqrasiya yoxdur)": "Not sent (no integration)",
+  "Bu fiskal çek deyil:": "This is not a fiscal receipt:",
+  "Çeki vergi kassasında ayrıca vurun.": "Ring it up on the tax register separately.",
+  "Fiskal çek №": "Fiscal receipt no.",
+  "Adi kassa": "Ordinary register",
+  "Fiskal (vergi kassası)": "Fiscal (tax register)",
+  "Vergi kassası işləyir": "Tax register is on",
+  "Vergi kassasını yandır": "Switch the tax register on",
+  "Vergi kassası aktivdir": "Tax register is on",
+  "Vergi kassası söndürülüb": "Tax register is off",
+  "Satış vergi kassasından keçəcək": "The sale will go through the tax register",
+  "Bütün satışlar vergi kassasından keçir (mağaza ayarı).": "Every sale goes through the tax register (store setting).",
+  "Bu filial üçün aktiv vergi kassası (fiskal cihaz) qeydiyyatdan keçməyib.": "No active tax register (fiscal device) is registered for this branch.",
   "0–30 gün": "0–30 days",
   "1–30 gün": "1–30 days",
   "30 gündən köhnə": "Older than 30 days",

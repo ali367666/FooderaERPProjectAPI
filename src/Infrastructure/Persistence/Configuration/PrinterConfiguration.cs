@@ -24,6 +24,11 @@ public class PrinterConfiguration : IEntityTypeConfiguration<Printer>
             .IsRequired()
             .HasDefaultValue(9100);
 
+        builder.Property(x => x.Language)
+            .HasConversion<int>()
+            .HasDefaultValue(Domain.Enums.PrinterLanguage.EscPos)
+            .HasSentinel(Domain.Enums.PrinterLanguage.EscPos);
+
         builder.Property(x => x.IsActive)
             .IsRequired()
             .HasDefaultValue(true);

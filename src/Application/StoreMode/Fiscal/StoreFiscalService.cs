@@ -24,17 +24,20 @@ public sealed class StoreFiscalService
     public async Task RegisterAsync(StoreSale sale, bool force, CancellationToken ct)
     {
         var settings = await _repository.GetOrCreateSettingsAsync(sale.CompanyId, ct);
-        if (!settings.FiscalEnabled && !force)
+        if (!sale.IsFiscal && !settings.FiscalEnabled && !force)
         {
             sale.FiscalStatus = StoreFiscalStatus.NotRequired;
             return;
         }
 
+        sale.IsFiscal = true;
         sale.FiscalStatus = StoreFiscalStatus.Pending;
         try
         {
             var result = await _device.RegisterSaleAsync(sale, ct);
-            sale.FiscalStatus = result.Success ? StoreFiscalStatus.Confirmed : StoreFiscalStatus.Failed;
+            sale.FiscalStatus = result.Success ? StoreFiscalStatus.Confirmed
+                : result.Unsupported ? StoreFiscalStatus.NotSupported
+                : StoreFiscalStatus.Failed;
             sale.FiscalReceiptNo = result.Success ? result.ReceiptNo : sale.FiscalReceiptNo;
             sale.FiscalError = result.Success ? null : Trim(result.Error);
         }

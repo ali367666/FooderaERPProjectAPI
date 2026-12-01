@@ -57,6 +57,11 @@ public class StoreSale : CompanyEntity<int>
 
     /// <summary>Sold without printing a receipt (allowed by the company rule and the cashier's permission); the sale is recorded all the same.</summary>
     public bool IsReceiptless { get; set; }
+    /// <summary>
+    /// Rung through the fiscal (tax) register: the till's lamp was on, or the company sends every sale there. Only
+    /// such a sale shows its VAT on the receipt.
+    /// </summary>
+    public bool IsFiscal { get; set; }
 
     /// <summary>Made on the wholesale screen of the admin panel (topdan satış): wholesale prices, a customer, partly or wholly on credit.</summary>
     public bool IsWholesale { get; set; }

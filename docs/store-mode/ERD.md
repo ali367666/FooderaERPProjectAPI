@@ -413,6 +413,7 @@ erDiagram
     string FiscalError
     string FiscalReceiptNo
     int FiscalStatus
+    bool IsFiscal
     bool IsReceiptless
     bool IsWholesale
     datetime LastModifiedAtUtc
@@ -472,6 +473,9 @@ erDiagram
     decimal DebtCreditAmount
     string DocumentNo
     int32 ExchangeSaleId
+    string FiscalError
+    string FiscalReceiptNo
+    int FiscalStatus
     datetime LastModifiedAtUtc
     int32 LastModifiedByUserId
     guid OperationId

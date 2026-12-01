@@ -74,6 +74,8 @@ export default function PrintersPage() {
   const [isActive, setIsActive] = useState(true);
   const [isPrimary, setIsPrimary] = useState(false);
   const [isChiefPrinter, setIsChiefPrinter] = useState(false);
+  const [language, setLanguage] = useState("1");
+  const [opensDrawer, setOpensDrawer] = useState(false);
   const [discoverOpen, setDiscoverOpen] = useState(false);
   const [discovering, setDiscovering] = useState(false);
   const [discovered, setDiscovered] = useState<DiscoveredPrinter[]>([]);
@@ -199,6 +201,8 @@ export default function PrintersPage() {
     setIsActive(true);
     setIsPrimary(false);
     setIsChiefPrinter(false);
+    setLanguage("1");
+    setOpensDrawer(false);
   };
 
   const handleAdd = () => {
@@ -217,6 +221,8 @@ export default function PrintersPage() {
     setIsActive(target.isActive);
     setIsPrimary(target.isPrimary);
     setIsChiefPrinter(target.isChiefPrinter);
+    setLanguage(String(target.language));
+    setOpensDrawer(target.opensDrawer);
     setDialogOpen(true);
   };
 
@@ -268,7 +274,7 @@ export default function PrintersPage() {
     }
     setSaving(true);
     try {
-      const payload = { restaurantId: rid, name: name.trim(), stationTypeId: stationId, ipAddress: ipAddress.trim(), port: portNum, isActive, isPrimary, isChiefPrinter };
+      const payload = { restaurantId: rid, name: name.trim(), stationTypeId: stationId, ipAddress: ipAddress.trim(), port: portNum, isActive, isPrimary, isChiefPrinter, language: Number(language), opensDrawer };
       if (editingId == null) {
         await createPrinter(payload);
         toast.success("Printer əlavə edildi.");
@@ -524,6 +530,27 @@ export default function PrintersPage() {
                   <Input id="pr-port" className="mt-1" value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} />
                 </div>
               </div>
+              <div>
+                <Label htmlFor="pr-language">Printer dili</Label>
+                <select
+                  id="pr-language"
+                  className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                >
+                  <option value="1">ESC/POS — çek printeri</option>
+                  <option value="2">ZPL — etiket printeri (Zebra)</option>
+                  <option value="3">TSPL — etiket printeri (TSC)</option>
+                </select>
+              </div>
+              {language === "1" && (
+                <div className="flex items-center gap-2">
+                  <Checkbox id="pr-drawer" checked={opensDrawer} onCheckedChange={(v) => setOpensDrawer(v === true)} />
+                  <Label htmlFor="pr-drawer" className="text-sm font-normal">
+                    Pul qutusu bu printerə qoşulub — çek çap olunanda açılsın
+                  </Label>
+                </div>
+              )}
               <div className="flex items-center gap-2">
                 <Checkbox id="pr-active" checked={isActive} onCheckedChange={(v) => setIsActive(v === true)} />
                 <Label htmlFor="pr-active" className="text-sm font-normal">

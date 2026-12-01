@@ -1,3 +1,4 @@
+using Application.ScaleDevice;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -22,6 +23,9 @@ public class CreateScaleDeviceCommandHandler : IRequestHandler<CreateScaleDevice
         var companyId = _currentUserService.CompanyId;
         var dto = request.Request;
 
+        ScaleSettingsRule.EnsureValid(
+            dto.ExportColumns, dto.ExportDelimiter, dto.ExportExtension, dto.ReadHost, dto.ReadPort, dto.ReadPattern);
+
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(dto.RestaurantId, name, null, cancellationToken))
             throw new BadRequestException("Bu adda tərəzi artıq mövcuddur.");
@@ -33,7 +37,15 @@ public class CreateScaleDeviceCommandHandler : IRequestHandler<CreateScaleDevice
             Name = name,
             Brand = string.IsNullOrWhiteSpace(dto.Brand) ? null : dto.Brand.Trim(),
             ConnectionInfo = string.IsNullOrWhiteSpace(dto.ConnectionInfo) ? null : dto.ConnectionInfo.Trim(),
-            IsActive = dto.IsActive
+            IsActive = dto.IsActive,
+            ExportColumns = string.IsNullOrWhiteSpace(dto.ExportColumns) ? null : dto.ExportColumns.Trim(),
+            ExportDelimiter = string.IsNullOrWhiteSpace(dto.ExportDelimiter) ? null : dto.ExportDelimiter.Trim(),
+            ExportHeader = dto.ExportHeader,
+            ExportExtension = string.IsNullOrWhiteSpace(dto.ExportExtension) ? null : dto.ExportExtension.Trim(),
+            ReadHost = string.IsNullOrWhiteSpace(dto.ReadHost) ? null : dto.ReadHost.Trim(),
+            ReadPort = dto.ReadPort,
+            ReadCommand = string.IsNullOrWhiteSpace(dto.ReadCommand) ? null : dto.ReadCommand.Trim(),
+            ReadPattern = string.IsNullOrWhiteSpace(dto.ReadPattern) ? null : dto.ReadPattern.Trim()
         };
 
         await _repository.AddAsync(device, cancellationToken);
@@ -49,6 +61,14 @@ public class CreateScaleDeviceCommandHandler : IRequestHandler<CreateScaleDevice
         Name = d.Name,
         Brand = d.Brand,
         ConnectionInfo = d.ConnectionInfo,
-        IsActive = d.IsActive
+        IsActive = d.IsActive,
+        ExportColumns = d.ExportColumns,
+        ExportDelimiter = d.ExportDelimiter,
+        ExportHeader = d.ExportHeader,
+        ExportExtension = d.ExportExtension,
+        ReadHost = d.ReadHost,
+        ReadPort = d.ReadPort,
+        ReadCommand = d.ReadCommand,
+        ReadPattern = d.ReadPattern
     };
 }

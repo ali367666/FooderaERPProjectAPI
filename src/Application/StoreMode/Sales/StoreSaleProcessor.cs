@@ -124,6 +124,10 @@ public sealed class StoreSaleProcessor
         }
 
         var settings = await _repository.GetOrCreateSettingsAsync(companyId, ct);
+        // A company that sends every sale to the fiscal device is not asked again here.
+        if (dto.IsFiscal && !settings.FiscalEnabled
+            && !(await _repository.GetFiscalBranchIdsAsync(companyId, ct)).Contains(register.RestaurantId))
+            throw new BadRequestException("Bu filial üçün aktiv vergi kassası (fiskal cihaz) qeydiyyatdan keçməyib.");
         var approvals = new List<(string, int, string?)>();
 
         // Prices, names and VAT come from the server; whatever the client displayed is not trusted.
@@ -352,6 +356,7 @@ public sealed class StoreSaleProcessor
             ChangeAmount = change,
             Note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note.Trim(),
             IsReceiptless = dto.Receiptless,
+            IsFiscal = dto.IsFiscal || settings.FiscalEnabled,
             IsWholesale = dto.Wholesale,
             CreatedByUserId = userId,
             Lines = lines,
@@ -520,6 +525,7 @@ public sealed class StoreSaleProcessor
             CancelledAtUtc = s.CancelledAtUtc,
             CancelReason = s.CancelReason,
             IsReceiptless = s.IsReceiptless,
+            IsFiscal = s.IsFiscal,
             IsWholesale = s.IsWholesale,
             FiscalStatus = s.FiscalStatus,
             FiscalReceiptNo = s.FiscalReceiptNo,
