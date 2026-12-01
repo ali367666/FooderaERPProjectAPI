@@ -145,7 +145,6 @@ public class QuickSaleCommandHandler : IRequestHandler<QuickSaleCommand, QuickSa
             };
             line.LineTotal = OrderLinePricing.ComputeLineTotal(line);
             order.Lines.Add(line);
-            await _stockDeductionService.DeductForOrderLineAsync(line, cancellationToken);
 
             if (menuItem.IsSet)
             {
@@ -167,7 +166,6 @@ public class QuickSaleCommandHandler : IRequestHandler<QuickSaleCommand, QuickSa
                         ParentLine = line
                     };
                     order.Lines.Add(child);
-                    await _stockDeductionService.DeductForOrderLineAsync(child, cancellationToken);
                 }
             }
         }
@@ -178,6 +176,11 @@ public class QuickSaleCommandHandler : IRequestHandler<QuickSaleCommand, QuickSa
 
         await _orderRepository.AddAsync(order, cancellationToken);
         await _orderRepository.SaveChangesAsync(cancellationToken);
+
+        // Stock movements point at the order, so goods leave the warehouse once it has an id; a shortage rolls
+        // the whole sale back.
+        foreach (var line in order.Lines.ToList())
+            await _stockDeductionService.DeductForOrderLineAsync(line, cancellationToken);
 
         // Settles the whole bill: records the payment and closes the order (receipt number, paid flags).
         await _paymentService.PayAsync(
