@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Abstracts.Repositories;
+﻿using Application.StockItem.Dtos.Response;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.StockItem.Dtos.Request;
 using Domain.Entities.WarehouseAndStock;
 using Infrastructure.Persistence;
@@ -92,4 +93,32 @@ public class StockItemRepository : IStockItemRepository
     {
         await _context.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<StockItemCards> GetCardsAsync(int companyId, CancellationToken ct)
+    {
+        var rows = await _context.StockItems.AsNoTracking()
+            .Where(i => i.CompanyId == companyId)
+            .Select(i => new { i.IsActive, i.Unit, i.MinimumStock, Quantity = i.WarehouseStocks.Sum(s => s.Quantity) })
+            .ToListAsync(ct);
+        return new StockItemCards(
+            rows.Count,
+            rows.Count(i => i.IsActive),
+            rows.Count(i => i.IsActive && i.MinimumStock > 0 && i.Quantity < i.MinimumStock),
+            rows.Select(i => i.Unit).Distinct().Count());
+    }
+
+    public async Task<Dictionary<int, (decimal UnitCostAzn, decimal MinimumStock)>> GetFiguresAsync(
+        IReadOnlyCollection<int> stockItemIds, CancellationToken ct)
+        => (await _context.StockItems.AsNoTracking()
+                .Where(i => stockItemIds.Contains(i.Id))
+                .Select(i => new { i.Id, Cost = i.AverageCostAzn ?? i.LastPurchasePriceAzn ?? 0, i.MinimumStock })
+                .ToListAsync(ct))
+            .ToDictionary(i => i.Id, i => (i.Cost, i.MinimumStock));
+
+    public async Task<Dictionary<int, decimal>> GetStockQuantitiesAsync(IReadOnlyCollection<int> stockItemIds, CancellationToken ct)
+        => await _context.WarehouseStocks.AsNoTracking()
+            .Where(s => stockItemIds.Contains(s.StockItemId))
+            .GroupBy(s => s.StockItemId)
+            .Select(g => new { g.Key, Quantity = g.Sum(s => s.Quantity) })
+            .ToDictionaryAsync(x => x.Key, x => x.Quantity, ct);
 }

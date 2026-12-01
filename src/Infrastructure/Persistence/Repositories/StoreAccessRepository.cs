@@ -1,3 +1,4 @@
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.StoreMode.Access;
 using Domain.Entities.StoreMode;
 using Infrastructure.Persistence.Context;

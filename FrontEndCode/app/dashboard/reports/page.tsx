@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Ban,
+  CalendarDays,
   ChevronDown,
   ChevronRight,
   Gift,
@@ -19,8 +20,6 @@ import {
   FileBarChart,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -33,8 +32,15 @@ import { getZReport, type ZReport, type ZReportReceipt } from "@/lib/services/an
 import { getOrderById, type OrderDto } from "@/lib/services/order-service";
 import { ReceiptLinesTable } from "@/components/receipt-lines-table";
 import { formatCurrency } from "@/lib/format-currency";
-import { PERIODS, computeRangeWithTimes, toDateInputValue, type PeriodKey } from "@/lib/report-period";
+import { PERIODS, computeRange, computeRangeWithTimes, toDateInputValue, type PeriodKey } from "@/lib/report-period";
+import { DateRangePicker, formatPeriodRange, type PeriodRange } from "@/components/date-range-picker";
 import { cn } from "@/lib/utils";
+import { SalesOverview } from "@/components/reports/sales-overview";
+import { TablesHeatMap } from "@/components/reports/tables-heat-map";
+import { WaitersReport } from "@/components/reports/waiters-report";
+import { CategoriesReport } from "@/components/reports/categories-report";
+import { ReceiptsReport } from "@/components/reports/receipts-report";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type ReportKey = "sales" | "products" | "tables" | "waiters" | "categories" | "receipts" | "cancellations" | "gifts";
 
@@ -59,15 +65,6 @@ function dateTime(value: string | null | undefined): string {
   return value
     ? new Date(value).toLocaleString("az-AZ", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
     : "—";
-}
-
-function SummaryCard({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className="rounded-lg border bg-card p-4">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 font-semibold text-foreground tabular-nums", strong ? "text-2xl" : "text-xl")}>{value}</p>
-    </div>
-  );
 }
 
 function Th({ children, right }: { children?: React.ReactNode; right?: boolean }) {
@@ -99,17 +96,6 @@ function ReportTable({ head, children, empty }: { head: React.ReactNode; childre
           )}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-function PercentBar({ percent }: { percent: number }) {
-  return (
-    <div className="flex items-center justify-end gap-2">
-      <div className="hidden h-2 w-28 overflow-hidden rounded bg-muted sm:block">
-        <div className="h-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
-      </div>
-      <span className="w-12 text-right tabular-nums">{percent.toFixed(1)}%</span>
     </div>
   );
 }
@@ -154,10 +140,36 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(true);
   const [active, setActive] = useState<ReportKey>("sales");
   const [tableView, setTableView] = useState<"total" | "separate">("total");
+  // The floor plan / heat map belongs to the "Ümumi" view; the button shows or hides it.
+  const [showPlan, setShowPlan] = useState(true);
   const [openTables, setOpenTables] = useState<Set<number>>(new Set());
   const [detail, setDetail] = useState<OrderDto | null>(null);
 
   const range = useMemo(() => computeRangeWithTimes(period, customFrom, customTo, inPos ? "" : fromTime, inPos ? "" : toTime), [period, customFrom, customTo, fromTime, toTime, inPos]);
+
+  // What the picker opens with: the custom range, or the days of the chosen preset (times are only set through the picker).
+  const pickerValue = useMemo<PeriodRange>(() => {
+    if (period === "custom") return { from: customFrom, to: customTo, fromTime, toTime };
+    const days = computeRange(period, customFrom, customTo);
+    return days
+      ? { from: toDateInputValue(days.from), to: toDateInputValue(days.to), fromTime: "", toTime: "" }
+      : { from: "", to: "", fromTime: "", toTime: "" };
+  }, [period, customFrom, customTo, fromTime, toTime]);
+
+  // "Təmizlə" (an empty range) goes back to today; otherwise the picked range becomes the custom period.
+  const applyPicker = (r: PeriodRange) => {
+    if (!r.from && !r.to) {
+      setPeriod("today");
+      setFromTime("");
+      setToTime("");
+      return;
+    }
+    setCustomFrom(r.from || r.to);
+    setCustomTo(r.to || r.from);
+    setFromTime(r.fromTime);
+    setToTime(r.toTime);
+    setPeriod("custom");
+  };
 
   const load = useCallback(async () => {
     if (!range) return;
@@ -225,7 +237,7 @@ export default function ReportsPage() {
           <h1 className="text-3xl font-bold text-foreground">Hesabatlar</h1>
           <p className="mt-1 text-muted-foreground">Hesabatı seçin — seçilmiş dövr üzrə aşağıda açılır.</p>
         </div>
-        <Button variant="outline" size="sm" asChild>
+        <Button variant="outline" className="bg-card shadow-sm" asChild>
           <Link href={inPos ? "/pos/reports/z-report" : "/dashboard/z-report"}>
             <FileBarChart className="mr-1 h-4 w-4" />Z Hesabatı
           </Link>
@@ -233,99 +245,83 @@ export default function ReportsPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {PERIODS.map((p) => (
-          <Button key={p.key} variant={period === p.key ? "default" : "outline"} size="sm" onClick={() => setPeriod(p.key)}>
+        {PERIODS.filter((p) => p.key !== "custom").map((p) => (
+          <Button
+            key={p.key}
+            variant={period === p.key ? "default" : "outline"}
+            size="sm"
+            className={cn("h-9 rounded-lg px-4 shadow-sm", period !== p.key && "bg-card")}
+            onClick={() => {
+              setPeriod(p.key);
+              setFromTime("");
+              setToTime("");
+            }}
+          >
             {p.label}
           </Button>
         ))}
+        {/* "Özəl tarix": the same two-calendar picker as the other pages; days and times typed by hand. */}
+        <DateRangePicker
+          value={pickerValue}
+          onChange={applyPicker}
+          withTime={!inPos}
+          trigger={
+            <Button
+              variant={period === "custom" ? "default" : "outline"}
+              size="sm"
+              className={cn("h-9 rounded-lg px-4 tabular-nums shadow-sm", period !== "custom" && "bg-card")}
+            >
+              <CalendarDays className="mr-1.5 h-4 w-4" />
+              {period === "custom" ? formatPeriodRange(pickerValue) : "Özəl tarix"}
+            </Button>
+          }
+        />
       </div>
 
-      {!inPos && (
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <Label htmlFor="rp-from-time">Saat: başlanğıc</Label>
-            <Input id="rp-from-time" type="time" className="mt-1 w-32" value={fromTime} onChange={(e) => setFromTime(e.target.value)} />
-          </div>
-          <div>
-            <Label htmlFor="rp-to-time">Saat: son</Label>
-            <Input id="rp-to-time" type="time" className="mt-1 w-32" value={toTime} onChange={(e) => setToTime(e.target.value)} />
-          </div>
-          {(fromTime || toTime) && (
-            <Button variant="ghost" size="sm" onClick={() => { setFromTime(""); setToTime(""); }}>
-              Saatı təmizlə
-            </Button>
-          )}
-        </div>
-      )}
-
-      {period === "custom" && (
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <Label htmlFor="rp-from">Başlanğıc</Label>
-            <Input id="rp-from" type="date" className="mt-1" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} />
-          </div>
-          <div>
-            <Label htmlFor="rp-to">Son</Label>
-            <Input id="rp-to" type="date" className="mt-1" value={customTo} onChange={(e) => setCustomTo(e.target.value)} />
-          </div>
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
         {REPORTS.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             type="button"
             onClick={() => setActive(key)}
             className={cn(
-              "flex flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center text-xs font-medium transition-colors",
+              "flex min-h-20 flex-col items-center justify-center gap-2 rounded-2xl border px-3 py-4 text-center text-xs font-medium shadow-sm transition-colors",
               active === key
                 ? "border-primary bg-primary text-primary-foreground"
                 : "bg-card text-foreground hover:border-primary/60 hover:bg-muted/50",
             )}
           >
-            <Icon className="h-7 w-7" />
+            <Icon className="h-6 w-6" />
             <span className="leading-tight">{label}</span>
           </button>
         ))}
       </div>
 
-      <h2 className="text-lg font-semibold text-foreground">{activeLabel}</h2>
+      {active !== "sales" && active !== "waiters" && <h2 className="text-lg font-semibold text-foreground">{activeLabel}</h2>}
 
-      {loading ? (
-        <div className="text-sm text-muted-foreground">Yüklənir…</div>
-      ) : !report ? (
-        <div className="text-sm text-muted-foreground">Tarix aralığı seçin.</div>
+      {/* While a new period loads the last report stays on screen (dimmed), so the page keeps its height and scroll. */}
+      {!report ? (
+        <div className="text-sm text-muted-foreground">{loading ? "Yüklənir…" : "Tarix aralığı seçin."}</div>
       ) : (
-        <>
+        <div aria-busy={loading} className={cn("transition-opacity", loading && "pointer-events-none opacity-60")}>
           {active === "sales" && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <SummaryCard label="Ümumi dövriyyə" value={formatCurrency(report.totalRevenue)} strong />
-                <SummaryCard label="Nağd" value={formatCurrency(report.cashTotal)} strong />
-                <SummaryCard label="Kart" value={formatCurrency(report.cardTotal)} strong />
-              </div>
-              {(report.bankBreakdown?.length ?? 0) > 0 && (
-                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                  {report.bankBreakdown!.map((b) => (
-                    <SummaryCard
-                      key={b.bankName}
-                      label={`Kart — ${b.bankName} (${b.paymentCount})`}
-                      value={formatCurrency(b.totalAmount)}
-                    />
-                  ))}
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <SummaryCard
-                  label="Borc (nisyə)"
-                  value={formatCurrency(Math.max(0, report.totalRevenue - report.cashTotal - report.cardTotal))}
-                />
-                <SummaryCard label="Çek sayı" value={String(report.orderCount)} />
-                <SummaryCard label="Endirim" value={formatCurrency(report.totalDiscount)} />
-                <SummaryCard label="Servis haqqı" value={formatCurrency(report.totalServiceCharge ?? 0)} />
-              </div>
-            </div>
+            <SalesOverview
+              report={report}
+              chartAction={
+                <Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
+                  <SelectTrigger size="sm" className="h-8 w-auto gap-1 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="end">
+                    {PERIODS.map((p) => (
+                      <SelectItem key={p.key} value={p.key} className="text-xs">
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              }
+            />
           )}
 
           {active === "products" && (
@@ -351,14 +347,28 @@ export default function ReportsPage() {
 
           {active === "tables" && (
             <div className="space-y-3">
-              <Segmented
-                value={tableView}
-                onChange={setTableView}
-                options={[
-                  { value: "total", label: "Ümumi" },
-                  { value: "separate", label: "Ayrı-ayrı (saat və məbləğ)" },
-                ]}
-              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Segmented
+                  value={tableView}
+                  onChange={setTableView}
+                  options={[
+                    { value: "total", label: "Ümumi" },
+                    { value: "separate", label: "Ayrı-ayrı (saat və məbləğ)" },
+                  ]}
+                />
+                {tableView === "total" && (
+                  <Button
+                    size="sm"
+                    variant={showPlan ? "default" : "outline"}
+                    className={cn("shadow-sm", !showPlan && "bg-card")}
+                    aria-pressed={showPlan}
+                    onClick={() => setShowPlan((v) => !v)}
+                  >
+                    Vizual Plan / İstilik Xəritəsi
+                  </Button>
+                )}
+              </div>
+              {tableView === "total" && showPlan && <TablesHeatMap tables={report.floorTables ?? []} />}
               {tableView === "total" ? (
                 <ReportTable
                   empty={tables.length === 0}
@@ -416,95 +426,11 @@ export default function ReportsPage() {
             </div>
           )}
 
-          {active === "waiters" && (
-            <div className="space-y-2">
-              <p className="text-xs text-muted-foreground">
-                Servis haqqı — ofisiantın satışlarında müştəridən alınan servis haqqı, yəni ofisianta veriləcək məbləğ.
-              </p>
-              <ReportTable
-                empty={report.waiters.length === 0}
-                head={
-                  <>
-                    <Th>Ofisiant</Th>
-                    <Th right>Çek sayı</Th>
-                    <Th right>Ümumi satış</Th>
-                    <Th right>Ofisianta veriləcək (servis)</Th>
-                  </>
-                }
-              >
-                {report.waiters.map((w) => (
-                  <tr key={w.waiterId} className="border-b last:border-0">
-                    <Td>{w.waiterName}</Td>
-                    <Td right>{w.orderCount}</Td>
-                    <Td right>{formatCurrency(w.revenue)}</Td>
-                    <Td right className="font-semibold">{formatCurrency(w.serviceCharge ?? 0)}</Td>
-                  </tr>
-                ))}
-              </ReportTable>
-            </div>
-          )}
+          {active === "waiters" && <WaitersReport waiters={report.waiters} />}
 
-          {active === "categories" && (
-            <div className="space-y-2">
-              <p className="text-xs text-muted-foreground">
-                Ümumi satış {formatCurrency(report.categories.reduce((s, c) => s + c.revenue, 0))} — kateqoriyalar üzrə
-                bölgüsü.
-              </p>
-              <ReportTable
-                empty={report.categories.length === 0}
-                head={
-                  <>
-                    <Th>Kateqoriya</Th>
-                    <Th right>Məbləğ</Th>
-                    <Th right>Satışdan payı</Th>
-                  </>
-                }
-              >
-                {report.categories.map((c) => (
-                  <tr key={c.categoryId} className="border-b last:border-0">
-                    <Td>{c.categoryName}</Td>
-                    <Td right>{formatCurrency(c.revenue)}</Td>
-                    <Td right>
-                      <PercentBar percent={c.percent ?? 0} />
-                    </Td>
-                  </tr>
-                ))}
-              </ReportTable>
-            </div>
-          )}
+          {active === "categories" && <CategoriesReport categories={report.categories} />}
 
-          {active === "receipts" && (
-            <ReportTable
-              empty={receipts.length === 0}
-              head={
-                <>
-                  <Th>Saat</Th>
-                  <Th>Masa</Th>
-                  <Th>Çek</Th>
-                  <Th>Ofisiant</Th>
-                  <Th>Ödəniş</Th>
-                  <Th right>Məbləğ</Th>
-                  <Th />
-                </>
-              }
-            >
-              {receipts.map((r) => (
-                <tr key={r.orderId} className="border-b last:border-0">
-                  <Td className="tabular-nums">{dateTime(r.paidAt)}</Td>
-                  <Td>{r.tableName}</Td>
-                  <Td className="font-medium">{r.receiptNumber ?? r.orderNumber}</Td>
-                  <Td>{r.waiterName}</Td>
-                  <Td>{PAYMENT_LABELS[r.paymentMethod ?? ""] ?? "—"}</Td>
-                  <Td right>{formatCurrency(r.amount)}</Td>
-                  <Td right>
-                    <Button variant="ghost" size="icon" title="Çekin içi" onClick={() => void openReceipt(r.orderId)}>
-                      <Info className="h-4 w-4" />
-                    </Button>
-                  </Td>
-                </tr>
-              ))}
-            </ReportTable>
-          )}
+          {active === "receipts" && <ReceiptsReport receipts={receipts} inPos={inPos} />}
 
           {active === "cancellations" && (
             <div className="space-y-2">
@@ -578,7 +504,7 @@ export default function ReportsPage() {
               </ReportTable>
             </div>
           )}
-        </>
+        </div>
       )}
 
       <Dialog open={detail != null} onOpenChange={(o) => !o && setDetail(null)}>

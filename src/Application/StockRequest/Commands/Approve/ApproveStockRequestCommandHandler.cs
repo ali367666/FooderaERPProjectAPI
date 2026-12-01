@@ -1,3 +1,4 @@
+using Application.Notifications;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -21,6 +22,7 @@ public class ApproveStockRequestCommandHandler
     private readonly ILogger<ApproveStockRequestCommandHandler> _logger;
     private readonly ICurrentUserService _currentUserService;
 
+    private readonly StockNotifier _notifier;
     public ApproveStockRequestCommandHandler(
         IStockRequestRepository stockRequestRepository,
         IWarehouseRepository warehouseRepository,
@@ -28,8 +30,10 @@ public class ApproveStockRequestCommandHandler
         IAuditLogService auditLogService,
         IEmailService emailService,
         ILogger<ApproveStockRequestCommandHandler> logger,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        StockNotifier notifier)
     {
+        _notifier = notifier;
         _currentUserService = currentUserService;
         _stockRequestRepository = stockRequestRepository;
         _warehouseRepository = warehouseRepository;
@@ -155,6 +159,12 @@ public class ApproveStockRequestCommandHandler
         _logger.LogInformation(
             "Stock request uğurla approve olundu. StockRequestId: {StockRequestId}",
             entity.Id);
+
+        await _notifier.NotifyUserAsync(
+            entity.RequestedByUserId, entity.CompanyId,
+            "Stok sorğusu təsdiqləndi",
+            $"SR-{entity.Id:D5} nömrəli sorğu təsdiqləndi.",
+            "StockRequest", entity.Id, cancellationToken);
 
         return BaseResponse.Ok("Stock request approved successfully.");
     }

@@ -46,6 +46,7 @@ public class CreateReservationCommandHandler
             GuestPhone = dto.GuestPhone.Trim(),
             GuestEmail = dto.GuestEmail?.Trim(),
             GuestCount = dto.GuestCount,
+            DepositAmount = dto.DepositAmount ?? 0,
             ReservationDate = dto.ReservationDate.Date,
             ReservationTime = time,
             DurationMinutes = duration,

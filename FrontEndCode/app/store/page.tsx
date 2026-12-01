@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Banknote, LayoutGrid, ChevronDown, ChevronLeft, ChevronRight, Search, ChevronUp, CreditCard, Lock, Minus, Pause, Play, Plus, Printer, ScanBarcode, Tag, Trash2, Undo2, UserRound, Wallet, X } from "lucide-react";
+import { Banknote, LayoutGrid, Lightbulb, ChevronDown, ChevronLeft, ChevronRight, Search, ChevronUp, CreditCard, Lock, Minus, Pause, Play, Plus, Printer, ScanBarcode, Tag, Trash2, Undo2, UserRound, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { useStoreApproval } from "@/components/store/approval";
 import { ShiftReportView } from "@/components/store/shift-report-view";
@@ -14,6 +14,7 @@ import { formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { getPosTerminalContext } from "@/lib/pos-terminal-client";
+import { setFiscalMode, useFiscalMode } from "@/lib/pos-fiscal-mode";
 import { printStoreSale, printStoreShiftReport } from "@/lib/store/store-receipt";
 import { enqueueSale, syncQueuedSales } from "@/lib/store/offline-queue";
 import { refreshOfflineCatalog } from "@/lib/store/offline-catalog";
@@ -130,6 +131,9 @@ export default function StorePosPage() {
   const [receiptless, setReceiptless] = useState(false);
   const [allowReceiptless, setAllowReceiptless] = useState(false);
   const [bonusMaxPercent, setBonusMaxPercent] = useState(100);
+  // The lamp: on = this sale goes through the fiscal (tax) register. A company that sends every sale there keeps it lit.
+  const fiscalOn = useFiscalMode();
+  const [fiscalAlways, setFiscalAlways] = useState(false);
 
   // Customer card
   const [customer, setCustomer] = useState<StoreCustomer | null>(null);
@@ -165,6 +169,7 @@ export default function StorePosPage() {
       .then((st) => {
         setAllowReceiptless(st.allowReceiptlessSale);
         setBonusMaxPercent(st.bonusMaxPaymentPercent);
+        setFiscalAlways(st.fiscalEnabled);
         setQuickPageSize(st.quickSlotPageSize > 0 ? st.quickSlotPageSize : 50);
       })
       .catch(() => undefined);
@@ -215,6 +220,35 @@ export default function StorePosPage() {
     if (!register || !shift) return;
     getStoreQuickSlots(register.id).then(setSlots).catch(() => setSlots([]));
   }, [register, shift]);
+
+  useEffect(() => {
+    setFiscalMode(fiscalAlways);
+    return () => setFiscalMode(false);
+  }, [fiscalAlways, register?.id]);
+
+  // The lamp switches on only when the till's branch has an active fiscal device registered.
+  const toggleFiscal = async () => {
+    if (!register) return;
+    if (fiscalAlways) {
+      toast.info("Bütün satışlar vergi kassasından keçir (mağaza ayarı).");
+      return;
+    }
+    if (fiscalOn) {
+      setFiscalMode(false);
+      return;
+    }
+    // A device registered after the shift was opened counts too.
+    const current = register.hasFiscalDevice
+      ? register
+      : await getStoreRegisters()
+          .then((all) => all.find((r) => r.id === register.id))
+          .catch(() => undefined);
+    if (!current?.hasFiscalDevice) {
+      toast.error("Bu filial üçün aktiv vergi kassası (fiskal cihaz) qeydiyyatdan keçməyib.");
+      return;
+    }
+    setFiscalMode(true);
+  };
 
   const dialogOpen = customerOpen || payOpen || !!doneSale || !!qtyFor || !!serialFor || closeOpen || moveOpen || reportOpen || heldOpen || quickOpen;
   useEffect(() => {
@@ -631,7 +665,8 @@ export default function StorePosPage() {
     ];
 
     // The same id is resent only for the same sale, so a retry after a lost answer cannot sell twice.
-    const signature = JSON.stringify({ lines, payments, customerId: customer?.id ?? null });
+    const isFiscal = fiscalOn;
+    const signature = JSON.stringify({ lines, payments, customerId: customer?.id ?? null, isFiscal });
     if (!operation.current || operation.current.signature !== signature) {
       operation.current = { id: crypto.randomUUID(), signature };
     }
@@ -641,7 +676,7 @@ export default function StorePosPage() {
     try {
       // A manager's approval is asked for only when the server says the step needs one.
       const sale = await approval.run((appr) =>
-        createStoreSale({ operationId, receiptless, storeCashRegisterId: register.id, customerId: customer?.id ?? null, lines, payments, approval: appr ?? null }),
+        createStoreSale({ operationId, receiptless, isFiscal, storeCashRegisterId: register.id, customerId: customer?.id ?? null, lines, payments, approval: appr ?? null }),
       );
       operation.current = null;
       setPayOpen(false);
@@ -649,15 +684,17 @@ export default function StorePosPage() {
       setCustomer(null);
       setDoneSale(sale);
       setReceiptless(false);
+      setFiscalMode(fiscalAlways);
       void resumeNextHeld(register.id);
     } catch (e) {
       if (e instanceof StoreOfflineError) {
         // No connection: the sale waits on this device and goes to the server as soon as it is back.
-        enqueueSale({ operationId, receiptless, storeCashRegisterId: register.id, customerId: customer?.id ?? null, lines, payments, approval: null }, total);
+        enqueueSale({ operationId, receiptless, isFiscal, storeCashRegisterId: register.id, customerId: customer?.id ?? null, lines, payments, approval: null }, total);
         operation.current = null;
         setPayOpen(false);
         setCart([]);
         setCustomer(null);
+        setFiscalMode(fiscalAlways);
         toast.warning("Bağlantı yoxdur — satış bu cihazda saxlanıldı, bağlantı gələndə avtomatik göndəriləcək.");
         void syncQueuedSales();
       } else {
@@ -981,10 +1018,23 @@ export default function StorePosPage() {
             <span>Yekun</span>
             <span>{formatCurrency(total)}</span>
           </div>
-          <Button className="h-12 w-full text-base" disabled={cart.length === 0} onClick={openPay}>
-            <Banknote className="mr-2 h-5 w-5" />
-            Ödəniş (F9)
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className={cn("h-12 w-12 shrink-0", fiscalOn && "border-amber-400 bg-amber-100 text-amber-600 hover:bg-amber-100")}
+              aria-pressed={fiscalOn}
+              aria-label={fiscalOn ? "Vergi kassası işləyir" : "Vergi kassasını yandır"}
+              title={fiscalOn ? "Vergi kassası işləyir" : "Vergi kassasını yandır"}
+              onClick={() => void toggleFiscal()}
+            >
+              <Lightbulb className={cn("h-5 w-5", fiscalOn && "fill-amber-400")} />
+            </Button>
+            <Button className="h-12 flex-1 text-base" disabled={cart.length === 0} onClick={openPay}>
+              <Banknote className="mr-2 h-5 w-5" />
+              Ödəniş (F9)
+            </Button>
+          </div>
         </div>
       </aside>
 
@@ -1302,6 +1352,12 @@ export default function StorePosPage() {
             <DialogTitle>Ödəniş</DialogTitle>
             <DialogDescription>Yekun: {formatCurrency(total)}</DialogDescription>
           </DialogHeader>
+          {fiscalOn && (
+            <p className="flex items-center gap-2 rounded-md bg-amber-50 p-2 text-sm text-amber-700">
+              <Lightbulb className="h-4 w-4 fill-amber-400" />
+              Satış vergi kassasından keçəcək
+            </p>
+          )}
           <div className="space-y-3">
             <div className="space-y-1">
               <Label htmlFor="pay-cash">
@@ -1405,6 +1461,11 @@ export default function StorePosPage() {
             <DialogTitle>Satış tamamlandı — {doneSale?.documentNo}</DialogTitle>
             <DialogDescription>Yekun {doneSale ? formatCurrency(doneSale.total) : ""}</DialogDescription>
           </DialogHeader>
+          {doneSale && doneSale.fiscalStatus === 4 && (
+            <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-700">
+              Bu fiskal çek deyil: {doneSale.fiscalError ?? "inteqrasiya yoxdur"} Çeki vergi kassasında ayrıca vurun.
+            </p>
+          )}
           {doneSale && doneSale.fiscalStatus === 3 && (
             <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">
               Fiskal təsdiq alınmadı: {doneSale.fiscalError ?? "naməlum xəta"}. Satış qüvvədədir; “Satışlar” bölməsindən yenidən göndərə bilərsiniz.

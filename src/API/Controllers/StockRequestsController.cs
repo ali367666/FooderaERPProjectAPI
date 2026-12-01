@@ -1,3 +1,5 @@
+using Application.StockRequests.Dtos.Response;
+using Application.StockRequests.Queries.GetStockRequestCards;
 using Application.Common.Responce;
 using Application.StockRequests.Commands.Approve;
 using Application.StockRequests.Commands.Create;
@@ -204,4 +206,9 @@ public class StockRequestsController : ControllerBase
     </body>
 </html>", "text/html");
     }
+
+    [Authorize(Policy = AppPermissions.StockRequestView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<StockRequestCards>> Summary(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetStockRequestCardsQuery(), ct));
 }

@@ -1,4 +1,5 @@
-﻿using Application.StockItem.Dtos.Request;
+﻿using Application.StockItem.Dtos.Response;
+using Application.StockItem.Dtos.Request;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
 
@@ -13,4 +14,12 @@ public interface IStockItemRepository
     Task<bool> ExistsAsync(int id, CancellationToken cancellationToken);
     Task<bool> BarcodeExistsAsync(string barcode, int companyId, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    Task<StockItemCards> GetCardsAsync(int companyId, CancellationToken ct);
+
+    /// <summary>Unit cost (average, else last purchase price) and minimum of each stock item.</summary>
+    Task<Dictionary<int, (decimal UnitCostAzn, decimal MinimumStock)>> GetFiguresAsync(
+        IReadOnlyCollection<int> stockItemIds, CancellationToken ct);
+
+    Task<Dictionary<int, decimal>> GetStockQuantitiesAsync(IReadOnlyCollection<int> stockItemIds, CancellationToken ct);
 }

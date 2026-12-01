@@ -1,3 +1,7 @@
+using Application.Orders.Dtos.Response;
+using Application.Orders.Queries.GetOrderCards;
+using Application.Order.Models;
+using Application.Order.Queries.GetAllOrders;
 using Application.Order.Dtos.Request;
 using Application.Order.Commands.Serve;
 using Application.Discounts.Commands.ApplyToOrder;
@@ -226,21 +230,15 @@ public class OrdersController : ControllerBase
         [FromQuery] TimeSpan? fromTime,
         [FromQuery] TimeSpan? toTime)
     {
-        // period = Today / ThisWeek / ThisMonth / Custom; from / to are calendar days (one date alone = that day);
-        // fromTime / toTime (HH:mm) narrow them to a time range.
+
         var result = await _mediator.Send(new GetAllOrdersQuery(new OrderListFilter(Statuses: status, Period: period, From: from, To: to, FromTime: fromTime, ToTime: toTime)));
         return Ok(result);
     }
 
-    // Orders that occupy a table (draft/open) - lets the POS table map skip loading the whole order history.
-    /// <summary>
-    /// The POS old receipts: paid orders of a period - today (a business day), this week, this month, a date range or one date.
-    /// period = Today / ThisWeek / ThisMonth / Custom; from / to are calendar days (one date alone = that day); none = today.
-    /// fromTime / toTime (HH:mm, or a time inside from / to) narrow the days to a time range, e.g. from=2026-11-04&amp;fromTime=14:00&amp;toTime=18:30.
-    /// </summary>
+
     [Authorize(Policy = AppPermissions.ReceiptView)]
     [HttpGet("receipts")]
-    public async Task<ActionResult<Application.Orders.Queries.Receipts.ReceiptListResponse>> GetReceipts(
+    public async Task<ActionResult<Application.Orders.Dtos.Response.ReceiptListResponse>> GetReceipts(
         [FromQuery] Domain.Enums.ReportPeriod? period,
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to,
@@ -255,16 +253,42 @@ public class OrdersController : ControllerBase
     /// <summary>Corrects the payment method (cash / card) of a paid receipt. Needs Receipt.EditPayment and the company's receipt-edit switch (SuperAdmin).</summary>
     [Authorize(Policy = AppPermissions.ReceiptEditPayment)]
     [HttpPut("{id:int}/receipt/payment")]
-    public async Task<ActionResult<Application.Orders.Commands.EditReceipt.ReceiptEditResponse>> ChangeReceiptPayment(
-        int id, [FromBody] Application.Orders.Commands.EditReceipt.ChangeReceiptPaymentRequest request)
-        => Ok(await _mediator.Send(new Application.Orders.Commands.EditReceipt.ChangeReceiptPaymentCommand(id, request)));
+    public async Task<ActionResult<Application.Orders.Dtos.Response.ReceiptEditResponse>> ChangeReceiptPayment(
+        int id, [FromBody] Application.Orders.Dtos.Request.ChangeReceiptPaymentRequest request)
+        => Ok(await _mediator.Send(new Application.Orders.Commands.ChangeReceiptPayment.ChangeReceiptPaymentCommand(id, request)));
 
-    /// <summary>Corrects the quantity of one item of a paid receipt (0 removes it); the totals and the payment follow. Needs Receipt.EditItems and the company's receipt-edit switch (SuperAdmin).</summary>
+    
     [Authorize(Policy = AppPermissions.ReceiptEditItems)]
     [HttpPut("{id:int}/receipt/lines/{lineId:int}")]
-    public async Task<ActionResult<Application.Orders.Commands.EditReceipt.ReceiptEditResponse>> EditReceiptLine(
-        int id, int lineId, [FromBody] Application.Orders.Commands.EditReceipt.EditReceiptLineRequest request)
-        => Ok(await _mediator.Send(new Application.Orders.Commands.EditReceipt.EditReceiptLineCommand(id, lineId, request)));
+    public async Task<ActionResult<Application.Orders.Dtos.Response.ReceiptEditResponse>> EditReceiptLine(
+        int id, int lineId, [FromBody] Application.Orders.Dtos.Request.EditReceiptLineRequest request)
+        => Ok(await _mediator.Send(new Application.Orders.Commands.EditReceiptLine.EditReceiptLineCommand(id, lineId, request)));
+
+    [Authorize(Policy = AppPermissions.OrdersView)]
+    [HttpGet("sales-documents")]
+    public async Task<ActionResult<Application.Order.Dtos.Response.SalesDocumentsResponse>> GetSalesDocuments(
+        [FromQuery] Application.Order.Dtos.Request.SalesDocumentsRequest request, CancellationToken cancellationToken)
+        => Ok(await _mediator.Send(new Application.Order.Queries.GetSalesDocuments.GetSalesDocumentsQuery(request), cancellationToken));
+
+    /// <summary>The same filtered list as a CSV file.</summary>
+    [Authorize(Policy = AppPermissions.OrdersView)]
+    [HttpGet("sales-documents/export")]
+    public async Task<IActionResult> ExportSalesDocuments(
+        [FromQuery] Application.Order.Dtos.Request.SalesDocumentsRequest request, CancellationToken cancellationToken)
+    {
+        var file = await _mediator.Send(new Application.Order.Queries.ExportSalesDocuments.ExportSalesDocumentsQuery(request), cancellationToken);
+        return File(file, "text/csv; charset=utf-8", "satis-senedleri.csv");
+    }
+
+    /// <summary>Sends a paid receipt to the given e-mail address.</summary>
+    [Authorize(Policy = AppPermissions.ReceiptPrint)]
+    [HttpPost("{id:int}/receipt/email")]
+    public async Task<IActionResult> EmailReceipt(
+        int id, [FromBody] Application.Order.Dtos.Request.SendReceiptEmailRequest request, CancellationToken cancellationToken)
+    {
+        await _mediator.Send(new Application.Orders.Commands.EmailReceipt.SendReceiptEmailCommand(id, request), cancellationToken);
+        return NoContent();
+    }
 
     [Authorize(Policy = AppPermissions.OrdersView)]
     [HttpGet("active")]
@@ -313,6 +337,12 @@ public class OrdersController : ControllerBase
         var result = await _mediator.Send(new CompleteOrderCommand(id));
         return Ok(result);
     }
+
+    /// <summary>Sends a sale to the fiscal register again after it did not get through.</summary>
+    [Authorize(Policy = AppPermissions.OrdersPay)]
+    [HttpPost("{id:int}/fiscal-retry")]
+    public async Task<ActionResult<Application.Orders.Dtos.Response.OrderFiscalResponse>> RetryFiscal(int id) =>
+        Ok(await _mediator.Send(new Application.Orders.Commands.RetryFiscal.RetryOrderFiscalCommand(id)));
 
     [Authorize(Policy = AppPermissions.PosDeleteOrder)]
     [HttpPost("{id:int}/cancel")]
@@ -367,9 +397,9 @@ public class OrdersController : ControllerBase
 
     [Authorize(Policy = AppPermissions.DiscountApply)]
     [HttpPost("{id:int}/apply-discount")]
-    public async Task<ActionResult<OrderResponse>> ApplyDiscount(int id, [FromQuery] string code)
+    public async Task<ActionResult<OrderResponse>> ApplyDiscount(int id, [FromQuery] string? code, [FromQuery] int? discountId)
     {
-        var result = await _mediator.Send(new ApplyDiscountToOrderCommand { OrderId = id, Code = code });
+        var result = await _mediator.Send(new ApplyDiscountToOrderCommand { OrderId = id, Code = code, DiscountId = discountId });
         return Ok(result);
     }
 
@@ -416,4 +446,9 @@ public class OrdersController : ControllerBase
         var result = await _mediator.Send(new ReassignOrderWaiterCommand(id, request.NewEmployeeId));
         return Ok(result);
     }
+
+    [Authorize(Policy = AppPermissions.OrdersView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<OrderCards>> Summary([FromQuery] int? restaurantId, CancellationToken ct)
+        => Ok(await _mediator.Send(new GetOrderCardsQuery(restaurantId), ct));
 }

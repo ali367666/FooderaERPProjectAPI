@@ -21,6 +21,10 @@ public class SaleReturn : CompanyEntity<int>
     public PaymentMethod PaymentMethod { get; set; }
     public decimal TotalAmount { get; set; }
     public bool RestockItems { get; set; }
+    /// <summary>What the fiscal register answered; NotRequired when the original sale was not fiscal.</summary>
+    public StoreFiscalStatus FiscalStatus { get; set; } = StoreFiscalStatus.NotRequired;
+    public string? FiscalReceiptNo { get; set; }
+    public string? FiscalError { get; set; }
     public string? Reason { get; set; }
 
     public User? CreatedByUser { get; set; }

@@ -112,11 +112,24 @@ export type ZReportWaiterLine = {
   revenue: number;
   /** Service charge collected on this waiter's orders — owed to the waiter. */
   serviceCharge?: number;
+  averageCheck?: number;
+  /** Place by revenue, 1 = the best. */
+  rank?: number;
+  /** Revenue against the best waiter's, 0–100. */
+  percentOfBest?: number;
+  previousRevenue?: number;
+  changePercent?: number | null;
+  /** Leader, Rising (sold more than in the earlier period) or Active. */
+  status?: "Leader" | "Rising" | "Active" | string;
+  /** The profile photo of the waiter's user account, if any. */
+  photoUrl?: string | null;
 };
 
 export type ZReportCategoryLine = {
   categoryId: number;
   categoryName: string;
+  /** The category picture, if it has one. */
+  imageUrl?: string | null;
   quantity: number;
   revenue: number;
   /** Share of category revenue in the period, 0–100. */
@@ -136,6 +149,10 @@ export type ZReportReceipt = {
   paidAt: string | null;
   paymentMethod: string | null;
   amount: number;
+  /** How the bill was settled; a bill paid in parts has more than one of these above zero. */
+  cashAmount?: number;
+  cardAmount?: number;
+  creditAmount?: number;
   discountAmount: number;
   serviceCharge: number;
 };
@@ -203,6 +220,73 @@ export type ZReport = {
   creditReturns?: number;
   netRevenue?: number;
   returnedProducts?: ZReportReturnLine[];
+  /** Sold on credit (borc). */
+  creditTotal?: number;
+  /** The earlier period the cards are compared with. */
+  previous?: ZReportPrevious;
+  /** Change against the earlier period in percent; null when it had nothing to compare with. */
+  revenueChangePercent?: number | null;
+  cashChangePercent?: number | null;
+  cardChangePercent?: number | null;
+  /** One business day per entry (days without sales are zeros), for the trend chart. */
+  daily?: ZReportDay[];
+  /** Cash / Card / Credit with their amount and share. */
+  paymentMethods?: ZReportPaymentShare[];
+  /** Every active table with its earnings, for the floor plan / heat map. */
+  floorTables?: ZReportFloorTable[];
+};
+
+export type ZReportHeat = "High" | "Medium" | "Low" | "Empty";
+
+/** A physical table of the floor plan with what it earned in the period (zero included). */
+export type ZReportFloorTable = {
+  tableId: number;
+  tableName: string;
+  restaurantId: number;
+  restaurantName: string;
+  sectionId: number | null;
+  sectionName: string | null;
+  capacity: number;
+  posX: number;
+  posY: number;
+  width: number;
+  height: number;
+  shape: string;
+  rotation: number;
+  orderCount: number;
+  revenue: number;
+  /** Guests of the sittings where the number was entered. */
+  guestCount: number;
+  /** Average guests per sitting against the capacity, 0–100; null when unknown. */
+  occupancyPercent: number | null;
+  /** High (half of the best table or more), Medium (a quarter or more), Low, or Empty. */
+  heat: ZReportHeat;
+};
+
+export type ZReportPrevious = {
+  from: string;
+  to: string;
+  totalRevenue: number;
+  cashTotal: number;
+  cardTotal: number;
+  creditTotal: number;
+  orderCount: number;
+};
+
+export type ZReportDay = {
+  date: string;
+  revenue: number;
+  cashTotal: number;
+  cardTotal: number;
+  creditTotal: number;
+  orderCount: number;
+};
+
+export type ZReportPaymentShare = {
+  /** Cash, Card or Credit. */
+  method: string;
+  amount: number;
+  percent: number;
 };
 
 export type ZReportReturnLine = {

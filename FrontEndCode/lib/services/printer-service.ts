@@ -13,6 +13,9 @@ export type Printer = {
   isActive: boolean;
   isPrimary: boolean;
   isChiefPrinter: boolean;
+  /** 1 = ESC/POS (receipt), 2 = ZPL, 3 = TSPL (label printers). */
+  language: number;
+  opensDrawer: boolean;
 };
 
 function pick<T>(o: Record<string, unknown>, camel: string, pascal: string): T | undefined {
@@ -53,6 +56,8 @@ function normalize(item: unknown): Printer | null {
     isActive: Boolean(pick(raw, "isActive", "IsActive") ?? true),
     isPrimary: Boolean(pick(raw, "isPrimary", "IsPrimary") ?? false),
     isChiefPrinter: Boolean(pick(raw, "isChiefPrinter", "IsChiefPrinter") ?? false),
+    language: Number(pick(raw, "language", "Language") ?? 1),
+    opensDrawer: Boolean(pick(raw, "opensDrawer", "OpensDrawer") ?? false),
   };
 }
 
@@ -65,6 +70,8 @@ export type PrinterInput = {
   isActive: boolean;
   isPrimary: boolean;
   isChiefPrinter: boolean;
+  language: number;
+  opensDrawer: boolean;
 };
 
 export async function getPrinters(restaurantId: number): Promise<Printer[]> {

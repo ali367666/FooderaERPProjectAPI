@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.PublicMenu.Dtos;
@@ -13,12 +14,16 @@ public class GetPublicMenuQueryHandler : IRequestHandler<GetPublicMenuQuery, Pub
     private readonly IQrMenuRepository _qrMenuRepository;
     private readonly IPublicMenuBuilder _menuBuilder;
 
+    private readonly ILogger<GetPublicMenuQueryHandler> _logger;
+
     public GetPublicMenuQueryHandler(
         IRestaurantRepository restaurantRepository,
         ICompanySettingsRepository companySettingsRepository,
         IQrMenuRepository qrMenuRepository,
-        IPublicMenuBuilder menuBuilder)
+        IPublicMenuBuilder menuBuilder,
+        ILogger<GetPublicMenuQueryHandler> logger)
     {
+        _logger = logger;
         _restaurantRepository = restaurantRepository;
         _companySettingsRepository = companySettingsRepository;
         _qrMenuRepository = qrMenuRepository;
@@ -50,6 +55,17 @@ public class GetPublicMenuQueryHandler : IRequestHandler<GetPublicMenuQuery, Pub
         var table = string.IsNullOrWhiteSpace(request.TableToken)
             ? null
             : await _qrMenuRepository.FindTableByTokenAsync(request.RestaurantId, request.TableToken.Trim(), cancellationToken);
+
+        try
+        {
+            await _qrMenuRepository.AddScanAsync(
+                new Domain.Entities.QrMenuScan { RestaurantId = restaurant.Id, TableId = table?.Id }, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Counting must never stop a guest from seeing the menu.
+            _logger.LogWarning(ex, "QR menu view was not recorded. RestaurantId: {RestaurantId}", restaurant.Id);
+        }
 
         return new PublicMenuResponse
         {

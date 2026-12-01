@@ -38,4 +38,9 @@ public class OrderLine : CompanyEntity<int>
 
     public int? ParentLineId { get; set; }
     public OrderLine? ParentLine { get; set; }
+
+    /// <summary>When the kitchen started preparing the line.</summary>
+    public DateTime? KitchenStartedAtUtc { get; set; }
+    /// <summary>When the kitchen marked the line ready.</summary>
+    public DateTime? KitchenReadyAtUtc { get; set; }
 }

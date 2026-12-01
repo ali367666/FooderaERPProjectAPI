@@ -1,3 +1,4 @@
+using Application.MenuCategories;
 using Application.Common.Interfaces;
 using System.Text.Json;
 using Application.Common.Exceptions;
@@ -86,8 +87,8 @@ public class UpdateMenuCategoryCommandHandler
         entity.ImageUrl = string.IsNullOrWhiteSpace(request.Request.ImageUrl)
             ? null
             : request.Request.ImageUrl.Trim();
-        if (request.Request.ParentCategoryId == request.Id)
-            throw new BadRequestException("Kateqoriya öz-özünün alt-kateqoriyası ola bilməz.");
+        await MenuCategoryParentRule.EnsureValidAsync(
+            _menuCategoryRepository, companyId, entity.Id, request.Request.ParentCategoryId, cancellationToken);
 
         entity.IsActive = request.Request.IsActive;
         entity.IsSetCategory = request.Request.IsSetCategory;

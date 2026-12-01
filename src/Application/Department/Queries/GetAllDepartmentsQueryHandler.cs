@@ -1,4 +1,4 @@
-﻿using Application.Abstractions.Repositories;
+using Application.Abstractions.Repositories;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Responce;
@@ -38,8 +38,13 @@ public sealed class GetAllDepartmentsQueryHandler
             Id = x.Id,
             CompanyId = x.CompanyId,
             Name = x.Name,
+            IsActive = x.IsActive,
             Description = x.Description
         }).ToList();
+
+        var counts = await _departmentRepository.GetEmployeeCountsAsync(response.Select(x => x.Id).ToList(), cancellationToken);
+        foreach (var department in response)
+            department.EmployeeCount = counts.GetValueOrDefault(department.Id);
 
         return BaseResponse<List<DepartmentResponse>>.Ok(response);
     }

@@ -1,4 +1,5 @@
-﻿using Domain.Entities.WarehouseAndStock;
+﻿using Application.StockMovements.Dtos.Response;
+using Domain.Entities.WarehouseAndStock;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
 
@@ -12,4 +13,7 @@ public interface IStockMovementRepository
     Task<decimal> GetStockBalanceAsync(int warehouseId, int stockItemId, CancellationToken cancellationToken);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    Task<StockMovementCards> GetCardsAsync(
+        int companyId, DateTime? fromUtc, DateTime? toUtcExclusive, DateTime todayFromUtc, CancellationToken ct);
 }

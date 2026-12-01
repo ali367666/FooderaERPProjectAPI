@@ -1,4 +1,6 @@
-﻿using Application.Common.Interfaces.Abstracts.Repositories;
+﻿using Application.WarehouseStock.Dtos.Response;
+using Application.Common.Helpers;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities.WarehouseAndStock;
 using Infrastructure.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -107,5 +109,27 @@ public class WarehouseStockRepository : IWarehouseStockRepository
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<StockBalanceCards> GetCardsAsync(int companyId, CancellationToken ct)
+    {
+        var balances = await _context.WarehouseStocks.AsNoTracking()
+            .Where(s => s.CompanyId == companyId)
+            .Select(s => new { s.StockItemId, s.Quantity, Cost = s.StockItem.AverageCostAzn ?? s.StockItem.LastPurchasePriceAzn ?? 0 })
+            .ToListAsync(ct);
+        // A minimum counts even for an item no warehouse holds, so the items are read on their own.
+        var items = await _context.StockItems.AsNoTracking()
+            .Where(i => i.CompanyId == companyId && i.IsActive && i.MinimumStock > 0)
+            .Select(i => new { i.MinimumStock, Quantity = i.WarehouseStocks.Sum(s => s.Quantity) })
+            .ToListAsync(ct);
+        var levels = items.Select(i => StockLabels.Level(i.Quantity, i.MinimumStock)).ToList();
+
+        return new StockBalanceCards(
+            balances.Sum(b => Math.Round(b.Quantity * b.Cost, 2, MidpointRounding.AwayFromZero)),
+            balances.Sum(b => b.Quantity),
+            balances.Where(b => b.Quantity > 0).Select(b => b.StockItemId).Distinct().Count(),
+            levels.Count(l => l == "Critical"),
+            levels.Count(l => l == "Low"),
+            await _context.Warehouses.CountAsync(w => w.CompanyId == companyId && w.IsActive, ct));
     }
 }

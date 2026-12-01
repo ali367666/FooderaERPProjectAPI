@@ -1,4 +1,5 @@
-﻿using WarehouseStockRow = Domain.Entities.WarehouseAndStock.WarehouseStock;
+﻿using Application.WarehouseStock.Dtos.Response;
+using WarehouseStockRow = Domain.Entities.WarehouseAndStock.WarehouseStock;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
 
@@ -32,4 +33,6 @@ public interface IWarehouseStockRepository
         CancellationToken cancellationToken);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    Task<StockBalanceCards> GetCardsAsync(int companyId, CancellationToken ct);
 }

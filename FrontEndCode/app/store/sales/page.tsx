@@ -259,6 +259,10 @@ export default function StoreSalesPage() {
                   </div>
                 )}
               </div>
+              <div className="flex justify-between text-muted-foreground">
+                <span>Kassa</span>
+                <span>{sale.isFiscal ? "Fiskal (vergi kassası)" : "Adi kassa"}</span>
+              </div>
               {sale.fiscalStatus !== 0 && (
                 <div className="flex items-center justify-between rounded-md border p-2">
                   <span>
@@ -266,7 +270,7 @@ export default function StoreSalesPage() {
                     {sale.fiscalReceiptNo ? ` (${sale.fiscalReceiptNo})` : ""}
                     {sale.fiscalError ? <span className="block text-xs text-red-600">{sale.fiscalError}</span> : null}
                   </span>
-                  {sale.fiscalStatus === 3 && sale.status === StoreSaleStatus.Completed && (
+                  {(sale.fiscalStatus === 3 || sale.fiscalStatus === 4) && sale.status === StoreSaleStatus.Completed && (
                     <Button
                       size="sm"
                       variant="outline"

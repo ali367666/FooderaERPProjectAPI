@@ -11,5 +11,7 @@ public class FiscalDevice : CompanyEntity<int>
     public string Name { get; set; } = default!;
     public FiscalDeviceProvider Provider { get; set; } = FiscalDeviceProvider.Other;
     public string? ConnectionInfo { get; set; }
+    /// <summary>JSON description of how to talk to the device (the HTTP profile); may hold keys.</summary>
+    public string? Settings { get; set; }
     public bool IsActive { get; set; } = true;
 }

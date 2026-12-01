@@ -6,6 +6,9 @@ public class UpdateReservationCommandValidator : AbstractValidator<UpdateReserva
 {
     public UpdateReservationCommandValidator()
     {
+        RuleFor(x => x.Request.DepositAmount)
+            .GreaterThanOrEqualTo(0).WithMessage("Depozit mənfi ola bilməz.");
+
         RuleFor(x => x.Request.GuestName)
             .NotEmpty().WithMessage("Müştərinin adı mütləqdir.")
             .MaximumLength(150).WithMessage("Ad ən çox 150 simvol ola bilər.");

@@ -16,10 +16,3 @@ public class QuickSaleRequest
 
     public bool IsFiscal { get; set; }
 }
-
-public class QuickSaleItemRequest
-{
-    public int MenuItemId { get; set; }
-
-    public int Quantity { get; set; }
-}

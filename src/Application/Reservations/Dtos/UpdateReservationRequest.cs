@@ -11,4 +11,6 @@ public class UpdateReservationRequest
     public string ReservationTime { get; set; } = default!;
     public int DurationMinutes { get; set; } = 90;
     public string? Note { get; set; }
+    /// <summary>Empty keeps the saved deposit.</summary>
+    public decimal? DepositAmount { get; set; }
 }

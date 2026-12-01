@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Abstracts.Repositories;
+﻿using Application.StockRequests.Dtos.Response;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities.WarehouseAndStock;
 using Domain.Enums;
 using Infrastructure.Persistence.Context;
@@ -31,6 +32,7 @@ public class StockRequestRepository : IStockRequestRepository
         return await _context.StockRequests
             .Include(x => x.RequestingWarehouse)
             .Include(x => x.SupplyingWarehouse)
+            .Include(x => x.RequestedByUser)
             .Include(x => x.Lines)
                 .ThenInclude(l => l.StockItem)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
@@ -64,6 +66,7 @@ public class StockRequestRepository : IStockRequestRepository
         return await _context.StockRequests
             .Include(x => x.RequestingWarehouse)
             .Include(x => x.SupplyingWarehouse)
+            .Include(x => x.RequestedByUser)
             .Include(x => x.Lines)
                 .ThenInclude(x => x.StockItem)
             .OrderByDescending(x => x.Id)
@@ -87,8 +90,26 @@ public class StockRequestRepository : IStockRequestRepository
         return await _context.StockRequests
             .Include(x => x.RequestingWarehouse)
             .Include(x => x.SupplyingWarehouse)
+            .Include(x => x.RequestedByUser)
             .Include(x => x.Lines)
                 .ThenInclude(x => x.StockItem)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+    }
+
+    public async Task<StockRequestCards> GetCardsAsync(int companyId, CancellationToken ct)
+    {
+        var statuses = await _context.StockRequests.AsNoTracking()
+            .Where(r => r.CompanyId == companyId)
+            .GroupBy(r => r.Status)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        int Of(params StockRequestStatus[] wanted) => statuses.Where(s => wanted.Contains(s.Key)).Sum(s => s.Count);
+        return new StockRequestCards(
+            statuses.Sum(s => s.Count),
+            Of(StockRequestStatus.Approved, StockRequestStatus.Fulfilled),
+            Of(StockRequestStatus.Submitted),
+            Of(StockRequestStatus.Rejected),
+            Of(StockRequestStatus.Draft));
     }
 }

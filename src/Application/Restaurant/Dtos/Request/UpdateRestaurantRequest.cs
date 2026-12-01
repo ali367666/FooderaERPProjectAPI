@@ -8,4 +8,6 @@ public class UpdateRestaurantRequest
     public string? Phone { get; set; }
     public string? Email { get; set; }
     public int CompanyId { get; set; }
+    /// <summary>Optional; empty keeps the saved value (a new branch is active).</summary>
+    public bool? IsActive { get; set; }
 }

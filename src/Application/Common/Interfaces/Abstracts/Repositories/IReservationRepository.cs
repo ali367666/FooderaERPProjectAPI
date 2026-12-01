@@ -1,3 +1,4 @@
+using Application.Reservations.Dtos.Response;
 using Domain.Entities;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
@@ -22,4 +23,6 @@ public interface IReservationRepository
     void Update(Reservation reservation);
     void Remove(Reservation reservation);
     Task SaveChangesAsync(CancellationToken ct);
+
+    Task<ReservationCards> GetCardsAsync(int companyId, int? restaurantId, DateTime date, CancellationToken ct);
 }

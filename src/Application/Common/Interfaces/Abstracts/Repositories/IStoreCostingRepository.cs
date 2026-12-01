@@ -1,3 +1,4 @@
+using Application.Common.Models;
 using Domain.Enums;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
@@ -24,7 +25,3 @@ public interface IStoreCostingRepository
 
     Task SaveChangesAsync(CancellationToken ct);
 }
-
-public record StoreCostLayerRow(
-    int Id, int WarehouseId, string WarehouseName, int ProductId, string ProductName, DateTime ReceivedAtUtc,
-    decimal OriginalQuantity, decimal RemainingQuantity, decimal UnitCost, string? DocumentType, string? DocumentNo, bool IsOpeningBalance);

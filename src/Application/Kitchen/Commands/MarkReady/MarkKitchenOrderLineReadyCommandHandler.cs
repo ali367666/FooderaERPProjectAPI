@@ -95,6 +95,7 @@ public class MarkKitchenOrderLineReadyCommandHandler
         });
 
         orderLine.Status = OrderLineStatus.Ready;
+        orderLine.KitchenReadyAtUtc = DateTime.UtcNow;
         _orderLineRepository.Update(orderLine);
 
         string? oldOrderValues = null;

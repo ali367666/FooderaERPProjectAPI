@@ -2,7 +2,8 @@ namespace Application.Discounts.Dtos;
 
 public class CreateDiscountRequest
 {
-    public string Code { get; set; } = default!;
+    /// <summary>Coupon code; empty for a discount without one (a happy hour).</summary>
+    public string? Code { get; set; }
     public string Name { get; set; } = default!;
     public string Type { get; set; } = default!;     // "Percentage" | "FixedAmount"
     public decimal Value { get; set; }

@@ -19,6 +19,6 @@ public class DiscountConfiguration : IEntityTypeConfiguration<Discount>
         builder.Property(x => x.IsActive).HasDefaultValue(true);
         builder.Property(x => x.UsedCount).HasDefaultValue(0);
 
-        builder.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique().HasFilter("[Code] <> ''");
     }
 }

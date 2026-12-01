@@ -32,6 +32,9 @@ public interface INotificationRepository
 
     void Update(Notification notification);
 
+    /// <summary>Marks the user's unread notifications as read; null company means every company. Returns how many changed.</summary>
+    Task<int> MarkAllReadAsync(int userId, int? companyId, CancellationToken cancellationToken);
+
     Task<bool> DeleteAsync(
         int id,
         int userId,

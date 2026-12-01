@@ -56,36 +56,3 @@ public class StockPurchaseResponse
     public List<StockPurchasePaymentResponse> Payments { get; set; } = new();
     public List<StockPurchaseReturnResponse> Returns { get; set; } = new();
 }
-
-public class StockPurchasePaymentResponse
-{
-    public int Id { get; set; }
-    public decimal Amount { get; set; }
-    public string? Note { get; set; }
-    public DateTime PaidAtUtc { get; set; }
-    public int? PaidByUserId { get; set; }
-    public string? PaidByUserName { get; set; }
-
-    /// <summary>What was still owed right after this payment (AZN).</summary>
-    public decimal RemainingAfterAzn { get; set; }
-}
-
-public class StockPurchaseReturnResponse
-{
-    public int Id { get; set; }
-    public DateTime ReturnedAtUtc { get; set; }
-    public int? ReturnedByUserId { get; set; }
-    public string? ReturnedByUserName { get; set; }
-    public string? Note { get; set; }
-    public decimal TotalAzn { get; set; }
-    public List<StockPurchaseReturnLineResponse> Lines { get; set; } = new();
-}
-
-public class StockPurchaseReturnLineResponse
-{
-    public int StockItemId { get; set; }
-    public string StockItemName { get; set; } = default!;
-    public decimal Quantity { get; set; }
-    public decimal UnitPriceAzn { get; set; }
-    public decimal TotalAzn { get; set; }
-}

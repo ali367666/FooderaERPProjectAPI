@@ -1,8 +1,10 @@
+using Domain.Enums;
 namespace Application.Common.Interfaces.Abstracts.İnterfaces;
 
 public interface INetworkPrinterService
 {
-    Task PrintAsync(string ipAddress, int port, string content, CancellationToken cancellationToken);
+    Task PrintAsync(string ipAddress, int port, string content, CancellationToken cancellationToken,
+        PrinterLanguage language = PrinterLanguage.EscPos);
 
     /// <summary>
     /// Prints a 1-bit image (ESC/POS raster, GS v 0). Used for the customer receipt: it is drawn as
@@ -11,5 +13,5 @@ public interface INetworkPrinterService
     /// is sent as-is after the image.
     /// </summary>
     Task PrintRasterAsync(string ipAddress, int port, int widthDots, int height, byte[] bits, string? trailer,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken, PrinterLanguage language = PrinterLanguage.EscPos, bool openDrawer = false);
 }

@@ -1,7 +1,9 @@
-using Application.Common.Interfaces;
-using Application.Common.Interfaces.Abstracts.İnterfaces;
 using Application.Common.Responce;
-using Application.MyProfile;
+using Application.MyProfile.Commands.RemoveMyAvatar;
+using Application.MyProfile.Commands.UploadMyAvatar;
+using Application.MyProfile.Dtos.Response;
+using Application.MyProfile.Queries.GetMyProfile;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,25 +24,17 @@ public class ProfileController : ControllerBase
 
     private const long MaxPhotoSizeBytes = 5 * 1024 * 1024;
 
-    private readonly IProfileService _profileService;
-    private readonly IAuthenticatedUserAccessor _userAccessor;
-    private readonly IFileStorageService _fileStorageService;
+    private readonly IMediator _mediator;
 
-    public ProfileController(
-        IProfileService profileService,
-        IAuthenticatedUserAccessor userAccessor,
-        IFileStorageService fileStorageService)
+    public ProfileController(IMediator mediator)
     {
-        _profileService = profileService;
-        _userAccessor = userAccessor;
-        _fileStorageService = fileStorageService;
+        _mediator = mediator;
     }
 
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
-        var userId = await _userAccessor.ResolveUserIdAsync(cancellationToken);
-        var profile = await _profileService.GetAsync(userId, cancellationToken);
+        var profile = await _mediator.Send(new GetMyProfileQuery(), cancellationToken);
         if (profile is null)
             return NotFound(BaseResponse<ProfileDto>.Fail("İstifadəçi tapılmadı."));
         return Ok(BaseResponse<ProfileDto>.Ok(profile));
@@ -58,12 +52,9 @@ public class ProfileController : ControllerBase
         if (!PhotoExtensions.TryGetValue(file.ContentType, out var extension))
             return BadRequest(BaseResponse.Fail("Yalnız JPG, PNG və ya WEBP şəkil qəbul olunur."));
 
-        var userId = await _userAccessor.ResolveUserIdAsync(cancellationToken);
-
         await using var stream = file.OpenReadStream();
-        var url = await _fileStorageService.UploadAsync(stream, "avatar" + extension, file.ContentType, cancellationToken);
-
-        if (!await _profileService.SetAvatarAsync(userId, url, cancellationToken))
+        var url = await _mediator.Send(new UploadMyAvatarCommand(stream, extension, file.ContentType), cancellationToken);
+        if (url is null)
             return NotFound(BaseResponse.Fail("İstifadəçi tapılmadı."));
 
         return Ok(BaseResponse<string>.Ok(url, "Şəkil yükləndi."));
@@ -72,8 +63,7 @@ public class ProfileController : ControllerBase
     [HttpDelete("avatar")]
     public async Task<IActionResult> RemoveAvatar(CancellationToken cancellationToken)
     {
-        var userId = await _userAccessor.ResolveUserIdAsync(cancellationToken);
-        if (!await _profileService.SetAvatarAsync(userId, null, cancellationToken))
+        if (!await _mediator.Send(new RemoveMyAvatarCommand(), cancellationToken))
             return NotFound(BaseResponse.Fail("İstifadəçi tapılmadı."));
         return Ok(BaseResponse.Ok("Şəkil silindi."));
     }

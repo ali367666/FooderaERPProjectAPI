@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Abstracts.Repositories;
+﻿using Application.Kitchen.Dtos.Response;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Domain.Enums;
 using Infrastructure.Persistence.Context;
@@ -62,6 +63,8 @@ public class OrderLineRepository : IOrderLineRepository
                 .ThenInclude(o => o.Table)
             .Include(x => x.Order)
                 .ThenInclude(o => o.Restaurant)
+            .Include(x => x.Order)
+                .ThenInclude(o => o.Waiter)
             .Include(x => x.MenuItem)
             .Where(x =>
                 x.CompanyId == companyId &&
@@ -84,6 +87,8 @@ public class OrderLineRepository : IOrderLineRepository
                 .ThenInclude(o => o.Table)
             .Include(x => x.Order)
                 .ThenInclude(o => o.Restaurant)
+            .Include(x => x.Order)
+                .ThenInclude(o => o.Waiter)
             .Include(x => x.MenuItem)
             .Where(x =>
                 x.CompanyId == companyId &&
@@ -114,5 +119,36 @@ public class OrderLineRepository : IOrderLineRepository
                 x.Status == OrderLineStatus.Ready)
             .OrderBy(x => x.Order.OpenedAt)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<KitchenCards> GetKitchenCardsAsync(int companyId, int? restaurantId, DateTime todayFromUtc, CancellationToken ct)
+    {
+        var kitchen = _context.OrderLines.AsNoTracking()
+            .Where(l => l.CompanyId == companyId && l.PreparationType == PreparationType.Kitchen
+                && l.Status != OrderLineStatus.Cancelled
+                && (restaurantId == null || l.Order.RestaurantId == restaurantId));
+        // The same orders the kitchen screen lists.
+        var active = await kitchen
+            .Where(l => l.Order.Status != OrderStatus.Draft && l.Order.Status != OrderStatus.Cancelled
+                && l.Order.Status != OrderStatus.Served && l.Order.Status != OrderStatus.Paid
+                && (l.Status == OrderLineStatus.Pending || l.Status == OrderLineStatus.InPreparation))
+            .Select(l => new { l.OrderId, l.Status })
+            .ToListAsync(ct);
+        var ready = await kitchen
+            .Where(l => l.KitchenReadyAtUtc >= todayFromUtc)
+            .Select(l => new { l.OrderId, l.KitchenStartedAtUtc, l.KitchenReadyAtUtc })
+            .ToListAsync(ct);
+
+        var unfinished = active.Select(l => l.OrderId).ToHashSet();
+        var minutes = ready
+            .Where(l => l.KitchenStartedAtUtc != null)
+            .Select(l => (l.KitchenReadyAtUtc!.Value - l.KitchenStartedAtUtc!.Value).TotalMinutes)
+            .ToList();
+
+        return new KitchenCards(
+            active.Where(l => l.Status == OrderLineStatus.Pending).Select(l => l.OrderId).Distinct().Count(),
+            active.Where(l => l.Status == OrderLineStatus.InPreparation).Select(l => l.OrderId).Distinct().Count(),
+            minutes.Count == 0 ? null : (int)Math.Round(minutes.Average()),
+            ready.Select(l => l.OrderId).Distinct().Count(id => !unfinished.Contains(id)));
     }
 }

@@ -89,6 +89,13 @@ export default function PosReturnsPage() {
     }
   }, []);
 
+  // Opened from a receipt (Hesabatlar → Satış çekləri → Geri qaytar): look that sale up at once.
+  useEffect(() => {
+    const fromLink = new URLSearchParams(window.location.search).get("code");
+    if (fromLink) void lookup(fromLink);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const primaryPrinter = useMemo(() => printers.find((p) => p.isPrimary) ?? null, [printers]);
 
   const lookup = async (value: string) => {
@@ -143,6 +150,12 @@ export default function PosReturnsPage() {
         lines: selectedLines.map((l) => ({ orderLineId: l.orderLineId, quantity: quantities[l.orderLineId] ?? 0 })),
       });
       toast.success(`Qaytarıldı: ${result.totalAmount.toFixed(2)} ₼`);
+      if (result.fiscalStatus === 3 || result.fiscalStatus === 4) {
+        toast.warning("Qaytarma vergi kassasına göndərilmədi. Kassada ayrıca vurun.", {
+          description: result.fiscalError ?? undefined,
+          duration: 10000,
+        });
+      }
       setConfirmOpen(false);
       const refreshed = await findReturnableOrder(String(order.orderId));
       setOrder(refreshed);

@@ -68,13 +68,16 @@ ${options?.duplicate ? '<div class="c b">DUBLİKAT</div>' : ""}
 <div class="row"><span>Çek №</span><span>${escapeHtml(sale.documentNo)}</span></div>
 <div class="row"><span>Tarix</span><span>${new Date(sale.createdAtUtc).toLocaleString("az-AZ")}</span></div>
 <div class="row"><span>Kassir</span><span>${escapeHtml(sale.cashierName ?? "—")}</span></div>
+<div class="row"><span>Kassa</span><span>${sale.isFiscal ? "Fiskal (vergi kassası)" : "Adi kassa"}</span></div>
+${sale.isFiscal && sale.fiscalStatus !== 2 ? '<div class="c b">FİSKAL ÇEK DEYİL</div>' : ""}
+${sale.fiscalReceiptNo ? `<div class="row"><span>Fiskal çek №</span><span>${escapeHtml(sale.fiscalReceiptNo)}</span></div>` : ""}
 ${sale.customerName ? `<div class="row"><span>Müştəri</span><span>${escapeHtml(sale.customerName)}</span></div>` : ""}
 ${sale.status === 2 ? '<div class="c b">LƏĞV EDİLİB</div>' : ""}
 <hr />
 ${lines}
 <hr />
 ${sale.discountTotal > 0 ? `<div class="row"><span>Endirim</span><span>−${money(sale.discountTotal)}</span></div>` : ""}
-${sale.vatTotal > 0 ? `<div class="row"><span>ƏDV daxil</span><span>${money(sale.vatTotal)}</span></div>` : ""}
+${sale.isFiscal && sale.vatTotal > 0 ? `<div class="row"><span>ƏDV daxil</span><span>${money(sale.vatTotal)}</span></div>` : ""}
 <div class="row b"><span>YEKUN</span><span>${money(sale.total)} AZN</span></div>
 <hr />
 ${payments}

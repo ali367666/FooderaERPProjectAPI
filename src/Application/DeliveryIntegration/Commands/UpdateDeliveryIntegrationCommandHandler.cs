@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.DeliveryIntegration.Dtos;
@@ -23,11 +24,11 @@ public class UpdateDeliveryIntegrationCommandHandler : IRequestHandler<UpdateDel
 
         var integration = await _repository.GetByIdAsync(dto.Id, companyId, cancellationToken);
         if (integration is null)
-            throw new Exception("Çatdırılma inteqrasiyası tapılmadı.");
+            throw new NotFoundException("Çatdırılma inteqrasiyası tapılmadı.");
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(integration.RestaurantId, name, integration.Id, cancellationToken))
-            throw new Exception("Bu adda çatdırılma inteqrasiyası artıq mövcuddur.");
+            throw new BadRequestException("Bu adda çatdırılma inteqrasiyası artıq mövcuddur.");
 
         integration.Name = name;
         integration.Provider = dto.Provider;

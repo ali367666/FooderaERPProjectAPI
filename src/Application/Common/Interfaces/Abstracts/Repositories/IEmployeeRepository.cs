@@ -1,4 +1,5 @@
-﻿using Domain.Entities;
+﻿using Application.Employees.Dtos.Response;
+using Domain.Entities;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
 
@@ -24,4 +25,10 @@ public interface IEmployeeRepository
     void Update(Employee employee);
     void Delete(Employee employee);
     Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    Task<EmployeeCards> GetCardsAsync(int companyId, DateTime today, CancellationToken ct);
+
+    Task<Dictionary<int, string?>> GetPhotosAsync(IReadOnlyCollection<int> employeeIds, CancellationToken ct);
+
+    Task<HashSet<int>> GetIdsOnLeaveAsync(IReadOnlyCollection<int> employeeIds, DateTime today, CancellationToken ct);
 }

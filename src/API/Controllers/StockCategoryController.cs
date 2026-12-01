@@ -1,3 +1,5 @@
+using Application.StockCategory.Dtos.Response;
+using Application.StockCategory.Queries.GetStockCategoryCards;
 using Application.StockCategory.Commands.Create;
 using Application.StockCategory.Commands.Delete;
 using Application.StockCategory.Commands.Update;
@@ -126,4 +128,9 @@ public class StockCategoryController : ControllerBase
 
         return Ok(result);
     }
+
+    [Authorize(Policy = AppPermissions.StockCategoryView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<StockCategoryCards>> Summary(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetStockCategoryCardsQuery(), ct));
 }

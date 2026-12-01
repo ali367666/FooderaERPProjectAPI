@@ -32,6 +32,7 @@ public class AppDbContext : IdentityDbContext<User, AppRole, int>
     // Core entities
     public DbSet<Company> Companies { get; set; } = null!;
     public DbSet<CompanySettings> CompanySettings { get; set; } = null!;
+    public DbSet<CompanyEmailSettings> CompanyEmailSettings { get; set; } = null!;
     public DbSet<RestaurantSettings> RestaurantSettings { get; set; } = null!;
     public DbSet<RestaurantSection> RestaurantSections { get; set; } = null!;
     public DbSet<Printer> Printers { get; set; } = null!;
@@ -40,6 +41,9 @@ public class AppDbContext : IdentityDbContext<User, AppRole, int>
     public DbSet<Workstation> Workstations { get; set; } = null!;
     public DbSet<DeliveryIntegration> DeliveryIntegrations { get; set; } = null!;
     public DbSet<CashMovement> CashMovements { get; set; } = null!;
+    public DbSet<QrMenuScan> QrMenuScans { get; set; } = null!;
+    public DbSet<CashExpenseCategory> CashExpenseCategories { get; set; } = null!;
+    public DbSet<EmployeeLeave> EmployeeLeaves { get; set; } = null!;
     public DbSet<FinanceEntry> FinanceEntries { get; set; } = null!;
     public DbSet<SaleReturn> SaleReturns { get; set; } = null!;
     public DbSet<OrderCancellation> OrderCancellations { get; set; } = null!;

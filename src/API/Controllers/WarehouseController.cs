@@ -1,3 +1,5 @@
+using Application.Warehouse.Dtos.Response;
+using Application.Warehouse.Queries.GetWarehouseCards;
 using Application.Warehouse.Commands.Create;
 using Application.Warehouse.Commands.Delete;
 using Application.Warehouse.Commands.Patch;
@@ -122,4 +124,9 @@ public class WarehousesController : ControllerBase
 
         return Ok(result);
     }
+
+    [Authorize(Policy = AppPermissions.WarehouseView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<WarehouseCards>> Summary(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetWarehouseCardsQuery(), ct));
 }

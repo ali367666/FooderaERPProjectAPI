@@ -8,6 +8,8 @@ public class RestaurantConfiguration : IEntityTypeConfiguration<Restaurant>
 {
     public void Configure(EntityTypeBuilder<Restaurant> builder)
     {
+        builder.Property(x => x.IsActive).HasDefaultValue(true).ValueGeneratedNever();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Name)

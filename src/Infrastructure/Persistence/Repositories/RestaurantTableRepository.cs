@@ -1,5 +1,8 @@
+using Application.RestaurantTables.Dtos.Response;
+using Domain.Enums;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
+using Application.RestaurantTables;
 using Domain.Entities;
 using Infrastructure.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -30,21 +33,23 @@ public class RestaurantTableRepository : IRestaurantTableRepository
 
     public async Task<List<RestaurantTable>> GetAllAsync(int companyId, CancellationToken cancellationToken)
     {
-        return await _context.RestaurantTables
+        var tables = await _context.RestaurantTables
             .Include(x => x.Restaurant)
             .Where(x => x.CompanyId == companyId)
-            .OrderBy(x => x.RestaurantId)
-            .ThenBy(x => x.Name)
             .ToListAsync(cancellationToken);
+        return tables
+            .OrderBy(x => x.RestaurantId)
+            .ThenBy(x => x.Name, NaturalNameComparer.Instance)
+            .ToList();
     }
 
     public async Task<List<RestaurantTable>> GetAllByRestaurantAsync(int companyId, int restaurantId, CancellationToken cancellationToken)
     {
-        return await _context.RestaurantTables
+        var tables = await _context.RestaurantTables
             .Include(x => x.Restaurant)
             .Where(x => x.CompanyId == companyId && x.RestaurantId == restaurantId)
-            .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
+        return tables.OrderBy(x => x.Name, NaturalNameComparer.Instance).ToList();
     }
 
     public async Task<RestaurantTable?> GetVirtualAsync(
@@ -108,5 +113,29 @@ public class RestaurantTableRepository : IRestaurantTableRepository
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         return _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<TableCards> GetCardsAsync(int companyId, int? restaurantId, RestaurantTableType? type, CancellationToken ct)
+    {
+        var tables = await _context.RestaurantTables.AsNoTracking()
+            .Where(t => t.CompanyId == companyId && t.IsActive
+                && (restaurantId == null || t.RestaurantId == restaurantId)
+                && (type != null ? t.Type == type : t.Type == RestaurantTableType.Masa || t.Type == RestaurantTableType.Kabinet))
+            .Select(t => new { t.Id, t.IsOccupied, t.Capacity, t.HourlyRate })
+            .ToListAsync(ct);
+        var ids = tables.Select(t => t.Id).ToList();
+        var open = await _context.Orders.AsNoTracking()
+            .Where(o => o.CompanyId == companyId && ids.Contains(o.TableId) && !o.IsPaid
+                && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Paid && o.Status != OrderStatus.Draft)
+            .SumAsync(o => o.TotalAmount, ct);
+        var rates = tables.Where(t => t.HourlyRate > 0).Select(t => t.HourlyRate!.Value).ToList();
+
+        return new TableCards(
+            tables.Count,
+            tables.Count(t => !t.IsOccupied),
+            tables.Count(t => t.IsOccupied),
+            tables.Sum(t => t.Capacity),
+            open,
+            rates.Count == 0 ? 0 : Math.Round(rates.Average(), 2, MidpointRounding.AwayFromZero));
     }
 }

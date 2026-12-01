@@ -1,3 +1,4 @@
+using Application.Discounts.Dtos.Response;
 using Domain.Entities;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
@@ -18,4 +19,6 @@ public interface IDiscountRepository
     void Update(Discount discount);
     void Remove(Discount discount);
     Task SaveChangesAsync(CancellationToken ct);
+
+    Task<DiscountCards> GetCardsAsync(int companyId, DateTime today, DateTime monthFromUtc, CancellationToken ct);
 }

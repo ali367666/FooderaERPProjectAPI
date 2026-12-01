@@ -10,4 +10,9 @@ public class RestaurantResponse
     public string? Email { get; set; }
     public int CompanyId { get; set; }
     public string CompanyName { get; set; } = default!;
+    public bool IsActive { get; set; }
+    /// <summary>How many modules are switched on for the branch (filled in the list).</summary>
+    public int ModuleCount { get; set; }
+    /// <summary>How many times its QR menu was opened (filled in the list).</summary>
+    public int MenuViewCount { get; set; }
 }

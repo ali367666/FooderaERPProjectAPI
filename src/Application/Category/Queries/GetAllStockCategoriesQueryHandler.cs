@@ -1,4 +1,4 @@
-﻿using Application.Common.Interfaces;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Responce;
 using Application.StockCategory.Commands;
@@ -57,6 +57,9 @@ public class GetAllStockCategoriesQueryHandler
             data = data.Where(x => x.Name.ToLower().Contains(request.Request.SearchTerm.ToLower())).ToList();
 
         var response = _mapper.Map<List<StockCategoryResponse>>(data);
+        var counts = await _repository.GetItemCountsAsync(data.Select(x => x.Id).ToList(), cancellationToken);
+        foreach (var category in response)
+            category.ProductCount = counts.GetValueOrDefault(category.Id);
 
         return BaseResponse<List<StockCategoryResponse>>.Ok(response);
     }

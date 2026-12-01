@@ -13,14 +13,3 @@ public class QrMenuStatusResponse
 
     public List<QrMenuTableResponse> Tables { get; set; } = new();
 }
-
-public class QrMenuTableResponse
-{
-    public int Id { get; set; }
-    public string Name { get; set; } = default!;
-    public int? SectionId { get; set; }
-    public string? SectionName { get; set; }
-
-    /// <summary>Goes into this table's QR link as <c>?t={qrToken}</c>.</summary>
-    public string QrToken { get; set; } = default!;
-}

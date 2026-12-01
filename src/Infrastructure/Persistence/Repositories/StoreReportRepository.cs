@@ -1,3 +1,4 @@
+using Application.StoreMode.Reports.Models;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Enums;
 using Infrastructure.Persistence.Context;

@@ -1,4 +1,5 @@
-﻿using Domain.Entities;
+﻿using Application.Warehouse.Dtos.Response;
+using Domain.Entities;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
 
@@ -24,4 +25,6 @@ public interface IWarehouseRepository
     Task SaveChangesAsync(CancellationToken cancellationToken);
 
     Task<List<Domain.Entities.Warehouse>> SearchAsync(int companyId, string? search, CancellationToken cancellationToken);
+
+    Task<WarehouseCards> GetCardsAsync(int companyId, CancellationToken ct);
 }

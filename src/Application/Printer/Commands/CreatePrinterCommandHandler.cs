@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.İnterfaces;
@@ -29,11 +30,11 @@ public class CreatePrinterCommandHandler : IRequestHandler<CreatePrinterCommand,
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(dto.RestaurantId, name, null, cancellationToken))
-            throw new Exception("Bu adda printer artıq mövcuddur.");
+            throw new BadRequestException("Bu adda printer artıq mövcuddur.");
 
         var stationType = await _stationTypeRepository.GetByIdAsync(dto.StationTypeId, companyId, cancellationToken);
         if (stationType is null)
-            throw new Exception("Stansiya tapılmadı.");
+            throw new NotFoundException("Stansiya tapılmadı.");
 
         if (dto.IsPrimary)
         {
@@ -65,7 +66,9 @@ public class CreatePrinterCommandHandler : IRequestHandler<CreatePrinterCommand,
             Port = dto.Port,
             IsActive = dto.IsActive,
             IsPrimary = dto.IsPrimary,
-            IsChiefPrinter = dto.IsChiefPrinter
+            IsChiefPrinter = dto.IsChiefPrinter,
+            Language = dto.Language,
+            OpensDrawer = dto.OpensDrawer
         };
 
         await _repository.AddAsync(printer, cancellationToken);
@@ -86,6 +89,8 @@ public class CreatePrinterCommandHandler : IRequestHandler<CreatePrinterCommand,
         Port = p.Port,
         IsActive = p.IsActive,
         IsPrimary = p.IsPrimary,
-        IsChiefPrinter = p.IsChiefPrinter
+        IsChiefPrinter = p.IsChiefPrinter,
+        Language = p.Language,
+        OpensDrawer = p.OpensDrawer
     };
 }

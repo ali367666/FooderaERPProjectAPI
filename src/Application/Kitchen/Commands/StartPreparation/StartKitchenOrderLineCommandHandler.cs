@@ -42,6 +42,7 @@ public class StartKitchenOrderLineCommandHandler
             throw new BadRequestException("Only pending kitchen lines can be accepted.");
 
         orderLine.Status = OrderLineStatus.InPreparation;
+        orderLine.KitchenStartedAtUtc = DateTime.UtcNow;
         _orderLineRepository.Update(orderLine);
 
         var order = await _orderRepository.GetByIdAsync(

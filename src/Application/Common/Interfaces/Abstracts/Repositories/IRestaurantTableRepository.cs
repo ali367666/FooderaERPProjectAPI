@@ -1,3 +1,4 @@
+using Application.RestaurantTables.Dtos.Response;
 using Domain.Entities;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
@@ -27,4 +28,6 @@ public interface IRestaurantTableRepository
     void Update(Domain.Entities.RestaurantTable table);
     void Delete(Domain.Entities.RestaurantTable table);
     Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    Task<TableCards> GetCardsAsync(int companyId, int? restaurantId, Domain.Enums.RestaurantTableType? type, CancellationToken ct);
 }

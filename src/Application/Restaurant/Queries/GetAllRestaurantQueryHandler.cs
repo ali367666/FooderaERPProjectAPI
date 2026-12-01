@@ -1,4 +1,4 @@
-﻿using Application.Common.Interfaces;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Responce;
 using Application.Restaurant.Dtos.Responce;
@@ -52,6 +52,14 @@ public class GetAllRestaurantsQueryHandler
         }
 
         var response = _mapper.Map<List<RestaurantResponse>>(restaurants);
+
+        var figures = await _restaurantRepository.GetBranchFiguresAsync(response.Select(x => x.Id).ToList(), cancellationToken);
+        foreach (var branch in response)
+        {
+            var (modules, views) = figures.GetValueOrDefault(branch.Id);
+            branch.ModuleCount = modules;
+            branch.MenuViewCount = views;
+        }
 
         _logger.LogInformation("Retrieved {Count} restaurants", response.Count);
 

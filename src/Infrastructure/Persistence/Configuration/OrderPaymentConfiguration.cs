@@ -1,4 +1,4 @@
-using Domain.Entities;
+﻿using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -8,6 +8,8 @@ public class OrderPaymentConfiguration : IEntityTypeConfiguration<OrderPayment>
 {
     public void Configure(EntityTypeBuilder<OrderPayment> builder)
     {
+        builder.Property(x => x.FiscalReceiptNo).HasMaxLength(100);
+        builder.Property(x => x.FiscalError).HasMaxLength(500);
         builder.ToTable("OrderPayments");
 
         builder.HasKey(x => x.Id);

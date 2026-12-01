@@ -1,3 +1,4 @@
+using Application.FiscalDevice.Commands.CheckConnection;
 using Application.FiscalDevice.Commands;
 using Application.FiscalDevice.Dtos;
 using Application.FiscalDevice.Queries;
@@ -51,4 +52,10 @@ public class FiscalDevicesController : ControllerBase
         await _mediator.Send(new DeleteFiscalDeviceCommand(id));
         return Ok();
     }
+
+    /// <summary>Asks the device through its brand's integration whether it answers.</summary>
+    [Authorize(Policy = AppPermissions.FiscalDeviceView)]
+    [HttpPost("{id:int}/check-connection")]
+    public async Task<ActionResult<FiscalDeviceCheckResponse>> CheckConnection(int id) =>
+        Ok(await _mediator.Send(new CheckFiscalDeviceConnectionCommand(id)));
 }

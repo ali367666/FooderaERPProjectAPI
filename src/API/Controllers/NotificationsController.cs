@@ -1,5 +1,6 @@
 using Application.Common.Responce;
 using Application.Notifications.Commands.Delete;
+using Application.Notifications.Commands.MarkAllRead;
 using Application.Notifications.Commands.MarkRead;
 using Application.Notifications.Commands.MarkUnread;
 using Application.Notifications.Dtos.Response;
@@ -51,6 +52,15 @@ public class NotificationsController : ControllerBase
         var result = await _mediator.Send(new GetNotificationByIdQuery(id, companyId));
         if (!result.Success)
             return NotFound(result);
+        return Ok(result);
+    }
+
+    [HttpPost("read-all")]
+    public async Task<ActionResult<BaseResponse<int>>> MarkAllRead([FromQuery] int? companyId)
+    {
+        var result = await _mediator.Send(new MarkAllNotificationsReadCommand(companyId));
+        if (!result.Success)
+            return BadRequest(result);
         return Ok(result);
     }
 

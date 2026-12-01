@@ -1,3 +1,4 @@
+using Application.Notifications;
 using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts;
@@ -24,6 +25,7 @@ public class ApproveWarehouseStockDocumentCommandHandler
     private readonly IAuditLogService _auditLogService;
     private readonly ILogger<ApproveWarehouseStockDocumentCommandHandler> _logger;
 
+    private readonly StockNotifier _notifier;
     public ApproveWarehouseStockDocumentCommandHandler(
         IWarehouseStockDocumentRepository documentRepository,
         IWarehouseStockRepository warehouseStockRepository,
@@ -31,8 +33,10 @@ public class ApproveWarehouseStockDocumentCommandHandler
         ICurrentUserService currentUserService,
         IUnitOfWork unitOfWork,
         IAuditLogService auditLogService,
-        ILogger<ApproveWarehouseStockDocumentCommandHandler> logger)
+        ILogger<ApproveWarehouseStockDocumentCommandHandler> logger,
+        StockNotifier notifier)
     {
+        _notifier = notifier;
         _documentRepository = documentRepository;
         _warehouseStockRepository = warehouseStockRepository;
         _stockMovementRepository = stockMovementRepository;
@@ -147,6 +151,12 @@ public class ApproveWarehouseStockDocumentCommandHandler
         }, cancellationToken);
 
         _logger.LogInformation("ApproveWarehouseStockDocument completed. Id: {Id}", document.Id);
+
+        await _notifier.NotifyUserAsync(
+            document.CreatedByUserId, document.CompanyId,
+            "Anbar sənədi təsdiqləndi",
+            $"{document.DocumentNo} nömrəli sənəd təsdiqləndi, qalıqlar yeniləndi.",
+            "WarehouseStockDocument", document.Id, cancellationToken);
 
         return BaseResponse.Ok("Document approved and stock balances updated.");
     }

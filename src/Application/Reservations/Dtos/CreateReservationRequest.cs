@@ -12,4 +12,6 @@ public class CreateReservationRequest
     public string ReservationTime { get; set; } = default!;  // "HH:mm"
     public int DurationMinutes { get; set; } = 90;
     public string? Note { get; set; }
+    /// <summary>Money taken in advance (optional).</summary>
+    public decimal? DepositAmount { get; set; }
 }

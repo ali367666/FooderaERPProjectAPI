@@ -40,6 +40,8 @@ public interface IStoreRepository
         int companyId, int? warehouseId, int? productId, DateTime? fromUtc, DateTime? toUtcExclusive, int take, CancellationToken ct);
 
     // Tills and shifts
+    /// <summary>Branches of the company that have at least one active fiscal device.</summary>
+    Task<List<int>> GetFiscalBranchIdsAsync(int companyId, CancellationToken ct);
     Task<List<StoreCashRegister>> GetRegistersAsync(int companyId, int? restaurantId, CancellationToken ct);
     Task<StoreCashRegister?> GetRegisterAsync(int id, int companyId, CancellationToken ct);
     Task AddRegisterAsync(StoreCashRegister register, CancellationToken ct);

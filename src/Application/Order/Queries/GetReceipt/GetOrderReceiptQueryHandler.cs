@@ -85,7 +85,10 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
             PaidAmount = order.PaidAmount,
             ChangeAmount = order.ChangeAmount,
             VatAmount = lines.Sum(x => x.VatAmount),
+            VatPercent = isFiscal ? defaultVatPercent : null,
             IsFiscal = isFiscal,
+            FiscalStatus = (int)order.FiscalStatus,
+            FiscalReceiptNo = order.FiscalReceiptNo,
             Lines = lines
         };
     }
@@ -195,7 +198,10 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
             PaidAmount = payment.ReceivedAmount,
             ChangeAmount = payment.ChangeAmount,
             VatAmount = lines.Sum(x => x.VatAmount),
+            VatPercent = isFiscal ? defaultVatPercent : null,
             IsFiscal = isFiscal,
+            FiscalStatus = (int)payment.FiscalStatus,
+            FiscalReceiptNo = payment.FiscalReceiptNo,
             Lines = lines
         };
     }

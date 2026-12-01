@@ -1,3 +1,5 @@
+using Application.Discounts.Dtos.Response;
+using Application.Discounts.Queries.GetDiscountCards;
 using Application.Discounts.Commands.Create;
 using Application.Discounts.Commands.Delete;
 using Application.Discounts.Commands.Update;
@@ -51,4 +53,9 @@ public class DiscountsController : ControllerBase
         await _mediator.Send(new DeleteDiscountCommand { Id = id }, ct);
         return NoContent();
     }
+
+    [Authorize(Policy = AppPermissions.DiscountView)]
+    [HttpGet("summary")]
+    public async Task<ActionResult<DiscountCards>> Summary(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetDiscountCardsQuery(), ct));
 }

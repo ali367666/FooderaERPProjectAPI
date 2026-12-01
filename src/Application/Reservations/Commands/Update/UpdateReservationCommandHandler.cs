@@ -46,6 +46,7 @@ public class UpdateReservationCommandHandler
         r.GuestPhone = dto.GuestPhone.Trim();
         r.GuestEmail = dto.GuestEmail?.Trim();
         r.GuestCount = dto.GuestCount;
+        r.DepositAmount = dto.DepositAmount ?? r.DepositAmount;
         r.ReservationDate = dto.ReservationDate.Date;
         r.ReservationTime = time;
         r.DurationMinutes = duration;

@@ -55,7 +55,11 @@ function TimeColumn({
   return (
     <div className="flex flex-col">
       <span className="pb-1.5 text-center text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
-      <div ref={listRef} className="flex h-56 w-14 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-0.5 [scrollbar-width:thin]">
+      {/* The list scrolls with the wheel or touch; no scrollbar, so it takes no room beside the numbers. */}
+      <div
+        ref={listRef}
+        className="flex h-56 w-12 flex-col gap-0.5 overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {items.map((v) => {
           const active = v === selected;
           return (

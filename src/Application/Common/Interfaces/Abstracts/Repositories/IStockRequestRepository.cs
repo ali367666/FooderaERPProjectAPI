@@ -1,4 +1,5 @@
-﻿using Domain.Enums;
+﻿using Application.StockRequests.Dtos.Response;
+using Domain.Enums;
 
 namespace Application.Common.Interfaces.Abstracts.Repositories;
 
@@ -15,4 +16,6 @@ public interface IStockRequestRepository
     Task DeleteAsync(Domain.Entities.WarehouseAndStock.StockRequest stockRequest, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
     Task<Domain.Entities.WarehouseAndStock.StockRequest?> GetByIdWithDetailsAsync(int id, CancellationToken cancellationToken);
+
+    Task<StockRequestCards> GetCardsAsync(int companyId, CancellationToken ct);
 }

@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Abstracts.Repositories;
+﻿using Application.Employees.Dtos.Response;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Infrastructure.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -129,4 +130,28 @@ public class EmployeeRepository : IEmployeeRepository
     {
         await _context.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<EmployeeCards> GetCardsAsync(int companyId, DateTime today, CancellationToken ct)
+    {
+        var employees = _context.Employees.AsNoTracking().Where(e => e.CompanyId == companyId);
+        var onLeave = await _context.EmployeeLeaves
+            .Where(l => l.CompanyId == companyId && l.FromDate <= today && l.ToDate >= today && l.Employee.IsActive)
+            .Select(l => l.EmployeeId)
+            .Distinct()
+            .CountAsync(ct);
+        return new EmployeeCards(await employees.CountAsync(ct), await employees.CountAsync(e => e.IsActive, ct), null, onLeave);
+    }
+
+    public async Task<Dictionary<int, string?>> GetPhotosAsync(IReadOnlyCollection<int> employeeIds, CancellationToken ct)
+        => await _context.Employees.AsNoTracking()
+            .Where(e => employeeIds.Contains(e.Id) && e.User != null)
+            .Select(e => new { e.Id, e.User!.AvatarUrl })
+            .ToDictionaryAsync(x => x.Id, x => x.AvatarUrl, ct);
+
+    public async Task<HashSet<int>> GetIdsOnLeaveAsync(IReadOnlyCollection<int> employeeIds, DateTime today, CancellationToken ct)
+        => (await _context.EmployeeLeaves.AsNoTracking()
+                .Where(l => employeeIds.Contains(l.EmployeeId) && l.FromDate <= today && l.ToDate >= today)
+                .Select(l => l.EmployeeId)
+                .ToListAsync(ct))
+            .ToHashSet();
 }

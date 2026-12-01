@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.RestaurantSection.Dtos;
@@ -23,7 +24,7 @@ public class CreateRestaurantSectionCommandHandler : IRequestHandler<CreateResta
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(dto.RestaurantId, name, null, cancellationToken))
-            throw new Exception("Bu adda bölmə artıq mövcuddur.");
+            throw new BadRequestException("Bu adda bölmə artıq mövcuddur.");
 
         var section = new Domain.Entities.RestaurantSection
         {

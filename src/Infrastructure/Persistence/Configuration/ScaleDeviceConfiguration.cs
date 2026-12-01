@@ -22,6 +22,20 @@ public class ScaleDeviceConfiguration : IEntityTypeConfiguration<ScaleDevice>
         builder.Property(x => x.ConnectionInfo)
             .HasMaxLength(500);
 
+        builder.Property(x => x.ExportColumns).HasMaxLength(200);
+
+        builder.Property(x => x.ExportDelimiter).HasMaxLength(3);
+
+        builder.Property(x => x.ExportExtension).HasMaxLength(3);
+
+        builder.Property(x => x.ReadHost).HasMaxLength(100);
+
+        builder.Property(x => x.ReadCommand).HasMaxLength(100);
+
+        builder.Property(x => x.ReadPattern).HasMaxLength(200);
+
+        builder.Property(x => x.ExportHeader).HasDefaultValue(true).HasSentinel(true);
+
         builder.Property(x => x.IsActive)
             .IsRequired()
             .HasDefaultValue(true);

@@ -8,6 +8,8 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
 {
     public void Configure(EntityTypeBuilder<Order> builder)
     {
+        builder.Property(x => x.FiscalReceiptNo).HasMaxLength(100);
+        builder.Property(x => x.FiscalError).HasMaxLength(500);
         builder.ToTable("Orders");
 
         builder.HasKey(x => x.Id);

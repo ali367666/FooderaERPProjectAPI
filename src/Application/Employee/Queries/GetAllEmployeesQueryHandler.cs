@@ -84,6 +84,15 @@ public class GetAllEmployeesQueryHandler
             UserId = employee.UserId
         }).ToList();
 
+        var ids = response.Select(x => x.Id).ToList();
+        var photos = await _employeeRepository.GetPhotosAsync(ids, cancellationToken);
+        var onLeave = await _employeeRepository.GetIdsOnLeaveAsync(ids, Application.Common.Helpers.BusinessTime.Now.Date, cancellationToken);
+        foreach (var employee in response)
+        {
+            employee.PhotoUrl = photos.GetValueOrDefault(employee.Id);
+            employee.IsOnLeave = onLeave.Contains(employee.Id);
+        }
+
         return new BaseResponse<List<EmployeeResponse>>
         {
             Success = true,

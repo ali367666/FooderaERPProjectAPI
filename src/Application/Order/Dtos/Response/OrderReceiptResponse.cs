@@ -25,9 +25,14 @@ public class OrderReceiptResponse
     public decimal PaidAmount { get; set; }
     public decimal ChangeAmount { get; set; }
     public decimal VatAmount { get; set; }
+    /// <summary>The company's VAT rate on a fiscal receipt (an item may carry its own); null on an ordinary one.</summary>
+    public decimal? VatPercent { get; set; }
 
     /// <summary>Rung through the fiscal register — only then does the receipt carry VAT.</summary>
     public bool IsFiscal { get; set; }
+    /// <summary>A <c>StoreFiscalStatus</c> value; only 2 (Confirmed) makes the printout a fiscal receipt.</summary>
+    public int FiscalStatus { get; set; }
+    public string? FiscalReceiptNo { get; set; }
 
     /// <summary>How the bill was settled — shown under the grand total. All 0 for an unpaid pre-check.</summary>
     public decimal CashPaidAmount { get; set; }

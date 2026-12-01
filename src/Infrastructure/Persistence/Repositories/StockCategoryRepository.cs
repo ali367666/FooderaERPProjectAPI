@@ -1,3 +1,4 @@
+using Application.StockCategory.Dtos.Response;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities.WarehouseAndStock;
 using Infrastructure.Persistence;
@@ -146,4 +147,20 @@ public class StockCategoryRepository : IStockCategoryRepository
     {
         await _context.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<StockCategoryCards> GetCardsAsync(int companyId, CancellationToken ct)
+    {
+        var categories = _context.Categories.AsNoTracking().Where(c => c.CompanyId == companyId);
+        return new StockCategoryCards(
+            await categories.CountAsync(ct),
+            await categories.CountAsync(c => c.IsActive, ct),
+            await _context.StockItems.CountAsync(i => i.CompanyId == companyId, ct));
+    }
+
+    public async Task<Dictionary<int, int>> GetItemCountsAsync(IReadOnlyCollection<int> categoryIds, CancellationToken ct)
+        => await _context.StockItems.AsNoTracking()
+            .Where(i => categoryIds.Contains(i.CategoryId))
+            .GroupBy(i => i.CategoryId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 }

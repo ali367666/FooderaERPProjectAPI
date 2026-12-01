@@ -21,9 +21,11 @@ import {
   createScaleDevice,
   deleteScaleDevice,
   getScaleDevices,
+  readScaleWeight,
   updateScaleDevice,
   type ScaleDevice,
 } from "@/lib/services/scale-device-service";
+import { EMPTY_SCALE_SETTINGS, ScaleSettingsFields, type ScaleSettings } from "@/components/devices/scale-settings-fields";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background";
@@ -51,6 +53,7 @@ export default function ScaleDevicesPage() {
   const [brand, setBrand] = useState("");
   const [connectionInfo, setConnectionInfo] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [settings, setSettings] = useState<ScaleSettings>(EMPTY_SCALE_SETTINGS);
 
   useEffect(() => {
     (async () => {
@@ -99,6 +102,7 @@ export default function ScaleDevicesPage() {
     setBrand("");
     setConnectionInfo("");
     setIsActive(true);
+    setSettings(EMPTY_SCALE_SETTINGS);
   };
 
   const handleAdd = () => {
@@ -114,6 +118,16 @@ export default function ScaleDevicesPage() {
     setBrand(target.brand ?? "");
     setConnectionInfo(target.connectionInfo ?? "");
     setIsActive(target.isActive);
+    setSettings({
+      exportColumns: target.exportColumns,
+      exportDelimiter: target.exportDelimiter,
+      exportHeader: target.exportHeader,
+      exportExtension: target.exportExtension,
+      readHost: target.readHost,
+      readPort: target.readPort,
+      readCommand: target.readCommand,
+      readPattern: target.readPattern,
+    });
     setDialogOpen(true);
   };
 
@@ -125,6 +139,15 @@ export default function ScaleDevicesPage() {
       await loadDevices(Number(restaurantId));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Tərəzi silinmədi.");
+    }
+  };
+
+  const handleRead = async (id: number) => {
+    try {
+      const result = await readScaleWeight(id);
+      toast.success(`Çəki: ${result.weight}`, { description: result.raw });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Çəki oxunmadı.");
     }
   };
 
@@ -142,6 +165,7 @@ export default function ScaleDevicesPage() {
         brand: brand.trim() || null,
         connectionInfo: connectionInfo.trim() || null,
         isActive,
+        ...settings,
       };
       if (editingId == null) {
         await createScaleDevice(payload);
@@ -189,6 +213,15 @@ export default function ScaleDevicesPage() {
         </Badge>
       ),
     },
+    {
+      key: "id" as const,
+      label: "Çəki",
+      render: (_: string, row: ScaleDeviceRow) => (
+        <Button variant="outline" size="sm" onClick={() => void handleRead(row.deviceId)}>
+          Oxu
+        </Button>
+      ),
+    },
   ];
 
   return (
@@ -196,8 +229,7 @@ export default function ScaleDevicesPage() {
       <div>
         <h1 className="text-3xl font-bold text-foreground">Tərəzilər</h1>
         <p className="text-muted-foreground mt-1">
-          Çəki tərəzilərini qeydə alın. Hazırda yalnız qeydiyyat saxlanılır — real inteqrasiya (tərəzidən çəki
-          oxuma) markaya görə ayrıca qurulur.
+          Çəki tərəzilərini qeydə alın: məhsul faylının formatını və çəkinin tərəzidən necə oxunduğunu burada qurun.
         </p>
       </div>
 
@@ -240,7 +272,7 @@ export default function ScaleDevicesPage() {
             onDelete={handleDelete}
           />
 
-          <DialogContent className="sm:max-w-md">
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
             <DialogHeader>
               <DialogTitle>{editingId != null ? "Tərəzini redaktə et" : "Tərəzi əlavə et"}</DialogTitle>
               <DialogDescription>Çəki tərəzisinin adı, markası və bağlantı məlumatı.</DialogDescription>
@@ -271,6 +303,7 @@ export default function ScaleDevicesPage() {
                   placeholder="IP:port, seriya port və s. (opsional)"
                 />
               </div>
+              <ScaleSettingsFields value={settings} onChange={setSettings} />
               <div className="flex items-center gap-2">
                 <Checkbox id="sd-active" checked={isActive} onCheckedChange={(v) => setIsActive(v === true)} />
                 <Label htmlFor="sd-active" className="text-sm font-normal">

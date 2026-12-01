@@ -1,4 +1,4 @@
-﻿using Application.Common.Interfaces;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Responce;
 using Application.StockItem.Dtos.Response;
@@ -43,6 +43,13 @@ public class GetAllStockItemsQueryHandler
 
         var stockItems = await _stockItemRepository.GetAllAsync(request.Request, cancellationToken);
         var response = _mapper.Map<List<StockItemResponse>>(stockItems);
+
+        var quantities = await _stockItemRepository.GetStockQuantitiesAsync(response.Select(x => x.Id).ToList(), cancellationToken);
+        foreach (var item in response)
+        {
+            item.TotalQuantity = quantities.GetValueOrDefault(item.Id);
+            item.IsCritical = item.IsActive && item.MinimumStock > 0 && item.TotalQuantity < item.MinimumStock;
+        }
 
         _logger.LogInformation("Retrieved {Count} stock items.", response.Count);
 

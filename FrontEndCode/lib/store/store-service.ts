@@ -160,6 +160,8 @@ export type StoreCashRegister = {
   warehouseName: string;
   name: string;
   isActive: boolean;
+  /** The branch has an active fiscal device, so the fiscal lamp may be switched on. */
+  hasFiscalDevice: boolean;
   openShiftId: number | null;
   openShiftCashierName: string | null;
 };
@@ -308,6 +310,9 @@ export type StoreReturn = {
   bonusRefundAmount: number;
   bonusClawbackAmount: number;
   exchangeSaleId: number | null;
+  /** 0 = not a fiscal return, 2 = confirmed by the register, 3 / 4 = it did not get there. */
+  fiscalStatus: number;
+  fiscalError: string | null;
   lines: { productId: number; productName: string; quantity: number; amount: number; condition: number }[];
 };
 
@@ -326,6 +331,8 @@ export type StoreSale = {
   customerId: number | null;
   customerName: string | null;
   isReceiptless: boolean;
+  /** Rung through the fiscal (tax) register: only such a receipt shows VAT. */
+  isFiscal: boolean;
   /** Made on the wholesale screen of the admin panel. */
   isWholesale: boolean;
   fiscalStatus: number;
@@ -376,6 +383,7 @@ export type StoreSaleListItem = {
 export type CreateStoreSalePayload = {
   operationId: string;
   receiptless?: boolean;
+  isFiscal?: boolean;
   storeCashRegisterId: number;
   customerId?: number | null;
   lines: {
@@ -1662,7 +1670,7 @@ export const importStoreProductsCsv = (file: File) => {
 export const reopenStoreShift = (id: number, reason: string) =>
   call(() => api.post<StoreShift>(`/store/shifts/${id}/reopen`, { reason }), "Növbə yenidən açılmadı");
 
-export const FISCAL_LABELS: Record<number, string> = { 0: "Tələb olunmur", 1: "Gözləyir", 2: "Təsdiqlənib", 3: "Xəta" };
+export const FISCAL_LABELS: Record<number, string> = { 0: "Tələb olunmur", 1: "Gözləyir", 2: "Təsdiqlənib", 3: "Xəta", 4: "Göndərilməyib (inteqrasiya yoxdur)" };
 
 export const retryStoreFiscal = (saleId: number) =>
   call(() => api.post<StoreSale>(`/store/sales/${saleId}/fiscal-retry`, {}), "Fiskal cihaza göndərilmədi");

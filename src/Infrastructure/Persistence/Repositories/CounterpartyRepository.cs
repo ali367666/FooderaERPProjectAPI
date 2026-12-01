@@ -1,3 +1,6 @@
+using Application.Counterparty.Dtos.Response;
+using Domain.Constants;
+using Application.Common.Helpers;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Infrastructure.Persistence.Context;
@@ -66,4 +69,24 @@ public class CounterpartyRepository : ICounterpartyRepository
     public void Delete(Counterparty counterparty) => _context.Counterparties.Remove(counterparty);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => _context.SaveChangesAsync(cancellationToken);
+
+    public async Task<CounterpartyCards> GetCardsAsync(int companyId, CancellationToken ct)
+    {
+        var rows = await _context.Counterparties.AsNoTracking()
+            .Where(c => c.CompanyId == companyId)
+            .Select(c => new { c.IsActive, c.IsBank, c.CurrentDebtAmount, Category = c.Category.Name })
+            .ToListAsync(ct);
+
+        return new CounterpartyCards(
+            rows.Count,
+            rows.Count(c => c.IsActive),
+            rows.Count(c => IsSupplier(c.Category)),
+            rows.Count(c => c.IsBank),
+            rows.Sum(c => c.CurrentDebtAmount));
+    }
+
+    // Older companies have supplier categories typed without the Azerbaijani letters, so names are compared folded.
+    private static bool IsSupplier(string category)
+        => SearchText.Fold(category) == SearchText.Fold(CounterpartyCategoryNames.Supplier)
+            || SearchText.Fold(category) == SearchText.Fold(CounterpartyCategoryNames.MainSupplier);
 }

@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.PrinterStationType.Dtos;
@@ -26,10 +27,10 @@ public class DeletePrinterStationTypeCommandHandler : IRequestHandler<DeletePrin
         var companyId = _currentUserService.CompanyId;
         var stationType = await _repository.GetByIdAsync(request.Id, companyId, cancellationToken);
         if (stationType is null)
-            throw new Exception("Stansiya tapılmadı.");
+            throw new NotFoundException("Stansiya tapılmadı.");
 
         if (await _printerRepository.ExistsByStationTypeIdAsync(stationType.Id, cancellationToken))
-            throw new Exception("Bu stansiyanı istifadə edən printer(lər) var — əvvəlcə onların stansiyasını dəyişin.");
+            throw new BadRequestException("Bu stansiyanı istifadə edən printer(lər) var — əvvəlcə onların stansiyasını dəyişin.");
 
         _repository.Delete(stationType);
         await _repository.SaveChangesAsync(cancellationToken);

@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Abstracts.Repositories;
+﻿using Application.AuditLogs.Dtos.Request;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Infrastructure.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -22,9 +23,13 @@ public class AuditLogRepository : IAuditLogRepository
         DateTime? fromUtc,
         DateTime? toUtc,
         string? search,
+        int? companyId,
         CancellationToken cancellationToken)
     {
-        var query = _context.AuditLogs.AsQueryable();
+        var query = _context.AuditLogs.AsNoTracking();
+
+        if (companyId.HasValue)
+            query = query.Where(x => x.CompanyId == companyId.Value);
 
         if (!string.IsNullOrWhiteSpace(entityName))
             query = query.Where(x => x.EntityName.Contains(entityName));
@@ -44,25 +49,87 @@ public class AuditLogRepository : IAuditLogRepository
         if (toUtc.HasValue)
             query = query.Where(x => x.CreatedAtUtc <= toUtc.Value);
 
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var s = search.Trim();
-            query = query.Where(x =>
-                (x.Message != null && x.Message.Contains(s)) ||
-                (x.EntityName != null && x.EntityName.Contains(s)) ||
-                (x.EntityId != null && x.EntityId.Contains(s)) ||
-                (x.ActionType != null && x.ActionType.Contains(s)) ||
-                (x.OldValues != null && x.OldValues.Contains(s)) ||
-                (x.NewValues != null && x.NewValues.Contains(s)) ||
-                (x.User != null && x.User.FullName != null && x.User.FullName.Contains(s)) ||
-                (x.User != null && x.User.Email != null && x.User.Email.Contains(s)));
-        }
+        query = Search(query, search);
 
         return await query
             .Include(x => x.User)
             .OrderByDescending(x => x.CreatedAtUtc)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<(List<AuditLog> Items, int TotalCount)> GetPageAsync(
+        AuditLogPageFilter filter,
+        CancellationToken cancellationToken)
+    {
+        var query = _context.AuditLogs.AsNoTracking();
+
+        if (filter.CompanyId.HasValue)
+            query = query.Where(x => x.CompanyId == filter.CompanyId.Value);
+
+        if (!string.IsNullOrWhiteSpace(filter.Id))
+        {
+            var id = filter.Id.Trim();
+            query = query.Where(x => x.Id.ToString().Contains(id));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.User))
+        {
+            var user = filter.User.Trim();
+            query = query.Where(x => x.User != null
+                && (x.User.FullName.Contains(user) || (x.User.Email != null && x.User.Email.Contains(user))));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.ActionType))
+            query = query.Where(x => x.ActionType.Contains(filter.ActionType.Trim()));
+
+        if (!string.IsNullOrWhiteSpace(filter.EntityName))
+            query = query.Where(x => x.EntityName.Contains(filter.EntityName.Trim()));
+
+        if (!string.IsNullOrWhiteSpace(filter.EntityId))
+            query = query.Where(x => x.EntityId.Contains(filter.EntityId.Trim()));
+
+        if (filter.UserId.HasValue)
+            query = query.Where(x => x.UserId == filter.UserId.Value);
+
+        if (filter.FromUtc.HasValue)
+            query = query.Where(x => x.CreatedAtUtc >= filter.FromUtc.Value);
+
+        if (filter.ToUtc.HasValue)
+            query = query.Where(x => x.CreatedAtUtc <= filter.ToUtc.Value);
+
+        query = Search(query, filter.Search);
+
+        var total = await query.CountAsync(cancellationToken);
+
+        var ordered = filter.OldestFirst
+            ? query.OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id)
+            : query.OrderByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.Id);
+
+        var items = await ordered
+            .Skip((filter.Page - 1) * filter.PageSize)
+            .Take(filter.PageSize)
+            .Include(x => x.User)
+            .ToListAsync(cancellationToken);
+
+        return (items, total);
+    }
+
+    private static IQueryable<AuditLog> Search(IQueryable<AuditLog> query, string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+            return query;
+
+        var s = search.Trim();
+        return query.Where(x =>
+            (x.Message != null && x.Message.Contains(s)) ||
+            (x.EntityName != null && x.EntityName.Contains(s)) ||
+            (x.EntityId != null && x.EntityId.Contains(s)) ||
+            (x.ActionType != null && x.ActionType.Contains(s)) ||
+            (x.OldValues != null && x.OldValues.Contains(s)) ||
+            (x.NewValues != null && x.NewValues.Contains(s)) ||
+            (x.User != null && x.User.FullName != null && x.User.FullName.Contains(s)) ||
+            (x.User != null && x.User.Email != null && x.User.Email.Contains(s)));
     }
 
     public async Task<AuditLog?> GetByIdAsync(long id, CancellationToken cancellationToken)

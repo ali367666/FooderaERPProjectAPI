@@ -1,3 +1,4 @@
+using Application.Reservations.Dtos.Response;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Domain.Enums;
@@ -103,4 +104,20 @@ public class ReservationRepository : IReservationRepository
 
     public Task SaveChangesAsync(CancellationToken ct)
         => _context.SaveChangesAsync(ct);
+
+    public async Task<ReservationCards> GetCardsAsync(int companyId, int? restaurantId, DateTime date, CancellationToken ct)
+    {
+        var next = date.AddDays(1);
+        var rows = await _context.Reservations.AsNoTracking()
+            .Where(r => r.CompanyId == companyId && (restaurantId == null || r.RestaurantId == restaurantId)
+                && r.ReservationDate >= date && r.ReservationDate < next && r.Status != ReservationStatus.Cancelled)
+            .Select(r => new { r.GuestCount, r.IsBanquet, r.Status })
+            .ToListAsync(ct);
+
+        return new ReservationCards(
+            rows.Count,
+            rows.Where(r => r.Status != ReservationStatus.NoShow).Sum(r => r.GuestCount),
+            rows.Count(r => r.IsBanquet),
+            rows.Count(r => r.Status is ReservationStatus.Seated or ReservationStatus.Completed));
+    }
 }

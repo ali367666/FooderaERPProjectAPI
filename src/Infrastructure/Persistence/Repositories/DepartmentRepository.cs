@@ -1,3 +1,4 @@
+using Application.Departments.Dtos.Response;
 using Application.Abstractions.Repositories;
 using Domain.Entities;
 using Infrastructure.Persistence.Context;
@@ -84,4 +85,20 @@ public class DepartmentRepository : IDepartmentRepository
     {
         await _context.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<DepartmentCards> GetCardsAsync(int companyId, CancellationToken ct)
+    {
+        var departments = _context.Departments.AsNoTracking().Where(d => d.CompanyId == companyId);
+        return new DepartmentCards(
+            await departments.CountAsync(ct),
+            await departments.CountAsync(d => d.IsActive, ct),
+            await _context.Employees.CountAsync(e => e.CompanyId == companyId && e.IsActive, ct));
+    }
+
+    public async Task<Dictionary<int, int>> GetEmployeeCountsAsync(IReadOnlyCollection<int> departmentIds, CancellationToken ct)
+        => await _context.Employees.AsNoTracking()
+            .Where(e => e.IsActive && departmentIds.Contains(e.DepartmentId))
+            .GroupBy(e => e.DepartmentId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 }

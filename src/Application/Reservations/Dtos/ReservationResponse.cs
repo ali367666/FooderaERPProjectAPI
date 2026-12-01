@@ -24,4 +24,5 @@ public class ReservationResponse
     public List<Application.Banquets.Dtos.BanquetTableRef> BanquetTables { get; set; } = new();
     public DateTime? ConfirmedAt { get; set; }
     public DateTime CreatedAtUtc { get; set; }
+    public decimal DepositAmount { get; set; }
 }

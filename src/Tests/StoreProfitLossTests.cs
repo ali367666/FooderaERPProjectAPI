@@ -1,3 +1,6 @@
+using Application.StoreMode.Reports.Dtos.Response;
+using Application.StoreMode.Reports.Queries.GetStoreProfitLoss;
+using Application.StoreMode.Reports.Queries.GetStoreSalesReport;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.StoreMode.Reports;
@@ -32,7 +35,7 @@ public class StoreProfitLossTests
         var user = Substitute.For<ICurrentUserService>();
         user.CompanyId.Returns(1);
 
-        var result = await new StoreProfitLossHandler(mediator, expenses, user)
+        var result = await new GetStoreProfitLossQueryHandler(mediator, expenses, user)
             .Handle(new GetStoreProfitLossQuery(new DateTime(2026, 11, 1), new DateTime(2026, 11, 30)), default);
 
         Assert.Equal(420m, result.Sales);

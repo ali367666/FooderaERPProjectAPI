@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.İnterfaces;
@@ -27,14 +28,18 @@ public class DeletePrinterCommandHandler : IRequestHandler<DeletePrinterCommand>
         var companyId = _currentUserService.CompanyId;
         var printer = await _repository.GetByIdAsync(request.Id, companyId, cancellationToken);
         if (printer is null)
-            throw new Exception("Printer tapılmadı.");
+            throw new NotFoundException("Printer tapılmadı.");
 
         var linkedItems = (await _menuItemRepository.GetAllAsync(companyId, cancellationToken))
-            .Where(x => x.PrinterId == printer.Id)
+            .Where(x => x.PrinterId == printer.Id || x.SetPrinterId == printer.Id)
             .ToList();
         foreach (var item in linkedItems)
         {
-            item.PrinterId = null;
+            if (item.PrinterId == printer.Id)
+                item.PrinterId = null;
+            if (item.SetPrinterId == printer.Id)
+                item.SetPrinterId = null;
+
             _menuItemRepository.Update(item);
         }
         if (linkedItems.Count > 0)
