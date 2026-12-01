@@ -27,7 +27,8 @@ const loginUrl = () => process.env.NEXT_PUBLIC_AUTH_LOGIN_URL ?? `${resolveApiBa
 
 const LS_REMEMBER = "foodera_login_remember";
 const LS_EMAIL = "foodera_login_email";
-const LS_PASSWORD = "foodera_login_password";
+// Older versions stored the password here; it is only removed now. The browser's password manager keeps passwords.
+const LS_OLD_PASSWORD = "foodera_login_password";
 
 const BASE_BG = "#063f2f";
 
@@ -210,12 +211,11 @@ function LoginForm() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    localStorage.removeItem(LS_OLD_PASSWORD);
     if (localStorage.getItem(LS_REMEMBER) === "1") {
       setRememberMe(true);
       const storedEmail = localStorage.getItem(LS_EMAIL);
-      const storedPassword = localStorage.getItem(LS_PASSWORD);
       if (storedEmail) setEmailOrUserName(storedEmail);
-      if (storedPassword) setPassword(storedPassword);
     }
   }, []);
 
@@ -228,7 +228,6 @@ function LoginForm() {
     if (!rememberMe) {
       localStorage.removeItem(LS_REMEMBER);
       localStorage.removeItem(LS_EMAIL);
-      localStorage.removeItem(LS_PASSWORD);
     }
 
     try {
@@ -265,7 +264,6 @@ function LoginForm() {
       if (rememberMe) {
         localStorage.setItem(LS_REMEMBER, "1");
         localStorage.setItem(LS_EMAIL, emailOrUserName.trim());
-        localStorage.setItem(LS_PASSWORD, password);
       }
 
       // A previous user's "Company filter"/"Filial filter" scope must not leak into this new
