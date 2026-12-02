@@ -258,6 +258,18 @@ export async function setCompanySalesLock(companyId: number, locked: boolean): P
   }
 }
 
+/** SuperAdmin only: allows or forbids correcting a company's posted store receipts and purchases. */
+export async function setCompanyStoreCorrections(companyId: number, allowed: boolean): Promise<void> {
+  try {
+    const response = await api.put<ApiResponse<unknown>>("/company-settings/store-corrections", null, { params: { companyId, allowed } });
+    if (response.data?.success === false) {
+      throw new ApiFormError(response.data.message || "Failed to update store corrections");
+    }
+  } catch (error) {
+    throw toApiFormError(error, "Failed to update store corrections");
+  }
+}
+
 export async function deleteCompany(id: number): Promise<void> {
   try {
     const response = await api.delete<ApiResponse<unknown>>(`/companies/${id}`);

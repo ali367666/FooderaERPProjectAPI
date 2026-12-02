@@ -22,6 +22,7 @@ import {
   StorePaymentMethod,
   StorePurchaseStatus,
   cancelStorePurchase,
+  reopenStorePurchase,
   confirmStorePurchase,
   getStorePurchase,
   getStoreSuppliers,
@@ -63,6 +64,7 @@ export default function StorePurchasesPage() {
   const canConfirm = permissions.has("StorePurchase.Confirm");
   // Returning goods to the supplier is its own permission, apart from confirming / cancelling a purchase.
   const canReturn = permissions.has("StorePurchase.Return");
+  const canCorrect = permissions.has("StoreCorrection.Edit");
 
   const [from, setFrom] = useState(toDateInputValue(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
   const [to, setTo] = useState(toDateInputValue(new Date()));
@@ -98,6 +100,7 @@ export default function StorePurchasesPage() {
   const [confirmPay, setConfirmPay] = useState("");
   const [confirmMethod, setConfirmMethod] = useState<number>(StorePaymentMethod.Cash);
   const [cancelReason, setCancelReason] = useState("");
+  const [reopenReason, setReopenReason] = useState("");
   const [retQty, setRetQty] = useState<Record<number, string>>({});
   const [retSerials, setRetSerials] = useState<Record<number, string>>({});
   const [retReason, setRetReason] = useState("");
@@ -257,6 +260,7 @@ export default function StorePurchasesPage() {
       setDetail(p);
       setConfirmPay("");
       setCancelReason("");
+      setReopenReason("");
       setRetQty({});
       setRetSerials({});
       setRetReason("");
@@ -715,6 +719,31 @@ export default function StorePurchasesPage() {
                       Qaytar
                     </Button>
                   </div>
+                </div>
+              )}
+
+              {detail.status === StorePurchaseStatus.Confirmed && canCorrect && (
+                <div className="flex flex-wrap items-end gap-2 border-t pt-3">
+                  <div className="min-w-48 flex-1 space-y-1">
+                    <Label htmlFor="rp-reason">Düzəliş üçün aç (qaralamaya qaytar)</Label>
+                    <Input id="rp-reason" placeholder="Səbəb" value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} />
+                    <p className="text-xs text-muted-foreground">
+                      Mallar stokdan çıxır, təchizatçının borcu azalır. Sonra “Dəyiş” ilə redaktə edib yenidən təsdiqləyin.
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      if (!reopenReason.trim()) {
+                        toast.error("Düzəliş səbəbini yazın.");
+                        return;
+                      }
+                      void run(() => reopenStorePurchase(detail.id, reopenReason.trim()), "Alış düzəlişə açıldı");
+                    }}
+                  >
+                    Düzəlişə aç
+                  </Button>
                 </div>
               )}
 

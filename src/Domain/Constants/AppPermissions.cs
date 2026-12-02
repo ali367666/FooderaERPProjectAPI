@@ -11,6 +11,14 @@ public static class AppPermissions
     public const string StoreProductManage = "StoreProduct.Manage";
     public const string StoreStockView = "StoreStock.View";
     public const string StoreStockAdjust = "StoreStock.Adjust";
+    public const string StoreBulkView = "StoreBulk.View";
+    public const string StoreBulkDelete = "StoreBulk.Delete";
+
+    public const string CompanyDataReset = "CompanyData.Reset";
+
+    /// <summary>Correct a posted store sale receipt or reopen a confirmed purchase; works only where the SuperAdmin allowed corrections for the company.</summary>
+    public const string StoreCorrectionEdit = "StoreCorrection.Edit";
+
     public const string StoreSaleView = "StoreSale.View";
     public const string StoreSaleCreate = "StoreSale.Create";
     public const string StoreSaleCancel = "StoreSale.Cancel";

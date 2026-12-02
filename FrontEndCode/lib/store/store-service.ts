@@ -1013,6 +1013,20 @@ export const confirmStorePurchase = (id: number, payment?: { amount: number; met
 export const cancelStorePurchase = (id: number, reason: string) =>
   call(() => api.post<StorePurchase>(`/store/purchases/${id}/cancel`, { reason }), "Alış ləğv edilmədi");
 
+/** Takes a confirmed purchase back to a draft so it can be edited (supplier, date, lines) and confirmed again. */
+export const reopenStorePurchase = (id: number, reason: string) =>
+  call(() => api.post<StorePurchase>(`/store/corrections/purchases/${id}/reopen`, { reason }), "Alış düzəlişə açılmadı");
+
+/** Quantities and prices per existing line (0 removes it) and the payments the sale ends up with. */
+export const correctStoreSale = (
+  id: number,
+  body: {
+    reason: string;
+    lines: { lineId: number; quantity: number; unitPrice: number }[];
+    payments: { method: number; amount: number }[];
+  },
+) => call(() => api.post<StoreSale>(`/store/corrections/sales/${id}`, body), "Satış düzəldilmədi");
+
 export const returnStorePurchase = (
   id: number,
   body: { reason: string; lines: { purchaseLineId: number; quantity: number; serialNumbers?: string[] | null }[] },
