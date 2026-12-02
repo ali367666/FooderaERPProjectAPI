@@ -265,8 +265,16 @@ export default function StorePosPage() {
     return () => clearTimeout(t);
   }, [customerOpen, customerTerm]);
 
-  const total = useMemo(() => r2(cart.reduce((s, l) => s + lineTotal(l), 0)), [cart]);
-  const discountTotal = useMemo(() => r2(cart.reduce((s, l) => s + l.discount, 0)), [cart]);
+  const linesTotal = useMemo(() => r2(cart.reduce((s, l) => s + lineTotal(l), 0)), [cart]);
+  // A discount on the whole receipt, in AZN or percent of what the lines come to.
+  const [generalPercent, setGeneralPercent] = useState(false);
+  const [generalInput, setGeneralInput] = useState("");
+  const generalDiscount = useMemo(() => {
+    const v = Math.max(num(generalInput), 0);
+    return r2(Math.min(generalPercent ? (linesTotal * Math.min(v, 100)) / 100 : v, linesTotal));
+  }, [generalInput, generalPercent, linesTotal]);
+  const total = r2(linesTotal - generalDiscount);
+  const discountTotal = useMemo(() => r2(cart.reduce((s, l) => s + l.discount, 0) + generalDiscount), [cart, generalDiscount]);
 
   const addToCart = useCallback((product: StoreProduct, quantity: number, serials: string[] = []) => {
     setCart((prev) => {
@@ -395,6 +403,7 @@ export default function StorePosPage() {
 
   const clearCart = () => {
     setCart([]);
+    setGeneralInput("");
     operation.current = null;
   };
 
@@ -666,7 +675,7 @@ export default function StorePosPage() {
 
     // The same id is resent only for the same sale, so a retry after a lost answer cannot sell twice.
     const isFiscal = fiscalOn;
-    const signature = JSON.stringify({ lines, payments, customerId: customer?.id ?? null, isFiscal });
+    const signature = JSON.stringify({ lines, payments, customerId: customer?.id ?? null, isFiscal, generalDiscount });
     if (!operation.current || operation.current.signature !== signature) {
       operation.current = { id: crypto.randomUUID(), signature };
     }
@@ -676,11 +685,12 @@ export default function StorePosPage() {
     try {
       // A manager's approval is asked for only when the server says the step needs one.
       const sale = await approval.run((appr) =>
-        createStoreSale({ operationId, receiptless, isFiscal, storeCashRegisterId: register.id, customerId: customer?.id ?? null, lines, payments, approval: appr ?? null }),
+        createStoreSale({ operationId, receiptless, isFiscal, storeCashRegisterId: register.id, customerId: customer?.id ?? null, lines, payments, generalDiscountAmount: generalDiscount, approval: appr ?? null }),
       );
       operation.current = null;
       setPayOpen(false);
       setCart([]);
+      setGeneralInput("");
       setCustomer(null);
       setDoneSale(sale);
       setReceiptless(false);
@@ -689,10 +699,11 @@ export default function StorePosPage() {
     } catch (e) {
       if (e instanceof StoreOfflineError) {
         // No connection: the sale waits on this device and goes to the server as soon as it is back.
-        enqueueSale({ operationId, receiptless, isFiscal, storeCashRegisterId: register.id, customerId: customer?.id ?? null, lines, payments, approval: null }, total);
+        enqueueSale({ operationId, receiptless, isFiscal, storeCashRegisterId: register.id, customerId: customer?.id ?? null, lines, payments, generalDiscountAmount: generalDiscount, approval: null }, total);
         operation.current = null;
         setPayOpen(false);
         setCart([]);
+        setGeneralInput("");
         setCustomer(null);
         setFiscalMode(fiscalAlways);
         toast.warning("Bağlantı yoxdur — satış bu cihazda saxlanıldı, bağlantı gələndə avtomatik göndəriləcək.");
@@ -1000,6 +1011,17 @@ export default function StorePosPage() {
                       placeholder="0"
                       onChange={(e) => updateLine(l.product.id, { discount: Math.min(Math.max(num(e.target.value), 0), lineGross(l)) })}
                     />
+                    <span>%</span>
+                    <Input
+                      className="h-7 w-16"
+                      inputMode="decimal"
+                      value={l.discount && lineGross(l) > 0 ? String(r2((l.discount / lineGross(l)) * 100)) : ""}
+                      placeholder="0"
+                      title="Endirim faizi"
+                      onChange={(e) =>
+                        updateLine(l.product.id, { discount: r2((lineGross(l) * Math.min(Math.max(num(e.target.value), 0), 100)) / 100) })
+                      }
+                    />
                   </div>
                 </div>
               );
@@ -1008,6 +1030,21 @@ export default function StorePosPage() {
         </div>
 
         <div className="space-y-2 border-t p-3">
+          {cart.length > 0 && (
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Ümumi endirim:</span>
+              <Input
+                className="h-8 w-24"
+                inputMode="decimal"
+                placeholder="0"
+                value={generalInput}
+                onChange={(e) => setGeneralInput(e.target.value)}
+              />
+              <Button type="button" size="sm" variant="outline" className="h-8 w-14" onClick={() => setGeneralPercent((p) => !p)}>
+                {generalPercent ? "%" : "AZN"}
+              </Button>
+            </div>
+          )}
           {discountTotal > 0 && (
             <div className="flex justify-between text-sm text-muted-foreground">
               <span>Endirim</span>

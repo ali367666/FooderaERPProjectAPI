@@ -174,7 +174,10 @@ public sealed class StoreSaleProcessor
             }
 
             var gross = R2(line.Quantity * price);
-            var discount = R2(line.DiscountAmount);
+            if (line.DiscountPercent is < 0 or > 100)
+                throw new BadRequestException($"\"{product.Name}\" üçün endirim faizi 0 ilə 100 arasında olmalıdır.");
+            // A percentage, when given, replaces the amount.
+            var discount = line.DiscountPercent is > 0 ? R2(gross * line.DiscountPercent.Value / 100m) : R2(line.DiscountAmount);
             if (discount < 0 || discount > gross)
                 throw new BadRequestException($"\"{product.Name}\" üçün endirim 0 ilə {gross:0.00} arasında olmalıdır.");
 
@@ -227,6 +230,31 @@ public sealed class StoreSaleProcessor
 
         if (dto.Receiptless && (!settings.AllowReceiptlessSale || !_currentUser.HasPermission(AppPermissions.StoreSaleNoReceipt)))
             throw new BadRequestException("Çeksiz satışa icazə verilməyib.");
+
+        // A general discount on the whole receipt (a percentage or an amount) is shared out over the lines by their value, so every
+        // line, the VAT and the later returns keep adding up; the last line takes the rounding rest.
+        var linesValue = lines.Sum(l => l.LineTotal);
+        if (dto.GeneralDiscountPercent is < 0 or > 100)
+            throw new BadRequestException("Ümumi endirim faizi 0 ilə 100 arasında olmalıdır.");
+        var general = dto.GeneralDiscountPercent is > 0
+            ? R2(linesValue * dto.GeneralDiscountPercent.Value / 100m)
+            : R2(dto.GeneralDiscountAmount ?? 0m);
+        if (general < 0 || general > linesValue)
+            throw new BadRequestException($"Ümumi endirim 0 ilə {linesValue:0.00} arasında olmalıdır.");
+        if (general > 0 && linesValue > 0)
+        {
+            var left = general;
+            var base_ = linesValue;
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var l = lines[i];
+                var share = Math.Min(l.LineTotal, i == lines.Count - 1 ? left : Math.Min(left, R2(general * l.LineTotal / base_)));
+                left -= share;
+                l.DiscountAmount += share;
+                l.LineTotal -= share;
+                l.VatAmount = l.VatPercent > 0 ? R2(l.LineTotal * l.VatPercent / (100 + l.VatPercent)) : 0m;
+            }
+        }
 
         var subTotal = lines.Sum(l => R2(l.Quantity * l.UnitPrice));
         var discountTotal = lines.Sum(l => l.DiscountAmount);

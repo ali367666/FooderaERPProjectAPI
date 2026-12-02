@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import {
   StorePurchaseStatus,
   cancelStorePurchase,
   reopenStorePurchase,
+  importPurchaseFromTerminal,
   confirmStorePurchase,
   getStorePurchase,
   getStoreSuppliers,
@@ -99,6 +100,12 @@ export default function StorePurchasesPage() {
   const [detail, setDetail] = useState<StorePurchase | null>(null);
   const [confirmPay, setConfirmPay] = useState("");
   const [confirmMethod, setConfirmMethod] = useState<number>(StorePaymentMethod.Cash);
+  const [termOpen, setTermOpen] = useState(false);
+  const [termSupplier, setTermSupplier] = useState<number | "">("");
+  const [termWarehouse, setTermWarehouse] = useState<number | "">("");
+  const [termFile, setTermFile] = useState<File | null>(null);
+  const [termBusy, setTermBusy] = useState(false);
+  const [termSkipped, setTermSkipped] = useState<string[]>([]);
   const [cancelReason, setCancelReason] = useState("");
   const [reopenReason, setReopenReason] = useState("");
   const [retQty, setRetQty] = useState<Record<number, string>>({});
@@ -307,6 +314,28 @@ export default function StorePurchasesPage() {
     return run(() => returnStorePurchase(detail!.id, { reason: retReason.trim(), lines: lns }), "Mal təchizatçıya qaytarıldı");
   };
 
+  const unloadTerminal = async () => {
+    if (!termFile || termSupplier === "" || termWarehouse === "") return;
+    setTermBusy(true);
+    try {
+      const result = await importPurchaseFromTerminal(termFile, termSupplier, termWarehouse);
+      setTermSkipped(result.skipped);
+      if (result.purchase) {
+        toast.success(`${result.lines} məhsul qaralama alışa düşdü.`);
+        setTermFile(null);
+        if (result.skipped.length === 0) setTermOpen(false);
+        void load();
+        setDetail(result.purchase);
+      } else {
+        toast.error("Fayldan heç bir məhsul oxunmadı.");
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Terminal boşaldılmadı.");
+    } finally {
+      setTermBusy(false);
+    }
+  };
+
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
@@ -317,12 +346,73 @@ export default function StorePurchasesPage() {
           <p className="text-sm text-muted-foreground">Qaralama stoka və borca təsir etmir; təsdiqdən sonra mal anbara düşür, təchizatçı borcu yaranır.</p>
         </div>
         {canManage && (
-          <Button onClick={openNew}>
-            <Plus className="mr-1 h-4 w-4" />
-            Yeni alış
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setTermOpen(true)}>
+              <Upload className="mr-1 h-4 w-4" />
+              Terminaldan boşalt
+            </Button>
+            <Button onClick={openNew}>
+              <Plus className="mr-1 h-4 w-4" />
+              Yeni alış
+            </Button>
+          </div>
         )}
       </div>
+
+      <Dialog open={termOpen} onOpenChange={setTermOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Terminaldan boşalt</DialogTitle>
+            <DialogDescription>
+              Terminalın çıxardığı fayl (hər sətirdə kod; miqdar; istəsəniz alış qiyməti) qaralama alış sənədinə çevrilir. Stoka təsdiqdən sonra düşür.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="tm-sup">Təchizatçı</Label>
+              <select id="tm-sup" className={SELECT} value={termSupplier} onChange={(e) => setTermSupplier(e.target.value ? Number(e.target.value) : "")}>
+                <option value="">Seçin…</option>
+                {suppliers.filter((s) => s.isActive).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="tm-wh">Anbar</Label>
+              <select id="tm-wh" className={SELECT} value={termWarehouse} onChange={(e) => setTermWarehouse(e.target.value ? Number(e.target.value) : "")}>
+                <option value="">Seçin…</option>
+                {warehouses.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="tm-file">Terminal faylı (CSV / TXT)</Label>
+              <Input id="tm-file" type="file" accept=".csv,.txt" onChange={(e) => setTermFile(e.target.files?.[0] ?? null)} />
+            </div>
+            {termSkipped.length > 0 && (
+              <div className="max-h-40 overflow-y-auto rounded-md bg-amber-50 p-2 text-xs text-amber-800">
+                <p className="mb-1 font-medium">Buraxılan sətirlər ({termSkipped.length}):</p>
+                {termSkipped.map((s, i) => (
+                  <p key={i}>{s}</p>
+                ))}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTermOpen(false)}>
+              Bağla
+            </Button>
+            <Button disabled={termBusy || !termFile || termSupplier === "" || termWarehouse === ""} onClick={() => void unloadTerminal()}>
+              {termBusy ? "Boşaldılır…" : "Boşalt"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
         <div className="space-y-1">

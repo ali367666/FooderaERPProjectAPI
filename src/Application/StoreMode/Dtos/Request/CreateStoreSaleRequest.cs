@@ -15,6 +15,12 @@ public class CreateStoreSaleRequest
     public List<CreateStoreSalePaymentRequest> Payments { get; set; } = new();
     public string? Note { get; set; }
 
+    /// <summary>A discount on the whole receipt in AZN, taken off after the line discounts and shared over the lines.</summary>
+    public decimal? GeneralDiscountAmount { get; set; }
+
+    /// <summary>The same in percent (0–100) of what the lines come to after their own discounts; when given, it is used instead of the amount.</summary>
+    public decimal? GeneralDiscountPercent { get; set; }
+
     /// <summary>Complete the sale without printing a receipt (needs the company rule and the cashier's permission).</summary>
     public bool Receiptless { get; set; }
     /// <summary>Rung through the fiscal (tax) register; needs an active fiscal device in the till's branch.</summary>

@@ -396,6 +396,8 @@ export type CreateStoreSalePayload = {
   }[];
   payments: { method: StorePaymentMethodValue; amount: number; reference?: string | null }[];
   note?: string | null;
+  /** A discount on the whole receipt in AZN; the server shares it over the lines. */
+  generalDiscountAmount?: number | null;
   approval?: StoreApproval | null;
   /** A wholesale sale of the admin panel: wholesale price, the chosen warehouse, any open shift of the till. */
   wholesale?: boolean;
@@ -1679,6 +1681,17 @@ export const importStoreProductsCsv = (file: File) => {
   const form = new FormData();
   form.append("file", file);
   return call(() => api.post<StoreProductImportResult>("/store/products/import", form), "İdxal alınmadı");
+};
+
+export type StorePurchaseTerminalImport = { purchase: StorePurchase | null; lines: number; skipped: string[] };
+
+/** Unloads a data-collection terminal: its file (code; quantity; optional price per row) becomes a draft purchase. */
+export const importPurchaseFromTerminal = (file: File, supplierId: number, warehouseId: number) => {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("supplierId", String(supplierId));
+  form.append("warehouseId", String(warehouseId));
+  return call(() => api.post<StorePurchaseTerminalImport>("/store/purchases/import-terminal", form), "Terminal boşaldılmadı");
 };
 
 export const reopenStoreShift = (id: number, reason: string) =>
