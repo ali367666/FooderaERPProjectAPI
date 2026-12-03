@@ -95,6 +95,7 @@ public static class IdentitySeeder
         await GrantLowerPriceToChangePriceRolesAsync(dbContext, newPermissionNames);
         await GrantReceiptPrintToReceiptViewRolesAsync(roleManager, dbContext, newPermissionNames);
         await GrantReceiptPermissionsToCompanyAdminsOnceAsync(roleManager, dbContext);
+        await GrantNewDeletionPermissionsToCompanyAdminsAsync(roleManager, dbContext, newPermissionNames);
         await EnsureSuperAdminHasAllPermissionsAsync(roleManager, dbContext);
         await EnsureAdminTemplateHasBroadPermissionsAsync(roleManager, dbContext);
         await EnsureCompanySuperAdminTemplateAsync(roleManager, dbContext, newPermissionNames);
@@ -136,6 +137,29 @@ public static class IdentitySeeder
             foreach (var role in adminRoles)
                 await GrantRolePermissionsAsync(roleManager, dbContext, role, new List<Permission> { permission });
         }
+    }
+
+    /// <summary>
+    /// Bulk processing and data reset delete data, so company Admin / CompanySuperAdmin roles get them only on the start that creates
+    /// them: once taken away they never come back by themselves.
+    /// </summary>
+    private static async Task GrantNewDeletionPermissionsToCompanyAdminsAsync(
+        RoleManager<AppRole> roleManager, AppDbContext dbContext, List<string> newPermissionNames)
+    {
+        var names = new[] { AppPermissions.StoreBulkView, AppPermissions.StoreBulkDelete, AppPermissions.CompanyDataReset, AppPermissions.StoreCorrectionEdit }
+            .Where(newPermissionNames.Contains)
+            .ToList();
+        if (names.Count == 0)
+            return;
+
+        var companyAdminNames = new[] { AppRoles.Admin.ToUpperInvariant(), AppRoles.CompanySuperAdmin.ToUpperInvariant() };
+        var adminRoles = await dbContext.Roles
+            .Where(r => r.CompanyId != null && r.NormalizedName != null && companyAdminNames.Contains(r.NormalizedName))
+            .ToListAsync();
+        var permissions = await dbContext.Permissions.AsNoTracking().Where(x => names.Contains(x.Name)).ToListAsync();
+
+        foreach (var role in adminRoles)
+            await GrantRolePermissionsAsync(roleManager, dbContext, role, permissions);
     }
 
     /// <summary>

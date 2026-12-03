@@ -50,6 +50,11 @@ public class GetCompaniesQueryHandler : IRequestHandler<GetCompaniesQuery, List<
             "Company list uğurla gətirildi. Count: {Count}",
             companies.Count);
 
-        return _mapper.Map<List<GetAllCompaniesResponse>>(companies);
+        var result = _mapper.Map<List<GetAllCompaniesResponse>>(companies);
+        var stats = await _repository.GetStatsAsync(result.Select(c => c.Id).ToList(), cancellationToken);
+        foreach (var item in result)
+            if (stats.TryGetValue(item.Id, out var row))
+                item.Stats = row;
+        return result;
     }
 }

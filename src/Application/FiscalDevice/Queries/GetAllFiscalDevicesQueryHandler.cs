@@ -20,6 +20,6 @@ public class GetAllFiscalDevicesQueryHandler : IRequestHandler<GetAllFiscalDevic
     public async Task<List<FiscalDeviceResponse>> Handle(GetAllFiscalDevicesQuery request, CancellationToken cancellationToken)
     {
         var devices = await _repository.GetAllByRestaurantAsync(_currentUserService.CompanyId, request.RestaurantId, cancellationToken);
-        return devices.Select(CreateFiscalDeviceCommandHandler.Map).ToList();
+        return devices.Select(d => CreateFiscalDeviceCommandHandler.Map(d, _currentUserService.IsSuperAdmin)).ToList();
     }
 }

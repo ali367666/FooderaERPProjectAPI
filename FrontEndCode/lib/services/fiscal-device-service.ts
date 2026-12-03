@@ -8,6 +8,7 @@ export const FiscalDeviceProvider = {
   TotalOmitech: 2,
   Smartfon: 3,
   Caspos: 4,
+  CustomHttp: 5,
 } as const;
 
 export type FiscalDeviceProviderValue = (typeof FiscalDeviceProvider)[keyof typeof FiscalDeviceProvider];
@@ -19,6 +20,8 @@ export type FiscalDevice = {
   provider: FiscalDeviceProviderValue;
   connectionInfo: string | null;
   isActive: boolean;
+  /** The HTTP profile of a web register; only the SuperAdmin receives it. */
+  settings: string | null;
 };
 
 function pick<T>(o: Record<string, unknown>, camel: string, pascal: string): T | undefined {
@@ -49,7 +52,8 @@ function normalizeProvider(raw: unknown): FiscalDeviceProviderValue {
     n === FiscalDeviceProvider.Other ||
     n === FiscalDeviceProvider.TotalOmitech ||
     n === FiscalDeviceProvider.Smartfon ||
-    n === FiscalDeviceProvider.Caspos
+    n === FiscalDeviceProvider.Caspos ||
+    n === FiscalDeviceProvider.CustomHttp
   ) {
     return n;
   }
@@ -69,6 +73,7 @@ function normalize(item: unknown): FiscalDevice | null {
     connectionInfo:
       (pick(raw, "connectionInfo", "ConnectionInfo") as string | null | undefined) ?? null,
     isActive: Boolean(pick(raw, "isActive", "IsActive") ?? true),
+    settings: (pick(raw, "settings", "Settings") as string | null | undefined) ?? null,
   };
 }
 
@@ -78,6 +83,7 @@ export type FiscalDeviceInput = {
   provider: FiscalDeviceProviderValue;
   connectionInfo: string | null;
   isActive: boolean;
+  settings?: string | null;
 };
 
 export async function getFiscalDevices(restaurantId: number): Promise<FiscalDevice[]> {
@@ -111,6 +117,22 @@ export async function updateFiscalDevice(id: number, payload: FiscalDeviceInput)
   }
 }
 
+export type FiscalDeviceCheck = { connected: boolean; message: string | null };
+
+/** Asks the device through its brand's integration whether it answers. */
+export async function checkFiscalDeviceConnection(id: number): Promise<FiscalDeviceCheck> {
+  try {
+    const response = await api.post<unknown>(`/FiscalDevices/${id}/check-connection`, {});
+    const raw = (unwrapData<Record<string, unknown>>(response.data) ?? {}) as Record<string, unknown>;
+    return {
+      connected: Boolean(pick(raw, "connected", "Connected") ?? false),
+      message: (pick(raw, "message", "Message") as string | null | undefined) ?? null,
+    };
+  } catch (error) {
+    throw toApiFormError(error, "Bağlantı yoxlanmadı");
+  }
+}
+
 export async function deleteFiscalDevice(id: number): Promise<void> {
   try {
     await api.delete<unknown>(`/FiscalDevices/${id}`);
@@ -127,6 +149,8 @@ export function fiscalDeviceProviderLabel(value: FiscalDeviceProviderValue): str
       return "Smartfon";
     case FiscalDeviceProvider.Caspos:
       return "Caspos";
+    case FiscalDeviceProvider.CustomHttp:
+      return "Veb (HTTP) cihaz";
     default:
       return "Digər";
   }

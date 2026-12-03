@@ -702,6 +702,20 @@ public class StoreController : ControllerBase
     public async Task<ActionResult<StorePurchaseResponse>> GetPurchase(int id, CancellationToken ct)
         => Ok(await _mediator.Send(new GetStorePurchaseQuery(id), ct));
 
+    /// <summary>Unloads a data-collection terminal: its file (code; quantity; optional price per row) becomes a draft purchase.</summary>
+    [Authorize(Policy = AppPermissions.StorePurchaseManage)]
+    [HttpPost("purchases/import-terminal")]
+    [RequestSizeLimit(10_000_000)]
+    public async Task<ActionResult<StorePurchaseTerminalImportResponse>> ImportPurchaseFromTerminal(
+        IFormFile file, [FromForm] int supplierId, [FromForm] int warehouseId, [FromForm] string? supplierInvoiceNo, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0) return BadRequest(new { message = "Fayl seçilməyib." });
+        using var reader = new StreamReader(file.OpenReadStream(), System.Text.Encoding.UTF8);
+        return Ok(await _mediator.Send(
+            new Application.StoreMode.Trade.Commands.ImportStorePurchaseFromTerminal.ImportStorePurchaseFromTerminalCommand(
+                supplierId, warehouseId, supplierInvoiceNo, await reader.ReadToEndAsync(ct)), ct));
+    }
+
     /// <summary>Creates a draft purchase; a draft changes neither stock nor the supplier's balance.</summary>
     [Authorize(Policy = AppPermissions.StorePurchaseManage)]
     [HttpPost("purchases")]

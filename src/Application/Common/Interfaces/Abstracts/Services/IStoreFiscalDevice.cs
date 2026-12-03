@@ -4,8 +4,8 @@ using Domain.Entities.StoreMode;
 namespace Application.Common.Interfaces.Abstracts.Services;
 
 /// <summary>
-/// The seam to a fiscal device. No device model or protocol is fixed yet (see the decision log), so the shipped
-/// implementation says "not configured"; a real adapter is added by implementing this and registering it instead.
+/// The store's seam to a fiscal device. The shipped implementation passes the sale to <see cref="IFiscalGateway"/>,
+/// which picks the adapter of the branch's device; brands are added as <see cref="IFiscalAdapter"/> classes.
 /// </summary>
 public interface IStoreFiscalDevice
 {

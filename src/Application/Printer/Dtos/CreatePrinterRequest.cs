@@ -1,3 +1,4 @@
+using Domain.Enums;
 namespace Application.Printer.Dtos;
 
 public class CreatePrinterRequest
@@ -10,4 +11,6 @@ public class CreatePrinterRequest
     public bool IsActive { get; set; } = true;
     public bool IsPrimary { get; set; }
     public bool IsChiefPrinter { get; set; }
+    public PrinterLanguage Language { get; set; } = PrinterLanguage.EscPos;
+    public bool OpensDrawer { get; set; }
 }

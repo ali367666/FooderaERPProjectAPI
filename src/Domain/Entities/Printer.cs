@@ -1,3 +1,4 @@
+using Domain.Enums;
 using Domain.Common;
 
 namespace Domain.Entities;
@@ -12,6 +13,9 @@ public class Printer : CompanyEntity<int>
     public PrinterStationType StationType { get; set; } = default!;
     public string IpAddress { get; set; } = default!;
     public int Port { get; set; } = 9100;
+    public PrinterLanguage Language { get; set; } = PrinterLanguage.EscPos;
+    /// <summary>A cash drawer is plugged into this printer: it opens when a receipt is printed.</summary>
+    public bool OpensDrawer { get; set; }
     public bool IsActive { get; set; } = true;
     public bool IsPrimary { get; set; }
 

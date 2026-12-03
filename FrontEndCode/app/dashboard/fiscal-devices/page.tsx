@@ -19,6 +19,7 @@ import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-servi
 import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
 import {
   createFiscalDevice,
+  checkFiscalDeviceConnection,
   deleteFiscalDevice,
   getFiscalDevices,
   updateFiscalDevice,
@@ -27,6 +28,7 @@ import {
   type FiscalDevice,
   type FiscalDeviceProviderValue,
 } from "@/lib/services/fiscal-device-service";
+import { useIsSuperAdmin } from "@/hooks/use-auth-permissions";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background";
@@ -39,6 +41,19 @@ type FiscalDeviceRow = {
   connectionInfo: string;
   isActive: boolean;
 };
+
+const HTTP_PROFILE_EXAMPLE = `{
+  "headers": { "Authorization": "Bearer ..." },
+  "sale": {
+    "url": "http://192.168.1.70:8080/sale",
+    "body": "{\\"no\\":\\"{{documentNo}}\\",\\"total\\":{{total}},\\"items\\":{{lines}},\\"payments\\":{{payments}}}",
+    "successPath": "ok",
+    "receiptNoPath": "data.receiptNo",
+    "errorPath": "message"
+  },
+  "return": { "url": "http://192.168.1.70:8080/return", "body": "..." },
+  "check": { "url": "http://192.168.1.70:8080/ping", "method": "GET" }
+}`;
 
 export default function FiscalDevicesPage() {
   const { selectedRestaurantId } = useSelectedRestaurant();
@@ -54,6 +69,8 @@ export default function FiscalDevicesPage() {
   const [provider, setProvider] = useState<string>(String(FiscalDeviceProvider.Other));
   const [connectionInfo, setConnectionInfo] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [settings, setSettings] = useState("");
+  const isSuperAdmin = useIsSuperAdmin();
 
   useEffect(() => {
     (async () => {
@@ -102,6 +119,7 @@ export default function FiscalDevicesPage() {
     setProvider(String(FiscalDeviceProvider.Other));
     setConnectionInfo("");
     setIsActive(true);
+    setSettings("");
   };
 
   const handleAdd = () => {
@@ -117,6 +135,7 @@ export default function FiscalDevicesPage() {
     setProvider(String(target.provider));
     setConnectionInfo(target.connectionInfo ?? "");
     setIsActive(target.isActive);
+    setSettings(target.settings ?? "");
     setDialogOpen(true);
   };
 
@@ -128,6 +147,21 @@ export default function FiscalDevicesPage() {
       await loadDevices(Number(restaurantId));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Fiskal cihaz silinmədi.");
+    }
+  };
+
+  const [checkingId, setCheckingId] = useState<number | null>(null);
+
+  const handleCheck = async (id: number) => {
+    setCheckingId(id);
+    try {
+      const result = await checkFiscalDeviceConnection(id);
+      if (result.connected) toast.success(result.message ?? "Cihazla bağlantı var.");
+      else toast.warning(result.message ?? "Cihazla bağlantı yoxdur.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Bağlantı yoxlanmadı.");
+    } finally {
+      setCheckingId(null);
     }
   };
 
@@ -146,6 +180,7 @@ export default function FiscalDevicesPage() {
         provider: providerNum,
         connectionInfo: connectionInfo.trim() || null,
         isActive,
+        settings: settings.trim() || null,
       };
       if (editingId == null) {
         await createFiscalDevice(payload);
@@ -193,6 +228,20 @@ export default function FiscalDevicesPage() {
         </Badge>
       ),
     },
+    {
+      key: "id" as const,
+      label: "Bağlantı yoxlaması",
+      render: (_: string, row: FiscalDeviceRow) => (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={checkingId === row.deviceId}
+          onClick={() => void handleCheck(row.deviceId)}
+        >
+          {checkingId === row.deviceId ? "Yoxlanır…" : "Yoxla"}
+        </Button>
+      ),
+    },
   ];
 
   return (
@@ -200,8 +249,8 @@ export default function FiscalDevicesPage() {
       <div>
         <h1 className="text-3xl font-bold text-foreground">Fiskal Kassalar</h1>
         <p className="text-muted-foreground mt-1">
-          ƏDV/fiskal kassa cihazlarını qeydə alın. Hazırda yalnız qeydiyyat saxlanılır — real inteqrasiya (kassa
-          ilə birbaşa rabitə) markaya görə ayrıca qurulur.
+          ƏDV/fiskal kassa cihazlarını qeydə alın. Veb (HTTP) interfeysli cihaz ayarlarla qurulur; digər markalar üçün
+          ayrıca inteqrasiya lazımdır.
         </p>
       </div>
 
@@ -244,7 +293,7 @@ export default function FiscalDevicesPage() {
             onDelete={handleDelete}
           />
 
-          <DialogContent className="sm:max-w-md">
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
             <DialogHeader>
               <DialogTitle>{editingId != null ? "Fiskal cihazı redaktə et" : "Fiskal cihaz əlavə et"}</DialogTitle>
               <DialogDescription>ƏDV/fiskal kassa cihazının adı, markası və bağlantı məlumatı.</DialogDescription>
@@ -267,6 +316,7 @@ export default function FiscalDevicesPage() {
                   <option value={String(FiscalDeviceProvider.TotalOmitech)}>Total Omitech</option>
                   <option value={String(FiscalDeviceProvider.Smartfon)}>Smartfon</option>
                   <option value={String(FiscalDeviceProvider.Caspos)}>Caspos</option>
+                  <option value={String(FiscalDeviceProvider.CustomHttp)}>Veb (HTTP) cihaz — kodsuz qurulur</option>
                 </select>
               </div>
               <div>
@@ -279,6 +329,25 @@ export default function FiscalDevicesPage() {
                   placeholder="IP:port, seriya port və ya API açarı (opsional)"
                 />
               </div>
+              {provider === String(FiscalDeviceProvider.CustomHttp) &&
+                (isSuperAdmin ? (
+                  <div>
+                    <Label htmlFor="fd-settings">Cihaz ayarları (JSON)</Label>
+                    <textarea
+                      id="fd-settings"
+                      className="mt-1 h-48 w-full rounded-md border border-input bg-background p-2 font-mono text-xs"
+                      value={settings}
+                      onChange={(e) => setSettings(e.target.value)}
+                      placeholder={HTTP_PROFILE_EXAMPLE}
+                      spellCheck={false}
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Ünvan, başlıq və mətndə: {"{{documentNo}}, {{total}}, {{originalReceiptNo}}, {{connection}}, {{lines}}, {{payments}}"}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Veb cihazın ayarlarını SuperAdmin yazır.</p>
+                ))}
               <div className="flex items-center gap-2">
                 <Checkbox id="fd-active" checked={isActive} onCheckedChange={(v) => setIsActive(v === true)} />
                 <Label htmlFor="fd-active" className="text-sm font-normal">

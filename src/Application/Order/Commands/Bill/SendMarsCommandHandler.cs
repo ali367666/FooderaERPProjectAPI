@@ -93,7 +93,7 @@ public class SendMarsCommandHandler : IRequestHandler<SendMarsCommand, int>
                 sb.AppendLine($"{(item.Line.ParentLineId is not null ? "  > " : "")}{item.Line.Quantity} x {item.Line.MenuItem?.Name ?? "?"}");
             sb.AppendLine(new string('-', 32));
 
-            await _networkPrinterService.PrintAsync(printer.IpAddress, printer.Port, sb.ToString(), cancellationToken);
+            await _networkPrinterService.PrintAsync(printer.IpAddress, printer.Port, sb.ToString(), cancellationToken, printer.Language);
             printed++;
         }
 

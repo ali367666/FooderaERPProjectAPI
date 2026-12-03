@@ -70,6 +70,9 @@ export type OrderReceiptDto = {
   vatAmount: number;
   /** Rung through the fiscal (tax) register — only then does the receipt carry VAT. */
   isFiscal: boolean;
+  /** 2 = the fiscal register confirmed it; anything else on a fiscal sale is not a fiscal receipt. */
+  fiscalStatus: number;
+  fiscalReceiptNo: string | null;
   /** How the bill was settled (shown under the grand total); all 0 for an unpaid pre-check. */
   cashPaidAmount: number;
   cardPaidAmount: number;
@@ -393,6 +396,8 @@ function normalizeReceipt(raw: unknown): OrderReceiptDto | null {
     changeAmount: Number(pick(o, "changeAmount", "ChangeAmount") ?? 0),
     vatAmount: Number(pick(o, "vatAmount", "VatAmount") ?? 0),
     isFiscal: Boolean(pick(o, "isFiscal", "IsFiscal") ?? false),
+    fiscalStatus: Number(pick(o, "fiscalStatus", "FiscalStatus") ?? 0),
+    fiscalReceiptNo: (pick(o, "fiscalReceiptNo", "FiscalReceiptNo") as string | null | undefined) ?? null,
     cashPaidAmount: Number(pick(o, "cashPaidAmount", "CashPaidAmount") ?? 0),
     cardPaidAmount: Number(pick(o, "cardPaidAmount", "CardPaidAmount") ?? 0),
     creditPaidAmount: Number(pick(o, "creditPaidAmount", "CreditPaidAmount") ?? 0),
@@ -1115,6 +1120,24 @@ export async function getPaymentBanks(): Promise<PaymentBank[]> {
     }));
   } catch (error) {
     throw toApiFormError(error, "Failed to load banks");
+  }
+}
+
+export type OrderFiscalResult = { status: number; receiptNo: string | null; error: string | null };
+
+/** Sends a sale to the fiscal register again after it did not get through. */
+export async function retryOrderFiscal(id: number): Promise<OrderFiscalResult> {
+  try {
+    const response = await api.post<unknown>(`/Orders/${id}/fiscal-retry`, {});
+    const body = (response.data ?? {}) as Record<string, unknown>;
+    const raw = ((body.data ?? body.Data) as Record<string, unknown> | undefined) ?? body;
+    return {
+      status: Number(raw.status ?? raw.Status ?? 0),
+      receiptNo: (raw.receiptNo ?? raw.ReceiptNo ?? null) as string | null,
+      error: (raw.error ?? raw.Error ?? null) as string | null,
+    };
+  } catch (error) {
+    throw toApiFormError(error, "Vergi kassasına göndərilmədi");
   }
 }
 

@@ -1,3 +1,4 @@
+using Application.ScaleDevice.Commands.ReadWeight;
 using Application.ScaleDevice.Commands;
 using Application.ScaleDevice.Dtos;
 using Application.ScaleDevice.Queries;
@@ -51,4 +52,10 @@ public class ScaleDevicesController : ControllerBase
         await _mediator.Send(new DeleteScaleDeviceCommand(id));
         return Ok();
     }
+
+    /// <summary>Reads the weight now on the scale.</summary>
+    [Authorize(Policy = AppPermissions.ScaleDeviceView)]
+    [HttpPost("{id:int}/read-weight")]
+    public async Task<ActionResult<ScaleWeightResponse>> ReadWeight(int id) =>
+        Ok(await _mediator.Send(new ReadScaleWeightCommand(id)));
 }

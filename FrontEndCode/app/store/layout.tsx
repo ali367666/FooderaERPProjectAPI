@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LayoutDashboard, AlertTriangle, ArrowLeftRight, BarChart3, Bell, Boxes, ClipboardCheck, ClipboardList, LogOut, Package, Settings, ShoppingCart, Timer, Truck, Building2, Undo2, Users } from "lucide-react";
 import PosAuthGuard from "@/components/pos/pos-auth-guard";
+import { FiscalLamp } from "@/components/pos/fiscal-lamp";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { clearStoredAuth, getStoredAuthUser, isPosSession } from "@/lib/auth-client";
@@ -144,6 +145,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
           <Button variant="ghost" size="sm" onClick={switchLang} aria-label="Language">
             {lang === "az" ? "EN" : "AZ"}
           </Button>
+          {pathname === "/store" && <FiscalLamp />}
           <SyncStatus />
           <div className="relative">
             <Button variant="ghost" size="icon" onClick={() => setAlertsOpen((o) => !o)} aria-label="Bildirişlər">

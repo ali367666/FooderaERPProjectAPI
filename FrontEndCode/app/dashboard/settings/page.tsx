@@ -257,6 +257,8 @@ const PREVIEW_RECEIPT: OrderReceiptDto = {
   changeAmount: 0,
   vatAmount: 0,
   isFiscal: false,
+  fiscalStatus: 0,
+  fiscalReceiptNo: null,
   cashPaidAmount: 20,
   cardPaidAmount: 18.25,
   creditPaidAmount: 0,

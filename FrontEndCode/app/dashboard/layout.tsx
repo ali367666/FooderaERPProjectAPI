@@ -13,6 +13,7 @@ import { SelectedCompanyProvider } from "@/contexts/selected-company-context";
 import { SelectedRestaurantProvider } from "@/contexts/selected-restaurant-context";
 import { MyProfileProvider } from "@/contexts/my-profile-context";
 import { ProfileCorner } from "@/components/profile/profile-corner";
+import { PlatformContactButton } from "@/components/platform-contact-button";
 import { useSidebarCollapsed } from "@/hooks/use-sidebar-collapsed";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +39,10 @@ export default function DashboardLayout({
                 )}
               >
                 <div className="mb-2 flex flex-col items-end gap-1.5">
-                  <ProfileCorner />
+                  <div className="flex items-center gap-2">
+                    <PlatformContactButton />
+                    <ProfileCorner />
+                  </div>
                   <DashboardLicenseBadge />
                 </div>
                 <DashboardCompanyToolbar />

@@ -49,6 +49,7 @@ public class SaveStoreRegisterCommandHandler : StoreCashHandlerBase, IRequestHan
 
         var all = await _repository.GetRegistersAsync(companyId, dto.RestaurantId, ct);
         var saved = all.First(r => r.Id == register.Id);
+        var fiscalBranches = await _repository.GetFiscalBranchIdsAsync(companyId, ct);
         return new StoreCashRegisterResponse
         {
             Id = saved.Id,
@@ -58,6 +59,7 @@ public class SaveStoreRegisterCommandHandler : StoreCashHandlerBase, IRequestHan
             WarehouseName = saved.Warehouse?.Name ?? string.Empty,
             Name = saved.Name,
             IsActive = saved.IsActive,
+            HasFiscalDevice = fiscalBranches.Contains(saved.RestaurantId),
         };
     }
 }

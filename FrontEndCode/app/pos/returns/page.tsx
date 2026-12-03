@@ -150,6 +150,12 @@ export default function PosReturnsPage() {
         lines: selectedLines.map((l) => ({ orderLineId: l.orderLineId, quantity: quantities[l.orderLineId] ?? 0 })),
       });
       toast.success(`Qaytarıldı: ${result.totalAmount.toFixed(2)} ₼`);
+      if (result.fiscalStatus === 3 || result.fiscalStatus === 4) {
+        toast.warning("Qaytarma vergi kassasına göndərilmədi. Kassada ayrıca vurun.", {
+          description: result.fiscalError ?? undefined,
+          duration: 10000,
+        });
+      }
       setConfirmOpen(false);
       const refreshed = await findReturnableOrder(String(order.orderId));
       setOrder(refreshed);

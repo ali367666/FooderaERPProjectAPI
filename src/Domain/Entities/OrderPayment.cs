@@ -29,6 +29,10 @@ public class OrderPayment : CompanyEntity<int>
 
     /// <summary>This payment went through the fiscal (tax) register.</summary>
     public bool IsFiscal { get; set; }
+    /// <summary>What the fiscal register answered.</summary>
+    public StoreFiscalStatus FiscalStatus { get; set; } = StoreFiscalStatus.NotRequired;
+    public string? FiscalReceiptNo { get; set; }
+    public string? FiscalError { get; set; }
 
     public DateTime PaidAtUtc { get; set; } = DateTime.UtcNow;
     public int? PaidByUserId { get; set; }

@@ -160,6 +160,8 @@ export type StoreCashRegister = {
   warehouseName: string;
   name: string;
   isActive: boolean;
+  /** The branch has an active fiscal device, so the fiscal lamp may be switched on. */
+  hasFiscalDevice: boolean;
   openShiftId: number | null;
   openShiftCashierName: string | null;
 };
@@ -308,6 +310,9 @@ export type StoreReturn = {
   bonusRefundAmount: number;
   bonusClawbackAmount: number;
   exchangeSaleId: number | null;
+  /** 0 = not a fiscal return, 2 = confirmed by the register, 3 / 4 = it did not get there. */
+  fiscalStatus: number;
+  fiscalError: string | null;
   lines: { productId: number; productName: string; quantity: number; amount: number; condition: number }[];
 };
 
@@ -326,6 +331,8 @@ export type StoreSale = {
   customerId: number | null;
   customerName: string | null;
   isReceiptless: boolean;
+  /** Rung through the fiscal (tax) register: only such a receipt shows VAT. */
+  isFiscal: boolean;
   /** Made on the wholesale screen of the admin panel. */
   isWholesale: boolean;
   fiscalStatus: number;
@@ -376,6 +383,7 @@ export type StoreSaleListItem = {
 export type CreateStoreSalePayload = {
   operationId: string;
   receiptless?: boolean;
+  isFiscal?: boolean;
   storeCashRegisterId: number;
   customerId?: number | null;
   lines: {
@@ -388,6 +396,8 @@ export type CreateStoreSalePayload = {
   }[];
   payments: { method: StorePaymentMethodValue; amount: number; reference?: string | null }[];
   note?: string | null;
+  /** A discount on the whole receipt in AZN; the server shares it over the lines. */
+  generalDiscountAmount?: number | null;
   approval?: StoreApproval | null;
   /** A wholesale sale of the admin panel: wholesale price, the chosen warehouse, any open shift of the till. */
   wholesale?: boolean;
@@ -1004,6 +1014,20 @@ export const confirmStorePurchase = (id: number, payment?: { amount: number; met
 
 export const cancelStorePurchase = (id: number, reason: string) =>
   call(() => api.post<StorePurchase>(`/store/purchases/${id}/cancel`, { reason }), "Alış ləğv edilmədi");
+
+/** Takes a confirmed purchase back to a draft so it can be edited (supplier, date, lines) and confirmed again. */
+export const reopenStorePurchase = (id: number, reason: string) =>
+  call(() => api.post<StorePurchase>(`/store/corrections/purchases/${id}/reopen`, { reason }), "Alış düzəlişə açılmadı");
+
+/** Quantities and prices per existing line (0 removes it) and the payments the sale ends up with. */
+export const correctStoreSale = (
+  id: number,
+  body: {
+    reason: string;
+    lines: { lineId: number; quantity: number; unitPrice: number }[];
+    payments: { method: number; amount: number }[];
+  },
+) => call(() => api.post<StoreSale>(`/store/corrections/sales/${id}`, body), "Satış düzəldilmədi");
 
 export const returnStorePurchase = (
   id: number,
@@ -1659,10 +1683,21 @@ export const importStoreProductsCsv = (file: File) => {
   return call(() => api.post<StoreProductImportResult>("/store/products/import", form), "İdxal alınmadı");
 };
 
+export type StorePurchaseTerminalImport = { purchase: StorePurchase | null; lines: number; skipped: string[] };
+
+/** Unloads a data-collection terminal: its file (code; quantity; optional price per row) becomes a draft purchase. */
+export const importPurchaseFromTerminal = (file: File, supplierId: number, warehouseId: number) => {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("supplierId", String(supplierId));
+  form.append("warehouseId", String(warehouseId));
+  return call(() => api.post<StorePurchaseTerminalImport>("/store/purchases/import-terminal", form), "Terminal boşaldılmadı");
+};
+
 export const reopenStoreShift = (id: number, reason: string) =>
   call(() => api.post<StoreShift>(`/store/shifts/${id}/reopen`, { reason }), "Növbə yenidən açılmadı");
 
-export const FISCAL_LABELS: Record<number, string> = { 0: "Tələb olunmur", 1: "Gözləyir", 2: "Təsdiqlənib", 3: "Xəta" };
+export const FISCAL_LABELS: Record<number, string> = { 0: "Tələb olunmur", 1: "Gözləyir", 2: "Təsdiqlənib", 3: "Xəta", 4: "Göndərilməyib (inteqrasiya yoxdur)" };
 
 export const retryStoreFiscal = (saleId: number) =>
   call(() => api.post<StoreSale>(`/store/sales/${saleId}/fiscal-retry`, {}), "Fiskal cihaza göndərilmədi");

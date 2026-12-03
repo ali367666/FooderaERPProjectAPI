@@ -48,6 +48,7 @@ public class PrintImageToPrinterCommandHandler : IRequestHandler<PrintImageToPri
             throw new BadRequestException("Bu printer deaktivdir.");
 
         await _networkPrinterService.PrintRasterAsync(
-            printer.IpAddress, printer.Port, request.WidthDots, request.Height, bits, request.Trailer, cancellationToken);
+            printer.IpAddress, printer.Port, request.WidthDots, request.Height, bits, request.Trailer, cancellationToken,
+            printer.Language, printer.OpensDrawer);
     }
 }

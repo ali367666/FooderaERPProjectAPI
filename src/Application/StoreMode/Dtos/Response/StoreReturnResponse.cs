@@ -19,5 +19,9 @@ public class StoreReturnResponse
     public decimal BonusRefundAmount { get; set; }
     public decimal BonusClawbackAmount { get; set; }
     public int? ExchangeSaleId { get; set; }
+    /// <summary>A <c>StoreFiscalStatus</c> value: whether the fiscal register got the return.</summary>
+    public int FiscalStatus { get; set; }
+    public string? FiscalReceiptNo { get; set; }
+    public string? FiscalError { get; set; }
     public List<StoreReturnLineResponse> Lines { get; set; } = new();
 }

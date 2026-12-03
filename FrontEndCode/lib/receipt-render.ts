@@ -389,6 +389,9 @@ export async function renderReceipt(
     if (receipt.cardPaidAmount > 0) leftRight("Kart ödəniş", money(receipt.cardPaidAmount), fs);
     if (receipt.creditPaidAmount > 0) leftRight("Borc (nisyə)", money(receipt.creditPaidAmount), fs);
     leftRight("Kassa", receipt.isFiscal ? "Fiskal (vergi kassası)" : "Adi kassa", small);
+    // Paid through the fiscal lamp but the register did not confirm it: the guest must not take this for a fiscal receipt.
+    if (receipt.isFiscal && receipt.fiscalStatus !== 2) leftRight("Diqqət", "FİSKAL ÇEK DEYİL", fs);
+    if (receipt.fiscalReceiptNo) leftRight("Fiskal çek №", receipt.fiscalReceiptNo, small);
     const mixed = receipt.paymentMethod === "Mixed";
     leftRight("Ödəniş", mixed ? "Qarışıq" : PAYMENT_LABELS[receipt.paymentMethod] ?? receipt.paymentMethod, small);
     if (receipt.paymentMethod === "Cash" && receipt.paidAmount > 0) {

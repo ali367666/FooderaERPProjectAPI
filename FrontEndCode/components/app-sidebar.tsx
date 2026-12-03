@@ -21,6 +21,7 @@ import {
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
 import { useMyProfile } from "@/contexts/my-profile-context";
+import { SidebarModeSwitch } from "@/components/sidebar-mode-switch";
 
 type AppSidebarProps = {
   /** Desktop only: the panel is folded to a narrow strip of icons. The mobile drawer is always full. */
@@ -251,6 +252,8 @@ export function AppSidebar({ collapsed, onCollapsedChange }: AppSidebarProps) {
             )}
           </div>
         </div>
+
+        {isSuperAdmin && brandingReady && <SidebarModeSwitch isStoreMode={isStoreMode} collapsed={collapsed} />}
 
         {/* Navigation */}
         {/* Thin scrollbar in the sidebar's own colours instead of the browser's grey. */}

@@ -30,6 +30,9 @@ public class OrderReceiptResponse
 
     /// <summary>Rung through the fiscal register — only then does the receipt carry VAT.</summary>
     public bool IsFiscal { get; set; }
+    /// <summary>A <c>StoreFiscalStatus</c> value; only 2 (Confirmed) makes the printout a fiscal receipt.</summary>
+    public int FiscalStatus { get; set; }
+    public string? FiscalReceiptNo { get; set; }
 
     /// <summary>How the bill was settled — shown under the grand total. All 0 for an unpaid pre-check.</summary>
     public decimal CashPaidAmount { get; set; }

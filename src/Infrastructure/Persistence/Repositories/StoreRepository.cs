@@ -189,6 +189,13 @@ public class StoreRepository : IStoreRepository
 
     // ---- Tills and shifts -------------------------------------------------------------------
 
+    public Task<List<int>> GetFiscalBranchIdsAsync(int companyId, CancellationToken ct)
+        => _context.FiscalDevices
+            .Where(x => x.CompanyId == companyId && x.IsActive)
+            .Select(x => x.RestaurantId)
+            .Distinct()
+            .ToListAsync(ct);
+
     public Task<List<StoreCashRegister>> GetRegistersAsync(int companyId, int? restaurantId, CancellationToken ct)
         => _context.StoreCashRegisters.AsNoTracking()
             .Include(x => x.Restaurant)

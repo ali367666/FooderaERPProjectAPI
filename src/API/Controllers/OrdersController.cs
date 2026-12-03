@@ -338,6 +338,12 @@ public class OrdersController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>Sends a sale to the fiscal register again after it did not get through.</summary>
+    [Authorize(Policy = AppPermissions.OrdersPay)]
+    [HttpPost("{id:int}/fiscal-retry")]
+    public async Task<ActionResult<Application.Orders.Dtos.Response.OrderFiscalResponse>> RetryFiscal(int id) =>
+        Ok(await _mediator.Send(new Application.Orders.Commands.RetryFiscal.RetryOrderFiscalCommand(id)));
+
     [Authorize(Policy = AppPermissions.PosDeleteOrder)]
     [HttpPost("{id:int}/cancel")]
     public async Task<ActionResult<OrderResponse>> Cancel(int id, [FromQuery] string? reason, [FromQuery] string? note)

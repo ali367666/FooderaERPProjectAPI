@@ -38,6 +38,12 @@ public class CompanySettings : CompanyEntity<int>
     public bool SalesEditLocked { get; set; }
 
     /// <summary>
+    /// Set by the platform SuperAdmin only. When true, users holding StoreCorrection.Edit may correct posted store sale receipts
+    /// and reopen confirmed purchases. Off by default.
+    /// </summary>
+    public bool StoreCorrectionsAllowed { get; set; }
+
+    /// <summary>
     /// Set by the platform SuperAdmin only. When true (default) an order sent to the kitchen waits for the kitchen to accept it
     /// and mark it ready before it can be paid. When false the order only goes to the kitchen: no acceptance or "ready" status
     /// is needed and the waiter may take the payment whenever they want.

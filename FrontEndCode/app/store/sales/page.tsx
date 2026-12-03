@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useStoreApproval } from "@/components/store/approval";
+import { SaleCorrection } from "@/components/store/sale-correction";
+import { useStorePermissions } from "@/lib/store/use-store-permissions";
 import { formatCurrency } from "@/lib/format-currency";
 import { toDateInputValue, withTime } from "@/lib/report-period";
 import { TimeRangeInputs, useTimeRangeEnabled } from "@/components/store/time-range-inputs";
@@ -30,6 +32,7 @@ const PAGE_SIZE = 25;
 
 export default function StoreSalesPage() {
   const approval = useStoreApproval();
+  const permissions = useStorePermissions();
   const today = toDateInputValue(new Date());
 
   const [from, setFrom] = useState(today);
@@ -259,6 +262,10 @@ export default function StoreSalesPage() {
                   </div>
                 )}
               </div>
+              <div className="flex justify-between text-muted-foreground">
+                <span>Kassa</span>
+                <span>{sale.isFiscal ? "Fiskal (vergi kassası)" : "Adi kassa"}</span>
+              </div>
               {sale.fiscalStatus !== 0 && (
                 <div className="flex items-center justify-between rounded-md border p-2">
                   <span>
@@ -266,7 +273,7 @@ export default function StoreSalesPage() {
                     {sale.fiscalReceiptNo ? ` (${sale.fiscalReceiptNo})` : ""}
                     {sale.fiscalError ? <span className="block text-xs text-red-600">{sale.fiscalError}</span> : null}
                   </span>
-                  {sale.fiscalStatus === 3 && sale.status === StoreSaleStatus.Completed && (
+                  {(sale.fiscalStatus === 3 || sale.fiscalStatus === 4) && sale.status === StoreSaleStatus.Completed && (
                     <Button
                       size="sm"
                       variant="outline"
@@ -288,6 +295,7 @@ export default function StoreSalesPage() {
               )}
               {sale.status === StoreSaleStatus.Completed && (
                 <div className="space-y-2 border-t pt-3">
+                  {permissions.has("StoreCorrection.Edit") && <SaleCorrection sale={sale} onCorrected={(s) => { setSale(s); void load(); }} />}
                   <Label htmlFor="cancel-reason">Satışı ləğv et</Label>
                   <Input id="cancel-reason" placeholder="Səbəb" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
                   <p className="text-xs text-muted-foreground">Yalnız növbəsi hələ açıq olan satış ləğv edilə bilər. Mallar stoka qayıdır.</p>

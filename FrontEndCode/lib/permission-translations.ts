@@ -4,6 +4,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   "Company.Update": "Şirkəti redaktə et",
   "Company.Delete": "Şirkəti sil",
 
+  "CompanyData.Reset": "Şirkətin datasını sıfırla",
   "CompanySettings.View": "Tənzimləmələrə bax",
   "CompanySettings.Update": "Tənzimləmələri dəyiş",
 
@@ -115,6 +116,9 @@ const PERMISSION_LABELS: Record<string, string> = {
 
   "StoreProduct.View": "Mağaza: məhsullara bax",
   "StoreProduct.Manage": "Mağaza: məhsul yarat/dəyiş",
+  "StoreBulk.View": "Mağaza: toplu işlənmə (axtar, işarələ, çap et)",
+  "StoreBulk.Delete": "Mağaza: işarələnmişləri bazadan sil",
+  "StoreCorrection.Edit": "Mağaza: çek və alış sənədini düzəlt (şirkətə SuperAdmin icazə verəndə)",
   "StoreStock.View": "Mağaza: stoka bax",
   "StoreStock.Adjust": "Mağaza: stok düzəlişi",
   "StoreSale.View": "Mağaza: satışlara bax",
@@ -241,6 +245,7 @@ const PERMISSION_LABELS: Record<string, string> = {
 
 const MODULE_LABELS: Record<string, string> = {
   Company: "Şirkət",
+  CompanyData: "Data sıfırlama",
   CompanySettings: "Tənzimləmələr",
   User: "İstifadəçilər",
   Restaurant: "Filial",
@@ -266,6 +271,8 @@ const MODULE_LABELS: Record<string, string> = {
   StockWriteOff: "Stok tənzimləmə",
   CompanyDeposit: "Şirkət depoziti",
   StoreProduct: "Mağaza: məhsullar",
+  StoreBulk: "Mağaza: toplu işlənmə",
+  StoreCorrection: "Mağaza: düzəlişlər",
   StoreStock: "Mağaza: stok",
   StoreSale: "Mağaza: satış",
   StoreCash: "Mağaza: kassa",

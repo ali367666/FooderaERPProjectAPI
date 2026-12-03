@@ -339,6 +339,9 @@ public sealed class StoreReturnProcessor
             BonusRefundAmount = r.BonusRefundAmount,
             BonusClawbackAmount = r.BonusClawbackAmount,
             ExchangeSaleId = r.ExchangeSaleId,
+            FiscalStatus = (int)r.FiscalStatus,
+            FiscalReceiptNo = r.FiscalReceiptNo,
+            FiscalError = r.FiscalError,
             Lines = r.Lines.OrderBy(l => l.Id).Select(l => new StoreReturnLineResponse
             {
                 ProductId = l.StoreProductId,

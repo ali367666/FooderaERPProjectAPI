@@ -43,6 +43,9 @@ public class SalesReportResponse
     public decimal? CashChangePercent { get; set; }
     public decimal? CardChangePercent { get; set; }
     public List<SalesReportDayDto> Daily { get; set; } = new();
+
+    /// <summary>The same split by hour (0–23), so a period of one day still has a trend to show.</summary>
+    public List<SalesReportHourDto> Hourly { get; set; } = new();
     public List<SalesReportPaymentShareDto> PaymentMethods { get; set; } = new();
     /// <summary>Every active table with its earnings, for the floor plan / heat map.</summary>
     public List<SalesReportFloorTableDto> FloorTables { get; set; } = new();

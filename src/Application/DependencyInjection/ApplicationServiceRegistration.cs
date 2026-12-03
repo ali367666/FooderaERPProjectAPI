@@ -1,3 +1,5 @@
+using Application.Fiscal;
+using Application.Fiscal.Services;
 using Application.Auth.Services;
 using Application.Banquets.Services;
 using Application.Common.Behaviors;
@@ -44,6 +46,8 @@ public static class ApplicationServiceRegistration
             cfg.AddOpenBehavior(typeof(OrderPolicyBehavior<,>));
             cfg.AddOpenBehavior(typeof(PartialPaymentGuardBehavior<,>));
             cfg.AddOpenBehavior(typeof(StoreAuditBehavior<,>));
+            cfg.AddOpenBehavior(typeof(RestaurantFiscalBehavior<,>));
+            cfg.AddOpenBehavior(typeof(ReturnFiscalBehavior<,>));
             cfg.AddOpenBehavior(typeof(StoreWarehouseNotificationBehavior<,>));
             cfg.AddOpenBehavior(typeof(StockLevelAlertBehavior<,>));
         });
@@ -53,6 +57,12 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IBanquetTableChecker, BanquetTableChecker>();
         services.AddScoped<IPublicMenuBuilder, PublicMenuBuilder>();
         services.AddScoped<DepartmentResolver>();
+
+        // Fiscal registers: the adapters themselves (one per brand) are registered by the infrastructure.
+        services.AddScoped<IFiscalGateway, FiscalGateway>();
+        services.AddScoped<IRestaurantFiscalService, RestaurantFiscalService>();
+        services.AddScoped<IReturnFiscalService, ReturnFiscalService>();
+        services.AddScoped<IStoreFiscalDevice, GatewayStoreFiscalDevice>();
 
         services.AddScoped<StockNotifier>();
         services.AddScoped<StockLevelChangeQueue>();

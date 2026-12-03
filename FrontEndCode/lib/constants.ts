@@ -40,6 +40,7 @@ import {
   ToggleRight,
   Undo2,
   ClipboardCheck,
+  Eraser,
   ArrowLeftRight,
   Timer,
 } from "lucide-react";
@@ -92,6 +93,8 @@ export const navGroups: NavGroup[] = [
       { title: "Növbələr", href: "/dashboard/store/shifts", icon: Timer, permission: "StoreReport.View", storeOnly: true },
       { title: "Növbə sənədləri", href: "/dashboard/store/shift-documents", icon: FileText, permission: "StoreReport.View", storeOnly: true },
       { title: "Kassalar və qaydalar", href: "/dashboard/store/registers", icon: Settings, permission: "StoreRegister.Manage", storeOnly: true },
+      { title: "Etiketlər", href: "/dashboard/store/labels", icon: Tag, permission: "StoreProduct.View", storeOnly: true },
+      { title: "Toplu işlənmə", href: "/dashboard/store/bulk", icon: Layers, permission: "StoreBulk.View", storeOnly: true },
     ],
   },
   {
@@ -433,6 +436,12 @@ export const navGroups: NavGroup[] = [
         href: "/dashboard/settings",
         icon: Settings,
         permission: "CompanySettings.View",
+      },
+      {
+        title: "Data sıfırlama",
+        href: "/dashboard/data-reset",
+        icon: Eraser,
+        permission: "CompanyData.Reset",
       },
       {
         title: "Users",

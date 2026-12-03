@@ -25,6 +25,7 @@ public class GetStoreRegistersQueryHandler : StoreCashHandlerBase, IRequestHandl
             registers = registers.Where(r => allowedBranches.Contains(r.RestaurantId)).ToList();
         var open = await _repository.GetOpenShiftsAsync(companyId, registers.Select(r => r.Id).ToList(), ct);
         var names = await _repository.GetUserNamesAsync(open.Select(s => s.CashierUserId), ct);
+        var fiscalBranches = await _repository.GetFiscalBranchIdsAsync(companyId, ct);
 
         return registers.Select(r =>
         {
@@ -38,6 +39,7 @@ public class GetStoreRegistersQueryHandler : StoreCashHandlerBase, IRequestHandl
                 WarehouseName = r.Warehouse?.Name ?? string.Empty,
                 Name = r.Name,
                 IsActive = r.IsActive,
+                HasFiscalDevice = fiscalBranches.Contains(r.RestaurantId),
                 OpenShiftId = shift?.Id,
                 OpenShiftCashierName = shift is not null && names.TryGetValue(shift.CashierUserId, out var n) ? n : null,
             };

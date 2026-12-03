@@ -95,7 +95,7 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
             foreach (var ticketLines in tickets)
             {
                 var content = BuildTicketContent(order, ticketLines, now, groupQuantities, showBusinessName, isOnHold, chiefCopyOf: null);
-                await _networkPrinterService.PrintAsync(printer.IpAddress, printer.Port, content, cancellationToken);
+                await _networkPrinterService.PrintAsync(printer.IpAddress, printer.Port, content, cancellationToken, printer.Language);
             }
         }
         catch
@@ -114,7 +114,7 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
                 var chiefContent = BuildTicketContent(order, linesToPrint, now, groupQuantities, showBusinessName, isOnHold, chiefCopyOf: printer.Name);
                 try
                 {
-                    await _networkPrinterService.PrintAsync(chief.IpAddress, chief.Port, chiefContent, cancellationToken);
+                    await _networkPrinterService.PrintAsync(chief.IpAddress, chief.Port, chiefContent, cancellationToken, chief.Language);
                 }
                 catch
                 {

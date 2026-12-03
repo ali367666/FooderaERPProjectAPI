@@ -1,7 +1,7 @@
 "use client";
 
 import { resolveApiBaseUrl } from "@/lib/api";
-import React, { useEffect, useRef, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,8 @@ const loginUrl = () => process.env.NEXT_PUBLIC_AUTH_LOGIN_URL ?? `${resolveApiBa
 
 const LS_REMEMBER = "foodera_login_remember";
 const LS_EMAIL = "foodera_login_email";
-const LS_PASSWORD = "foodera_login_password";
+// Older versions stored the password here; it is only removed now. The browser's password manager keeps passwords.
+const LS_OLD_PASSWORD = "foodera_login_password";
 
 const BASE_BG = "#063f2f";
 
@@ -109,7 +110,7 @@ function extractTokens(
   return { token, refreshToken, permissions, roles };
 }
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -210,12 +211,11 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    localStorage.removeItem(LS_OLD_PASSWORD);
     if (localStorage.getItem(LS_REMEMBER) === "1") {
       setRememberMe(true);
       const storedEmail = localStorage.getItem(LS_EMAIL);
-      const storedPassword = localStorage.getItem(LS_PASSWORD);
       if (storedEmail) setEmailOrUserName(storedEmail);
-      if (storedPassword) setPassword(storedPassword);
     }
   }, []);
 
@@ -228,7 +228,6 @@ export default function LoginPage() {
     if (!rememberMe) {
       localStorage.removeItem(LS_REMEMBER);
       localStorage.removeItem(LS_EMAIL);
-      localStorage.removeItem(LS_PASSWORD);
     }
 
     try {
@@ -265,7 +264,6 @@ export default function LoginPage() {
       if (rememberMe) {
         localStorage.setItem(LS_REMEMBER, "1");
         localStorage.setItem(LS_EMAIL, emailOrUserName.trim());
-        localStorage.setItem(LS_PASSWORD, password);
       }
 
       // A previous user's "Company filter"/"Filial filter" scope must not leak into this new
@@ -503,5 +501,14 @@ export default function LoginPage() {
       </div>
 
     </div>
+  );
+}
+
+// useSearchParams needs a Suspense boundary, or the production build cannot prerender the page.
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
   );
 }

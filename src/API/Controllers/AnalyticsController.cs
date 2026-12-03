@@ -53,6 +53,17 @@ public class AnalyticsController : ControllerBase
         });
     }
 
+    /// <summary>Paid receipts of a period, narrowed by text, table, waiter, payment method, bank, amount and time of day; paged.</summary>
+    [Authorize(Policy = AppPermissions.PosZReport)]
+    [HttpGet("receipts")]
+    public async Task<ActionResult<SalesReceiptsResponse>> SearchReceipts(
+        [FromQuery] SalesReceiptFilter filter,
+        CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new Application.Analytics.Queries.SearchSalesReceipts.SearchSalesReceiptsQuery(filter), cancellationToken);
+        return Ok(result);
+    }
+
     [Authorize(Policy = AppPermissions.PosZReport)]
     [HttpGet("z-report")]
     public async Task<ActionResult<SalesReportResponse>> GetZReport(

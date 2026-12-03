@@ -18,6 +18,8 @@ public class SalesReportReceiptDto
     public decimal CashAmount { get; set; }
     public decimal CardAmount { get; set; }
     public decimal CreditAmount { get; set; }
+    /// <summary>The bank(s) the card part went through (Kapital, Paşa, QR kod…); null when nothing was paid by card.</summary>
+    public string? BankName { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal ServiceCharge { get; set; }
 }

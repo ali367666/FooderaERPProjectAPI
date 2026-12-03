@@ -35,7 +35,7 @@ public sealed class AdminAuditInterceptor : SaveChangesInterceptor
 
     private static readonly HashSet<string> Secrets = new(StringComparer.Ordinal)
     {
-        "PasswordHash", "Code", "RfidCardId", "ApiKey", "WebhookSecret",
+        "PasswordHash", "Code", "RfidCardId", "ApiKey", "WebhookSecret", "Settings",
     };
 
     private static readonly HashSet<string> Ignored = new(StringComparer.Ordinal)
