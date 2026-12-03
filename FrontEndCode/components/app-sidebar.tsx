@@ -30,7 +30,23 @@ type AppSidebarProps = {
   onCollapsedChange: (collapsed: boolean) => void;
 };
 
-export function AppSidebar({ collapsed, onCollapsedChange }: AppSidebarProps) {
+export function AppSidebar({ collapsed: foldedSetting, onCollapsedChange }: AppSidebarProps) {
+  // A folded panel opens while the mouse is over it (desktop only) and folds again when the mouse leaves.
+  // It then lies over the page instead of pushing it, so the content does not jump.
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<number | undefined>(undefined);
+  const collapsed = foldedSetting && !peek;
+  const startPeek = () => {
+    if (!foldedSetting || !window.matchMedia("(min-width: 1024px) and (hover: hover)").matches) return;
+    window.clearTimeout(peekTimer.current);
+    // A short delay, so merely crossing the strip on the way somewhere does not open it.
+    peekTimer.current = window.setTimeout(() => setPeek(true), 150);
+  };
+  const endPeek = () => {
+    window.clearTimeout(peekTimer.current);
+    setPeek(false);
+  };
+  useEffect(() => () => window.clearTimeout(peekTimer.current), []);
   const pathname = usePathname();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(true);
@@ -192,12 +208,20 @@ export function AppSidebar({ collapsed, onCollapsedChange }: AppSidebarProps) {
         className={cn(
           "fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border transition-all duration-300 z-40 flex flex-col",
           collapsed && "lg:w-20",
+          peek && "lg:shadow-2xl",
           !isOpen && "-translate-x-full lg:translate-x-0"
         )}
+        onMouseEnter={startPeek}
+        onMouseLeave={endPeek}
       >
         {/* Logo Section */}
-        <div className={cn("flex-shrink-0 p-6 border-b border-sidebar-border", collapsed && "lg:px-5 lg:py-4")}>
-          <Link href="/dashboard" className="flex min-w-0 items-center gap-3" title={brandName}>
+        <div
+          className={cn(
+            "flex flex-shrink-0 items-center gap-2 p-6 border-b border-sidebar-border",
+            collapsed && "lg:px-5 lg:py-4",
+          )}
+        >
+          <Link href="/dashboard" className="flex min-w-0 flex-1 items-center gap-3" title={brandName}>
             <div className="w-10 h-10 shrink-0 rounded-lg bg-sidebar-primary flex items-center justify-center">
               <ChefHat size={24} className="text-sidebar-primary-foreground" />
             </div>
@@ -208,6 +232,24 @@ export function AppSidebar({ collapsed, onCollapsedChange }: AppSidebarProps) {
               {isSuperAdmin && <span className="text-xs text-sidebar-foreground/60">ERP</span>}
             </div>
           </Link>
+          {/* Fold / keep open (desktop only; the mobile drawer has its own toggle) */}
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              endPeek();
+              onCollapsedChange(!foldedSetting);
+            }}
+            className={cn(
+              "-mr-2 hidden shrink-0 rounded-md p-2 text-sidebar-foreground/70 hover:bg-sidebar-accent/20 hover:text-sidebar-foreground lg:block",
+              // The folded strip shows only the logo: hovering opens the panel, and the button with it.
+              collapsed && "lg:hidden",
+            )}
+            aria-label={foldedSetting ? "Paneli açıq saxla" : "Paneli yığ"}
+            title={foldedSetting ? "Paneli açıq saxla" : "Paneli yığ"}
+          >
+            {foldedSetting ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>
         </div>
 
         {/* Folded panel: the search icon unfolds it */}
@@ -375,23 +417,9 @@ export function AppSidebar({ collapsed, onCollapsedChange }: AppSidebarProps) {
         {/* Footer Section */}
         <div className={cn("mt-auto p-4 border-t border-sidebar-border", collapsed && "lg:px-2")}>
           <LogoutButton collapsed={collapsed} />
-          <div className={cn("mt-2 flex items-center justify-between gap-2", collapsed && "lg:justify-center")}>
-            <p className={cn("min-w-0 text-xs text-sidebar-foreground/60", collapsed && "lg:hidden")}>
-              © {new Date().getFullYear()} {isSuperAdmin ? "Foodera ERP" : brandName}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                onCollapsedChange(!collapsed);
-              }}
-              className="hidden shrink-0 rounded-md p-2 text-sidebar-foreground/70 hover:bg-sidebar-accent/20 hover:text-sidebar-foreground lg:block"
-              aria-label={collapsed ? "Paneli aç" : "Paneli yığ"}
-              title={collapsed ? "Paneli aç" : "Paneli yığ"}
-            >
-              {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-            </button>
-          </div>
+          <p className={cn("mt-2 min-w-0 text-xs text-sidebar-foreground/60", collapsed && "lg:hidden")}>
+            © {new Date().getFullYear()} {isSuperAdmin ? "Foodera ERP" : brandName}
+          </p>
         </div>
       </aside>
 
