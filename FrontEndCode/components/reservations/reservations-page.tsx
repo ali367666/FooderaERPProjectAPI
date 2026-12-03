@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   getReservations, createReservation, updateReservation,
-  changeReservationStatus, deleteReservation,
-  type ReservationDto, type CreateReservationInput,
+  changeReservationStatus, deleteReservation, getReservationCards,
+  type ReservationDto, type CreateReservationInput, type ReservationCards,
 } from "@/lib/services/reservation-service";
 import { getRestaurants } from "@/lib/services/restaurant-service";
 import { getRestaurantTables } from "@/lib/services/restaurant-table-service";
@@ -17,32 +17,38 @@ import { Calendar as DayCalendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TimePicker } from "@/components/ui/time-picker";
 import { az } from "date-fns/locale";
+import { format } from "date-fns";
+import { DateInput } from "@/components/ui/date-input";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import {
   Plus, RefreshCw, ChevronLeft, ChevronRight,
-  Users, Clock, Phone, Mail, StickyNote, X, Check,
-  Trash2, Edit2, Calendar,
+  Users, Clock, X, Check, Trash2, Edit2, Calendar,
+  CalendarDays, UserCheck, ConciergeBell, MoreHorizontal, StickyNote,
+  type LucideIcon,
 } from "lucide-react";
 
 // ── Status helpers ───────────────────────────────────────────────────────────
 
 const STATUS_LABEL: Record<string, string> = {
   Pending: "Gözləyir", Confirmed: "Təsdiqləndi",
-  Seated: "Oturdu", Completed: "Tamamlandı",
+  Seated: "Gəlib", Completed: "Tamamlandı",
   Cancelled: "Ləğv edildi", NoShow: "Gəlmədi",
 };
 const STATUS_COLOR: Record<string, string> = {
-  Pending: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  Confirmed: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
-  Seated: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300",
-  Completed: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+  Pending: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800",
+  Confirmed: "bg-teal-100 text-teal-800 border-teal-300 dark:bg-teal-950 dark:text-teal-300 dark:border-teal-800",
+  Seated: "bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600",
+  Completed: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800",
   Cancelled: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
   NoShow: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
 };
 
 function StatusBadge({ status }: { status: string }) {
   return (
-    <span className={cn("inline-flex items-center px-2 py-0.5 rounded text-xs font-medium", STATUS_COLOR[status] ?? "bg-muted text-muted-foreground")}>
+    <span className={cn("inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium", STATUS_COLOR[status] ?? "bg-muted text-muted-foreground")}>
       {STATUS_LABEL[status] ?? status}
     </span>
   );
@@ -50,14 +56,34 @@ function StatusBadge({ status }: { status: string }) {
 
 // ── Date navigation ──────────────────────────────────────────────────────────
 
+/** The local calendar day (toISOString would give the day before between 00:00 and 04:00 in Baku). */
 function isoDate(d: Date) {
-  return d.toISOString().split("T")[0];
+  return format(d, "yyyy-MM-dd");
 }
 function addDays(d: Date, n: number) {
   const r = new Date(d); r.setDate(r.getDate() + n); return r;
 }
 function displayDate(d: Date) {
-  return d.toLocaleDateString("az-AZ", { weekday: "long", day: "numeric", month: "long" });
+  return format(d, "d MMM yyyy, EEEE", { locale: az });
+}
+
+const PAGE_SIZE = 10;
+
+function StatCard({ label, value, unit, icon: Icon, valueClass, iconClass }: {
+  label: string; value: string; unit?: string; icon: LucideIcon; valueClass?: string; iconClass?: string;
+}) {
+  return (
+    <div className="rounded-2xl border bg-card p-5 shadow-sm">
+      <p className="text-sm font-medium text-foreground">{label}</p>
+      <div className="mt-2 flex items-end justify-between gap-2">
+        <p className={cn("text-4xl font-bold tracking-tight tabular-nums text-foreground", valueClass)}>
+          {value}
+          {unit && <span className="ml-1.5 text-base font-normal text-muted-foreground">{unit}</span>}
+        </p>
+        <Icon className={cn("h-9 w-9 text-muted-foreground", iconClass)} strokeWidth={1.5} />
+      </div>
+    </div>
+  );
 }
 
 // ── Empty form ───────────────────────────────────────────────────────────────
@@ -66,7 +92,7 @@ const EMPTY_FORM: CreateReservationInput = {
   restaurantId: 0, tableId: null,
   guestName: "", guestPhone: "", guestEmail: "",
   guestCount: 2, reservationDate: isoDate(new Date()),
-  reservationTime: "19:00", durationMinutes: 90, note: "",
+  reservationTime: "19:00", durationMinutes: 90, note: "", depositAmount: null,
 };
 
 // ── Main ─────────────────────────────────────────────────────────────────────
@@ -86,18 +112,23 @@ export function ReservationsPage() {
   const [form, setForm] = useState<CreateReservationInput>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [banquetOpen, setBanquetOpen] = useState(false);
+  const [cards, setCards] = useState<ReservationCards | null>(null);
+  const [page, setPage] = useState(1);
 
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      const [r, t, res] = await Promise.all([
+      const [r, t, res, totals] = await Promise.all([
         getRestaurants(),
         getRestaurantTables(),
         getReservations({ date: isoDate(selectedDate), fromTime, toTime }),
+        getReservationCards(isoDate(selectedDate)).catch(() => null),
       ]);
       setRestaurants(r.map(x => ({ id: x.id, name: x.name })));
       setTables(t.map(x => ({ id: x.id, restaurantId: x.restaurantId, name: x.name, capacity: x.capacity })));
-      setItems(res);
+      setItems([...res].sort((a, b) => a.reservationTime.localeCompare(b.reservationTime)));
+      setCards(totals);
+      setPage(1);
     } catch (e) {
       toast.error(toApiFormError(e, "Yüklənmə xətası").message);
     } finally {
@@ -126,6 +157,7 @@ export function ReservationsPage() {
       reservationTime: item.reservationTime,
       durationMinutes: item.durationMinutes,
       note: item.note ?? "",
+      depositAmount: item.depositAmount ? item.depositAmount : null,
     });
     setShowForm(true);
   }
@@ -183,20 +215,20 @@ export function ReservationsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Rezervasiyalar</h1>
-          <p className="text-muted-foreground text-sm mt-1">Stol bron sistemi</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Rezervasiyalar</h1>
+          <p className="mt-1 text-muted-foreground">Masa və banket rezervasiyası idarəetmə sistemi</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="icon" className="h-10 w-10 bg-card shadow-sm" title="Yenilə" onClick={() => void load()} disabled={loading}>
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setBanquetOpen(true)} className="gap-1.5">
+          <Button variant="outline" onClick={() => setBanquetOpen(true)} className="h-10 gap-1.5 bg-card shadow-sm">
             <Plus className="h-4 w-4" />
             Yeni banket
           </Button>
-          <Button size="sm" onClick={openCreate} className="gap-1.5">
+          <Button onClick={openCreate} className="h-10 gap-1.5 shadow-sm">
             <Plus className="h-4 w-4" />
             Yeni rezervasiya
           </Button>
@@ -204,173 +236,225 @@ export function ReservationsPage() {
       </div>
 
       {/* Date navigation */}
-      <div className="flex items-center gap-3">
-        <Button variant="outline" size="icon" onClick={() => setSelectedDate(d => addDays(d, -1))}>
-          <ChevronLeft className="h-4 w-4" />
-        </Button>
-        <div className="flex items-center gap-2 flex-1 justify-center">
-          <Calendar className="h-4 w-4 text-muted-foreground" />
-          <span className="font-medium">{displayDate(selectedDate)}</span>
-          {isoDate(selectedDate) === isoDate(new Date()) && (
-            <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full dark:bg-indigo-950 dark:text-indigo-300">Bu gün</span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-medium text-muted-foreground">Saat aralığı</span>
+          <TimePicker value={fromTime} onChange={setFromTime} placeholder="Gün başı" aria-label="Başlanğıc saat" className="w-28" />
+          <span className="text-sm text-muted-foreground">—</span>
+          <TimePicker value={toTime} onChange={setToTime} placeholder="Gün sonu" aria-label="Son saat" className="w-28" />
+          {(fromTime || toTime) && (
+            <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-muted-foreground"
+              onClick={() => { setFromTime(""); setToTime(""); }}>
+              <X className="h-3.5 w-3.5" />
+              Saatı götür
+            </Button>
           )}
         </div>
-        <Button variant="outline" size="icon" onClick={() => setSelectedDate(d => addDays(d, 1))}>
-          <ChevronRight className="h-4 w-4" />
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => setSelectedDate(new Date())} className="text-xs">
-          Bu gün
-        </Button>
-        <Popover open={dateOpen} onOpenChange={setDateOpen}>
-          <PopoverTrigger asChild>
-            <Button variant="outline" size="icon" aria-label="Tarix seç">
-              <Calendar className="h-4 w-4" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="end">
-            <DayCalendar
-              mode="single"
-              locale={az}
-              weekStartsOn={1}
-              selected={selectedDate}
-              defaultMonth={selectedDate}
-              onSelect={d => { if (d) { setSelectedDate(d); setDateOpen(false); } }}
-              className="p-3"
-            />
-          </PopoverContent>
-        </Popover>
-      </div>
 
-      {/* Time range inside the day */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-muted-foreground">Saat aralığı</span>
-        <TimePicker value={fromTime} onChange={setFromTime} placeholder="Gün başı" aria-label="Başlanğıc saat" className="w-32" />
-        <span className="text-sm text-muted-foreground">—</span>
-        <TimePicker value={toTime} onChange={setToTime} placeholder="Gün sonu" aria-label="Son saat" className="w-32" />
-        {(fromTime || toTime) && (
-          <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-muted-foreground"
-            onClick={() => { setFromTime(""); setToTime(""); }}>
-            <X className="h-3.5 w-3.5" />
-            Saatı götür
+        <div className="flex items-center gap-1">
+          <Button variant="outline" size="icon" className="h-9 w-9 bg-card shadow-sm" title="Əvvəlki gün" onClick={() => setSelectedDate(d => addDays(d, -1))}>
+            <ChevronLeft className="h-4 w-4" />
           </Button>
-        )}
-      </div>
-
-      {/* Summary strip */}
-      <div className="flex gap-3 flex-wrap text-sm">
-        {Object.entries(STATUS_LABEL).map(([key, label]) => {
-          const count = items.filter(i => i.status === key).length;
-          if (!count) return null;
-          return (
-            <span key={key} className={cn("px-3 py-1 rounded-full text-xs font-medium", STATUS_COLOR[key])}>
-              {label}: {count}
-            </span>
-          );
-        })}
-        {items.length === 0 && !loading && (
-          <span className="text-muted-foreground text-sm">
-            {fromTime || toTime ? "Seçilən saat aralığında rezervasiya yoxdur." : "Bu gün üçün rezervasiya yoxdur."}
-          </span>
-        )}
-      </div>
-
-      {/* Reservations list */}
-      {loading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-24 rounded-xl bg-muted animate-pulse" />
-          ))}
+          <Popover open={dateOpen} onOpenChange={setDateOpen}>
+            <PopoverTrigger asChild>
+              <button type="button" className="flex items-center gap-2 rounded-md px-3 py-1.5 font-medium hover:bg-muted" aria-label="Tarix seç">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                {displayDate(selectedDate)}
+                {isoDate(selectedDate) === isoDate(new Date()) && (
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-normal text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">Bu gün</span>
+                )}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="center">
+              <DayCalendar
+                mode="single"
+                locale={az}
+                weekStartsOn={1}
+                selected={selectedDate}
+                defaultMonth={selectedDate}
+                onSelect={d => { if (d) { setSelectedDate(d); setDateOpen(false); } }}
+                className="p-3"
+              />
+            </PopoverContent>
+          </Popover>
+          <Button variant="outline" size="icon" className="h-9 w-9 bg-card shadow-sm" title="Növbəti gün" onClick={() => setSelectedDate(d => addDays(d, 1))}>
+            <ChevronRight className="h-4 w-4" />
+          </Button>
         </div>
-      ) : (
-        <div className="space-y-3">
-          {items.map(item => (
-            <div key={item.id} className="rounded-xl border border-border bg-card p-4">
-              <div className="flex items-start gap-4">
-                {/* Time block */}
-                <div className="shrink-0 text-center w-16">
-                  <div className="text-xl font-bold text-indigo-600 dark:text-indigo-400">{item.reservationTime}</div>
-                  <div className="text-[10px] text-muted-foreground">{item.durationMinutes} dəq</div>
-                </div>
 
-                {/* Info */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-semibold">{item.guestName}</span>
-                    <StatusBadge status={item.status} />
-                    {item.isBanquet && (
-                      <span className="rounded bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-800 dark:bg-purple-950 dark:text-purple-300">
-                        Banket
-                      </span>
-                    )}
-                    {item.isBanquet && (item.banquetTables?.length ?? 0) > 0 ? (
-                      <span className="text-xs bg-muted px-2 py-0.5 rounded">
-                        {item.banquetTables!.map((t) => t.name).join(", ")}
-                      </span>
-                    ) : (
-                      item.tableName && (
-                        <span className="text-xs bg-muted px-2 py-0.5 rounded">
-                          {item.tableName}
-                        </span>
-                      )
-                    )}
-                  </div>
-                  <div className="flex gap-4 mt-1.5 flex-wrap text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1"><Users className="h-3 w-3" />{item.guestCount} nəfər</span>
-                    <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{item.guestPhone}</span>
-                    {item.guestEmail && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{item.guestEmail}</span>}
-                    {item.note && <span className="flex items-center gap-1"><StickyNote className="h-3 w-3" />{item.note}</span>}
-                  </div>
-                  <div className="text-[10px] text-muted-foreground mt-1">{item.restaurantName}</div>
-                </div>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setSelectedDate(new Date())}>Bu gün</Button>
+          <DateInput
+            value={isoDate(selectedDate)}
+            onChange={(v) => setSelectedDate(new Date(`${v}T12:00:00`))}
+            className="w-32 bg-card"
+            aria-label="Tarix"
+          />
+        </div>
+      </div>
 
-                {/* Actions */}
-                <div className="flex gap-1.5 flex-wrap shrink-0">
-                  {item.status === "Pending" && (
-                    <Button size="sm" variant="outline" className="h-7 text-xs gap-1 text-blue-600 border-blue-200"
-                      onClick={() => handleAction(item.id, "confirm")}>
-                      <Check className="h-3 w-3" />Təsdiqlə
-                    </Button>
-                  )}
-                  {item.status === "Confirmed" && !item.isBanquet && (
-                    <Button size="sm" variant="outline" className="h-7 text-xs gap-1 text-indigo-600 border-indigo-200"
-                      onClick={() => handleAction(item.id, "seat")}>
-                      <Users className="h-3 w-3" />Oturt
-                    </Button>
-                  )}
-                  {item.status === "Seated" && (
-                    <Button size="sm" variant="outline" className="h-7 text-xs gap-1 text-emerald-600 border-emerald-200"
-                      onClick={() => handleAction(item.id, "complete")}>
-                      <Check className="h-3 w-3" />Tamamla
-                    </Button>
-                  )}
-                  {(item.status === "Pending" || item.status === "Confirmed") && (
-                    <>
-                      <Button size="sm" variant="outline" className="h-7 text-xs gap-1 text-red-600 border-red-200"
-                        onClick={() => handleAction(item.id, "cancel")}>
-                        <X className="h-3 w-3" />Ləğv et
-                      </Button>
-                      {!item.isBanquet && (
-                        <Button size="sm" variant="ghost" className="h-7 text-xs"
-                          onClick={() => openEdit(item)}>
-                          <Edit2 className="h-3 w-3" />
-                        </Button>
-                      )}
-                    </>
-                  )}
-                  {item.status === "Pending" && (
-                    <Button size="sm" variant="outline" className="h-7 text-xs gap-1 text-amber-600 border-amber-200"
-                      onClick={() => handleAction(item.id, "noshow")}>
-                      <Clock className="h-3 w-3" />Gəlmədi
-                    </Button>
-                  )}
-                  <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive hover:text-destructive"
-                    onClick={() => handleDelete(item.id)}>
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                </div>
-              </div>
-            </div>
+      {/* Cards — counted on the server for the chosen day */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label={isoDate(selectedDate) === isoDate(new Date()) ? "Bugünkü Rezervasiyalar" : "Rezervasiyalar"}
+          value={cards ? String(cards.count) : "…"}
+          icon={CalendarDays}
+        />
+        <StatCard label="Gözlənilən Qonaq Sayı" value={cards ? String(cards.expectedGuests) : "…"} unit="nəfər" icon={Users} />
+        <StatCard label="Banketlər" value={cards ? String(cards.banquets) : "…"} icon={ConciergeBell} />
+        <StatCard
+          label="Gələnlər"
+          value={cards ? String(cards.arrived) : "…"}
+          icon={UserCheck}
+          valueClass="text-emerald-700 dark:text-emerald-400"
+          iconClass="text-emerald-600 dark:text-emerald-400"
+        />
+      </div>
+
+      {/* Reservations table */}
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b bg-muted/50 text-left text-xs uppercase tracking-wide text-foreground">
+                <th className="px-5 py-3.5 font-semibold">Müştəri adı</th>
+                <th className="px-5 py-3.5 font-semibold">Əlaqə nömrəsi</th>
+                <th className="px-5 py-3.5 font-semibold">Masa No.</th>
+                <th className="px-5 py-3.5 font-semibold">Saat</th>
+                <th className="px-5 py-3.5 font-semibold">Qonaq sayı</th>
+                <th className="px-5 py-3.5 font-semibold">Depozit</th>
+                <th className="px-5 py-3.5 font-semibold">Status</th>
+                <th className="w-12 px-3 py-3.5" />
+              </tr>
+            </thead>
+            <tbody className={cn(loading && items.length > 0 && "opacity-60")}>
+              {loading && items.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-5 py-10 text-center text-muted-foreground">Yüklənir…</td>
+                </tr>
+              ) : items.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-5 py-10 text-center text-muted-foreground">
+                    {fromTime || toTime ? "Seçilən saat aralığında rezervasiya yoxdur." : "Bu gün üçün rezervasiya yoxdur."}
+                  </td>
+                </tr>
+              ) : (
+                items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(item => {
+                  const tablesText = item.isBanquet && (item.banquetTables?.length ?? 0) > 0
+                    ? item.banquetTables!.map(t => t.name).join(", ")
+                    : item.tableName ?? "—";
+                  return (
+                    <tr key={item.id} className="border-b last:border-0 hover:bg-muted/30">
+                      <td className="px-5 py-3.5">
+                        <p className="font-medium text-foreground">{item.guestName}</p>
+                        {item.note && (
+                          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground" title={item.note}>
+                            <StickyNote className="h-3 w-3 shrink-0" />
+                            <span className="max-w-48 truncate">{item.note}</span>
+                          </p>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 tabular-nums">{item.guestPhone}</td>
+                      <td className="px-5 py-3.5">
+                        {tablesText}
+                        {item.isBanquet && <span className="text-muted-foreground"> (Banket)</span>}
+                        {restaurants.length > 1 && <span className="block text-xs text-muted-foreground">{item.restaurantName}</span>}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 tabular-nums" title={`${item.durationMinutes} dəqiqə`}>
+                        {item.reservationTime}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5">{item.guestCount} nəfər</td>
+                      <td className="whitespace-nowrap px-5 py-3.5 tabular-nums">{(item.depositAmount ?? 0).toLocaleString("en-US", { maximumFractionDigits: 2 })} AZN</td>
+                      <td className="px-5 py-3.5">
+                        <StatusBadge status={item.status} />
+                      </td>
+                      <td className="px-3 py-3.5 text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Əməliyyatlar">
+                              <MoreHorizontal className="h-5 w-5" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            {item.status === "Pending" && (
+                              <DropdownMenuItem onClick={() => void handleAction(item.id, "confirm")}>
+                                <Check className="h-4 w-4" />
+                                Təsdiqlə
+                              </DropdownMenuItem>
+                            )}
+                            {item.status === "Confirmed" && !item.isBanquet && (
+                              <DropdownMenuItem onClick={() => void handleAction(item.id, "seat")}>
+                                <Users className="h-4 w-4" />
+                                Gəldi (oturt)
+                              </DropdownMenuItem>
+                            )}
+                            {item.status === "Seated" && (
+                              <DropdownMenuItem onClick={() => void handleAction(item.id, "complete")}>
+                                <Check className="h-4 w-4" />
+                                Tamamla
+                              </DropdownMenuItem>
+                            )}
+                            {(item.status === "Pending" || item.status === "Confirmed") && !item.isBanquet && (
+                              <DropdownMenuItem onClick={() => openEdit(item)}>
+                                <Edit2 className="h-4 w-4" />
+                                Redaktə et
+                              </DropdownMenuItem>
+                            )}
+                            {item.status === "Pending" && (
+                              <DropdownMenuItem onClick={() => void handleAction(item.id, "noshow")}>
+                                <Clock className="h-4 w-4" />
+                                Gəlmədi
+                              </DropdownMenuItem>
+                            )}
+                            {(item.status === "Pending" || item.status === "Confirmed") && (
+                              <DropdownMenuItem onClick={() => void handleAction(item.id, "cancel")}>
+                                <X className="h-4 w-4" />
+                                Ləğv et
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem variant="destructive" onClick={() => void handleDelete(item.id)}>
+                              <Trash2 className="h-4 w-4" />
+                              Sil
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {items.length > PAGE_SIZE && (
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="outline" size="icon" className="h-9 w-9 bg-card" disabled={page <= 1} onClick={() => setPage(p => p - 1)} aria-label="Əvvəlki səhifə">
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          {Array.from({ length: Math.ceil(items.length / PAGE_SIZE) }, (_, i) => i + 1).map(n => (
+            <Button
+              key={n}
+              variant={n === page ? "outline" : "ghost"}
+              size="icon"
+              className={cn("h-9 w-9", n === page && "border-foreground/40 bg-card font-semibold")}
+              onClick={() => setPage(n)}
+            >
+              {n}
+            </Button>
           ))}
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 bg-card"
+            disabled={page >= Math.ceil(items.length / PAGE_SIZE)}
+            onClick={() => setPage(p => p + 1)}
+            aria-label="Növbəti səhifə"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
         </div>
       )}
 
@@ -464,6 +548,14 @@ export function ReservationsPage() {
                     <option key={t.id} value={t.id}>{t.name} ({t.capacity} nəfər)</option>
                   ))}
                 </select>
+              </div>
+
+              {/* Deposit */}
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Depozit (AZN)</label>
+                <Input type="number" min={0} step="0.01" placeholder="Qabaqcadan alınan məbləğ (istəyə bağlı)"
+                  value={form.depositAmount ?? ""}
+                  onChange={e => setForm(f => ({ ...f, depositAmount: e.target.value === "" ? null : Number(e.target.value) }))} />
               </div>
 
               {/* Note */}

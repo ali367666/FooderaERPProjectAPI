@@ -90,6 +90,7 @@ export function DateRangePicker({
   placeholder = "Bütün tarixlər",
   trigger,
   className,
+  align = "start",
 }: {
   value: PeriodRange;
   onChange: (r: PeriodRange) => void;
@@ -98,6 +99,8 @@ export function DateRangePicker({
   /** A custom trigger element (it is wrapped with `asChild`, so it must accept a ref, e.g. a Button). */
   trigger?: React.ReactElement;
   className?: string;
+  /** Which edge of the trigger the panel lines up with: "end" for a trigger near the right edge of the screen. */
+  align?: "start" | "center" | "end";
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<PeriodRange>(EMPTY_RANGE);
@@ -156,7 +159,7 @@ export function DateRangePicker({
       </PopoverTrigger>
       <PopoverContent
         side="bottom"
-        align="start"
+        align={align}
         avoidCollisions={false}
         className="max-h-(--radix-popover-content-available-height) w-auto overflow-y-auto p-0"
       >

@@ -96,6 +96,25 @@ export async function getFoodCost(): Promise<FoodCostItem[]> {
   }
 }
 
+/** The cards of the food cost page; averages count only dishes that have a recipe. */
+export type FoodCostSummary = {
+  averageFoodCostPercent: number;
+  averageMarginPercent: number;
+  /** Dishes whose food cost is above 40 %. */
+  highCostCount: number;
+  withoutRecipeCount: number;
+  missingCostCount: number;
+};
+
+export async function getFoodCostSummary(): Promise<FoodCostSummary> {
+  try {
+    const res = await api.get<FoodCostSummary>("/Analytics/food-cost/summary");
+    return res.data;
+  } catch (e) {
+    throw toApiFormError(e, "Food cost xülasəsi yüklənmədi");
+  }
+}
+
 export type ZReportProductLine = {
   menuItemId: number;
   name: string;

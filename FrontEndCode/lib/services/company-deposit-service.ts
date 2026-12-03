@@ -15,6 +15,8 @@ export type CompanyDepositSummary = {
   openingAmount: number | null;
   openingAtUtc: string | null;
   totalAmount: number;
+  /** Everything added after the opening amount. */
+  additionalAmount?: number;
   entries: CompanyDeposit[];
 };
 

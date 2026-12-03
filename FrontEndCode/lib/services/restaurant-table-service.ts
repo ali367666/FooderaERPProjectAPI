@@ -212,3 +212,35 @@ export async function updateTableLayout(
     throw toApiFormError(error, "Failed to update table layout");
   }
 }
+
+/** The cards of the table map (`GET /RestaurantTables/summary`): active tables of the branch (or of every branch). */
+export type TableCards = {
+  total: number;
+  free: number;
+  occupied: number;
+  totalCapacity: number;
+  /** What the unpaid, uncancelled orders on these tables add up to. */
+  openOrdersAmount: number;
+  averageHourlyRate: number;
+};
+
+export async function getTableCards(restaurantId?: number | null): Promise<TableCards> {
+  try {
+    const response = await api.get<unknown>("/RestaurantTables/summary", {
+      params: restaurantId ? { restaurantId } : undefined,
+    });
+    const raw = (response.data ?? {}) as Record<string, unknown>;
+    const data = (raw.data && typeof raw.data === "object" ? raw.data : raw) as Record<string, unknown>;
+    const n = (camel: string, pascal: string) => Number(data[camel] ?? data[pascal] ?? 0) || 0;
+    return {
+      total: n("total", "Total"),
+      free: n("free", "Free"),
+      occupied: n("occupied", "Occupied"),
+      totalCapacity: n("totalCapacity", "TotalCapacity"),
+      openOrdersAmount: n("openOrdersAmount", "OpenOrdersAmount"),
+      averageHourlyRate: n("averageHourlyRate", "AverageHourlyRate"),
+    };
+  } catch (error) {
+    throw toApiFormError(error, "Masa xülasəsi yüklənmədi.");
+  }
+}

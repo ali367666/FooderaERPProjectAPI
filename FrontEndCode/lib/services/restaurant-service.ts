@@ -16,6 +16,11 @@ export type Restaurant = {
   email?: string | null;
   companyId: number;
   companyName?: string;
+  isActive?: boolean;
+  /** How many modules are switched on for the branch. */
+  moduleCount?: number;
+  /** How many times its QR menu was opened. */
+  menuViewCount?: number;
 };
 
 export type RestaurantMutationInput = {
@@ -42,6 +47,9 @@ function normalizeRestaurant(item: unknown): Restaurant | null {
     email: (raw.email ?? raw.Email ?? null) as string | null,
     companyId: Number(raw.companyId ?? raw.CompanyId ?? 0),
     companyName: String(raw.companyName ?? raw.CompanyName ?? ""),
+    isActive: (raw.isActive ?? raw.IsActive ?? true) !== false,
+    moduleCount: Number(raw.moduleCount ?? raw.ModuleCount ?? 0) || 0,
+    menuViewCount: Number(raw.menuViewCount ?? raw.MenuViewCount ?? 0) || 0,
   };
 }
 
@@ -100,5 +108,19 @@ export async function deleteRestaurant(id: number): Promise<void> {
     }
   } catch (error) {
     throw toApiFormError(error, "Failed to delete branch");
+  }
+}
+
+/** The cards of the branches page (GET /Restaurant/summary). */
+export type BranchCards = { total: number; active: number; menuViews: number; activeModules: number };
+
+export async function getBranchCards(): Promise<BranchCards> {
+  try {
+    const response = await api.get<Record<string, unknown>>("/Restaurant/summary");
+    const d = (response.data ?? {}) as Record<string, unknown>;
+    const n = (c: string, p: string) => Number(d[c] ?? d[p] ?? 0) || 0;
+    return { total: n("total", "Total"), active: n("active", "Active"), menuViews: n("menuViews", "MenuViews"), activeModules: n("activeModules", "ActiveModules") };
+  } catch (error) {
+    throw toApiFormError(error, "Filial xülasəsi yüklənmədi.");
   }
 }

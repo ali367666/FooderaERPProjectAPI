@@ -4,7 +4,6 @@ import { KeyRound } from "lucide-react";
 import { LicenseDialog } from "@/components/companies/license-dialog";
 import { useEffect, useMemo, useState } from "react";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -211,7 +210,7 @@ export default function CompaniesPage() {
       },
       {
         id: "name",
-        label: "Company Name",
+        label: "Şirkət adı",
         ui: "text",
         match: (row, get) => {
           const q = get("name").trim().toLowerCase();
@@ -221,7 +220,7 @@ export default function CompaniesPage() {
       },
       {
         id: "companyCode",
-        label: "Code",
+        label: "Kod",
         ui: "text",
         match: (row, get) => {
           const q = get("companyCode").trim().toLowerCase();
@@ -241,7 +240,7 @@ export default function CompaniesPage() {
       },
       {
         id: "phone",
-        label: "Phone",
+        label: "Telefon",
         ui: "text",
         match: (row, get) => {
           const q = get("phone").trim().toLowerCase();
@@ -251,7 +250,7 @@ export default function CompaniesPage() {
       },
       {
         id: "address",
-        label: "Address",
+        label: "Ünvan",
         ui: "text",
         match: (row, get) => {
           const q = get("address").trim().toLowerCase();
@@ -261,22 +260,12 @@ export default function CompaniesPage() {
       },
       {
         id: "description",
-        label: "Description",
+        label: "Təsvir",
         ui: "text",
         match: (row, get) => {
           const q = get("description").trim().toLowerCase();
           if (!q) return true;
           return row.description.toLowerCase().includes(q);
-        },
-      },
-      {
-        id: "status",
-        label: "Status",
-        ui: "status",
-        match: (_row, get) => {
-          const v = get("status");
-          if (v === "all" || v === "active") return true;
-          return false;
         },
       },
     ],
@@ -285,20 +274,11 @@ export default function CompaniesPage() {
 
   const columns = [
     { key: "companyId" as const, label: "ID" },
-    { key: "name" as const, label: "Company Name" },
-    { key: "companyCode" as const, label: "Code" },
+    { key: "name" as const, label: "Şirkət adı", render: (v: string) => <span className="font-medium">{v}</span> },
+    { key: "companyCode" as const, label: "Kod" },
     { key: "email" as const, label: "Email" },
-    { key: "phone" as const, label: "Phone" },
-    { key: "address" as const, label: "Address" },
-    {
-      key: "id" as const,
-      label: "Status",
-      render: () => (
-        <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
-          Active
-        </Badge>
-      ),
-    },
+    { key: "phone" as const, label: "Telefon" },
+    { key: "address" as const, label: "Ünvan" },
     {
       key: "description" as const,
       label: "Lisenziya",
@@ -306,6 +286,7 @@ export default function CompaniesPage() {
         <Button
           size="sm"
           variant="outline"
+          className="h-8 rounded-full border-emerald-300 bg-emerald-50 px-3 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
           onClick={(e) => {
             e.stopPropagation();
             setLicenseCompany({ id: row.companyId, name: row.name });
@@ -481,14 +462,14 @@ export default function CompaniesPage() {
   };
 
   if (loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading companies...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Şirkətlər yüklənir…</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Companies</h1>
-        <p className="text-muted-foreground mt-1">Manage companies and master details.</p>
+        <h1 className="text-3xl font-bold text-foreground">Şirkətlər</h1>
+        <p className="mt-1 text-muted-foreground">Şirkətləri, onların əsas məlumatlarını və lisenziyalarını idarə edin.</p>
       </div>
 
       {error && (
@@ -511,12 +492,13 @@ export default function CompaniesPage() {
         <AdvancedTableFilters defs={companyFilterDefs} data={rows}>
           {(filtered) => (
             <DataTable
-              title="Company List"
+              title={`Şirkət siyahısı (${filtered.length})`}
+              addLabel="Yeni şirkət əlavə et"
               columns={columns}
               data={filtered}
               idSortKey="companyId"
               searchableFields={["name", "companyCode", "email", "phone", "address", "description", "id"]}
-              searchPlaceholder="Search companies..."
+              searchPlaceholder="Şirkətlərdə axtar..."
               onAdd={handleAdd}
               onEdit={handleEdit}
               onDelete={handleDelete}

@@ -70,3 +70,27 @@ export async function deleteDiscount(id: number): Promise<void> {
     throw toApiFormError(e, "Endirim silinmədi");
   }
 }
+
+/** The cards of the discounts page (`GET /Discounts/summary`). */
+export type DiscountCards = {
+  active: number;
+  coupons: number;
+  happyHours: number;
+  /** Orders opened this month that carry a discount and were not cancelled. */
+  usedThisMonth: number;
+};
+
+export async function getDiscountCards(): Promise<DiscountCards> {
+  try {
+    const res = await api.get<Partial<DiscountCards>>("/Discounts/summary");
+    const d = res.data ?? {};
+    return {
+      active: Number(d.active ?? 0),
+      coupons: Number(d.coupons ?? 0),
+      happyHours: Number(d.happyHours ?? 0),
+      usedThisMonth: Number(d.usedThisMonth ?? 0),
+    };
+  } catch (e) {
+    throw toApiFormError(e, "Endirim xülasəsi yüklənmədi");
+  }
+}

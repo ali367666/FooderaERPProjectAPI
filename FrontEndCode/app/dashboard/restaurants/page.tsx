@@ -19,8 +19,10 @@ import {
 import {
   createRestaurant,
   deleteRestaurant,
+  getBranchCards,
   getRestaurants,
   updateRestaurant,
+  type BranchCards,
   type Restaurant,
 } from "@/lib/services/restaurant-service";
 import { ApiFormError, getFieldErrorMessage, type FieldErrors } from "@/lib/api-error";
@@ -66,11 +68,27 @@ type RestaurantRow = {
   description: string;
   address: string;
   phone: string;
+  isActive: boolean;
+  moduleCount: number;
+  menuViewCount: number;
 };
+
+function StatCard({ label, value, dot }: { label: string; value: string; dot?: boolean }) {
+  return (
+    <div className="rounded-2xl border bg-card p-6 shadow-sm">
+      <p className="flex items-center gap-2 text-base text-foreground">
+        {dot && <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />}
+        {label}
+      </p>
+      <p className="mt-2 text-4xl font-bold tracking-tight tabular-nums text-foreground">{value}</p>
+    </div>
+  );
+}
 
 export default function RestaurantsPage() {
   const { companies, companiesLoading, selectedCompanyId: scopeCompanyId } = useSelectedCompany();
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [cards, setCards] = useState<BranchCards | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -90,10 +108,11 @@ export default function RestaurantsPage() {
     try {
       if (!silent) setLoading(true);
       setError(null);
-      const restaurantData = await getRestaurants();
+      const [restaurantData, totals] = await Promise.all([getRestaurants(), getBranchCards().catch(() => null)]);
       setRestaurants(restaurantData);
+      setCards(totals);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load branches.");
+      setError(err instanceof Error ? err.message : "Filiallar yüklənmədi.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -121,10 +140,13 @@ export default function RestaurantsPage() {
         companyName:
           restaurant.companyName ||
           companies.find((c) => c.id === restaurant.companyId)?.name ||
-          `Company #${restaurant.companyId}`,
+          `Şirkət #${restaurant.companyId}`,
         description: restaurant.description || "-",
         address: restaurant.address || "-",
         phone: restaurant.phone || "-",
+        isActive: restaurant.isActive ?? true,
+        moduleCount: restaurant.moduleCount ?? 0,
+        menuViewCount: restaurant.menuViewCount ?? 0,
       })),
     [restaurants, companies],
   );
@@ -192,7 +214,7 @@ export default function RestaurantsPage() {
       },
       {
         id: "name",
-        label: "Branch Name",
+        label: "Filial adı",
         ui: "text",
         match: (row, get) => {
           const q = get("name").trim().toLowerCase();
@@ -202,7 +224,7 @@ export default function RestaurantsPage() {
       },
       {
         id: "company",
-        label: "Company",
+        label: "Şirkət",
         ui: "select",
         options: sortedCompanyOptions,
         match: (row, get) => {
@@ -213,7 +235,7 @@ export default function RestaurantsPage() {
       },
       {
         id: "description",
-        label: "Description",
+        label: "Təsvir",
         ui: "text",
         match: (row, get) => {
           const q = get("description").trim().toLowerCase();
@@ -223,7 +245,7 @@ export default function RestaurantsPage() {
       },
       {
         id: "address",
-        label: "Address",
+        label: "Ünvan",
         ui: "text",
         match: (row, get) => {
           const q = get("address").trim().toLowerCase();
@@ -233,7 +255,7 @@ export default function RestaurantsPage() {
       },
       {
         id: "phone",
-        label: "Phone",
+        label: "Telefon",
         ui: "text",
         match: (row, get) => {
           const q = get("phone").trim().toLowerCase();
@@ -245,9 +267,11 @@ export default function RestaurantsPage() {
         id: "status",
         label: "Status",
         ui: "status",
-        match: (_row, get) => {
+        match: (row, get) => {
           const v = get("status");
-          return v === "all" || v === "active";
+          if (v === "active") return row.isActive;
+          if (v === "inactive") return !row.isActive;
+          return true;
         },
       },
     ],
@@ -256,41 +280,58 @@ export default function RestaurantsPage() {
 
   const columns = [
     { key: "restaurantId" as const, label: "ID" },
-    { key: "name" as const, label: "Branch Name" },
-    { key: "companyName" as const, label: "Company" },
-    { key: "phone" as const, label: "Phone" },
-    { key: "address" as const, label: "Address" },
+    { key: "name" as const, label: "Filial adı", render: (v: string) => <span className="font-medium">{v}</span> },
+    { key: "companyName" as const, label: "Şirkət" },
+    { key: "phone" as const, label: "Telefon", render: (v: string) => <span className="tabular-nums">{v}</span> },
+    { key: "address" as const, label: "Ünvan" },
     {
-      key: "id" as const,
+      key: "isActive" as const,
       label: "Status",
-      render: () => (
-        <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
-          Active
-        </Badge>
-      ),
-    },
-    {
-      key: "companyId" as const,
-      label: "QR Menu",
-      render: (_v: number, row: RestaurantRow) =>
-        storeModeByCompany[row.companyId] ? (
-          <span className="text-xs text-muted-foreground">-</span>
+      render: (v: boolean) =>
+        v ? (
+          <Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300">
+            Aktiv
+          </Badge>
         ) : (
-          <Button variant="outline" size="sm" onClick={() => setQrTarget(row)}>
-            QR göstər
-          </Button>
+          <Badge variant="secondary" className="rounded-full">
+            Passiv
+          </Badge>
         ),
     },
     {
-      key: "description" as const,
-      label: "Modules",
-      render: (_v: string, row: RestaurantRow) =>
+      key: "companyId" as const,
+      label: "QR Menyu",
+      render: (_v: number, row: RestaurantRow) =>
+        storeModeByCompany[row.companyId] ? (
+          <span className="text-xs text-muted-foreground">—</span>
+        ) : (
+          <div className="flex flex-col items-start gap-0.5">
+            <Button variant="outline" size="sm" className="bg-card shadow-sm" onClick={(e) => { e.stopPropagation(); setQrTarget(row); }}>
+              QR göstər
+            </Button>
+            {row.menuViewCount > 0 && <span className="text-[11px] text-muted-foreground">{row.menuViewCount} baxış</span>}
+          </div>
+        ),
+    },
+    {
+      key: "moduleCount" as const,
+      label: "Modullar",
+      render: (v: number, row: RestaurantRow) =>
         komplexModeByCompany[row.companyId] ? (
-          <Button variant="outline" size="sm" onClick={() => void handleOpenModules(row)}>
-            Modullar
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2 tabular-nums underline-offset-4 hover:underline"
+            title="Modulları dəyiş"
+            onClick={(e) => {
+              e.stopPropagation();
+              void handleOpenModules(row);
+            }}
+          >
+            {v} modul
           </Button>
         ) : (
-          <span className="text-xs text-muted-foreground">-</span>
+          <span className="tabular-nums">{v} modul</span>
         ),
     },
   ];
@@ -349,7 +390,7 @@ export default function RestaurantsPage() {
   };
 
   const handleDelete = async (row: RestaurantRow) => {
-    if (!window.confirm(`Delete "${row.name}"?`)) return;
+    if (!window.confirm(`"${row.name}" filialını silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteRestaurant(row.restaurantId);
@@ -408,15 +449,24 @@ export default function RestaurantsPage() {
   };
 
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading branches...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Filiallar yüklənir…</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Branches</h1>
-        <p className="text-muted-foreground mt-1">Manage branches.</p>
+        <h1 className="text-3xl font-bold text-foreground">Filiallar</h1>
+        <p className="mt-1 text-muted-foreground">Şirkətinizin filiallarını idarə edin.</p>
       </div>
+
+      {cards && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="Ümumi filiallar" value={String(cards.total)} />
+          <StatCard label="Aktiv filiallar" value={String(cards.active)} dot />
+          <StatCard label="QR Menyu baxışları" value={cards.menuViews.toLocaleString("en-US")} />
+          <StatCard label="Aktiv modullar" value={String(cards.activeModules)} />
+        </div>
+      )}
 
       {error && (
         <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
@@ -437,12 +487,13 @@ export default function RestaurantsPage() {
         <AdvancedTableFilters defs={restaurantFilterDefs} data={scopedRows}>
           {(filtered) => (
             <DataTable
-              title="Branch List"
+              title="Filial siyahısı"
+              addLabel="Yeni filial əlavə et"
               columns={columns}
               data={filtered}
               idSortKey="restaurantId"
               searchableFields={["name", "companyName", "address", "phone", "description", "id"]}
-              searchPlaceholder="Search branches..."
+              searchPlaceholder="Filialları axtar..."
               onAdd={handleAdd}
               onEdit={handleEdit}
               onDelete={handleDelete}

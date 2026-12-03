@@ -6,9 +6,11 @@ import { DataTable } from "@/components/data-table";
 import {
   createDepartment,
   deleteDepartment,
+  getDepartmentCards,
   getDepartmentsForAllCompanies,
   updateDepartment,
   type Department,
+  type DepartmentCards,
 } from "@/lib/services/department-service";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -33,11 +35,23 @@ type DepartmentRow = {
   description: string;
   companyId: number;
   companyName: string;
+  employeeCount: number;
+  isActive: boolean;
 };
+
+function StatCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border bg-card p-6 shadow-sm">
+      <p className="text-base text-foreground">{label}</p>
+      <p className="mt-2 text-4xl font-bold tracking-tight tabular-nums text-foreground">{value}</p>
+    </div>
+  );
+}
 
 export default function DepartmentsPage() {
   const { companies, companiesLoading, selectedCompanyId } = useSelectedCompany();
   const [depts, setDepts] = useState<Department[]>([]);
+  const [cards, setCards] = useState<DepartmentCards | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -66,8 +80,12 @@ export default function DepartmentsPage() {
       setLoading(true);
       setError(null);
       const ids = companies.map((c) => c.id);
-      const data = await getDepartmentsForAllCompanies(ids);
+      const [data, totals] = await Promise.all([
+        getDepartmentsForAllCompanies(ids),
+        getDepartmentCards().catch(() => null),
+      ]);
       setDepts(data);
+      setCards(totals);
     } catch (err) {
       console.error(err);
       setError(err instanceof Error ? err.message : "Failed to load departments.");
@@ -192,7 +210,9 @@ export default function DepartmentsPage() {
         name: d.name,
         description: d.description || "-",
         companyId: d.companyId,
-        companyName: companyNameById.get(d.companyId) || `Company #${d.companyId}`,
+        companyName: companyNameById.get(d.companyId) || `Şirkət #${d.companyId}`,
+        employeeCount: d.employeeCount ?? 0,
+        isActive: d.isActive ?? true,
       })),
     [depts, companyNameById],
   );
@@ -216,7 +236,7 @@ export default function DepartmentsPage() {
       },
       {
         id: "name",
-        label: "Department Name",
+        label: "Şöbə adı",
         ui: "text",
         match: (row, get) => {
           const q = get("name").trim().toLowerCase();
@@ -226,7 +246,7 @@ export default function DepartmentsPage() {
       },
       {
         id: "description",
-        label: "Description",
+        label: "Təsvir",
         ui: "text",
         match: (row, get) => {
           const q = get("description").trim().toLowerCase();
@@ -236,7 +256,7 @@ export default function DepartmentsPage() {
       },
       {
         id: "company",
-        label: "Company",
+        label: "Şirkət",
         ui: "select",
         options: sortedCompanyOptions,
         match: (row, get) => {
@@ -249,9 +269,11 @@ export default function DepartmentsPage() {
         id: "status",
         label: "Status",
         ui: "status",
-        match: (_row, get) => {
+        match: (row, get) => {
           const v = get("status");
-          return v === "all" || v === "active";
+          if (v === "active") return row.isActive;
+          if (v === "inactive") return !row.isActive;
+          return true;
         },
       },
     ],
@@ -265,39 +287,55 @@ export default function DepartmentsPage() {
     },
     {
       key: "name" as const,
-      label: "Department Name",
+      label: "Şöbə adı",
     },
     {
       key: "description" as const,
-      label: "Description",
+      label: "Təsvir",
+    },
+    {
+      key: "employeeCount" as const,
+      label: "İşçi sayı",
+      render: (v: number) => <span className="tabular-nums">{v}</span>,
     },
     {
       key: "companyName" as const,
-      label: "Company",
+      label: "Şirkət",
     },
     {
-      key: "id" as const,
+      key: "isActive" as const,
       label: "Status",
-      render: () => (
-        <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
-          Active
-        </Badge>
-      ),
+      render: (v: boolean) =>
+        v ? (
+          <Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300">
+            Aktiv
+          </Badge>
+        ) : (
+          <Badge variant="secondary" className="rounded-full">
+            Passiv
+          </Badge>
+        ),
     },
   ];
 
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading departments...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Şöbələr yüklənir…</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Departments</h1>
-        <p className="text-muted-foreground mt-1">
-          Manage your organization&apos;s departments and structure.
-        </p>
+        <h1 className="text-3xl font-bold text-foreground">Şöbələr</h1>
+        <p className="mt-1 text-muted-foreground">Şirkətinizin şöbələrini və təşkilati strukturunu idarə edin.</p>
       </div>
+
+      {cards && (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <StatCard label="Ümumi şöbələr" value={String(cards.total)} />
+          <StatCard label="Aktiv şöbələr" value={String(cards.active)} />
+          <StatCard label="Ümumi işçilər" value={String(cards.employeeCount)} />
+        </div>
+      )}
 
       {error && (
         <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
@@ -309,12 +347,13 @@ export default function DepartmentsPage() {
         <AdvancedTableFilters defs={departmentFilterDefs} data={scopedRows}>
           {(filtered) => (
             <DataTable
-              title="Department List"
+              title="Şöbə siyahısı"
+              addLabel="Yeni şöbə əlavə et"
               columns={columns}
               data={filtered}
               idSortKey="departmentId"
               searchableFields={["name", "description", "companyName", "id"]}
-              searchPlaceholder="Search departments..."
+              searchPlaceholder="Şöbələrdə axtar..."
               onAdd={handleAdd}
               onEdit={handleEdit}
               onDelete={handleDelete}

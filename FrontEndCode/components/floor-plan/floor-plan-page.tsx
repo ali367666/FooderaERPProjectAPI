@@ -41,16 +41,14 @@ export function FloorPlanPage() {
   }, [load]);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8rem)] gap-4">
+    <div className="flex min-h-[calc(100vh-8rem)] flex-col gap-4">
       {/* Header */}
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Zal Dizaynı</h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Masaları sürüşdürərək restoranın planını qurun, sonra &quot;Saxla&quot; düyməsinə basın.
-          </p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Zal Dizaynı</h1>
+          <p className="mt-1 text-muted-foreground">Masaları sürüşdürərək restoranın planını qurun və saxlayın.</p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => void load()} className="gap-1.5">
+        <Button variant="outline" onClick={() => void load()} className="h-10 gap-1.5 bg-card shadow-sm">
           <RefreshCw className="h-4 w-4" />
           Yenilə
         </Button>
@@ -70,7 +68,7 @@ export function FloorPlanPage() {
               key={r.id}
               onClick={() => setSelectedRestaurantId(r.id)}
               className={cn(
-                "px-4 py-2 rounded-lg text-sm font-medium border transition-colors",
+                "rounded-lg border px-4 py-2 text-sm font-medium shadow-sm transition-colors",
                 selectedRestaurantId === r.id
                   ? "bg-primary text-primary-foreground border-primary"
                   : "bg-card border-border hover:border-primary/40",
@@ -83,9 +81,9 @@ export function FloorPlanPage() {
       )}
 
       {loading ? (
-        <div className="flex-1 rounded-xl bg-muted animate-pulse" />
+        <div className="min-h-[460px] flex-1 animate-pulse rounded-2xl bg-muted" />
       ) : (
-        <div className="flex-1 min-h-0">
+        <div className="flex min-h-0 flex-1 flex-col">
           <FloorPlanDesigner
             tables={tables}
             restaurantId={selectedRestaurantId}

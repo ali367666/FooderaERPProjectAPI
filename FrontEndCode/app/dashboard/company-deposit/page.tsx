@@ -3,23 +3,40 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toApiFormError } from "@/lib/api-error";
 import { formatCurrency } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
 import {
   addCompanyDeposit,
   getCompanyDeposits,
   type CompanyDepositSummary,
 } from "@/lib/services/company-deposit-service";
-import { DateTimeRangeBar, useDateTimeRange } from "@/components/date-time-range";
+import { useDateTimeRange } from "@/components/date-time-range";
+import { DateRangePicker } from "@/components/date-range-picker";
 
 function formatDateTime(value: string): string {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? value : d.toLocaleString("az-AZ");
+}
+
+function formatDay(value: string): string {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value : format(d, "dd.MM.yyyy");
+}
+
+function StatCard({ label, value, hint }: { label: string; value: string; hint?: string | null }) {
+  return (
+    <div className="rounded-2xl border bg-card p-6 shadow-sm">
+      <p className="text-base text-foreground">{label}</p>
+      <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-foreground">{value}</p>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
 }
 
 export default function CompanyDepositPage() {
@@ -83,14 +100,15 @@ export default function CompanyDepositPage() {
           </p>
         </div>
         <Button
+          className="h-11 bg-emerald-500 px-5 text-white shadow-sm hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500"
           onClick={() => {
             setAmount("");
             setNote("");
             setOpen(true);
           }}
         >
-          <Plus className="mr-1 h-4 w-4" />
-          {hasOpening ? "Depozit əlavə et" : "Başlanğıc depozit yaz"}
+          <Plus className="mr-1.5 h-4 w-4" />
+          {hasOpening ? "Yeni Depozit Əlavə Et" : "Başlanğıc depozit yaz"}
         </Button>
       </div>
 
@@ -100,55 +118,55 @@ export default function CompanyDepositPage() {
         <p className="text-sm text-muted-foreground">Məlumat yüklənmədi.</p>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border bg-card p-4">
-              <p className="text-xs text-muted-foreground">Başlanğıc depozit</p>
-              <p className="mt-1 text-xl font-semibold">
-                {summary.openingAmount != null ? formatCurrency(summary.openingAmount) : "Yazılmayıb"}
-              </p>
-              {summary.openingAtUtc && (
-                <p className="text-xs text-muted-foreground">{formatDateTime(summary.openingAtUtc)}</p>
-              )}
-            </div>
-            <div className="rounded-lg border bg-card p-4">
-              <p className="text-xs text-muted-foreground">Ümumi depozit</p>
-              <p className="mt-1 text-xl font-semibold">{formatCurrency(summary.totalAmount)}</p>
-            </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <StatCard
+              label="Başlanğıc depozit"
+              value={summary.openingAmount != null ? formatCurrency(summary.openingAmount) : "Yazılmayıb"}
+              hint={summary.openingAtUtc ? formatDateTime(summary.openingAtUtc) : null}
+            />
+            <StatCard label="Əlavə depozitlər" value={formatCurrency(summary.additionalAmount ?? 0)} />
+            <StatCard label="Ümumi depozit" value={formatCurrency(summary.totalAmount)} />
           </div>
 
-          <div className="rounded-lg border bg-card p-4">
-            <h2 className="mb-3 font-semibold">Tarixçə</h2>
-            <DateTimeRangeBar value={period} className="mb-3" />
-            {shownEntries.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {period.active ? "Bu aralıqda qeyd yoxdur." : "Hələ depozit yazılmayıb."}
-              </p>
-            ) : (
+          <div className="rounded-2xl border bg-card p-6 shadow-sm">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <h2 className="text-lg font-semibold text-foreground">Tarixçə</h2>
+              <DateRangePicker value={period.range} onChange={period.setRange} align="end" />
+            </div>
+            <div className="overflow-x-auto rounded-xl border">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs text-muted-foreground">
-                    <th className="py-1 font-medium">Tarix</th>
-                    <th className="py-1 font-medium">Kim yazıb</th>
-                    <th className="py-1 font-medium">Növ</th>
-                    <th className="py-1 font-medium">Qeyd</th>
-                    <th className="py-1 text-right font-medium">Məbləğ</th>
+                  <tr className="bg-muted/70 text-left">
+                    <th className="px-4 py-3 font-semibold text-foreground">Tarix</th>
+                    <th className="px-4 py-3 font-semibold text-foreground">Növ</th>
+                    <th className="px-4 py-3 font-semibold text-foreground">Məbləğ</th>
+                    <th className="px-4 py-3 font-semibold text-foreground">Qeyd</th>
+                    <th className="px-4 py-3 font-semibold text-foreground">Əməliyyatçı</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {shownEntries.map((d) => (
-                    <tr key={d.id} className="border-t">
-                      <td className="py-1.5">{formatDateTime(d.createdAtUtc)}</td>
-                      <td className="py-1.5">{d.createdByUserName ?? "—"}</td>
-                      <td className="py-1.5">
-                        <Badge variant={d.isOpening ? "default" : "secondary"}>{d.isOpening ? "Başlanğıc" : "Əlavə"}</Badge>
+                  {shownEntries.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                        {period.active ? "Bu aralıqda qeyd yoxdur." : "Hələ depozit yazılmayıb."}
                       </td>
-                      <td className="py-1.5 text-muted-foreground">{d.note ?? "—"}</td>
-                      <td className="py-1.5 text-right font-medium">{formatCurrency(d.amount)}</td>
                     </tr>
-                  ))}
+                  ) : (
+                    shownEntries.map((d) => (
+                      <tr key={d.id} className="border-t">
+                        <td className="whitespace-nowrap px-4 py-3.5 tabular-nums" title={formatDateTime(d.createdAtUtc)}>
+                          {formatDay(d.createdAtUtc)}
+                        </td>
+                        <td className={cn("px-4 py-3.5", d.isOpening && "font-medium")}>{d.isOpening ? "Başlanğıc" : "Əlavə"}</td>
+                        <td className="whitespace-nowrap px-4 py-3.5 tabular-nums">{formatCurrency(d.amount)}</td>
+                        <td className="px-4 py-3.5">{d.note ?? "—"}</td>
+                        <td className="px-4 py-3.5">{d.createdByUserName ?? "—"}</td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
-            )}
+            </div>
           </div>
         </>
       )}

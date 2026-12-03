@@ -7,6 +7,9 @@ export type Department = {
   companyId: number;
   name: string;
   description?: string | null;
+  isActive?: boolean;
+  /** Active employees of the department. */
+  employeeCount?: number;
 };
 
 type ApiResponse<T> = {
@@ -159,5 +162,20 @@ export async function deleteDepartment(
     }
   } catch (error) {
     throw toApiFormError(error, "Failed to delete department");
+  }
+}
+
+/** The cards of the departments page, for the companies the user may see (`GET /Departments/summary`). */
+export type DepartmentCards = { total: number; active: number; employeeCount: number };
+
+export async function getDepartmentCards(): Promise<DepartmentCards> {
+  try {
+    const response = await api.get<unknown>("/Departments/summary");
+    const raw = (response.data ?? {}) as Record<string, unknown>;
+    const data = (raw.data && typeof raw.data === "object" ? raw.data : raw) as Record<string, unknown>;
+    const n = (camel: string, pascal: string) => Number(data[camel] ?? data[pascal] ?? 0) || 0;
+    return { total: n("total", "Total"), active: n("active", "Active"), employeeCount: n("employeeCount", "EmployeeCount") };
+  } catch (error) {
+    throw toApiFormError(error, "Şöbə xülasəsi yüklənmədi.");
   }
 }

@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Search, Edit, Trash2, Plus, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
+import { Search, SquarePen, Trash2, Plus, ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 interface Column<T> {
   key: keyof T;
@@ -35,6 +35,10 @@ interface DataTableProps<T> {
   /** Clicking a row selects it; the row whose id equals selectedId is highlighted. */
   onRowClick?: (item: T) => void;
   selectedId?: string | null;
+  /** Text of the add button (default "Yeni əlavə et"). */
+  addLabel?: string;
+  /** Shown when there is no row (default "Məlumat tapılmadı."). */
+  emptyText?: string;
 }
 
 export function DataTable<T extends { id: string }>({
@@ -44,11 +48,13 @@ export function DataTable<T extends { id: string }>({
   onEdit,
   onDelete,
   title,
-  searchPlaceholder = "Search...",
+  searchPlaceholder = "Axtar...",
   searchableFields = [],
   idSortKey,
   onRowClick,
   selectedId,
+  addLabel = "Yeni əlavə et",
+  emptyText = "Məlumat tapılmadı.",
 }: DataTableProps<T>) {
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -111,17 +117,14 @@ export function DataTable<T extends { id: string }>({
   };
 
   return (
-    <Card className="p-6 border border-border">
+    <Card className="gap-0 rounded-2xl border p-6 shadow-sm">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+      <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <h2 className="text-xl font-semibold text-foreground">{title}</h2>
         {onAdd && (
-          <Button
-            onClick={onAdd}
-            className="bg-primary text-primary-foreground hover:bg-primary/90"
-          >
-            <Plus size={18} className="mr-2" />
-            Add New
+          <Button onClick={onAdd} className="h-10 px-4 shadow-sm">
+            <Plus size={18} className="mr-1.5" />
+            {addLabel}
           </Button>
         )}
       </div>
@@ -137,7 +140,7 @@ export function DataTable<T extends { id: string }>({
               setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
-            className="pl-10 bg-muted border-muted-foreground/20"
+            className="h-11 rounded-lg border-transparent bg-muted pl-10 focus-visible:border-ring"
           />
         </div>
       )}
@@ -152,14 +155,14 @@ export function DataTable<T extends { id: string }>({
                 return (
                   <th
                     key={String(column.key)}
-                    className="text-left py-3 px-4 font-medium text-muted-foreground"
+                    className="whitespace-nowrap px-4 py-3.5 text-left font-semibold text-foreground"
                   >
                     {isIdSortable ? (
                       <button
                         type="button"
                         onClick={cycleIdSort}
                         className="inline-flex items-center gap-1.5 rounded-md py-0.5 -mx-1 px-1 text-left hover:bg-muted/80 hover:text-foreground transition-colors"
-                        title="Sort by ID"
+                        title="ID üzrə sırala"
                       >
                         <span>{column.label}</span>
                         {idSortDirection === "asc" ? (
@@ -177,8 +180,8 @@ export function DataTable<T extends { id: string }>({
                 );
               })}
               {(onEdit || onDelete) && (
-                <th className="text-left py-3 px-4 font-medium text-muted-foreground">
-                  Actions
+                <th className="whitespace-nowrap px-4 py-3.5 text-left font-semibold text-foreground">
+                  Əməliyyatlar
                 </th>
               )}
             </tr>
@@ -188,9 +191,9 @@ export function DataTable<T extends { id: string }>({
               <tr>
                 <td
                   colSpan={columns.length + (onEdit || onDelete ? 1 : 0)}
-                  className="text-center py-8 text-muted-foreground"
+                  className="py-10 text-center text-muted-foreground"
                 >
-                  No data found
+                  {emptyText}
                 </td>
               </tr>
             ) : (
@@ -205,7 +208,7 @@ export function DataTable<T extends { id: string }>({
                   {columns.map((column) => (
                     <td
                       key={String(column.key)}
-                      className="py-4 px-4 text-foreground"
+                      className="px-4 py-4 text-foreground"
                     >
                       {column.render
                         ? column.render(item[column.key], item)
@@ -214,21 +217,29 @@ export function DataTable<T extends { id: string }>({
                   ))}
                   {(onEdit || onDelete) && (
                     <td className="py-4 px-4">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1">
                         {onEdit && (
                           <button
-                            onClick={() => onEdit(item)}
-                            className="p-1 rounded hover:bg-muted text-primary"
-                            title="Edit"
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEdit(item);
+                            }}
+                            className="rounded-md p-1.5 text-foreground hover:bg-muted"
+                            title="Redaktə et"
                           >
-                            <Edit size={18} />
+                            <SquarePen size={18} />
                           </button>
                         )}
                         {onDelete && (
                           <button
-                            onClick={() => onDelete(item)}
-                            className="p-1 rounded hover:bg-muted text-destructive"
-                            title="Delete"
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDelete(item);
+                            }}
+                            className="rounded-md p-1.5 text-destructive hover:bg-destructive/10"
+                            title="Sil"
                           >
                             <Trash2 size={18} />
                           </button>
@@ -245,30 +256,32 @@ export function DataTable<T extends { id: string }>({
 
       {/* Pagination */}
       {displayTotalPages > 1 && (
-        <div className="flex items-center justify-between mt-6">
-          <p className="text-sm text-muted-foreground">
-            Showing {(currentPage - 1) * itemsPerPage + 1} to{" "}
-            {Math.min(currentPage * itemsPerPage, sortedData.length)} of{" "}
-            {sortedData.length} results
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm tabular-nums text-muted-foreground">
+            {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, sortedData.length)} /{" "}
+            {sortedData.length}
           </p>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
               disabled={currentPage === 1}
             >
-              Previous
+              <ChevronLeft className="mr-1 h-4 w-4" />
+              Əvvəlki
             </Button>
+            <span className="text-sm tabular-nums text-muted-foreground">
+              {currentPage} / {displayTotalPages}
+            </span>
             <Button
               variant="outline"
               size="sm"
-              onClick={() =>
-                setCurrentPage(Math.min(displayTotalPages, currentPage + 1))
-              }
+              onClick={() => setCurrentPage(Math.min(displayTotalPages, currentPage + 1))}
               disabled={currentPage === displayTotalPages}
             >
-              Next
+              Növbəti
+              <ChevronRight className="ml-1 h-4 w-4" />
             </Button>
           </div>
         </div>

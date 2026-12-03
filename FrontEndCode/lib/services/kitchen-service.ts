@@ -19,6 +19,10 @@ export type KitchenLineDto = {
   kitchenStatus: KitchenLineStatus;
   createdAt: string;
   holdUntilUtc: string | null;
+  waiterName: string;
+  /** When the kitchen started / finished the line (UTC); null until then. */
+  startedAtUtc: string | null;
+  readyAtUtc: string | null;
 };
 
 export type KitchenOrderGroupDto = {
@@ -29,6 +33,7 @@ export type KitchenOrderGroupDto = {
   restaurantName: string | null;
   orderStatus: string;
   createdAt: string;
+  waiterName: string;
   lines: KitchenLineDto[];
 };
 
@@ -86,6 +91,9 @@ function normalizeLine(raw: unknown): KitchenLineDto | null {
     ),
     createdAt: String(o.createdAt ?? o.CreatedAt ?? o.openedAt ?? o.OpenedAt ?? ""),
     holdUntilUtc: (o.holdUntilUtc ?? o.HoldUntilUtc ?? null) as string | null,
+    waiterName: String(o.waiterName ?? o.WaiterName ?? ""),
+    startedAtUtc: (o.startedAtUtc ?? o.StartedAtUtc ?? null) as string | null,
+    readyAtUtc: (o.readyAtUtc ?? o.ReadyAtUtc ?? null) as string | null,
   };
 }
 
@@ -111,6 +119,7 @@ export async function getKitchenOrders(restaurantId: number): Promise<KitchenOrd
           restaurantName: line.restaurantName,
           orderStatus: line.orderStatus,
           createdAt: line.createdAt,
+          waiterName: line.waiterName,
           lines: [line],
         });
         continue;
@@ -145,4 +154,31 @@ export function startPreparingKitchenLine(orderLineId: number) {
 
 export function markKitchenLineReady(orderLineId: number) {
   return postLineAction(orderLineId, "ready");
+}
+
+/** The cards of the kitchen screen (GET /Kitchen/summary). */
+export type KitchenCards = {
+  /** Orders with lines the kitchen has not started. */
+  waiting: number;
+  preparing: number;
+  /** From start to ready, of today's lines; null when none has both times. */
+  averagePreparationMinutes: number | null;
+  /** Orders whose kitchen lines became ready today and none is left to prepare. */
+  completedToday: number;
+};
+
+export async function getKitchenCards(restaurantId?: number | null): Promise<KitchenCards> {
+  try {
+    const response = await api.get<Record<string, unknown>>("/Kitchen/summary", { params: restaurantId ? { restaurantId } : undefined });
+    const d = asRecord(response.data);
+    const avg = d.averagePreparationMinutes ?? d.AveragePreparationMinutes;
+    return {
+      waiting: Number(d.waiting ?? d.Waiting ?? 0),
+      preparing: Number(d.preparing ?? d.Preparing ?? 0),
+      averagePreparationMinutes: avg == null ? null : Number(avg),
+      completedToday: Number(d.completedToday ?? d.CompletedToday ?? 0),
+    };
+  } catch (error) {
+    throw toApiFormError(error, "Mətbəx xülasəsi yüklənmədi.");
+  }
 }

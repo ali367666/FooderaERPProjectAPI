@@ -167,59 +167,113 @@ export function TableFurniture({
   );
 }
 
-type Chair = { cx: number; cy: number };
+type Side = "top" | "bottom" | "left" | "right";
 
+/** A chair's centre, and the direction it faces away from the table (degrees; 0 = right, 90 = down). */
+export type Chair = { cx: number; cy: number; angle: number };
+
+/**
+ * How many chairs go on each side of a square or rectangular table (top, bottom, left, right).
+ *
+ * - A square table fills its sides in turn (top, bottom, left, right…), so 4 seats = one per side.
+ * - A long table seats people face to face along its long sides; from 5 seats on, the two ends get one each.
+ * - No side gets more than fit on it; what does not fit moves to the other sides.
+ */
+function allocate(n: number, slots: Record<Side, number>, horizontal: boolean, square: boolean): Record<Side, number> {
+  const out: Record<Side, number> = { top: 0, bottom: 0, left: 0, right: 0 };
+  if (n <= 0) return out;
+  const longA: Side = horizontal ? "top" : "left";
+  const longB: Side = horizontal ? "bottom" : "right";
+  const endA: Side = horizontal ? "left" : "top";
+  const endB: Side = horizontal ? "right" : "bottom";
+
+  let order: Side[];
+  if (square) {
+    order = ["top", "bottom", "left", "right"];
+  } else {
+    // Ends first only when the table is long enough to need them; then the long sides take turns.
+    let rest = n;
+    if (n >= 5) {
+      out[endA] = Math.min(1, slots[endA]);
+      out[endB] = Math.min(1, slots[endB]);
+      rest -= out[endA] + out[endB];
+    }
+    order = [longA, longB];
+    let i = 0;
+    let guard = 0;
+    while (rest > 0 && guard++ < 200) {
+      const side = order[i % 2];
+      if (out[side] < slots[side]) {
+        out[side]++;
+        rest--;
+      } else if (out[longA] >= slots[longA] && out[longB] >= slots[longB]) {
+        break;
+      }
+      i++;
+    }
+    n = rest;
+    order = [endA, endB, longA, longB];
+  }
+
+  // Square tables, and whatever did not fit along a long table: round-robin over the sides with room left.
+  let i = 0;
+  let guard = 0;
+  while (n > 0 && guard++ < 400) {
+    const side = order[i % order.length];
+    if (out[side] < slots[side]) {
+      out[side]++;
+      n--;
+    } else if (order.every((s) => out[s] >= slots[s])) {
+      break;
+    }
+    i++;
+  }
+  return out;
+}
+
+/**
+ * Chairs around a table: evenly round a round one; along the sides of a square or rectangular one, spread evenly and
+ * symmetrically on each side. `cSize` is the chair's size, `gap` the space between table and chair.
+ */
 export function buildChairs(
   shape: string,
   capacity: number,
   tX: number, tY: number, tW: number, tH: number,
   cSize: number, gap: number,
 ): Chair[] {
+  const n = Math.max(0, Math.min(Math.round(capacity) || 0, 16));
   const chairs: Chair[] = [];
-  const n = Math.max(1, Math.min(capacity, 14));
+  if (n === 0) return chairs;
+  const cx0 = tX + tW / 2;
+  const cy0 = tY + tH / 2;
 
   if (shape === "round") {
-    const rx = tW / 2, ry = tH / 2;
-    const cx0 = tX + rx, cy0 = tY + ry;
+    const dist = Math.min(tW, tH) / 2 + gap + cSize / 2;
     for (let i = 0; i < n; i++) {
-      const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
-      const dist = Math.min(rx, ry) + gap + cSize / 2;
-      chairs.push({ cx: cx0 + Math.cos(angle) * dist, cy: cy0 + Math.sin(angle) * dist });
+      const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+      chairs.push({ cx: cx0 + Math.cos(a) * dist, cy: cy0 + Math.sin(a) * dist, angle: (a * 180) / Math.PI });
     }
     return chairs;
   }
 
-  const slotsTop = Math.max(1, Math.floor(tW / (cSize + 3)));
-  const slotsLeft = Math.max(1, Math.floor(tH / (cSize + 3)));
-  const allocation = allocate(n, [slotsTop, slotsTop, slotsLeft, slotsLeft]);
-  const sides: Array<"top" | "bottom" | "left" | "right"> = ["top", "bottom", "left", "right"];
+  // How many chairs fit on a side, with a little air between them.
+  const fit = (len: number) => Math.max(1, Math.floor((len + 4) / (cSize + 4)));
+  const slots: Record<Side, number> = { top: fit(tW), bottom: fit(tW), left: fit(tH), right: fit(tH) };
+  const square = shape === "square" || Math.abs(tW - tH) < Math.min(tW, tH) * 0.15;
+  const counts = allocate(n, slots, tW >= tH, square);
 
-  sides.forEach((side, si) => {
-    const count = allocation[si];
-    if (count === 0) return;
+  const out = gap + cSize / 2;
+  (["top", "right", "bottom", "left"] as Side[]).forEach((side) => {
+    const count = counts[side];
+    const along = side === "top" || side === "bottom" ? tW : tH;
     for (let i = 0; i < count; i++) {
-      const t = (i + 0.5) / count;
-      let cx: number, cy: number;
-      if (side === "top") { cx = tX + t * tW; cy = tY - gap - cSize / 2; }
-      else if (side === "bottom") { cx = tX + (1 - t) * tW; cy = tY + tH + gap + cSize / 2; }
-      else if (side === "left") { cx = tX - gap - cSize / 2; cy = tY + (1 - t) * tH; }
-      else { cx = tX + tW + gap + cSize / 2; cy = tY + t * tH; }
-      chairs.push({ cx, cy });
+      // Even spacing, centred on the side.
+      const offset = (along * (i + 0.5)) / count;
+      if (side === "top") chairs.push({ cx: tX + offset, cy: tY - out, angle: -90 });
+      else if (side === "bottom") chairs.push({ cx: tX + offset, cy: tY + tH + out, angle: 90 });
+      else if (side === "left") chairs.push({ cx: tX - out, cy: tY + offset, angle: 180 });
+      else chairs.push({ cx: tX + tW + out, cy: tY + offset, angle: 0 });
     }
   });
-
   return chairs;
-}
-
-function allocate(total: number, maxPerSlot: number[]): number[] {
-  const result = [0, 0, 0, 0];
-  let remaining = total;
-  const order = [0, 2, 1, 3];
-  for (const i of order) {
-    if (remaining <= 0) break;
-    const give = Math.min(maxPerSlot[i], Math.ceil(remaining / 2));
-    result[i] = give;
-    remaining -= give;
-  }
-  return result;
 }

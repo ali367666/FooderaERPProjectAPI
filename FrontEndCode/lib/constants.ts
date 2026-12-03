@@ -351,14 +351,14 @@ export const navGroups: NavGroup[] = [
         hiddenForStoreMode: true,
       },
       {
-        title: "Orders",
+        title: "Sifarişlər",
         href: "/dashboard/orders",
         hiddenForStoreMode: true,
         icon: ShoppingCart,
         permission: "Orders.View",
       },
       {
-        title: "Kitchen",
+        title: "Mətbəx",
         href: "/dashboard/kitchen",
         icon: ChefHat,
         permission: "Kitchen.View",
@@ -371,7 +371,7 @@ export const navGroups: NavGroup[] = [
     storeModeTitle: "BRANCHES & PRODUCTS",
     items: [
       {
-        title: "Branches",
+        title: "Filiallar",
         href: "/dashboard/restaurants",
         icon: Building2,
         permission: "Restaurant.View",
@@ -385,7 +385,7 @@ export const navGroups: NavGroup[] = [
         permission: "Restaurant.View",
       },
       {
-        title: "Branch Tables",
+        title: "Filial masaları",
         href: "/dashboard/restaurant-tables",
         icon: UtensilsCrossed,
         permission: "RestaurantTable.View",
