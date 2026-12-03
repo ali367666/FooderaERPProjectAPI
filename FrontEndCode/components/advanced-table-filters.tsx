@@ -110,7 +110,7 @@ function FilterControl<T>({ def, state, setVal }: FilterControlProps<T>) {
             type="text"
             inputMode={def.ui === "number" ? "numeric" : undefined}
             className={inputCompactClass}
-            placeholder={def.ui === "number" ? "məs. 12" : `${def.label}...`}
+            placeholder={def.ui === "number" ? "məs. 12" : "Daxildir..."}
             value={state[def.id] ?? ""}
             onChange={(e) => setVal(def.id, e.target.value)}
           />

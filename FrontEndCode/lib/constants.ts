@@ -175,7 +175,7 @@ export const navGroups: NavGroup[] = [
     title: "HR MANAGEMENT",
     items: [
       {
-        title: "Companies",
+        title: "Şirkətlər",
         href: "/dashboard/companies",
         icon: Building2,
         permission: "Company.View",
@@ -197,7 +197,7 @@ export const navGroups: NavGroup[] = [
       },
       // Positions are gone from the menu: an employee's job title is a role (Roles page); its position follows it.
       {
-        title: "Employees",
+        title: "İşçilər",
         href: "/dashboard/employees",
         icon: Users,
         permission: "Employee.View",
@@ -323,7 +323,7 @@ export const navGroups: NavGroup[] = [
     storeModeTitle: "ORDERS",
     items: [
       {
-        title: "Table Map",
+        title: "Masa xəritəsi",
         href: "/dashboard/table-map",
         icon: LayoutGrid,
         permission: "RestaurantTable.View",
@@ -404,7 +404,7 @@ export const navGroups: NavGroup[] = [
         hiddenForStoreMode: true,
       },
       {
-        title: "Menu Categories",
+        title: "Menyu kateqoriyaları",
         storeModeTitle: "Məhsul Kateqoriyaları",
         href: "/dashboard/menu-categories",
         hiddenForStoreMode: true,
@@ -412,7 +412,7 @@ export const navGroups: NavGroup[] = [
         permission: "MenuCategory.View",
       },
       {
-        title: "Menu Items",
+        title: "Menyu elementləri",
         storeModeTitle: "Məhsullar",
         href: "/dashboard/menu-items",
         hiddenForStoreMode: true,
@@ -444,25 +444,25 @@ export const navGroups: NavGroup[] = [
         permission: "CompanyData.Reset",
       },
       {
-        title: "Users",
+        title: "İstifadəçilər",
         href: "/dashboard/users",
         icon: Users,
         permission: "User.View",
       },
       {
-        title: "Roles",
+        title: "Rollar",
         href: "/dashboard/roles",
         icon: Shield,
         permission: "Role.View",
       },
       {
-        title: "User Roles",
+        title: "İstifadəçi rolları",
         href: "/dashboard/user-roles",
         icon: UserCog,
         permission: "UserRole.Manage",
       },
       {
-        title: "Role Permissions",
+        title: "Rol icazələri",
         href: "/dashboard/role-permissions",
         icon: ShieldCheck,
         permission: "UserRole.Manage",

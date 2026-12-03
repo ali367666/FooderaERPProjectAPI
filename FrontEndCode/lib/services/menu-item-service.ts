@@ -537,13 +537,13 @@ export async function bulkResetWeightCodes(): Promise<number> {
 export function preparationTypeLabel(value: PreparationTypeValue): string {
   switch (value) {
     case PreparationType.None:
-      return "None";
+      return "Yoxdur";
     case PreparationType.Kitchen:
-      return "Kitchen";
+      return "Mətbəx";
     case PreparationType.Bar:
       return "Bar";
     default:
-      return "Kitchen";
+      return "Mətbəx";
   }
 }
 

@@ -37,7 +37,9 @@ type ListRow = {
   userDisplaySecondary: string | null;
   userSearchText: string;
   actionType: string;
+  actionLabel: string;
   entityName: string;
+  entityLabel: string;
   entityId: string;
   oldSummary: string;
   newSummary: string;
@@ -51,17 +53,65 @@ function formatCreated(iso: string): { label: string; ms: number } {
   if (!iso) return { label: "—", ms: 0 };
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return { label: iso, ms: 0 };
+  // "24 Noy 2026, 16:41" in the user's own time; the month names are fixed so every browser shows them alike.
+  const pad = (n: number) => String(n).padStart(2, "0");
   return {
-    label: d.toLocaleString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
+    label: `${d.getDate()} ${AZ_MONTHS[d.getMonth()]} ${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`,
     ms: d.getTime(),
   };
 }
+
+const AZ_MONTHS = ["Yan", "Fev", "Mar", "Apr", "May", "İyn", "İyl", "Avq", "Sen", "Okt", "Noy", "Dek"];
+
+/** Azerbaijani names of the action types the backend writes; an unknown one is shown as it comes. */
+const ACTION_LABELS: Record<string, string> = {
+  Create: "Yaratma",
+  Update: "Yeniləmə",
+  Delete: "Silmə",
+  Patch: "Qismən yeniləmə",
+  Approve: "Təsdiq",
+  Reject: "Rədd",
+  Submit: "Göndərmə",
+  Recall: "Geri çağırma",
+  StatusUpdate: "Status dəyişikliyi",
+  Serve: "Verildi",
+  Pay: "Ödəniş",
+  Cancel: "Ləğv",
+  Return: "Qaytarma",
+  MarkReady: "Hazır edildi",
+  MoveTable: "Masanın dəyişdirilməsi",
+  ReassignWaiter: "Ofisiantın dəyişdirilməsi",
+  ReceiptPaymentChanged: "Çekin ödənişi dəyişdi",
+  ReceiptItemsChanged: "Çekin məhsulları dəyişdi",
+  PosAdjust: "POS düzəlişi",
+};
+
+/** Azerbaijani names of the entities the backend logs. */
+const ENTITY_LABELS: Record<string, string> = {
+  Order: "Sifariş",
+  OrderLine: "Sifariş Sətri",
+  StockPurchase: "Mal alışı",
+  StockRequest: "Anbar sorğusu",
+  WarehouseStockDocument: "Anbar sənədi",
+  WarehouseStock: "Anbar qalığı",
+  Warehouse: "Anbar",
+  StockItem: "Anbar məhsulu",
+  StockCategory: "Anbar kateqoriyası",
+  RestaurantTable: "Masa",
+  Restaurant: "Filial",
+  Position: "Vəzifə",
+  MenuItem: "Menyu məhsulu",
+  MenuCategory: "Menyu kateqoriyası",
+  Employee: "İşçi",
+  Department: "Şöbə",
+  Company: "Şirkət",
+  CompanyData: "Şirkət məlumatları",
+  User: "İstifadəçi",
+  Store: "Mağaza",
+};
+
+const actionLabel = (v: string) => ACTION_LABELS[v] ?? v;
+const entityLabel = (v: string) => ENTITY_LABELS[v] ?? v;
 
 function summarizeJson(s: string | null, max = 48): string {
   if (!s?.trim()) return "—";
@@ -144,7 +194,7 @@ export function AuditLogListPage() {
       const data = await getAuditLogs();
       setItems(data);
     } catch (e) {
-      setError(toApiFormError(e, "Failed to load audit logs").message);
+      setError(toApiFormError(e, "Audit jurnalları yüklənmədi").message);
     } finally {
       setLoading(false);
     }
@@ -176,11 +226,13 @@ export function AuditLogListPage() {
           userDisplaySecondary: actor.secondary,
           userSearchText: auditLogActorSearchText(r),
           actionType: r.actionType,
+          actionLabel: actionLabel(r.actionType),
           entityName: r.entityName,
+          entityLabel: entityLabel(r.entityName),
           entityId: r.entityId,
           oldSummary: summarizeJson(r.oldValues),
           newSummary: summarizeJson(r.newValues),
-          successLabel: r.isSuccess ? "Successful" : "Failed",
+          successLabel: r.isSuccess ? "Uğurlu" : "Uğursuz",
           createdLabel: label,
           createdMs: ms,
           raw: r,
@@ -208,7 +260,7 @@ export function AuditLogListPage() {
       },
       {
         id: "auser",
-        label: "User",
+        label: "İstifadəçi",
         ui: "text",
         match: (row, get) => {
           const q = (get("auser") ?? "").trim();
@@ -219,27 +271,27 @@ export function AuditLogListPage() {
       },
       {
         id: "aaction",
-        label: "Action",
+        label: "Fəaliyyət",
         ui: "text",
         match: (row, get) => {
           const q = (get("aaction") ?? "").trim().toLowerCase();
           if (!q) return true;
-          return row.actionType.toLowerCase().includes(q);
+          return row.actionType.toLowerCase().includes(q) || row.actionLabel.toLowerCase().includes(q);
         },
       },
       {
         id: "aentity",
-        label: "Module / entity",
+        label: "Modul / Obyekt",
         ui: "text",
         match: (row, get) => {
           const q = (get("aentity") ?? "").trim().toLowerCase();
           if (!q) return true;
-          return row.entityName.toLowerCase().includes(q);
+          return row.entityName.toLowerCase().includes(q) || row.entityLabel.toLowerCase().includes(q);
         },
       },
       {
         id: "adoc",
-        label: "Entity ID",
+        label: "Obyekt ID",
         ui: "text",
         match: (row, get) => {
           const q = (get("adoc") ?? "").trim().toLowerCase();
@@ -249,7 +301,7 @@ export function AuditLogListPage() {
       },
       {
         id: "acreated",
-        label: "Created",
+        label: "Yaradılma tarixi",
         ui: "dateRange",
         gridClassName: "min-w-[260px] max-w-full flex-[2_1_360px]",
         match: (row, get) => matchesDateTimeRange(row.createdMs, get, "acreated"),
@@ -259,10 +311,10 @@ export function AuditLogListPage() {
   );
 
   const sortLabel: Record<SortMode, string> = {
-    newest: "Newest first",
-    oldest: "Oldest first",
-    idAsc: "ID ascending",
-    idDesc: "ID descending",
+    newest: "Əvvəlcə ən yenilər",
+    oldest: "Əvvəlcə ən köhnələr",
+    idAsc: "ID artan",
+    idDesc: "ID azalan",
   };
 
   const openDetail = async (row: ListRow) => {
@@ -283,10 +335,8 @@ export function AuditLogListPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Audit logs</h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            You do not have permission to view audit logs.
-          </p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Audit jurnalları</h1>
+          <p className="mt-1 text-muted-foreground">Audit jurnallarına baxmaq üçün icazəniz yoxdur.</p>
         </div>
       </div>
     );
@@ -295,9 +345,9 @@ export function AuditLogListPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Audit logs</h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          Read-only history of important changes across the ERP (who did what, and when).
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Audit jurnalları</h1>
+        <p className="mt-1 text-muted-foreground">
+          ERP-də baş vermiş vacib dəyişikliklərin yalnız oxunabilən tarixi (kimin, nəyi və nə vaxt etdiyi).
         </p>
       </div>
 
@@ -308,9 +358,9 @@ export function AuditLogListPage() {
       ) : null}
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p className="text-sm text-muted-foreground">Yüklənir…</p>
       ) : (
-        <AdvancedTableFilters defs={filterDefs} data={scopedRows} title="Filters">
+        <AdvancedTableFilters defs={filterDefs} data={scopedRows} title="Filtrlər">
           {(filtered) => {
             const searched = filtered.filter((row) => {
               const q = search.trim().toLowerCase();
@@ -318,7 +368,9 @@ export function AuditLogListPage() {
               const blob = [
                 row.userSearchText,
                 row.actionType,
+                row.actionLabel,
                 row.entityName,
+                row.entityLabel,
                 row.entityId,
                 row.raw.message,
                 row.raw.oldValues ?? "",
@@ -361,18 +413,18 @@ export function AuditLogListPage() {
 
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                   <Input
-                    placeholder="Search user, action, module, entity, values…"
+                    placeholder="İstifadəçi, fəaliyyət, modul, obyekt, dəyərlər üzrə axtar..."
                     value={search}
                     onChange={(e) => {
                       setSearch(e.target.value);
                       setPage(1);
                     }}
-                    className="max-w-md"
+                    className="h-10 max-w-md bg-card"
                   />
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    className="h-10 bg-card shadow-sm"
                     onClick={() => {
                       setSortMode((m) => {
                         const order: SortMode[] = ["newest", "oldest", "idDesc", "idAsc"];
@@ -382,7 +434,7 @@ export function AuditLogListPage() {
                       setPage(1);
                     }}
                   >
-                    Sort: {sortLabel[sortMode]}
+                    Çeşidlə: {sortLabel[sortMode]}
                   </Button>
                 </div>
 
@@ -392,7 +444,7 @@ export function AuditLogListPage() {
                   actions={[
                     {
                       id: "view",
-                      label: "View details",
+                      label: "Ətraflı bax",
                       icon: Eye,
                       enabled: hasSelection,
                       onClick: () => {
@@ -403,27 +455,27 @@ export function AuditLogListPage() {
                   ]}
                 />
 
-                <div className="rounded-lg border border-border overflow-x-auto">
+                <div className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
                   <table className="w-full text-sm leading-[1.2] [&_td]:align-top [&_th]:align-top">
                     <thead>
                       <tr className="border-b border-border bg-muted/40">
-                        <th className="w-[1%] py-2 px-3 font-medium" aria-label="Select" />
-                        <th className="text-right py-2 px-3 font-medium">ID</th>
-                        <th className="text-left py-2 px-3 font-medium">User</th>
-                        <th className="text-left py-2 px-3 font-medium">Action</th>
-                        <th className="text-left py-2 px-3 font-medium">Entity</th>
-                        <th className="text-left py-2 px-3 font-medium">Entity ID</th>
-                        <th className="text-left py-2 px-3 font-medium">Old</th>
-                        <th className="text-left py-2 px-3 font-medium">New</th>
-                        <th className="text-left py-2 px-3 font-medium">Success</th>
-                        <th className="text-left py-2 px-3 font-medium">Created</th>
+                        <th className="w-[1%] px-3 py-3 font-semibold" aria-label="Seç" />
+                        <th className="px-3 py-3 text-right font-semibold">ID</th>
+                        <th className="px-3 py-3 text-left font-semibold">İstifadəçi</th>
+                        <th className="px-3 py-3 text-left font-semibold">Fəaliyyət</th>
+                        <th className="px-3 py-3 text-left font-semibold">Obyekt</th>
+                        <th className="px-3 py-3 text-left font-semibold">Obyekt ID</th>
+                        <th className="px-3 py-3 text-left font-semibold">Köhnə</th>
+                        <th className="px-3 py-3 text-left font-semibold">Yeni</th>
+                        <th className="px-3 py-3 text-left font-semibold">Status</th>
+                        <th className="px-3 py-3 text-left font-semibold">Yaradılıb</th>
                       </tr>
                     </thead>
                     <tbody>
                       {slice.length === 0 ? (
                         <tr>
                           <td colSpan={10} className="py-12 text-center text-muted-foreground">
-                            No audit logs match your filters.
+                            Filtrlərinizə uyğun audit qeydi tapılmadı.
                           </td>
                         </tr>
                       ) : (
@@ -447,7 +499,7 @@ export function AuditLogListPage() {
                                   onCheckedChange={(c) =>
                                     setSelectedRowId(c === true ? row.id : null)
                                   }
-                                  aria-label={`Select log ${row.numericId}`}
+                                  aria-label={`${row.numericId} nömrəli qeydi seç`}
                                 />
                               </td>
                               <td className="py-2 px-3 text-right tabular-nums text-muted-foreground">
@@ -459,11 +511,11 @@ export function AuditLogListPage() {
                                   secondary={row.userDisplaySecondary}
                                 />
                               </td>
-                              <td className="py-2 px-3 max-w-[120px] truncate" title={row.actionType}>
-                                {row.actionType}
+                              <td className="py-2 px-3 max-w-[140px]" title={row.actionType}>
+                                {row.actionLabel}
                               </td>
                               <td className="py-2 px-3 max-w-[140px] truncate" title={row.entityName}>
-                                {row.entityName}
+                                {row.entityLabel}
                               </td>
                               <td className="py-2 px-3 max-w-[100px] truncate font-mono text-xs" title={row.entityId}>
                                 {row.entityId}
@@ -477,10 +529,10 @@ export function AuditLogListPage() {
                               <td className="py-2 px-3">
                                 <Badge
                                   className={cn(
-                                    "text-xs",
+                                    "rounded-full text-xs font-medium",
                                     row.raw.isSuccess
-                                      ? "bg-green-100 text-green-800"
-                                      : "bg-red-100 text-red-800",
+                                      ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                      : "bg-rose-100 text-rose-800 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300",
                                   )}
                                 >
                                   {row.successLabel}
@@ -499,9 +551,8 @@ export function AuditLogListPage() {
 
                 {totalPages > 1 ? (
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <span>
-                      Showing {(current - 1) * ITEMS_PER_PAGE + 1}–
-                      {Math.min(current * ITEMS_PER_PAGE, sorted.length)} of {sorted.length}
+                    <span className="tabular-nums">
+                      {(current - 1) * ITEMS_PER_PAGE + 1}–{Math.min(current * ITEMS_PER_PAGE, sorted.length)} / {sorted.length}
                     </span>
                     <div className="flex gap-2">
                       <Button
@@ -511,7 +562,7 @@ export function AuditLogListPage() {
                         disabled={current <= 1}
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
                       >
-                        Previous
+                        Əvvəlki
                       </Button>
                       <Button
                         type="button"
@@ -520,7 +571,7 @@ export function AuditLogListPage() {
                         disabled={current >= totalPages}
                         onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                       >
-                        Next
+                        Növbəti
                       </Button>
                     </div>
                   </div>
@@ -529,10 +580,10 @@ export function AuditLogListPage() {
                 <Sheet open={detailOpen} onOpenChange={setDetailOpen}>
                   <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
                     <SheetHeader>
-                      <SheetTitle>Audit log detail</SheetTitle>
+                      <SheetTitle>Audit qeydinin təfərrüatı</SheetTitle>
                     </SheetHeader>
                     {detailLoading ? (
-                      <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
+                      <p className="mt-4 text-sm text-muted-foreground">Yüklənir…</p>
                     ) : detailRecord ? (
                       <div className="mt-4 space-y-4 text-sm">
                         {(() => {
@@ -547,13 +598,13 @@ export function AuditLogListPage() {
                                 onClick={() => {
                                   const route = getEntityRoute(detailRecord.entityName, entityId!);
                                   if (!route) {
-                                    toast.info("Detail page not available");
+                                    toast.info("Bu obyektin səhifəsi yoxdur");
                                     return;
                                   }
                                   router.push(route);
                                 }}
                               >
-                                Go To Document
+                                Sənədə keç
                               </Button>
                             </div>
                           );
@@ -561,42 +612,42 @@ export function AuditLogListPage() {
                         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
                           <dt className="text-muted-foreground">ID</dt>
                           <dd className="tabular-nums">{detailRecord.id}</dd>
-                          <dt className="text-muted-foreground">User</dt>
+                          <dt className="text-muted-foreground">İstifadəçi</dt>
                           <dd>
                             <AuditLogActorCell
                               className="whitespace-normal"
                               {...getAuditLogActorDisplay(detailRecord)}
                             />
                           </dd>
-                          <dt className="text-muted-foreground">Action</dt>
-                          <dd>{detailRecord.actionType}</dd>
-                          <dt className="text-muted-foreground">Entity</dt>
-                          <dd>{detailRecord.entityName}</dd>
-                          <dt className="text-muted-foreground">Entity ID</dt>
+                          <dt className="text-muted-foreground">Fəaliyyət</dt>
+                          <dd title={detailRecord.actionType}>{actionLabel(detailRecord.actionType)}</dd>
+                          <dt className="text-muted-foreground">Obyekt</dt>
+                          <dd title={detailRecord.entityName}>{entityLabel(detailRecord.entityName)}</dd>
+                          <dt className="text-muted-foreground">Obyekt ID</dt>
                           <dd className="font-mono break-all">{detailRecord.entityId}</dd>
-                          <dt className="text-muted-foreground">Company</dt>
+                          <dt className="text-muted-foreground">Şirkət</dt>
                           <dd>{detailRecord.companyId ?? "—"}</dd>
                           <dt className="text-muted-foreground">Status</dt>
-                          <dd>{detailRecord.isSuccess ? "Successful" : "Failed"}</dd>
-                          <dt className="text-muted-foreground">Correlation</dt>
+                          <dd>{detailRecord.isSuccess ? "Uğurlu" : "Uğursuz"}</dd>
+                          <dt className="text-muted-foreground">Əlaqə ID-si</dt>
                           <dd className="font-mono break-all text-xs">{detailRecord.correlationId ?? "—"}</dd>
-                          <dt className="text-muted-foreground">Created (UTC)</dt>
+                          <dt className="text-muted-foreground">Yaradılıb</dt>
                           <dd>{formatCreated(detailRecord.createdAtUtc).label}</dd>
                         </dl>
                         <div>
-                          <p className="text-xs font-medium text-muted-foreground mb-1">Message</p>
+                          <p className="text-xs font-medium text-muted-foreground mb-1">Mesaj</p>
                           <p className="text-sm whitespace-pre-wrap rounded-md border bg-muted/30 p-2">
                             {detailRecord.message || "—"}
                           </p>
                         </div>
                         <div>
-                          <p className="text-xs font-medium text-muted-foreground mb-1">Old values</p>
+                          <p className="text-xs font-medium text-muted-foreground mb-1">Köhnə dəyərlər</p>
                           <pre className="max-h-48 overflow-auto rounded-md border bg-muted/30 p-2 text-xs whitespace-pre-wrap font-mono">
                             {prettyBlock(detailRecord.oldValues)}
                           </pre>
                         </div>
                         <div>
-                          <p className="text-xs font-medium text-muted-foreground mb-1">New values</p>
+                          <p className="text-xs font-medium text-muted-foreground mb-1">Yeni dəyərlər</p>
                           <pre className="max-h-48 overflow-auto rounded-md border bg-muted/30 p-2 text-xs whitespace-pre-wrap font-mono">
                             {prettyBlock(detailRecord.newValues)}
                           </pre>

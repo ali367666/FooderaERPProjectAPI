@@ -172,6 +172,8 @@ export type ZReportReceipt = {
   cashAmount?: number;
   cardAmount?: number;
   creditAmount?: number;
+  /** The bank(s) the card part went through (Kapital, QR kod…); null when nothing was paid by card. */
+  bankName?: string | null;
   discountAmount: number;
   serviceCharge: number;
 };
@@ -249,6 +251,8 @@ export type ZReport = {
   cardChangePercent?: number | null;
   /** One business day per entry (days without sales are zeros), for the trend chart. */
   daily?: ZReportDay[];
+  /** The same split by hour of the business clock (0–23), summed over the whole period; hours without sales are zeros. */
+  hourly?: ZReportHour[];
   /** Cash / Card / Credit with their amount and share. */
   paymentMethods?: ZReportPaymentShare[];
   /** Every active table with its earnings, for the floor plan / heat map. */
@@ -301,6 +305,16 @@ export type ZReportDay = {
   orderCount: number;
 };
 
+export type ZReportHour = {
+  /** 0–23, local business time. */
+  hour: number;
+  revenue: number;
+  cashTotal: number;
+  cardTotal: number;
+  creditTotal: number;
+  orderCount: number;
+};
+
 export type ZReportPaymentShare = {
   /** Cash, Card or Credit. */
   method: string;
@@ -323,5 +337,67 @@ export async function getZReport(from: Date, to: Date): Promise<ZReport> {
     return res.data;
   } catch (e) {
     throw toApiFormError(e, "Z hesabatı yüklənmədi");
+  }
+}
+
+/** What the receipts list is narrowed by (GET /Analytics/receipts); empty fields do not filter. */
+export type SalesReceiptFilter = {
+  from: Date;
+  to: Date;
+  /** Part of the receipt number, order number, table name or waiter name. */
+  search?: string;
+  tableId?: number | null;
+  waiterId?: number | null;
+  /** A bill paid in parts matches when any of its parts used the method. */
+  paymentMethod?: "Cash" | "Card" | "Credit" | null;
+  bankCounterpartyId?: number | null;
+  minAmount?: number | null;
+  maxAmount?: number | null;
+  /** Time of day the bill was paid at (HH:mm); a range past midnight works too. */
+  fromTime?: string;
+  toTime?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type SalesReceiptsPage = {
+  /** Count and sum of every match, not only this page. */
+  total: number;
+  totalAmount: number;
+  page: number;
+  pageSize: number;
+  items: ZReportReceipt[];
+};
+
+/** Paid receipts of a period, filtered and paged on the server. */
+export async function searchSalesReceipts(filter: SalesReceiptFilter): Promise<SalesReceiptsPage> {
+  const params: Record<string, string | number> = { from: filter.from.toISOString(), to: filter.to.toISOString() };
+  const put = (key: string, value: unknown) => {
+    if (value === undefined || value === null || value === "") return;
+    params[key] = typeof value === "string" ? value.trim() : (value as number);
+  };
+  put("search", filter.search);
+  put("tableId", filter.tableId);
+  put("waiterId", filter.waiterId);
+  put("paymentMethod", filter.paymentMethod);
+  put("bankCounterpartyId", filter.bankCounterpartyId);
+  put("minAmount", filter.minAmount);
+  put("maxAmount", filter.maxAmount);
+  put("fromTime", filter.fromTime);
+  put("toTime", filter.toTime);
+  put("page", filter.page);
+  put("pageSize", filter.pageSize);
+  try {
+    const res = await api.get<SalesReceiptsPage>("/Analytics/receipts", { params });
+    const d = res.data ?? ({} as SalesReceiptsPage);
+    return {
+      total: Number(d.total ?? 0),
+      totalAmount: Number(d.totalAmount ?? 0),
+      page: Number(d.page ?? 1),
+      pageSize: Number(d.pageSize ?? 50),
+      items: Array.isArray(d.items) ? d.items : [],
+    };
+  } catch (e) {
+    throw toApiFormError(e, "Çeklər yüklənmədi");
   }
 }

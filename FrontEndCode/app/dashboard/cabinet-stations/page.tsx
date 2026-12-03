@@ -21,14 +21,29 @@ import {
   createRestaurantTable,
   deleteRestaurantTable,
   getRestaurantTables,
+  getTableCards,
   updateRestaurantTable,
   RestaurantTableType,
   type RestaurantTable,
   type RestaurantTableTypeValue,
+  type TableCards,
 } from "@/lib/services/restaurant-table-service";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 
-const selectClass =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background";
+function StatCard({ label, value, dot }: { label: string; value: React.ReactNode; dot?: "green" | "red" }) {
+  return (
+    <div className="rounded-2xl border bg-card px-5 py-4 shadow-sm">
+      <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+        {label}
+        {dot && <span className={cn("h-2 w-2 rounded-full", dot === "green" ? "bg-emerald-500" : "bg-red-500")} />}
+      </p>
+      <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-foreground">{value}</p>
+    </div>
+  );
+}
+
+const pill = "rounded-full px-2.5 py-0.5 text-xs font-medium";
 
 function typeLabel(_value: RestaurantTableTypeValue): string {
   return "Kabinet";
@@ -49,6 +64,7 @@ export default function CabinetStationsPage() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [restaurantId, setRestaurantId] = useState<string>("");
   const [stations, setStations] = useState<RestaurantTable[]>([]);
+  const [cards, setCards] = useState<TableCards | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -82,8 +98,13 @@ export default function CabinetStationsPage() {
   const loadStations = async (rid: number) => {
     setLoading(true);
     try {
-      const all = await getRestaurantTables();
+      // The cards are the branch's cabins counted on the server.
+      const [all, totals] = await Promise.all([
+        getRestaurantTables(),
+        getTableCards(rid, RestaurantTableType.Kabinet).catch(() => null),
+      ]);
       setStations(all.filter((t) => t.restaurantId === rid && t.type === RestaurantTableType.Kabinet));
+      setCards(totals);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Stansiyalar yüklənmədi.");
       setStations([]);
@@ -197,15 +218,22 @@ export default function CabinetStationsPage() {
 
   const columns = [
     { key: "stationId" as const, label: "ID" },
-    { key: "name" as const, label: "Ad" },
+    { key: "name" as const, label: "Kabinet Adı", render: (v: string) => <span className="font-medium">{v}</span> },
     { key: "typeLabel" as const, label: "Tip" },
-    { key: "hourlyRateLabel" as const, label: "Saatlıq qiymət" },
+    { key: "hourlyRateLabel" as const, label: "Saatlıq Qiymət", render: (v: string) => <span className="tabular-nums">{v}</span> },
     {
       key: "isOccupied" as const,
       label: "Vəziyyət",
       render: (v: boolean) => (
-        <Badge className={v ? "bg-amber-100 text-amber-800 hover:bg-amber-100" : "bg-emerald-100 text-emerald-800 hover:bg-emerald-100"}>
-          {v ? "Məşğuldur" : "Boşdur"}
+        <Badge
+          className={cn(
+            pill,
+            v
+              ? "bg-rose-100 text-rose-800 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300"
+              : "bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300",
+          )}
+        >
+          {v ? "Dolu" : "Boşdur"}
         </Badge>
       ),
     },
@@ -213,7 +241,14 @@ export default function CabinetStationsPage() {
       key: "isActive" as const,
       label: "Status",
       render: (v: boolean) => (
-        <Badge className={v ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100" : "bg-slate-200 text-slate-800 hover:bg-slate-200"}>
+        <Badge
+          className={cn(
+            pill,
+            v
+              ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
+              : "bg-slate-200 text-slate-800 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200",
+          )}
+        >
           {v ? "Aktiv" : "Passiv"}
         </Badge>
       ),
@@ -224,32 +259,47 @@ export default function CabinetStationsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-foreground">Kabinetlər</h1>
-        <p className="text-muted-foreground mt-1">
-          Saatlıq icarə ilə işləyən kabinetləri buradan idarə edin — adi masalardan ayrıdır. Kabinet daxilində
-          PlayStation kimi əlavə xidmətlər lazımdırsa, onları "Menyu Elementləri" bölməsində zaman əsaslı məhsul
-          olaraq əlavə edib sifarişə daxil edə bilərsiniz. POS-da ayrıca bölmə kimi göstərmək üçün "Filial
-          Bölmələri" səhifəsində bir bölmə yaradıb bu kabinetləri ora bağlayın.
+        <p className="mt-1 text-muted-foreground">VIP və oyun otaqlarının saatlıq icarəsini buradan idarə edin.</p>
+        <p className="mt-1 text-xs text-muted-foreground" title='PlayStation kimi əlavə xidmətləri "Menyu Elementləri"ndə zaman əsaslı məhsul kimi əlavə edin; POS-da ayrıca bölmə üçün "Filial Bölmələri"ndə bölmə yaradıb kabinetləri ora bağlayın.'>
+          Kabinetlər adi masalardan ayrıdır. Əlavə xidmətlər üçün zaman əsaslı menyu məhsulları, POS-da ayrıca bölmə üçün
+          &quot;Filial Bölmələri&quot; istifadə olunur.
         </p>
       </div>
 
-      <div className="max-w-xs">
-        <Label htmlFor="station-restaurant">Filial</Label>
-        <select
-          id="station-restaurant"
-          className={selectClass + " mt-1"}
-          value={restaurantId}
-          onChange={(e) => setRestaurantId(e.target.value)}
-        >
-          <option value="">Filial seçin</option>
-          {restaurants.map((r) => (
-            <option key={r.id} value={String(r.id)}>
-              {r.name}
-            </option>
-          ))}
-        </select>
+      <div className="w-full max-w-xs space-y-1.5">
+        <Label>Filial</Label>
+        <Select value={restaurantId} onValueChange={setRestaurantId}>
+          <SelectTrigger className="h-10! w-full bg-card shadow-sm">
+            <SelectValue placeholder="Filial seçin" />
+          </SelectTrigger>
+          <SelectContent>
+            {restaurants.map((r) => (
+              <SelectItem key={r.id} value={String(r.id)}>
+                {r.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
-      {loading ? (
+      {cards && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="Ümumi Kabinetlər" value={String(cards.total)} />
+          <StatCard label="Boş Kabinetlər" value={String(cards.free)} dot="green" />
+          <StatCard label="Dolu Kabinetlər" value={String(cards.occupied)} dot="red" />
+          <StatCard
+            label="Orta Saatlıq Qiymət"
+            value={
+              <>
+                {cards.averageHourlyRate.toFixed(2)}
+                <span className="ml-1 text-xl font-semibold">₼/saat</span>
+              </>
+            }
+          />
+        </div>
+      )}
+
+      {loading && stations.length === 0 ? (
         <div className="text-sm text-muted-foreground">Yüklənir…</div>
       ) : (
         <Dialog
@@ -265,6 +315,7 @@ export default function CabinetStationsPage() {
             data={rows}
             idSortKey="stationId"
             searchPlaceholder="Stansiya axtar…"
+            addLabel="Yeni kabinet əlavə et"
             searchableFields={["name", "typeLabel"]}
             onAdd={handleAdd}
             onEdit={handleEdit}

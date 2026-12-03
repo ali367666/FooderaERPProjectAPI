@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import {
   Banknote,
   Check,
+  ChevronLeft,
   ChevronRight,
   Copy,
   CreditCard,
@@ -24,11 +25,16 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { hasPermission, usePermissionSet } from "@/hooks/use-auth-permissions";
-import type { ZReportReceipt } from "@/lib/services/analytics-service";
+import { searchSalesReceipts, type SalesReceiptsPage, type ZReportReceipt } from "@/lib/services/analytics-service";
+import { getRestaurantTables, RestaurantTableType } from "@/lib/services/restaurant-table-service";
+import { getEmployees } from "@/lib/services/employee-service";
+import { TimePicker } from "@/components/ui/time-picker";
 import {
   getOrderById,
   getOrderReceipt,
+  getPaymentBanks,
   sendReceiptEmail,
+  type PaymentBank,
   type OrderReceiptDto,
 } from "@/lib/services/order-service";
 import { printOrderReceipt } from "@/lib/print-receipt";
@@ -321,43 +327,127 @@ function ReceiptSheet({
   );
 }
 
-/** "Satış çekləri": search and filters over the period's paid receipts; a click opens the receipt on the right. */
-export function ReceiptsReport({ receipts, inPos }: { receipts: ZReportReceipt[]; inPos: boolean }) {
+/** "Satış çekləri": the period's paid receipts, filtered and paged on the server; a click opens the receipt on the right. */
+export function ReceiptsReport({ range, inPos }: { range: { from: Date; to: Date } | null; inPos: boolean }) {
+  const PAGE_SIZE = 50;
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [table, setTable] = useState("all");
   const [payment, setPayment] = useState<"all" | Method>("all");
   const [waiter, setWaiter] = useState("all");
+  const [bank, setBank] = useState("all");
+  const [minAmount, setMinAmount] = useState("");
+  const [maxAmount, setMaxAmount] = useState("");
+  const [fromTime, setFromTime] = useState("");
+  const [toTime, setToTime] = useState("");
+  const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<ZReportReceipt | null>(null);
 
-  const tables = useMemo(
-    () => [...new Set(receipts.map((r) => r.tableName))].sort((a, b) => a.localeCompare(b, "az", { numeric: true })),
-    [receipts],
-  );
-  const waiters = useMemo(
-    () => [...new Set(receipts.map((r) => r.waiterName))].sort((a, b) => a.localeCompare(b, "az")),
-    [receipts],
-  );
+  const [data, setData] = useState<SalesReceiptsPage | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [tables, setTables] = useState<{ id: number; name: string }[]>([]);
+  const [waiters, setWaiters] = useState<{ id: number; name: string }[]>([]);
+  const [banks, setBanks] = useState<PaymentBank[]>([]);
 
-  const rows = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase("az");
-    return receipts.filter((r) => {
-      if (table !== "all" && r.tableName !== table) return false;
-      if (waiter !== "all" && r.waiterName !== waiter) return false;
-      if (payment !== "all" && !methodsOf(r).includes(payment)) return false;
-      if (!q) return true;
-      return [r.receiptNumber, r.orderNumber, r.tableName, r.waiterName].some((v) => v?.toLocaleLowerCase("az").includes(q));
-    });
-  }, [receipts, search, table, payment, waiter]);
+  // The choices of the filters: tables, staff and payment banks (a failure only leaves a list empty).
+  useEffect(() => {
+    getRestaurantTables()
+      .then((list) =>
+        setTables(
+          list
+            .filter((t) => t.type === RestaurantTableType.Masa || t.type === RestaurantTableType.Kabinet)
+            .map((t) => ({ id: t.id, name: restaurantsLabel(t.name, t.restaurantName) }))
+            .sort((a, b) => a.name.localeCompare(b.name, "az", { numeric: true })),
+        ),
+      )
+      .catch(() => setTables([]));
+    getEmployees()
+      .then((list) =>
+        setWaiters(
+          list
+            .filter((e) => e.isActive)
+            .map((e) => ({ id: e.id, name: e.fullName || `${e.firstName} ${e.lastName}`.trim() }))
+            .sort((a, b) => a.name.localeCompare(b.name, "az")),
+        ),
+      )
+      .catch(() => setWaiters([]));
+    getPaymentBanks()
+      .then(setBanks)
+      .catch(() => setBanks([]));
+  }, []);
 
-  const total = rows.reduce((s, r) => s + r.amount, 0);
-  const extraFilters = waiter !== "all";
-  const anyFilter = search !== "" || table !== "all" || payment !== "all" || extraFilters;
+  // The text search goes to the server once typing pauses.
+  useEffect(() => {
+    const t = setTimeout(() => setSearch(searchInput.trim()), 350);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  const num = (v: string) => {
+    const n = Number(v.replace(",", "."));
+    return v.trim() !== "" && Number.isFinite(n) ? n : null;
+  };
+  const filterKey = JSON.stringify({
+    from: range?.from.toISOString(),
+    to: range?.to.toISOString(),
+    search,
+    table,
+    payment,
+    waiter,
+    bank,
+    min: num(minAmount),
+    max: num(maxAmount),
+    fromTime,
+    toTime,
+  });
+
+  // Any filter change starts again from the first page.
+  useEffect(() => {
+    setPage(1);
+  }, [filterKey]);
+
+  const requestSeq = useRef(0);
+  useEffect(() => {
+    if (!range) return;
+    const seq = ++requestSeq.current;
+    setLoading(true);
+    searchSalesReceipts({
+      from: range.from,
+      to: range.to,
+      search,
+      tableId: table === "all" ? null : Number(table),
+      waiterId: waiter === "all" ? null : Number(waiter),
+      paymentMethod: payment === "all" ? null : payment,
+      bankCounterpartyId: bank === "all" ? null : Number(bank),
+      minAmount: num(minAmount),
+      maxAmount: num(maxAmount),
+      fromTime,
+      toTime,
+      page,
+      pageSize: PAGE_SIZE,
+    })
+      .then((result) => seq === requestSeq.current && setData(result))
+      .catch((e) => seq === requestSeq.current && toast.error(e instanceof Error ? e.message : "Çeklər yüklənmədi."))
+      .finally(() => seq === requestSeq.current && setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterKey, page]);
+
+  const rows = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const extraCount = [waiter !== "all", bank !== "all", minAmount !== "" || maxAmount !== "", fromTime !== "" || toTime !== ""].filter(Boolean).length;
+  const anyFilter = searchInput !== "" || table !== "all" || payment !== "all" || extraCount > 0;
 
   const reset = () => {
+    setSearchInput("");
     setSearch("");
     setTable("all");
     setPayment("all");
     setWaiter("all");
+    setBank("all");
+    setMinAmount("");
+    setMaxAmount("");
+    setFromTime("");
+    setToTime("");
   };
 
   return (
@@ -365,9 +455,10 @@ export function ReceiptsReport({ receipts, inPos }: { receipts: ZReportReceipt[]
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full sm:w-72">
           <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Axtarış..."
+            title="Çek nömrəsi, sifariş nömrəsi, masa və ya ofisiant"
             className="h-10 bg-card pr-9"
           />
           <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -381,8 +472,8 @@ export function ReceiptsReport({ receipts, inPos }: { receipts: ZReportReceipt[]
           <SelectContent>
             <SelectItem value="all">Hamısı</SelectItem>
             {tables.map((t) => (
-              <SelectItem key={t} value={t}>
-                {t}
+              <SelectItem key={t.id} value={String(t.id)}>
+                {t.name}
               </SelectItem>
             ))}
           </SelectContent>
@@ -409,12 +500,15 @@ export function ReceiptsReport({ receipts, inPos }: { receipts: ZReportReceipt[]
           )}
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="outline" className={cn("h-10 gap-2 bg-card shadow-sm", extraFilters && "border-primary text-primary")}>
+              <Button variant="outline" className={cn("h-10 gap-2 bg-card shadow-sm", extraCount > 0 && "border-primary text-primary")}>
                 Süzgəc
+                {extraCount > 0 && (
+                  <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold tabular-nums text-primary-foreground">{extraCount}</span>
+                )}
                 <SlidersHorizontal className="h-4 w-4" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-64 space-y-3">
+            <PopoverContent align="end" className="w-80 space-y-3">
               <div className="space-y-1.5">
                 <Label className="text-sm">Ofisiant</Label>
                 <Select value={waiter} onValueChange={setWaiter}>
@@ -424,12 +518,47 @@ export function ReceiptsReport({ receipts, inPos }: { receipts: ZReportReceipt[]
                   <SelectContent>
                     <SelectItem value="all">Hamısı</SelectItem>
                     {waiters.map((w) => (
-                      <SelectItem key={w} value={w}>
-                        {w}
+                      <SelectItem key={w.id} value={String(w.id)}>
+                        {w.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+              {banks.length > 0 && (
+                <div className="space-y-1.5">
+                  <Label className="text-sm">Bank (kart ödənişi)</Label>
+                  <Select value={bank} onValueChange={setBank}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Hamısı</SelectItem>
+                      {banks.map((b) => (
+                        <SelectItem key={b.id} value={String(b.id)}>
+                          {b.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <div className="space-y-1.5">
+                <Label className="text-sm">Məbləğ (AZN)</Label>
+                <div className="flex items-center gap-2">
+                  <Input inputMode="decimal" placeholder="Min" value={minAmount} onChange={(e) => setMinAmount(e.target.value)} />
+                  <span className="text-muted-foreground">—</span>
+                  <Input inputMode="decimal" placeholder="Max" value={maxAmount} onChange={(e) => setMaxAmount(e.target.value)} />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm">Ödəniş saatı</Label>
+                <div className="flex items-center gap-2">
+                  <TimePicker value={fromTime} onChange={setFromTime} placeholder="Başlanğıc" aria-label="Saat: başlanğıc" />
+                  <span className="text-muted-foreground">—</span>
+                  <TimePicker value={toTime} onChange={setToTime} placeholder="Son" aria-label="Saat: son" />
+                </div>
+                <p className="text-[11px] text-muted-foreground">Gecəni keçən aralıq da olar, məs. 22:00 — 02:00.</p>
               </div>
               <Button variant="ghost" size="sm" className="w-full" onClick={reset}>
                 Filtrləri sıfırla
@@ -451,20 +580,29 @@ export function ReceiptsReport({ receipts, inPos }: { receipts: ZReportReceipt[]
               <th className="border-b bg-muted/50 px-4 py-3 text-right font-medium">Məbləğ</th>
             </tr>
           </thead>
-          <tbody>
-            {rows.length === 0 ? (
+          <tbody className={cn(loading && rows.length > 0 && "opacity-60")}>
+            {!range ? (
               <tr>
                 <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
-                  {receipts.length === 0 ? "Bu dövr üçün çek yoxdur." : "Filtrə uyğun çek tapılmadı."}
+                  Tarix aralığı seçin.
+                </td>
+              </tr>
+            ) : loading && rows.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
+                  Yüklənir…
+                </td>
+              </tr>
+            ) : rows.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
+                  {anyFilter ? "Filtrə uyğun çek tapılmadı." : "Bu dövr üçün çek yoxdur."}
                 </td>
               </tr>
             ) : (
               rows.map((r) => {
                 const active = selected?.orderId === r.orderId;
-                const cell = cn(
-                  "border-b px-4 py-3.5 transition-colors",
-                  active ? "border-y-primary/60 bg-primary/10" : "group-hover:bg-muted/40",
-                );
+                const cell = cn("border-b px-4 py-3.5 transition-colors", active ? "border-y-primary/60 bg-primary/10" : "group-hover:bg-muted/40");
                 return (
                   <tr
                     key={r.orderId}
@@ -491,10 +629,11 @@ export function ReceiptsReport({ receipts, inPos }: { receipts: ZReportReceipt[]
                     <td className={cell}>{r.tableName}</td>
                     <td className={cell}>{r.waiterName}</td>
                     <td className={cell}>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap items-center gap-1" title={r.bankName ? `Bank: ${r.bankName}` : undefined}>
                         {methodsOf(r).map((m) => (
                           <MethodBadge key={m} method={m} />
                         ))}
+                        {r.bankName && <span className="text-[11px] text-muted-foreground">{r.bankName}</span>}
                       </div>
                     </td>
                     <td className={cn(cell, "whitespace-nowrap text-right font-medium tabular-nums")}>{formatCurrency(r.amount)}</td>
@@ -503,13 +642,38 @@ export function ReceiptsReport({ receipts, inPos }: { receipts: ZReportReceipt[]
               })
             )}
           </tbody>
-          {rows.length > 0 && (
+          {total > 0 && (
             <tfoot>
               <tr className="text-sm">
                 <td colSpan={5} className="px-4 py-3 text-muted-foreground">
-                  {rows.length} çek
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span>
+                      {total} çek
+                      {pageCount > 1 && (
+                        <span className="tabular-nums">
+                          {" "}
+                          · {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} göstərilir
+                        </span>
+                      )}
+                    </span>
+                    {pageCount > 1 && (
+                      <span className="flex items-center gap-1">
+                        <Button variant="outline" size="icon" className="h-7 w-7" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)} aria-label="Əvvəlki səhifə">
+                          <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <span className="w-14 text-center tabular-nums">
+                          {page} / {pageCount}
+                        </span>
+                        <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= pageCount || loading} onClick={() => setPage((p) => p + 1)} aria-label="Növbəti səhifə">
+                          <ChevronRight className="h-4 w-4" />
+                        </Button>
+                      </span>
+                    )}
+                  </div>
                 </td>
-                <td className="px-4 py-3 text-right font-semibold tabular-nums text-foreground">{formatCurrency(total)}</td>
+                <td className="px-4 py-3 text-right font-semibold tabular-nums text-foreground" title="Bütün uyğun çeklərin cəmi">
+                  {formatCurrency(data?.totalAmount ?? 0)}
+                </td>
               </tr>
             </tfoot>
           )}
@@ -519,4 +683,9 @@ export function ReceiptsReport({ receipts, inPos }: { receipts: ZReportReceipt[]
       <ReceiptSheet row={selected} onClose={() => setSelected(null)} inPos={inPos} />
     </div>
   );
+}
+
+/** "Masa 5 · Mərkəz" when the branch is known, so tables of different branches are told apart. */
+function restaurantsLabel(table: string, restaurant?: string | null): string {
+  return restaurant ? `${table} · ${restaurant}` : table;
 }

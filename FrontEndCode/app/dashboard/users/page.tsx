@@ -396,21 +396,21 @@ export default function UsersPage() {
       list.map((u) => {
         const emp = u.linkedEmployeeId != null ? employeeById.get(u.linkedEmployeeId) : undefined;
         return {
-        id: String(u.id),
-        userId: u.id,
-        fullName: u.fullName,
-        userName: u.userName || "—",
-        email: u.email || "—",
-        rolesLabel: u.roles.length ? u.roles.map(roleDisplayName).join(", ") : "—",
-        isActive: u.isActive,
-        companyId: u.companyId,
-        companyName: u.companyName || companyNameById.get(u.companyId) || `Company #${u.companyId}`,
-        statusLabel: u.isActive ? "Active" : "Inactive",
-        protectedAccount: isProtectedAccount(u.roles),
-        departmentId: emp?.departmentId || null,
-        departmentName: emp?.departmentName || "—",
-        positionId: emp?.positionId || null,
-        positionName: emp?.positionName || "—",
+          id: String(u.id),
+          userId: u.id,
+          fullName: u.fullName,
+          userName: u.userName || "—",
+          email: u.email || "—",
+          rolesLabel: u.roles.length ? u.roles.map(roleDisplayName).join(", ") : "—",
+          isActive: u.isActive,
+          companyId: u.companyId,
+          companyName: u.companyName || companyNameById.get(u.companyId) || `Company #${u.companyId}`,
+          statusLabel: u.isActive ? "Active" : "Inactive",
+          protectedAccount: isProtectedAccount(u.roles),
+          departmentId: emp?.departmentId || null,
+          departmentName: emp?.departmentName || "—",
+          positionId: emp?.positionId || null,
+          positionName: emp?.positionName || "—",
         };
       }),
     [list, companyNameById, employeeById],
@@ -465,7 +465,7 @@ export default function UsersPage() {
       },
       {
         id: "fullName",
-        label: "Name",
+        label: "Ad",
         ui: "text",
         match: (row, get) => {
           const q = get("fullName").trim().toLowerCase();
@@ -475,7 +475,7 @@ export default function UsersPage() {
       },
       {
         id: "department",
-        label: "Department",
+        label: "Şöbə",
         ui: "select",
         options: departmentOptions,
         match: (row, get) => {
@@ -486,7 +486,7 @@ export default function UsersPage() {
       },
       {
         id: "position",
-        label: "Position",
+        label: "Vəzifə",
         ui: "select",
         options: positionOptions,
         match: (row, get) => {
@@ -497,7 +497,7 @@ export default function UsersPage() {
       },
       {
         id: "company",
-        label: "Company",
+        label: "Şirkət",
         ui: "select",
         options: companyOptions,
         match: (row, get) => {
@@ -523,11 +523,11 @@ export default function UsersPage() {
 
   const columns = [
     { key: "userId" as const, label: "ID" },
-    { key: "fullName" as const, label: "Full name" },
-    { key: "userName" as const, label: "Username" },
-    { key: "rolesLabel" as const, label: "Roles" },
-    { key: "departmentName" as const, label: "Department" },
-    { key: "positionName" as const, label: "Position" },
+    { key: "fullName" as const, label: "Tam adı" },
+    { key: "userName" as const, label: "İstifadəçi" },
+    { key: "rolesLabel" as const, label: "Rollar" },
+    { key: "departmentName" as const, label: "Şöbə" },
+    { key: "positionName" as const, label: "Vəzifə" },
     {
       key: "statusLabel" as const,
       label: "Status",
@@ -543,7 +543,7 @@ export default function UsersPage() {
         </Badge>
       ),
     },
-    { key: "companyName" as const, label: "Company" },
+    { key: "companyName" as const, label: "Şirkət" },
   ];
 
   if (companiesLoading || loading) {
@@ -553,8 +553,8 @@ export default function UsersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Users</h1>
-        <p className="text-muted-foreground mt-1">Manage application users, access, and company assignment.</p>
+        <h1 className="text-3xl font-bold text-foreground">Istifadəçilər</h1>
+        <p className="text-muted-foreground mt-1">Tətbiq istifadəçilərini, giriş imkanlarını və şirkət təyinatını idarə edin.</p>
       </div>
 
       {error && (
@@ -632,28 +632,28 @@ export default function UsersPage() {
               />
             </div>
             <SuperAdminOnly>
-            <div className="sm:col-span-2">
-              <Label htmlFor="u-company">Company</Label>
-              <select
-                id="u-company"
-                className={selectClass + " mt-1"}
-                value={companyId}
-                onChange={(e) => {
-                  setCompanyId(e.target.value);
-                  setEmployeeId("");
-                  // Roles are company-specific — a role checked for the previous company is
-                  // meaningless (and silently dropped) once the target company changes.
-                  setSelectedRoleIds([]);
-                }}
-              >
-                <option value="">Select company</option>
-                {companiesForForm.map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <div className="sm:col-span-2">
+                <Label htmlFor="u-company">Company</Label>
+                <select
+                  id="u-company"
+                  className={selectClass + " mt-1"}
+                  value={companyId}
+                  onChange={(e) => {
+                    setCompanyId(e.target.value);
+                    setEmployeeId("");
+                    // Roles are company-specific — a role checked for the previous company is
+                    // meaningless (and silently dropped) once the target company changes.
+                    setSelectedRoleIds([]);
+                  }}
+                >
+                  <option value="">Select company</option>
+                  {companiesForForm.map((c) => (
+                    <option key={c.id} value={String(c.id)}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </SuperAdminOnly>
             <div>
               <Label htmlFor="u-workplace">Workplace</Label>

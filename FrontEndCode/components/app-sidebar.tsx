@@ -2,7 +2,7 @@
 
 import { applyTheme } from "@/lib/theme";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { navGroups } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { LogoutButton } from "@/components/logout-button";
@@ -12,6 +12,7 @@ import { matchesAllWords, searchWords } from "@/lib/search-text";
 import { searchData, type GlobalSearchResult } from "@/lib/services/global-search-service";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePermissionSet } from "@/hooks/use-auth-permissions";
+import { useKeepScroll } from "@/hooks/use-keep-scroll";
 import { getStoredAuthUser, getStoredToken } from "@/lib/auth-client";
 import { getCompanyIdFromToken } from "@/lib/jwt-permissions";
 import {
@@ -31,7 +32,11 @@ type AppSidebarProps = {
 
 export function AppSidebar({ collapsed, onCollapsedChange }: AppSidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(true);
+  // The menu stays where the user scrolled it when a page opens (see useKeepScroll).
+  const navRef = useRef<HTMLElement>(null);
+  useKeepScroll(navRef, pathname, "sidebar:scroll");
   const permissionSet = usePermissionSet();
   const [branding, setBranding] = useState<CompanySettingsBranding | null>(null);
   // Until the company's mode is known the menu must not guess (a store company would flash the restaurant sections first).
@@ -234,7 +239,8 @@ export function AppSidebar({ collapsed, onCollapsedChange }: AppSidebarProps) {
               onKeyDown={(e) => {
                 if (e.key === "Escape") setQuery("");
                 if (e.key === "Enter" && searchResults[0]) {
-                  window.location.assign(`${searchResults[0].href}?find=${encodeURIComponent(query.trim())}`);
+                  // A client-side move: the menu and the rest of the screen stay, only the page changes.
+                  router.push(`${searchResults[0].href}?find=${encodeURIComponent(query.trim())}`);
                 }
               }}
               placeholder="Menyuda və səhifələrdə axtar…"
@@ -258,6 +264,7 @@ export function AppSidebar({ collapsed, onCollapsedChange }: AppSidebarProps) {
         {/* Navigation */}
         {/* Thin scrollbar in the sidebar's own colours instead of the browser's grey. */}
         <nav
+          ref={navRef}
           className={cn(
             "flex-1 overflow-y-auto p-4 [scrollbar-color:rgb(255_255_255/0.22)_transparent] [scrollbar-width:thin]",
             "[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-track]:bg-transparent",
@@ -337,6 +344,7 @@ export function AppSidebar({ collapsed, onCollapsedChange }: AppSidebarProps) {
                     <li key={item.href}>
                       <Link
                         href={item.href}
+                        aria-current={isActive ? "page" : undefined}
                         onClick={() => setIsOpen(false)}
                         title={collapsed ? (isStoreMode && item.storeModeTitle ? item.storeModeTitle : item.title) : undefined}
                         className={cn(

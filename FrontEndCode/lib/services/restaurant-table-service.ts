@@ -224,11 +224,13 @@ export type TableCards = {
   averageHourlyRate: number;
 };
 
-export async function getTableCards(restaurantId?: number | null): Promise<TableCards> {
+/** `type` narrows the cards to one kind of table (e.g. Kabinet); left out = ordinary tables and cabins. */
+export async function getTableCards(restaurantId?: number | null, type?: RestaurantTableTypeValue): Promise<TableCards> {
   try {
-    const response = await api.get<unknown>("/RestaurantTables/summary", {
-      params: restaurantId ? { restaurantId } : undefined,
-    });
+    const params: Record<string, number> = {};
+    if (restaurantId) params.restaurantId = restaurantId;
+    if (type) params.type = type;
+    const response = await api.get<unknown>("/RestaurantTables/summary", { params });
     const raw = (response.data ?? {}) as Record<string, unknown>;
     const data = (raw.data && typeof raw.data === "object" ? raw.data : raw) as Record<string, unknown>;
     const n = (camel: string, pascal: string) => Number(data[camel] ?? data[pascal] ?? 0) || 0;

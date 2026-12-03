@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { format, parseISO } from "date-fns";
 import {
   ArrowDownRight,
@@ -107,13 +108,30 @@ const bankIcon = (bank: string): LucideIcon => (/qr/i.test(bank) ? QrCode : Cred
 export function SalesOverview({ report, chartAction }: { report: ZReport; chartAction?: React.ReactNode }) {
   const credit = report.creditTotal ?? Math.max(0, report.totalRevenue - report.cashTotal - report.cardTotal);
   const daily = (report.daily ?? []).map((d) => ({
-    day: format(parseISO(d.date), "dd.MM"),
+    label: format(parseISO(d.date), "dd.MM"),
     cash: d.cashTotal,
     card: d.cardTotal,
     credit: d.creditTotal,
   }));
+
+  // By hour: the period's sales on the hours of the day. Only the span from the first to the last hour with sales
+  // is drawn (one empty hour of margin each side), so a quiet night does not flatten the chart.
+  const hoursAll = [...(report.hourly ?? [])].sort((a, b) => a.hour - b.hour);
+  const sold = hoursAll.filter((h) => h.revenue > 0 || h.orderCount > 0);
+  const firstHour = sold.length ? Math.max(0, sold[0].hour - 1) : 0;
+  const lastHour = sold.length ? Math.min(23, sold[sold.length - 1].hour + 1) : -1;
+  const hourly = hoursAll
+    .filter((h) => h.hour >= firstHour && h.hour <= lastHour)
+    .map((h) => ({ label: `${String(h.hour).padStart(2, "0")}:00`, cash: h.cashTotal, card: h.cardTotal, credit: h.creditTotal }));
+
+  // One day has no daily trend: it is drawn by hour. A longer period can be seen either way.
+  const multiDay = daily.length >= 2;
+  const [scale, setScale] = useState<"day" | "hour">("day");
+  const byHour = !multiDay || scale === "hour";
+  const points = byHour ? hourly : daily;
+
   // The credit series only shows when there was credit, so the chart stays readable; its colour never moves.
-  const withCredit = daily.some((d) => d.credit > 0);
+  const withCredit = points.some((d) => d.credit > 0);
   const series = (withCredit ? ["cash", "card", "credit"] : ["cash", "card"]) as (keyof typeof PAYMENT_CHART)[];
 
   const shares = (report.paymentMethods ?? [])
@@ -137,9 +155,38 @@ export function SalesOverview({ report, chartAction }: { report: ZReport; chartA
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-semibold text-foreground">Satış dinamikası</h3>
-              <p className="text-xs text-muted-foreground">Günlər üzrə ödəniş növləri</p>
+              <p className="text-xs text-muted-foreground">
+                {byHour
+                  ? multiDay
+                    ? "Saatlar üzrə ödəniş növləri (dövrün cəmi)"
+                    : "Saatlar üzrə ödəniş növləri"
+                  : "Günlər üzrə ödəniş növləri"}
+              </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {multiDay && (
+                <div className="inline-flex rounded-md border p-0.5" role="group" aria-label="Qrafikin bölgüsü">
+                  {(
+                    [
+                      ["day", "Günlər"],
+                      ["hour", "Saatlar"],
+                    ] as const
+                  ).map(([key, text]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={scale === key}
+                      onClick={() => setScale(key)}
+                      className={cn(
+                        "rounded px-2.5 py-1 text-xs font-medium",
+                        scale === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="flex items-center gap-3 text-xs text-foreground">
                 {series.map((k) => (
                   <span key={k} className="inline-flex items-center gap-1.5">
@@ -151,13 +198,13 @@ export function SalesOverview({ report, chartAction }: { report: ZReport; chartA
               {chartAction}
             </div>
           </div>
-          {daily.length < 2 ? (
+          {points.length < 2 ? (
             <div className="flex h-64 items-center justify-center rounded-xl bg-muted/40 px-6 text-center text-sm text-muted-foreground">
-              Qrafik günlər üzrə qurulur — trendi görmək üçün ən azı 2 günlük dövr seçin (Bu həftə, Bu ay və ya Özəl tarix).
+              Bu dövrdə satış yoxdur.
             </div>
           ) : (
             <ChartContainer config={PAYMENT_CHART} className="aspect-auto h-64 w-full">
-              <AreaChart data={daily} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <AreaChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <defs>
                   {series.map((k) => (
                     <linearGradient key={k} id={`fill-${k}`} x1="0" y1="0" x2="0" y2="1">
@@ -167,7 +214,7 @@ export function SalesOverview({ report, chartAction }: { report: ZReport; chartA
                   ))}
                 </defs>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
                 <YAxis tickLine={false} axisLine={false} width={48} tickMargin={4} />
                 <ChartTooltip
                   cursor
