@@ -21,6 +21,7 @@ import {
   deleteRestaurant,
   getBranchCards,
   getRestaurants,
+  setHeadOffice,
   updateRestaurant,
   type BranchCards,
   type Restaurant,
@@ -71,6 +72,7 @@ type RestaurantRow = {
   isActive: boolean;
   moduleCount: number;
   menuViewCount: number;
+  isHeadOffice: boolean;
 };
 
 function StatCard({ label, value, dot }: { label: string; value: string; dot?: boolean }) {
@@ -147,6 +149,7 @@ export default function RestaurantsPage() {
         isActive: restaurant.isActive ?? true,
         moduleCount: restaurant.moduleCount ?? 0,
         menuViewCount: restaurant.menuViewCount ?? 0,
+        isHeadOffice: restaurant.isHeadOffice === true,
       })),
     [restaurants, companies],
   );
@@ -299,6 +302,25 @@ export default function RestaurantsPage() {
         ),
     },
     {
+      key: "isHeadOffice" as const,
+      label: "Baş ofis",
+      render: (_v: boolean, row: RestaurantRow) =>
+        row.isHeadOffice ? (
+          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">Baş ofis</Badge>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              void handleSetHeadOffice(row);
+            }}
+          >
+            Baş ofis et
+          </Button>
+        ),
+    },
+    {
       key: "companyId" as const,
       label: "QR Menyu",
       render: (_v: number, row: RestaurantRow) =>
@@ -387,6 +409,19 @@ export default function RestaurantsPage() {
     setFieldErrors({});
     setIsEditMode(true);
     setIsDialogOpen(true);
+  };
+
+  const handleSetHeadOffice = async (row: RestaurantRow) => {
+    if (!window.confirm(`"${row.name}" şirkətin baş ofisi olsun? Əvvəlki baş ofis adi filial olacaq.`)) return;
+    try {
+      setError(null);
+      await setHeadOffice(row.restaurantId);
+      await loadData(true);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to set the head office.";
+      setError(message);
+      window.alert(message);
+    }
   };
 
   const handleDelete = async (row: RestaurantRow) => {

@@ -16,6 +16,9 @@ public interface IRestaurantRepository
     Task<List<Domain.Entities.Restaurant>> GetByCompanyIdAsync(int companyId, CancellationToken cancellationToken);
 
     Task<bool> ExistsAsync(int id, CancellationToken cancellationToken);
+
+    /// <summary>Makes the seat the company's only head office.</summary>
+    Task SetHeadOfficeAsync(int companyId, int restaurantId, CancellationToken cancellationToken);
     Task<bool> ExistsAsync(Expression<Func<Domain.Entities.Restaurant, bool>> predicate, CancellationToken cancellationToken);
 
     Task<BranchCards> GetCardsAsync(int companyId, CancellationToken ct);

@@ -21,7 +21,7 @@ public class SetCompanyPaymentBanksCommandHandler : IRequestHandler<SetCompanyPa
     {
         if (!_currentUser.IsSuperAdmin)
             return BaseResponse.Fail("Bu əməliyyat yalnız SuperAdmin üçündür.");
-        if (!await _companyRepository.ExistsAsync(request.CompanyId, ct))
+        if (!await _companyRepository.TenantExistsAsync(request.CompanyId, ct))
             return BaseResponse.Fail("Company tapılmadı.");
 
         await _banks.SetAsync(request.CompanyId, request.Names ?? new List<string>(), ct);

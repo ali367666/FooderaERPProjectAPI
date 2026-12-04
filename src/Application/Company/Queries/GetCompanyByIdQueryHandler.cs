@@ -33,6 +33,9 @@ public class GetCompanyByIdQueryHandler
 
         var company = await _repository.GetByIdAsync(request.Id, cancellationToken);
 
+        if (company is not null && company.CompanyCode == Domain.Constants.PlatformCompany.Code)
+            return BaseResponse<GetCompanyByIdResponse>.Fail(Domain.Constants.PlatformCompany.Message);
+
         if (company is null)
         {
             _logger.LogWarning(

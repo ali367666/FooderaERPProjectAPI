@@ -284,6 +284,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<DateTime?>("ArchivedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("CompanyCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -311,6 +314,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("datetime2");
@@ -443,6 +449,12 @@ namespace Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("BaseExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("BaseMonthlyPrice")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
@@ -453,6 +465,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("DeploymentType")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("LastBaseNoticeDays")
                         .HasColumnType("int");
 
                     b.Property<int?>("LastExpiryNoticeDays")
@@ -1480,6 +1495,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Kind")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastModifiedAtUtc")
@@ -2928,6 +2946,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
+
+                    b.Property<bool>("IsHeadOffice")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("datetime2");

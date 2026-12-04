@@ -171,6 +171,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.ICompanyEmailSettingsRepository, CompanyEmailSettingsRepository>();
         services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IPlatformContactRepository, global::Persistence.Repositories.PlatformContactRepository>();
         services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.ICompanyDataResetRepository, global::Persistence.Repositories.CompanyDataResetRepository>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.ICompanyPurgeRepository, global::Persistence.Repositories.CompanyPurgeRepository>();
 
 
         return services;

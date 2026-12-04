@@ -13,6 +13,8 @@ public class GetAllCompaniesResponse
     public string? PrimaryPhoneNumber { get; set; }
     public string? SecondaryPhoneNumber { get; set; }
     public string? Email { get; set; }
+    public bool IsArchived { get; set; }
+    public DateTime? ArchivedAtUtc { get; set; }
 
     public CompanyStatsRow Stats { get; set; } = new();
 }

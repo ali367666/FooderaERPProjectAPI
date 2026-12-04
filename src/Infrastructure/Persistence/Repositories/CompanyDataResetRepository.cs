@@ -115,7 +115,7 @@ public class CompanyDataResetRepository : ICompanyDataResetRepository
     };
 
     public Task<string?> GetCompanyNameAsync(int companyId, CancellationToken ct) =>
-        _db.Companies.Where(x => x.Id == companyId).Select(x => (string?)x.Name).FirstOrDefaultAsync(ct);
+        _db.Companies.Where(x => x.Id == companyId && x.CompanyCode != Domain.Constants.PlatformCompany.Code).Select(x => (string?)x.Name).FirstOrDefaultAsync(ct);
 
     public Task<List<CompanyDataCountResponse>> CountOperationsAsync(int companyId, CancellationToken ct) =>
         RunAsync(Operations(companyId), delete: false, ct);

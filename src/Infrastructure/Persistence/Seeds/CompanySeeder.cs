@@ -10,14 +10,14 @@ public static class CompanySeeder
     public static async Task<int> SeedDefaultCompanyAsync(AppDbContext context)
     {
         var existingCompany = await context.Companies
-            .FirstOrDefaultAsync(x => x.CompanyCode == "FOODERA001");
+            .FirstOrDefaultAsync(x => x.CompanyCode == Domain.Constants.PlatformCompany.Code);
 
         if (existingCompany is not null)
             return existingCompany.Id;
 
         var company = new Company
         {
-            CompanyCode = "FOODERA001",
+            CompanyCode = Domain.Constants.PlatformCompany.Code,
             Name = "Foodera Default Company",
             Description = "System default company for initial admin user",
             Address = "Baku, Azerbaijan",

@@ -16,6 +16,12 @@ public class RestaurantRepository : IRestaurantRepository
         _context = context;
     }
 
+    public async Task SetHeadOfficeAsync(int companyId, int restaurantId, CancellationToken cancellationToken)
+    {
+        await _context.Restaurants.IgnoreQueryFilters().Where(x => x.CompanyId == companyId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsHeadOffice, x => x.Id == restaurantId), cancellationToken);
+    }
+
     public async Task AddAsync(Restaurant restaurant, CancellationToken cancellationToken)
     {
         await _context.Restaurants.AddAsync(restaurant, cancellationToken);

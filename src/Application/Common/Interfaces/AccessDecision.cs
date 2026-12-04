@@ -10,5 +10,9 @@ public enum AccessDecision
     /// <summary>Cloud, no active Online licence and this isn't a registered device.</summary>
     DeviceNotRegistered,
     /// <summary>Local installation without a valid licence key.</summary>
-    LicenseRequired
+    LicenseRequired,
+    /// <summary>The company was suspended by the platform.</summary>
+    CompanyArchived,
+    /// <summary>The base subscription of the (cloud) company ran out; nobody of it may use the system until it is paid.</summary>
+    SubscriptionExpired
 }

@@ -243,7 +243,8 @@ export default function UsersPage() {
   const employeesForCompany = useMemo(() => employees, [employees]);
 
   const restaurantsForCompany = useMemo(
-    () => restaurants.filter((r) => String(r.companyId) === companyId),
+    // The head office is the company's own seat, not a branch to pick for a staff member.
+    () => restaurants.filter((r) => String(r.companyId) === companyId && !r.isHeadOffice),
     [restaurants, companyId],
   );
 
@@ -341,7 +342,7 @@ export default function UsersPage() {
       toast.error("POS və ya admin panel girişi üçün kod tələb olunur.");
       return;
     }
-    if (workplaceType === "2" && !restaurantId) {
+    if (!canAccessAdminPanel && workplaceType === "2" && !restaurantId) {
       toast.error("Branch is required for a branch-scoped user.");
       return;
     }
@@ -362,8 +363,8 @@ export default function UsersPage() {
         rfidCardId: rfidCardId.trim() || null,
         canAccessAdminPanel,
         canAccessFrontOffice,
-        workplaceType: Number(workplaceType),
-        restaurantId: workplaceType === "2" && restaurantId ? Number(restaurantId) : null,
+        workplaceType: canAccessAdminPanel ? 1 : Number(workplaceType),
+        restaurantId: !canAccessAdminPanel && workplaceType === "2" && restaurantId ? Number(restaurantId) : null,
         warehouseId: warehouseId ? Number(warehouseId) : null,
         roleIds: selectedRoleIds,
       };
@@ -655,6 +656,9 @@ export default function UsersPage() {
                 </select>
               </div>
             </SuperAdminOnly>
+            {/* An admin-panel account (the company's admin included) is company-wide — a workplace is only for POS staff. */}
+            {!canAccessAdminPanel && (
+            <>
             <div>
               <Label htmlFor="u-workplace">Workplace</Label>
               <select
@@ -680,7 +684,7 @@ export default function UsersPage() {
                   onChange={(e) => setRestaurantId(e.target.value)}
                   disabled={restLoading}
                 >
-                  <option value="">{restLoading ? "Loading…" : "Select a branch"}</option>
+                  <option value="">{restLoading ? "Loading…" : restaurantsForCompany.length === 0 ? "Bu şirkətdə filial yoxdur" : "Select a branch"}</option>
                   {restaurantsForCompany.map((r) => (
                     <option key={r.id} value={String(r.id)}>
                       {r.name}
@@ -688,6 +692,8 @@ export default function UsersPage() {
                   ))}
                 </select>
               </div>
+            )}
+            </>
             )}
             <div className="sm:col-span-2 flex items-center gap-2 pt-1">
               <Checkbox
@@ -811,7 +817,10 @@ export default function UsersPage() {
                 disabled={rolesLoading}
               >
                 <option value="">{rolesLoading ? "Loading…" : roles.length === 0 ? "Rol tapılmadı" : "Rol seçin"}</option>
-                {roles.map((r) => (
+                {roles
+                  // The company's own SuperAdmin role is given when the company is created, never picked here (it stays visible only on an account that already has it).
+                  .filter((r) => r.companyId !== null || selectedRoleIds.includes(r.id))
+                  .map((r) => (
                   <option key={r.id} value={String(r.id)}>
                     {roleDisplayName(r.name)}
                   </option>

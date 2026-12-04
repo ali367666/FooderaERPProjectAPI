@@ -47,7 +47,21 @@ public class DeviceAccessMiddleware
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 context.Response.ContentType = "application/json";
-                await context.Response.WriteAsync(JsonSerializer.Serialize(decision == AccessDecision.LicenseRequired
+                await context.Response.WriteAsync(JsonSerializer.Serialize(decision == AccessDecision.SubscriptionExpired
+                    ? new
+                    {
+                        success = false,
+                        code = "SUBSCRIPTION_EXPIRED",
+                        message = "Sizin abunəlik bitib. Davam etmək üçün ödənişi edin və ya bizimlə əlaqə saxlayın."
+                    }
+                    : decision == AccessDecision.CompanyArchived
+                    ? new
+                    {
+                        success = false,
+                        code = "COMPANY_ARCHIVED",
+                        message = "Bu şirkətin fəaliyyəti dayandırılıb. Platforma ilə əlaqə saxlayın."
+                    }
+                    : decision == AccessDecision.LicenseRequired
                     ? new
                     {
                         success = false,

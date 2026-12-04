@@ -113,6 +113,13 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    if (status === 403 && (body?.code === "SUBSCRIPTION_EXPIRED" || body?.code === "COMPANY_ARCHIVED")) {
+      if (!window.location.pathname.startsWith("/subscription-expired")) {
+        window.location.href = `/subscription-expired?reason=${body.code === "COMPANY_ARCHIVED" ? "archived" : "expired"}`;
+      }
+      return Promise.reject(error);
+    }
+
     if (status === 403 && body?.code === "DEVICE_NOT_REGISTERED") {
       if (!window.location.pathname.startsWith("/device-register")) {
         const next = encodeURIComponent(window.location.pathname + window.location.search);

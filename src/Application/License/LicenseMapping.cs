@@ -22,6 +22,9 @@ internal static class LicenseMapping
         r.OfflineModeEnabled = l?.OfflineModeEnabled ?? false;
         r.LicenseKeyExpiresAtUtc = l?.LicenseKeyExpiresAtUtc;
         r.LicenseKeyValid = l?.IsLicenseKeyValid(now) ?? false;
+        r.BaseExpiresAtUtc = l?.BaseExpiresAtUtc;
+        r.BaseExpired = l?.IsBaseExpired(now) ?? false;
+        r.BaseDaysLeft = l?.BaseExpiresAtUtc is { } baseUntil ? Math.Max(0, (int)Math.Ceiling((baseUntil - now).TotalDays)) : null;
 
         // Days left of whatever the company is counting down to (key on Local, Online in the cloud).
         var until = l?.DeploymentType == DeploymentType.Local ? l.LicenseKeyExpiresAtUtc : l?.RemoteAccessExpiresAtUtc;
@@ -33,7 +36,7 @@ internal static class LicenseMapping
     {
         var now = DateTime.UtcNow;
         var license = await repo.GetByCompanyIdAsync(companyId, ct);
-        var response = new CompanyLicenseDetailResponse { MonthlyPrice = license?.MonthlyPrice };
+        var response = new CompanyLicenseDetailResponse { MonthlyPrice = license?.MonthlyPrice, BaseMonthlyPrice = license?.BaseMonthlyPrice };
         Fill(response, license, companyId, now);
 
         response.Payments = (await repo.GetPaymentsAsync(companyId, ct)).Select(p => new LicensePaymentResponse
@@ -44,6 +47,7 @@ internal static class LicenseMapping
             PeriodFromUtc = p.PeriodFromUtc,
             PeriodToUtc = p.PeriodToUtc,
             Note = p.Note,
+            Kind = p.Kind.ToString(),
             CreatedByUserName = p.CreatedByUser?.FullName,
             CreatedAtUtc = p.CreatedAtUtc
         }).ToList();

@@ -11,5 +11,8 @@ public class LicensePayment : CompanyEntity<int>
     public DateTime PeriodToUtc { get; set; }
     public string? Note { get; set; }
 
+    /// <summary>The Online add-on (default, what every earlier payment was) or the base subscription.</summary>
+    public Domain.Enums.LicensePaymentKind Kind { get; set; } = Domain.Enums.LicensePaymentKind.Online;
+
     public User? CreatedByUser { get; set; }
 }

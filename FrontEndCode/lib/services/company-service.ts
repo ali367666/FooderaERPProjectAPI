@@ -14,6 +14,7 @@ export type Company = {
   countryName?: string | null;
   taxNumber?: string | null;
   taxOfficeCode?: string | null;
+  isArchived?: boolean;
 };
 
 type ApiResponse<T> = {
@@ -80,12 +81,13 @@ function normalizeCompany(item: unknown): Company | null {
       (pickFirst(raw.taxNumber, raw.TaxNumber) as string | null | undefined) ?? null,
     taxOfficeCode:
       (pickFirst(raw.taxOfficeCode, raw.TaxOfficeCode) as string | null | undefined) ?? null,
+    isArchived: Boolean(pickFirst(raw.isArchived, raw.IsArchived)),
   };
 }
 
-export async function getCompanies(): Promise<Company[]> {
+export async function getCompanies(includeArchived = false): Promise<Company[]> {
   try {
-    const response = await api.get<Company[] | ApiResponse<Company[]>>("/companies");
+    const response = await api.get<Company[] | ApiResponse<Company[]>>("/companies", { params: includeArchived ? { includeArchived: true } : undefined });
     const payload = response.data;
     if (Array.isArray(payload)) {
       return payload
@@ -270,14 +272,26 @@ export async function setCompanyStoreCorrections(companyId: number, allowed: boo
   }
 }
 
-export async function deleteCompany(id: number): Promise<void> {
+export async function deleteCompany(id: number, confirmName: string): Promise<void> {
   try {
-    const response = await api.delete<ApiResponse<unknown>>(`/companies/${id}`);
+    const response = await api.delete<ApiResponse<unknown>>(`/companies/${id}`, { params: { confirmName } });
     const payload = response.data;
     if (payload?.success === false) {
       throw new ApiFormError(payload.message || "Failed to delete company");
     }
   } catch (error) {
     throw toApiFormError(error, "Failed to delete company");
+  }
+}
+
+/** Suspends a company (nobody of it can sign in, its data stays) or restores it. */
+export async function setCompanyArchived(id: number, archived: boolean): Promise<void> {
+  try {
+    const response = await api.put<ApiResponse<unknown>>(`/companies/${id}/archived`, null, { params: { archived } });
+    if (response.data?.success === false) {
+      throw new ApiFormError(response.data.message || "Failed to change the company's state");
+    }
+  } catch (error) {
+    throw toApiFormError(error, "Failed to change the company's state");
   }
 }
