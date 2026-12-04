@@ -72,14 +72,13 @@ public sealed class LoginCommandHandler
 
     /// <summary>
     /// Company staff sign in to the admin panel with their staff code alone (the same code as on the POS, no date added).
-    /// The SuperAdmin accounts — and older staff accounts that have no code yet — keep using their real password.
+    /// The platform SuperAdmin — and older accounts that have no code yet — keep using their real password.
     /// </summary>
     private async Task<bool> IsValidCredentialAsync(Domain.Entities.User user, string submitted)
     {
         var roles = await _userManager.GetRolesAsync(user);
         var usesPassword = string.IsNullOrEmpty(user.Code)
-            || roles.Any(r => string.Equals(r, AppRoles.SuperAdmin, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(r, AppRoles.CompanySuperAdmin, StringComparison.OrdinalIgnoreCase));
+            || roles.Any(r => string.Equals(r, AppRoles.SuperAdmin, StringComparison.OrdinalIgnoreCase));
         if (usesPassword)
             return await _userManager.CheckPasswordAsync(user, submitted);
 

@@ -93,6 +93,14 @@ public class CompanySettingsController(IMediator mediator) : BaseController(medi
         return response.Success ? Ok(response) : BadRequest(response);
     }
 
+    [Authorize(Policy = AppPermissions.CompanyUpdate)]
+    [HttpPut("store-corrections")]
+    public async Task<IActionResult> SetStoreCorrections([FromQuery] int companyId, [FromQuery] bool allowed, CancellationToken cancellationToken)
+    {
+        var response = await Mediator.Send(new Application.CompanySettings.Commands.SetStoreCorrections.SetStoreCorrectionsCommand(companyId, allowed), cancellationToken);
+        return response.Success ? Ok(response) : BadRequest(response);
+    }
+
     /// <summary>
     /// Bir müştəri şirkətinin aktiv modullarını (Filial, Anbar, Rezervasiya, Paket, Data Seçimi və s.)
     /// təyin edir. Yalnız platforma səviyyəsində şirkətləri idarə edən istifadəçi (Company.Update

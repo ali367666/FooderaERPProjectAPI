@@ -208,7 +208,7 @@ export default function MenuItemsPage() {
         setPrinterOptions([]);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load menu items.");
+      setError(err instanceof Error ? err.message : "Menyu elementləri yüklənmədi.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -309,14 +309,14 @@ export default function MenuItemsPage() {
         priceDisplay: formatPrice(item.price),
         portion: item.portion?.trim() || "-",
         menuCategoryId: item.menuCategoryId,
-        menuCategoryName: item.menuCategoryName || `Category #${item.menuCategoryId}`,
+        menuCategoryName: item.menuCategoryName || `Kateqoriya #${item.menuCategoryId}`,
         preparationType: item.preparationType,
         preparationLabel: preparationTypeLabel(item.preparationType),
         itemTypeLabel: item.itemTypeName || `#${item.itemTypeId}`,
         isSet: item.isSet,
         weightCode: isWeightSold(item) ? item.weightCode : null,
         isActive: item.isActive,
-        statusLabel: item.isActive ? "Active" : "Inactive",
+        statusLabel: item.isActive ? "Aktiv" : "Passiv",
       })),
     [items],
   );
@@ -344,7 +344,7 @@ export default function MenuItemsPage() {
       },
       {
         id: "name",
-        label: "Item Name",
+        label: "Məhsul adı",
         ui: "text",
         match: (row, get) => {
           const q = get("name").trim().toLowerCase();
@@ -354,7 +354,7 @@ export default function MenuItemsPage() {
       },
       {
         id: "description",
-        label: "Description",
+        label: "Təsvir",
         ui: "text",
         match: (row, get) => {
           const q = get("description").trim().toLowerCase();
@@ -364,7 +364,7 @@ export default function MenuItemsPage() {
       },
       {
         id: "category",
-        label: "Category",
+        label: "Kateqoriya",
         ui: "select",
         options: sortedCategoryOptions,
         match: (row, get) => {
@@ -375,7 +375,7 @@ export default function MenuItemsPage() {
       },
       {
         id: "price",
-        label: "Price",
+        label: "Qiymət",
         ui: "numberRange",
         match: (row, get) => {
           const minP = get("price:min").trim();
@@ -389,7 +389,7 @@ export default function MenuItemsPage() {
       },
       {
         id: "preparationType",
-        label: "Preparation",
+        label: "Hazırlanma",
         ui: "select",
         options: preparationFilterOptions,
         match: (row, get) => {
@@ -418,7 +418,7 @@ export default function MenuItemsPage() {
     { key: "itemId" as const, label: "ID" },
     {
       key: "name" as const,
-      label: "Item Name",
+      label: "Məhsul adı",
       render: (value: string, row: MenuItemRow) => (
         <span className="flex items-center gap-1.5">
           {value}
@@ -434,11 +434,11 @@ export default function MenuItemsPage() {
         </span>
       ),
     },
-    { key: "menuCategoryName" as const, label: "Category" },
-    { key: "itemTypeLabel" as const, label: "Type" },
-    { key: "priceDisplay" as const, label: "Price" },
-    { key: "portion" as const, label: "Portion" },
-    { key: "preparationLabel" as const, label: "Preparation" },
+    { key: "menuCategoryName" as const, label: "Kateqoriya" },
+    { key: "itemTypeLabel" as const, label: "Növ" },
+    { key: "priceDisplay" as const, label: "Qiymət" },
+    { key: "portion" as const, label: "Porsiya" },
+    { key: "preparationLabel" as const, label: "Hazırlanma" },
     {
       key: "isSet" as const,
       label: "SET",
@@ -452,8 +452,8 @@ export default function MenuItemsPage() {
         <Badge
           className={
             row.isActive
-              ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100"
-              : "bg-amber-100 text-amber-800 hover:bg-amber-100"
+              ? "rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
+              : "rounded-full bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300"
           }
         >
           {row.statusLabel}
@@ -590,7 +590,7 @@ export default function MenuItemsPage() {
       setIsEditMode(true);
       setIsDialogOpen(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to load menu item.";
+      const message = err instanceof Error ? err.message : "Menyu elementi yüklənmədi.";
       setError(message);
       window.alert(message);
     }
@@ -598,13 +598,13 @@ export default function MenuItemsPage() {
 
   const handleDelete = async (row: MenuItemRow) => {
     if (!canDelete) return;
-    if (!window.confirm(`Delete menu item "${row.name}"?`)) return;
+    if (!window.confirm(`"${row.name}" menyu elementini silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteMenuItem(row.itemId);
       await loadData(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to delete menu item.";
+      const message = err instanceof Error ? err.message : "Menyu elementi silinmədi.";
       setError(message);
       window.alert(message);
     }
@@ -627,7 +627,7 @@ export default function MenuItemsPage() {
       setNewCategoryParentId("");
       setIsCategoryDialogOpen(false);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to create category.";
+      const message = err instanceof Error ? err.message : "Kateqoriya yaradılmadı.";
       window.alert(message);
     } finally {
       setIsCategorySubmitting(false);
@@ -640,26 +640,26 @@ export default function MenuItemsPage() {
     const priceNum = Number(price);
 
     if (!trimmedName) {
-      const msg = "Item name is required.";
+      const msg = "Məhsulun adı vacibdir.";
       setError(msg);
       window.alert(msg);
       return;
     }
     if (!Number.isFinite(categoryId) || categoryId <= 0) {
-      const msg = "Category is required.";
+      const msg = "Kateqoriya vacibdir.";
       setError(msg);
       window.alert(msg);
       return;
     }
     if (!Number.isFinite(priceNum) || priceNum < 0) {
-      const msg = "Enter a valid price.";
+      const msg = "Düzgün qiymət yazın.";
       setError(msg);
       window.alert(msg);
       return;
     }
     const itemTypeIdNum = Number(itemTypeId);
     if (!Number.isFinite(itemTypeIdNum) || itemTypeIdNum <= 0) {
-      const msg = "Item type is required.";
+      const msg = "Məhsul növü vacibdir.";
       setError(msg);
       window.alert(msg);
       return;
@@ -669,7 +669,7 @@ export default function MenuItemsPage() {
     const prepOk =
       prep === PreparationType.None || prep === PreparationType.Kitchen || prep === PreparationType.Bar;
     if (!prepOk) {
-      const msg = "Select a preparation type.";
+      const msg = "Hazırlanma növünü seçin.";
       setError(msg);
       window.alert(msg);
       return;
@@ -738,7 +738,7 @@ export default function MenuItemsPage() {
     } catch (err) {
       if (err instanceof ApiFormError) setFieldErrors(err.fieldErrors);
       const message =
-        err instanceof Error ? err.message : "Save failed due to an unexpected error.";
+        err instanceof Error ? err.message : "Gözlənilməz xəta səbəbindən yadda saxlanılmadı.";
       setError(message);
       window.alert(message);
     } finally {
@@ -754,12 +754,12 @@ export default function MenuItemsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-foreground">
-          {isStoreMode ? "Məhsullar" : "Menu Items"}
+          {isStoreMode ? "Məhsullar" : "Menyu elementləri"}
         </h1>
         <p className="text-muted-foreground mt-1">
           {isStoreMode
             ? "Mağazanızdakı məhsulları idarə edin, kateqoriyalara bağlayın."
-            : "Manage dishes and products on your menu, linked to categories."}
+            : "Menyunuzdakı yeməkləri və məhsulları idarə edin, kateqoriyalarla əlaqələndirin."}
         </p>
       </div>
 
@@ -769,7 +769,7 @@ export default function MenuItemsPage() {
         </div>
       )}
 
-      <div className="rounded-xl border bg-card p-4">
+      <div className="rounded-2xl border bg-card p-5 shadow-sm">
         <h2 className="mb-1 text-lg font-semibold">Məhsul növləri</h2>
         <p className="mb-3 text-sm text-muted-foreground">
           Öz növlərinizi yaradın (məs. Məhsul, Xammal, Yarımfabrikat) — məhsul yaradarkən bu siyahıdan seçəcəksiniz.
@@ -795,7 +795,7 @@ export default function MenuItemsPage() {
                 </Button>
               </div>
             ) : (
-              <span key={t.id} className="flex items-center gap-2 rounded-full border bg-muted px-3 py-1.5 text-sm">
+              <span key={t.id} className="flex items-center gap-2 rounded-full border bg-muted px-3 py-1.5 text-sm shadow-sm">
                 <button type="button" onClick={() => startEditItemType(t)} className="hover:underline">
                   {t.name}
                 </button>
@@ -816,9 +816,10 @@ export default function MenuItemsPage() {
             value={newItemTypeName}
             onChange={(e) => setNewItemTypeName(e.target.value)}
             placeholder="Yeni növ adı"
+            className="h-10"
             onKeyDown={(e) => e.key === "Enter" && void handleAddItemType()}
           />
-          <Button size="sm" disabled={savingItemType} onClick={() => void handleAddItemType()}>
+          <Button className="h-10 shadow-sm" disabled={savingItemType} onClick={() => void handleAddItemType()}>
             <Plus className="mr-1 h-4 w-4" />
             Əlavə et
           </Button>
@@ -829,13 +830,13 @@ export default function MenuItemsPage() {
         <div className="flex justify-end">
           <Button
             variant="outline"
-            size="sm"
+            className="bg-card shadow-sm"
             disabled={bulkResetBusy}
             onClick={() => void handleBulkResetWeightCodes()}
           >
             {bulkResetBusy ? "Sıfırlanır…" : "Bütün çəki kodlarını sıfırla"}
           </Button>
-          <Button variant="outline" size="sm" className="ml-2" onClick={() => setScaleExportOpen(true)}>
+          <Button variant="outline" className="ml-2 bg-card shadow-sm" onClick={() => setScaleExportOpen(true)}>
             <Scale className="mr-1 h-4 w-4" />
             Tərəziyə yüklə
           </Button>
@@ -849,10 +850,10 @@ export default function MenuItemsPage() {
           if (!open) resetForm();
         }}
       >
-        <AdvancedTableFilters defs={filterDefs} data={rows}>
+        <AdvancedTableFilters defs={filterDefs} data={rows} title="Süzgəclər">
           {(filtered) => (
             <DataTable
-              title="Menu Item List"
+              title="Menyu elementlərinin siyahısı"
               columns={columns}
               data={filtered}
               idSortKey="itemId"
@@ -866,7 +867,7 @@ export default function MenuItemsPage() {
                 "statusLabel",
                 "id",
               ]}
-              searchPlaceholder="Search menu items..."
+              searchPlaceholder="Menyu elementlərini axtar..."
               onAdd={canCreate ? handleAdd : undefined}
               onEdit={canUpdate ? handleEdit : undefined}
               onDelete={canDelete ? handleDelete : undefined}
@@ -876,7 +877,7 @@ export default function MenuItemsPage() {
 
         <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{isEditMode ? "Edit Menu Item" : "Add Menu Item"}</DialogTitle>
+            <DialogTitle>{isEditMode ? "Menyu elementini redaktə et" : "Menyu elementi əlavə et"}</DialogTitle>
             <DialogDescription>
               Set the item&apos;s general info, prices, and POS behaviour.
             </DialogDescription>
@@ -893,8 +894,8 @@ export default function MenuItemsPage() {
 
             <TabsContent value="general" className="space-y-4 pt-2">
               <div>
-                <label className="mb-2 block text-sm font-medium text-foreground">Name</label>
-                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Item name" />
+                <label className="mb-2 block text-sm font-medium text-foreground">Ad</label>
+                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Məhsulun adı" />
                 {getFieldErrorMessage(fieldErrors, "name") && (
                   <p className="mt-1 text-xs text-red-600">{getFieldErrorMessage(fieldErrors, "name")}</p>
                 )}
@@ -936,13 +937,13 @@ export default function MenuItemsPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-2 flex items-center justify-between text-sm font-medium text-foreground">
-                    Category
+                    Kateqoriya
                     <button
                       type="button"
                       onClick={() => setIsCategoryDialogOpen(true)}
                       className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                     >
-                      <Plus className="h-3 w-3" /> New
+                      <Plus className="h-3 w-3" /> Yeni
                     </button>
                   </label>
                   <select
@@ -954,7 +955,7 @@ export default function MenuItemsPage() {
                     }}
                     className={selectClass}
                   >
-                    <option value="">Select category</option>
+                    <option value="">Kateqoriya seçin</option>
                     {categories.map((c) => (
                       <option key={c.id} value={String(c.id)}>
                         {c.parentCategoryName ? `${c.parentCategoryName} / ${c.name}` : c.name}
@@ -969,13 +970,13 @@ export default function MenuItemsPage() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-foreground">Item Type</label>
+                  <label className="mb-2 block text-sm font-medium text-foreground">Məhsul növü</label>
                   <select
                     value={itemTypeId}
                     onChange={(e) => setItemTypeId(e.target.value)}
                     className={selectClass}
                   >
-                    <option value="">Select type</option>
+                    <option value="">Növ seçin</option>
                     {itemTypes.map((t) => (
                       <option key={t.id} value={String(t.id)}>
                         {t.name}
@@ -990,7 +991,7 @@ export default function MenuItemsPage() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-foreground">Unit</label>
+                  <label className="mb-2 block text-sm font-medium text-foreground">Ölçü vahidi</label>
                   <select value={unitId} onChange={(e) => setUnitId(e.target.value)} className={selectClass}>
                     <option value={String(UnitOfMeasure.Piece)}>{unitLabel(UnitOfMeasure.Piece)}</option>
                     <option value={String(UnitOfMeasure.Kg)}>{unitLabel(UnitOfMeasure.Kg)}</option>
@@ -1001,34 +1002,34 @@ export default function MenuItemsPage() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-foreground">VAT (%)</label>
+                  <label className="mb-2 block text-sm font-medium text-foreground">ƏDV (%)</label>
                   <Input
                     type="number"
                     min={0}
                     step="0.01"
                     value={vatPercent}
                     onChange={(e) => setVatPercent(e.target.value)}
-                    placeholder="Optional"
+                    placeholder="İstəyə bağlı"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-foreground">Barcode</label>
-                  <Input value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="Optional" />
+                  <label className="mb-2 block text-sm font-medium text-foreground">Barkod</label>
+                  <Input value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="İstəyə bağlı" />
                 </div>
 
                 <div>
                   <label className="mb-2 block text-sm font-medium text-foreground">Brend</label>
-                  <Input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Optional" />
+                  <Input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="İstəyə bağlı" />
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-foreground">Portion</label>
-                  <Input value={portion} onChange={(e) => setPortion(e.target.value)} placeholder="e.g. 250g" />
+                  <label className="mb-2 block text-sm font-medium text-foreground">Porsiya</label>
+                  <Input value={portion} onChange={(e) => setPortion(e.target.value)} placeholder="məs. 250 q" />
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-foreground">Preparation</label>
+                  <label className="mb-2 block text-sm font-medium text-foreground">Hazırlanma</label>
                   <select
                     value={preparationType}
                     onChange={(e) => setPreparationType(e.target.value)}
@@ -1046,7 +1047,7 @@ export default function MenuItemsPage() {
                   <div>
                     <label className="mb-2 flex items-center gap-1.5 text-sm font-medium text-foreground">
                       <Scale className="h-4 w-4 text-violet-700" />
-                      Weight Code
+                      Çəki kodu
                     </label>
                     <div className="flex items-center gap-2">
                       <Input value={weightCode ?? ""} disabled className="bg-muted" />
@@ -1083,19 +1084,19 @@ export default function MenuItemsPage() {
                       onChange={(e) => setIsActive(e.target.value === "true")}
                       className={selectClass}
                     >
-                      <option value="true">Active</option>
-                      <option value="false">Inactive</option>
+                      <option value="true">Aktiv</option>
+                      <option value="false">Passiv</option>
                     </select>
                   </div>
                 )}
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-medium text-foreground">Description</label>
+                <label className="mb-2 block text-sm font-medium text-foreground">Təsvir</label>
                 <Input
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Optional"
+                  placeholder="İstəyə bağlı"
                 />
               </div>
             </TabsContent>
@@ -1108,7 +1109,7 @@ export default function MenuItemsPage() {
               )}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-foreground">Price (satış)</label>
+                  <label className="mb-2 block text-sm font-medium text-foreground">Satış qiyməti</label>
                   <Input
                     type="number"
                     min={0}
@@ -1129,7 +1130,7 @@ export default function MenuItemsPage() {
                     step="0.01"
                     value={stationPrice}
                     onChange={(e) => setStationPrice(e.target.value)}
-                    placeholder="Optional"
+                    placeholder="İstəyə bağlı"
                     disabled={isEditMode && !canOverridePrice}
                   />
                 </div>
@@ -1141,7 +1142,7 @@ export default function MenuItemsPage() {
                     step="0.00001"
                     value={purchasePrice}
                     onChange={(e) => setPurchasePrice(e.target.value)}
-                    placeholder="Optional"
+                    placeholder="İstəyə bağlı"
                     disabled={isEditMode && !canOverridePrice}
                   />
                 </div>
@@ -1153,29 +1154,29 @@ export default function MenuItemsPage() {
                     step="0.01"
                     value={packagePrice}
                     onChange={(e) => setPackagePrice(e.target.value)}
-                    placeholder="Optional"
+                    placeholder="İstəyə bağlı"
                     disabled={isEditMode && !canOverridePrice}
                   />
                 </div>
                 <div>
                   <label className="mb-2 block text-sm font-medium text-foreground">Özəl qiymət 1</label>
-                  <Input type="number" min={0} step="0.01" value={specialPrice1} onChange={(e) => setSpecialPrice1(e.target.value)} placeholder="Optional" disabled={isEditMode && !canOverridePrice} />
+                  <Input type="number" min={0} step="0.01" value={specialPrice1} onChange={(e) => setSpecialPrice1(e.target.value)} placeholder="İstəyə bağlı" disabled={isEditMode && !canOverridePrice} />
                 </div>
                 <div>
                   <label className="mb-2 block text-sm font-medium text-foreground">Özəl qiymət 2</label>
-                  <Input type="number" min={0} step="0.01" value={specialPrice2} onChange={(e) => setSpecialPrice2(e.target.value)} placeholder="Optional" disabled={isEditMode && !canOverridePrice} />
+                  <Input type="number" min={0} step="0.01" value={specialPrice2} onChange={(e) => setSpecialPrice2(e.target.value)} placeholder="İstəyə bağlı" disabled={isEditMode && !canOverridePrice} />
                 </div>
                 <div>
                   <label className="mb-2 block text-sm font-medium text-foreground">Özəl qiymət 3</label>
-                  <Input type="number" min={0} step="0.01" value={specialPrice3} onChange={(e) => setSpecialPrice3(e.target.value)} placeholder="Optional" disabled={isEditMode && !canOverridePrice} />
+                  <Input type="number" min={0} step="0.01" value={specialPrice3} onChange={(e) => setSpecialPrice3(e.target.value)} placeholder="İstəyə bağlı" disabled={isEditMode && !canOverridePrice} />
                 </div>
                 <div>
                   <label className="mb-2 block text-sm font-medium text-foreground">Özəl qiymət 4</label>
-                  <Input type="number" min={0} step="0.01" value={specialPrice4} onChange={(e) => setSpecialPrice4(e.target.value)} placeholder="Optional" disabled={isEditMode && !canOverridePrice} />
+                  <Input type="number" min={0} step="0.01" value={specialPrice4} onChange={(e) => setSpecialPrice4(e.target.value)} placeholder="İstəyə bağlı" disabled={isEditMode && !canOverridePrice} />
                 </div>
                 <div>
                   <label className="mb-2 block text-sm font-medium text-foreground">Özəl qiymət 5</label>
-                  <Input type="number" min={0} step="0.01" value={specialPrice5} onChange={(e) => setSpecialPrice5(e.target.value)} placeholder="Optional" disabled={isEditMode && !canOverridePrice} />
+                  <Input type="number" min={0} step="0.01" value={specialPrice5} onChange={(e) => setSpecialPrice5(e.target.value)} placeholder="İstəyə bağlı" disabled={isEditMode && !canOverridePrice} />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-2 block text-sm font-medium text-foreground">Banket qiyməti</label>
@@ -1362,10 +1363,10 @@ export default function MenuItemsPage() {
               }}
               disabled={isSubmitting}
             >
-              Cancel
+              Ləğv et
             </Button>
             <Button onClick={handleSave} disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : "Save"}
+              {isSubmitting ? "Saxlanılır…" : "Yadda saxla"}
             </Button>
           </div>
         </DialogContent>
@@ -1383,26 +1384,26 @@ export default function MenuItemsPage() {
       >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>New Category</DialogTitle>
-            <DialogDescription>Quickly create a category without leaving this form.</DialogDescription>
+            <DialogTitle>Yeni kateqoriya</DialogTitle>
+            <DialogDescription>Bu formadan çıxmadan tez bir kateqoriya yaradın.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Name</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Ad</label>
               <Input
                 value={newCategoryName}
                 onChange={(e) => setNewCategoryName(e.target.value)}
-                placeholder="Category name"
+                placeholder="Kateqoriyanın adı"
               />
             </div>
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Parent Category</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Üst kateqoriya</label>
               <select
                 value={newCategoryParentId}
                 onChange={(e) => setNewCategoryParentId(e.target.value)}
                 className={selectClass}
               >
-                <option value="">None (top-level category)</option>
+                <option value="">Yoxdur (əsas kateqoriya)</option>
                 {categories.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
@@ -1413,10 +1414,10 @@ export default function MenuItemsPage() {
           </div>
           <div className="mt-4 flex justify-end gap-3">
             <Button variant="outline" onClick={() => setIsCategoryDialogOpen(false)} disabled={isCategorySubmitting}>
-              Cancel
+              Ləğv et
             </Button>
             <Button onClick={handleCreateCategory} disabled={isCategorySubmitting || !newCategoryName.trim()}>
-              {isCategorySubmitting ? "Saving..." : "Create"}
+              {isCategorySubmitting ? "Saxlanılır…" : "Yarat"}
             </Button>
           </div>
         </DialogContent>

@@ -430,7 +430,7 @@ export default function ReportsPage() {
 
           {active === "categories" && <CategoriesReport categories={report.categories} />}
 
-          {active === "receipts" && <ReceiptsReport receipts={receipts} inPos={inPos} />}
+          {active === "receipts" && <ReceiptsReport range={range} inPos={inPos} />}
 
           {active === "cancellations" && (
             <div className="space-y-2">

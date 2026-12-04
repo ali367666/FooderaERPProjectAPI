@@ -326,6 +326,8 @@ export type CompanySettingsBranding = {
   moduleOtel: boolean;
   moduleFitnes: boolean;
   salesEditLocked: boolean;
+  /** Store: the SuperAdmin allowed correcting posted receipts and purchases. */
+  storeCorrectionsAllowed: boolean;
   /** Restaurant: the kitchen must accept an order and mark it ready before it can be paid. */
   kitchenApprovalRequired: boolean;
   /** 0 = weighted average, 1 = FIFO, 2 = LIFO (set by the SuperAdmin). */
@@ -452,6 +454,7 @@ function normalizeBranding(item: unknown): CompanySettingsBranding {
     moduleOtel: bool("moduleOtel", "ModuleOtel"),
     moduleFitnes: bool("moduleFitnes", "ModuleFitnes"),
     salesEditLocked: bool("salesEditLocked", "SalesEditLocked"),
+    storeCorrectionsAllowed: bool("storeCorrectionsAllowed", "StoreCorrectionsAllowed"),
     kitchenApprovalRequired: bool("kitchenApprovalRequired", "KitchenApprovalRequired"),
     storeCostMethod: numOrNull("storeCostMethod", "StoreCostMethod") ?? 0,
     moduleDataSecimi: bool("moduleDataSecimi", "ModuleDataSecimi"),

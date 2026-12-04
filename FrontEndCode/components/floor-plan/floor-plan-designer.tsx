@@ -1,35 +1,128 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  type RestaurantTable,
-  type TableLayoutUpdate,
+  RestaurantTableType,
+  createRestaurantTable,
+  deleteRestaurantTable,
+  getRestaurantTables,
   updateTableLayout,
+  updateTableSection,
+  type RestaurantTable,
+  type RestaurantTableTypeValue,
+  type TableLayoutUpdate,
 } from "@/lib/services/restaurant-table-service";
+import { getRestaurantSections, type RestaurantSection } from "@/lib/services/restaurant-section-service";
 import { Button } from "@/components/ui/button";
-import {
-  Save,
-  RotateCcw,
-  Grid3X3,
-  ZoomIn,
-  ZoomOut,
-  RefreshCw,
-} from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CirclePlus, Crown, Grid3X3, Minus, Plus, RectangleHorizontal, RotateCcw, RefreshCw, Save, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { toApiFormError } from "@/lib/api-error";
-import { TableFurniture } from "./table-furniture";
+import { buildChairs } from "./table-furniture";
 import { cn } from "@/lib/utils";
 
-type TableNode = RestaurantTable & {
-  isDirty?: boolean;
-};
+type TableNode = RestaurantTable & { isDirty?: boolean };
+type Shape = "square" | "round" | "rectangle";
 
 const GRID = 10;
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 2;
+/** How close (in plan units) an edge or centre must come to another table's to snap to it. */
+const SNAP_DISTANCE = 6;
+const MIN_SIZE = 50;
+const MAX_SIZE = 400;
 
-function snap(v: number) {
-  return Math.round(v / GRID) * GRID;
+const snap = (v: number) => Math.round(v / GRID) * GRID;
+
+/** "All halls" and "tables without a hall" as tab keys next to the real section ids. */
+const ALL = "all";
+const NONE = "none";
+
+/** The three kinds of table the add buttons create. */
+const PRESETS: Record<"round" | "rect" | "vip", { label: string; shape: Shape; width: number; height: number; capacity: number; type: RestaurantTableTypeValue; prefix: string }> = {
+  round: { label: "Dairəvi Masa", shape: "round", width: 110, height: 110, capacity: 4, type: RestaurantTableType.Masa, prefix: "Masa" },
+  rect: { label: "Düzbucaqlı Masa", shape: "rectangle", width: 170, height: 110, capacity: 6, type: RestaurantTableType.Masa, prefix: "Masa" },
+  vip: { label: "VIP Bölmə", shape: "rectangle", width: 180, height: 120, capacity: 8, type: RestaurantTableType.Kabinet, prefix: "VIP Otaq" },
+};
+
+type Guide = { axis: "x" | "y"; at: number; kind: "center" | "edge" };
+
+// ── Table as drawn in the designer ───────────────────────────────────────────
+
+function DesignTable({ t, selected }: { t: TableNode; selected: boolean }) {
+  const vip = t.type === RestaurantTableType.Kabinet;
+  const chairR = Math.max(5, Math.min(9, Math.min(t.width, t.height) * 0.07));
+  const gap = 4;
+  const pad = chairR * 2 + gap + 2;
+  const tx = pad;
+  const ty = pad;
+  const tw = Math.max(20, t.width - pad * 2);
+  const th = Math.max(20, t.height - pad * 2);
+  const cx = tx + tw / 2;
+  const cy = ty + th / 2;
+  const inner = Math.min(tw, th);
+  const chairs = buildChairs(t.shape, t.capacity, tx, ty, tw, th, chairR * 2, gap);
+
+  const fill = selected || vip ? "var(--fp-sel-fill)" : "var(--fp-table)";
+  const stroke = selected ? "var(--fp-sel-stroke)" : "var(--fp-stroke)";
+  const chairFill = selected || vip ? "var(--fp-sel-chair)" : "var(--fp-chair)";
+  const nameSize = Math.max(9, Math.min(17, inner * 0.2));
+  const subSize = Math.max(7, Math.min(11, inner * 0.12));
+  const radius = t.shape === "round" ? inner / 2 : Math.min(10, inner * 0.14);
+
+  return (
+    <svg width={t.width} height={t.height} style={{ overflow: "visible", opacity: t.isActive ? 1 : 0.45 }} aria-hidden>
+      {chairs.map((c, i) =>
+        vip || t.shape !== "round" ? (
+          // A seat lying along the table's side, turned with it.
+          <rect
+            key={i}
+            x={c.cx - chairR * 1.2}
+            y={c.cy - chairR * 0.85}
+            width={chairR * 2.4}
+            height={chairR * 1.7}
+            rx={chairR * 0.6}
+            fill={chairFill}
+            transform={`rotate(${c.angle + 90} ${c.cx} ${c.cy})`}
+          />
+        ) : (
+          <circle key={i} cx={c.cx} cy={c.cy} r={chairR} fill={chairFill} />
+        ),
+      )}
+      {t.shape === "round" ? (
+        <circle cx={cx} cy={cy} r={inner / 2} fill={fill} stroke={stroke} strokeWidth={selected ? 2.5 : 1.8} />
+      ) : (
+        <rect x={tx} y={ty} width={tw} height={th} rx={radius} fill={fill} stroke={stroke} strokeWidth={selected ? 2.5 : 1.8} />
+      )}
+      <g textAnchor="middle" dominantBaseline="middle" fontFamily="inherit" fill="var(--fp-text)">
+        <text x={cx} y={cy - subSize * (vip ? 1.2 : 0.6)} fontSize={nameSize} fontWeight={700}>
+          {t.name}
+        </text>
+        <text x={cx} y={cy + nameSize * (vip ? 0.35 : 0.55)} fontSize={subSize} opacity={0.8}>
+          {t.capacity} nəfərlik
+        </text>
+        {vip && th > 60 && (
+          <g transform={`translate(${cx} ${cy + nameSize * 1.25})`}>
+            <rect x={-11} y={-7} width={22} height={14} rx={7} fill="var(--fp-sel-stroke)" opacity={0.85} />
+            <text x={0} y={0.5} fontSize={9} fontWeight={600} fill="#ffffff">
+              {t.capacity}
+            </text>
+          </g>
+        )}
+      </g>
+      {t.isDirty && <circle cx={t.width - 4} cy={4} r={4} fill="#f59e0b" />}
+    </svg>
+  );
 }
+
+/** Light / dark colours of the designer canvas, set on its wrapper. */
+const FP_VARS =
+  "[--fp-table:#ffffff] [--fp-stroke:#3f3f46] [--fp-chair:#c9ccd1] [--fp-text:#111827] [--fp-sel-fill:#d5f5ee] [--fp-sel-stroke:#2bb3a0] [--fp-sel-chair:#7fd8c8] " +
+  "dark:[--fp-table:#26332f] dark:[--fp-stroke:#a1a1aa] dark:[--fp-chair:#55625d] dark:[--fp-text:#f3f4f6] dark:[--fp-sel-fill:#134e45] dark:[--fp-sel-stroke:#2dd4bf] dark:[--fp-sel-chair:#1f7a6c]";
+
+// ── Designer ─────────────────────────────────────────────────────────────────
 
 type Props = {
   tables: RestaurantTable[];
@@ -40,93 +133,147 @@ type Props = {
 export function FloorPlanDesigner({ tables, restaurantId, onSaved }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [nodes, setNodes] = useState<TableNode[]>([]);
+  const [sections, setSections] = useState<RestaurantSection[]>([]);
+  const [tab, setTab] = useState<string>(ALL);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 20, y: 20 });
   const [showGrid, setShowGrid] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const [addKind, setAddKind] = useState<keyof typeof PRESETS | null>(null);
+  const [newName, setNewName] = useState("");
+  const [newCapacity, setNewCapacity] = useState("4");
+  const [creating, setCreating] = useState(false);
 
-  // Drag state stored in ref to avoid re-renders during drag
-  const drag = useRef<{
-    active: boolean;
-    tableId: number;
-    startMouseX: number;
-    startMouseY: number;
-    startPosX: number;
-    startPosY: number;
-  } | null>(null);
-
-  // Pan state
-  const panDrag = useRef<{
-    active: boolean;
-    startMouseX: number;
-    startMouseY: number;
-    startPanX: number;
-    startPanY: number;
-  } | null>(null);
+  const drag = useRef<{ mode: "move" | "resize"; tableId: number; startMouseX: number; startMouseY: number; startX: number; startY: number; startW: number; startH: number } | null>(null);
+  const panDrag = useRef<{ startMouseX: number; startMouseY: number; startPanX: number; startPanY: number } | null>(null);
 
   // Sync external tables → local nodes
   useEffect(() => {
-    const filtered = restaurantId
-      ? tables.filter((t) => t.restaurantId === restaurantId)
-      : tables;
-    setNodes(filtered.map((t) => ({ ...t, isDirty: false })));
+    setNodes((restaurantId ? tables.filter((t) => t.restaurantId === restaurantId) : tables).map((t) => ({ ...t, isDirty: false })));
     setSelectedId(null);
   }, [tables, restaurantId]);
 
-  const dirtyCount = nodes.filter((n) => n.isDirty).length;
+  // The halls of the branch, for the tabs and the "Bölmə" choice.
+  useEffect(() => {
+    setTab(ALL);
+    if (!restaurantId) {
+      setSections([]);
+      return;
+    }
+    getRestaurantSections(restaurantId)
+      .then((s) => setSections(s.filter((x) => x.isActive)))
+      .catch(() => setSections([]));
+  }, [restaurantId]);
 
-  // ── Drag table ──────────────────────────────────────────
-  function handleTableMouseDown(e: React.MouseEvent, tableId: number) {
+  const hasUnsectioned = nodes.some((n) => n.sectionId == null);
+  const visible = useMemo(
+    () => nodes.filter((n) => tab === ALL || (tab === NONE ? n.sectionId == null : n.sectionId === Number(tab))),
+    [nodes, tab],
+  );
+  const dirtyCount = nodes.filter((n) => n.isDirty).length;
+  const selected = nodes.find((n) => n.id === selectedId) ?? null;
+
+  /** Snaps a moving table to the edges / centres of the other visible tables and returns the guides to draw. */
+  const alignTo = useCallback(
+    (id: number, x: number, y: number, w: number, h: number) => {
+      const found: Guide[] = [];
+      let nx = x;
+      let ny = y;
+      let bestX = SNAP_DISTANCE + 1;
+      let bestY = SNAP_DISTANCE + 1;
+      for (const o of visible) {
+        if (o.id === id) continue;
+        const xs: [number, number, Guide["kind"]][] = [
+          [x + w / 2, o.posX + o.width / 2, "center"],
+          [x, o.posX, "edge"],
+          [x + w, o.posX + o.width, "edge"],
+          [x, o.posX + o.width, "edge"],
+          [x + w, o.posX, "edge"],
+        ];
+        for (const [mine, theirs, kind] of xs) {
+          const d = Math.abs(mine - theirs);
+          if (d <= SNAP_DISTANCE && d < bestX) {
+            bestX = d;
+            nx = x + (theirs - mine);
+            found[0] = { axis: "x", at: theirs, kind };
+          }
+        }
+        const ys: [number, number, Guide["kind"]][] = [
+          [y + h / 2, o.posY + o.height / 2, "center"],
+          [y, o.posY, "edge"],
+          [y + h, o.posY + o.height, "edge"],
+          [y, o.posY + o.height, "edge"],
+          [y + h, o.posY, "edge"],
+        ];
+        for (const [mine, theirs, kind] of ys) {
+          const d = Math.abs(mine - theirs);
+          if (d <= SNAP_DISTANCE && d < bestY) {
+            bestY = d;
+            ny = y + (theirs - mine);
+            found[1] = { axis: "y", at: theirs, kind };
+          }
+        }
+      }
+      return { x: nx, y: ny, guides: found.filter(Boolean) };
+    },
+    [visible],
+  );
+
+  // ── Drag / resize / pan ─────────────────────────────────
+  function startDrag(e: React.MouseEvent, table: TableNode, mode: "move" | "resize") {
     if (e.button !== 0) return;
     e.stopPropagation();
-    setSelectedId(tableId);
-
-    const table = nodes.find((n) => n.id === tableId);
-    if (!table) return;
-
+    setSelectedId(table.id);
     drag.current = {
-      active: true,
-      tableId,
+      mode,
+      tableId: table.id,
       startMouseX: e.clientX,
       startMouseY: e.clientY,
-      startPosX: table.posX,
-      startPosY: table.posY,
+      startX: table.posX,
+      startY: table.posY,
+      startW: table.width,
+      startH: table.height,
     };
   }
 
   const handleMouseMove = useCallback(
     (e: MouseEvent) => {
       const d = drag.current;
-      if (d?.active) {
+      if (d) {
         const dx = (e.clientX - d.startMouseX) / zoom;
         const dy = (e.clientY - d.startMouseY) / zoom;
-        const newX = snap(d.startPosX + dx);
-        const newY = snap(d.startPosY + dy);
-        setNodes((prev) =>
-          prev.map((n) =>
-            n.id === d.tableId
-              ? { ...n, posX: newX, posY: newY, isDirty: true }
-              : n,
-          ),
-        );
+        if (d.mode === "move") {
+          const raw = { x: snap(d.startX + dx), y: snap(d.startY + dy) };
+          const a = alignTo(d.tableId, raw.x, raw.y, d.startW, d.startH);
+          setGuides(a.guides);
+          setNodes((prev) => prev.map((n) => (n.id === d.tableId ? { ...n, posX: Math.max(0, a.x), posY: Math.max(0, a.y), isDirty: true } : n)));
+        } else {
+          const w = Math.min(MAX_SIZE, Math.max(MIN_SIZE, snap(d.startW + dx)));
+          const h = Math.min(MAX_SIZE, Math.max(MIN_SIZE, snap(d.startH + dy)));
+          setNodes((prev) =>
+            prev.map((n) => {
+              if (n.id !== d.tableId) return n;
+              // A round or square table stays as wide as it is high.
+              const keep = n.shape !== "rectangle";
+              const size = Math.max(w, h);
+              return { ...n, width: keep ? size : w, height: keep ? size : h, isDirty: true };
+            }),
+          );
+        }
         return;
       }
       const pd = panDrag.current;
-      if (pd?.active) {
-        setPan({
-          x: pd.startPanX + (e.clientX - pd.startMouseX),
-          y: pd.startPanY + (e.clientY - pd.startMouseY),
-        });
-      }
+      if (pd) setPan({ x: pd.startPanX + (e.clientX - pd.startMouseX), y: pd.startPanY + (e.clientY - pd.startMouseY) });
     },
-    [zoom],
+    [zoom, alignTo],
   );
 
   const handleMouseUp = useCallback(() => {
     drag.current = null;
     panDrag.current = null;
+    setGuides([]);
   }, []);
 
   useEffect(() => {
@@ -138,275 +285,393 @@ export function FloorPlanDesigner({ tables, restaurantId, onSaved }: Props) {
     };
   }, [handleMouseMove, handleMouseUp]);
 
-  // ── Pan canvas (middle mouse or right click+drag) ───────
   function handleCanvasMouseDown(e: React.MouseEvent) {
     if (e.button === 1 || e.button === 2) {
       e.preventDefault();
-      panDrag.current = {
-        active: true,
-        startMouseX: e.clientX,
-        startMouseY: e.clientY,
-        startPanX: pan.x,
-        startPanY: pan.y,
-      };
+      panDrag.current = { startMouseX: e.clientX, startMouseY: e.clientY, startPanX: pan.x, startPanY: pan.y };
     } else {
       setSelectedId(null);
     }
   }
 
-  // ── Zoom wheel ───────────────────────────────────────────
   function handleWheel(e: React.WheelEvent) {
     e.preventDefault();
     setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z - e.deltaY * 0.001)));
   }
 
-  // ── Selected table controls ──────────────────────────────
-  const selected = nodes.find((n) => n.id === selectedId) ?? null;
-
   function changeSelected(patch: Partial<TableNode>) {
     if (!selectedId) return;
-    setNodes((prev) =>
-      prev.map((n) =>
-        n.id === selectedId ? { ...n, ...patch, isDirty: true } : n,
-      ),
-    );
+    setNodes((prev) => prev.map((n) => (n.id === selectedId ? { ...n, ...patch, isDirty: true } : n)));
   }
 
-  // ── Save all dirty ───────────────────────────────────────
+  // The key handler below is registered once per selection; it reaches the latest delete through this ref.
+  const deleteRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    deleteRef.current = () => void deleteSelected();
+  });
+
+  // Arrow keys move the selected table one grid step (with Shift five); Delete removes it; Escape lets it go.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!selectedId) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      const step = GRID * (e.shiftKey ? 5 : 1);
+      const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (e.key === "Escape") {
+        setSelectedId(null);
+        return;
+      }
+      if (e.key === "Delete") {
+        e.preventDefault();
+        deleteRef.current();
+        return;
+      }
+      const m = moves[e.key];
+      if (!m) return;
+      e.preventDefault();
+      setNodes((prev) =>
+        prev.map((n) => (n.id === selectedId ? { ...n, posX: Math.max(0, n.posX + m[0]), posY: Math.max(0, n.posY + m[1]), isDirty: true } : n)),
+      );
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedId]);
+
+  // ── Save / reset ─────────────────────────────────────────
   async function handleSave() {
     const dirty = nodes.filter((n) => n.isDirty);
     if (dirty.length === 0) return;
     setSaving(true);
-    setSaveError(null);
     try {
       await Promise.all(
         dirty.map((n) => {
-          const payload: TableLayoutUpdate = {
-            posX: n.posX,
-            posY: n.posY,
-            width: n.width,
-            height: n.height,
-            shape: n.shape,
-            rotation: n.rotation,
-          };
+          const payload: TableLayoutUpdate = { posX: n.posX, posY: n.posY, width: n.width, height: n.height, shape: n.shape, rotation: n.rotation };
           return updateTableLayout(n.id, payload);
         }),
       );
       setNodes((prev) => prev.map((n) => ({ ...n, isDirty: false })));
+      toast.success("Zal planı saxlanıldı.");
       onSaved?.();
     } catch (e) {
-      setSaveError(toApiFormError(e, "Saxlama xətası").message);
+      toast.error(toApiFormError(e, "Saxlama xətası").message);
     } finally {
       setSaving(false);
     }
   }
 
-  // ── Reset to last saved ─────────────────────────────────
   function handleReset() {
-    const filtered = restaurantId
-      ? tables.filter((t) => t.restaurantId === restaurantId)
-      : tables;
-    setNodes(filtered.map((t) => ({ ...t, isDirty: false })));
+    setNodes((restaurantId ? tables.filter((t) => t.restaurantId === restaurantId) : tables).map((t) => ({ ...t, isDirty: false })));
     setSelectedId(null);
   }
 
+  const [deleting, setDeleting] = useState(false);
+
+  /** Deletes the selected table for good (after asking). The server refuses a table that is in use. */
+  async function deleteSelected() {
+    if (!selected || deleting) return;
+    const otherChanges = nodes.some((n) => n.isDirty && n.id !== selected.id);
+    if (otherChanges) {
+      toast.info("Əvvəlcə digər masalardakı dəyişiklikləri saxlayın və ya sıfırlayın.");
+      return;
+    }
+    if (!window.confirm(`"${selected.name}" masasını silmək istəyirsiniz? Bu geri qaytarılmır.`)) return;
+    setDeleting(true);
+    try {
+      await deleteRestaurantTable(selected.id);
+      setNodes((prev) => prev.filter((n) => n.id !== selected.id));
+      setSelectedId(null);
+      toast.success(`"${selected.name}" silindi.`);
+      onSaved?.();
+    } catch (e) {
+      toast.error(toApiFormError(e, "Masa silinmədi").message);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function moveToSection(sectionId: number | null) {
+    if (!selected) return;
+    try {
+      await updateTableSection(selected.id, sectionId);
+      setNodes((prev) => prev.map((n) => (n.id === selected.id ? { ...n, sectionId } : n)));
+      toast.success("Masa bölməyə köçürüldü.");
+    } catch (e) {
+      toast.error(toApiFormError(e, "Bölmə dəyişmədi").message);
+    }
+  }
+
+  // ── Add a table ──────────────────────────────────────────
+  function openAdd(kind: keyof typeof PRESETS) {
+    if (!restaurantId) {
+      toast.info("Əvvəlcə filial seçin.");
+      return;
+    }
+    if (dirtyCount > 0) {
+      toast.info("Əvvəlcə dəyişiklikləri saxlayın və ya sıfırlayın.");
+      return;
+    }
+    const p = PRESETS[kind];
+    const same = nodes.filter((n) => n.name.startsWith(p.prefix)).length;
+    setNewName(`${p.prefix} ${same + 1}`);
+    setNewCapacity(String(p.capacity));
+    setAddKind(kind);
+  }
+
+  async function handleCreate() {
+    if (!addKind || !restaurantId) return;
+    const p = PRESETS[addKind];
+    const name = newName.trim();
+    const capacity = Number(newCapacity);
+    if (!name) return toast.error("Ad vacibdir.");
+    if (!Number.isFinite(capacity) || capacity < 1) return toast.error("Tutum ən azı 1 olmalıdır.");
+    const sectionId = tab !== ALL && tab !== NONE ? Number(tab) : null;
+    setCreating(true);
+    try {
+      await createRestaurantTable({ restaurantId, name, capacity, type: p.type, sectionId: sectionId ?? undefined, isActive: true });
+      // The create call takes no layout: find the new table and put it in the middle of what is on screen.
+      const fresh = await getRestaurantTables();
+      const known = new Set(nodes.map((n) => n.id));
+      const created = fresh.filter((t) => t.restaurantId === restaurantId && !known.has(t.id) && t.name === name).sort((a, b) => b.id - a.id)[0];
+      if (created) {
+        const el = canvasRef.current;
+        const cx = el ? (el.clientWidth / 2 - pan.x) / zoom : 200;
+        const cy = el ? (el.clientHeight / 2 - pan.y) / zoom : 200;
+        await updateTableLayout(created.id, {
+          posX: Math.max(0, snap(cx - p.width / 2)),
+          posY: Math.max(0, snap(cy - p.height / 2)),
+          width: p.width,
+          height: p.height,
+          shape: p.shape,
+          rotation: 0,
+        });
+      }
+      toast.success(`"${name}" əlavə olundu — yerini sürüşdürüb dəyişə bilərsiniz.`);
+      setAddKind(null);
+      onSaved?.();
+    } catch (e) {
+      toast.error(toApiFormError(e, "Masa əlavə olunmadı").message);
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  const tabs = [
+    { key: ALL, label: "Hamısı" },
+    ...sections.map((s) => ({ key: String(s.id), label: s.name })),
+    ...(hasUnsectioned && sections.length > 0 ? [{ key: NONE, label: "Bölməsiz" }] : []),
+  ];
+
   return (
-    <div className="flex flex-col h-full gap-3">
-      {/* Toolbar */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <Button
-          size="sm"
-          onClick={handleSave}
-          disabled={dirtyCount === 0 || saving}
-          className="gap-1.5"
-        >
-          <Save className="h-4 w-4" />
-          {saving ? "Saxlanır..." : dirtyCount > 0 ? `Saxla (${dirtyCount})` : "Saxla"}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={handleReset}
-          disabled={dirtyCount === 0}
-          className="gap-1.5"
-        >
-          <RotateCcw className="h-4 w-4" />
-          Sıfırla
-        </Button>
-
-        <div className="h-6 border-l border-border mx-1" />
-
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => setShowGrid((v) => !v)}
-          className={cn("gap-1.5", showGrid && "bg-muted")}
-        >
-          <Grid3X3 className="h-4 w-4" />
-          Grid
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => setZoom((z) => Math.min(MAX_ZOOM, z + 0.1))}
-        >
-          <ZoomIn className="h-4 w-4" />
-        </Button>
-        <span className="text-sm text-muted-foreground w-12 text-center">
-          {Math.round(zoom * 100)}%
-        </span>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z - 0.1))}
-        >
-          <ZoomOut className="h-4 w-4" />
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => { setZoom(1); setPan({ x: 20, y: 20 }); }}
-        >
-          <RefreshCw className="h-4 w-4" />
-        </Button>
-
-        {saveError && (
-          <span className="text-xs text-destructive ml-2">{saveError}</span>
-        )}
-        {dirtyCount > 0 && (
-          <span className="text-xs text-amber-600 ml-2">
-            {dirtyCount} masanın mövqeyi dəyişdi — saxlanmayıb
-          </span>
-        )}
+    <div className="flex h-full flex-col gap-3">
+      {/* Add buttons */}
+      <div className="flex flex-wrap gap-2">
+        {(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((k) => {
+          const Icon = k === "round" ? CirclePlus : k === "rect" ? RectangleHorizontal : Crown;
+          return (
+            <Button key={k} variant="outline" className="h-10 gap-2 bg-card shadow-sm" onClick={() => openAdd(k)}>
+              <Icon className="h-4 w-4" />
+              {PRESETS[k].label}
+            </Button>
+          );
+        })}
       </div>
 
-      <div className="flex gap-4 flex-1 min-h-0">
+      {/* Hall tabs + toolbar */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap gap-1 border-b">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={cn(
+                "-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors",
+                tab === t.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={() => void handleSave()}
+            disabled={dirtyCount === 0 || saving}
+            className="h-9 gap-1.5 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"
+          >
+            <Save className="h-4 w-4" />
+            {saving ? "Saxlanır…" : dirtyCount > 0 ? `Saxla (${dirtyCount})` : "Saxla"}
+          </Button>
+          <Button variant="outline" onClick={handleReset} disabled={dirtyCount === 0} className="h-9 gap-1.5 bg-card shadow-sm">
+            <RotateCcw className="h-4 w-4" />
+            Sıfırla
+          </Button>
+          <div className="mx-1 h-6 border-l" />
+          <Button
+            variant="outline"
+            onClick={() => setShowGrid((v) => !v)}
+            className={cn("h-9 gap-1.5 bg-card shadow-sm", showGrid && "bg-muted")}
+            aria-pressed={showGrid}
+          >
+            <Grid3X3 className="h-4 w-4" />
+            Şəbəkə (Grid)
+          </Button>
+          <Button variant="outline" size="icon" className="h-9 w-9 bg-card shadow-sm" title="Uzaqlaşdır" onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z - 0.1))}>
+            <Minus className="h-4 w-4" />
+          </Button>
+          <span className="w-12 text-center text-sm tabular-nums">{Math.round(zoom * 100)}%</span>
+          <Button variant="outline" size="icon" className="h-9 w-9 bg-card shadow-sm" title="Yaxınlaşdır" onClick={() => setZoom((z) => Math.min(MAX_ZOOM, z + 0.1))}>
+            <Plus className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 bg-card shadow-sm"
+            title="Görünüşü sıfırla"
+            onClick={() => {
+              setZoom(1);
+              setPan({ x: 20, y: 20 });
+            }}
+          >
+            <RefreshCw className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      {dirtyCount > 0 && <p className="text-xs text-amber-600">{dirtyCount} masada saxlanmamış dəyişiklik var.</p>}
+
+      <div className="flex min-h-0 flex-1 gap-4">
         {/* Canvas */}
         <div
-          className="flex-1 rounded-xl border border-border bg-muted/30 overflow-hidden relative cursor-crosshair"
+          ref={canvasRef}
+          className={cn("relative min-h-[460px] flex-1 overflow-hidden rounded-2xl border bg-card shadow-sm", FP_VARS)}
           onMouseDown={handleCanvasMouseDown}
           onWheel={handleWheel}
           onContextMenu={(e) => e.preventDefault()}
-          ref={canvasRef}
         >
-          {/* Grid overlay */}
           {showGrid && (
-            <svg
-              className="absolute inset-0 w-full h-full pointer-events-none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
+            <svg className="pointer-events-none absolute inset-0 h-full w-full" xmlns="http://www.w3.org/2000/svg">
               <defs>
-                <pattern
-                  id="grid"
-                  width={GRID * zoom}
-                  height={GRID * zoom}
-                  patternUnits="userSpaceOnUse"
-                  x={pan.x % (GRID * zoom)}
-                  y={pan.y % (GRID * zoom)}
-                >
-                  <path
-                    d={`M ${GRID * zoom} 0 L 0 0 0 ${GRID * zoom}`}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="0.3"
-                    className="text-border"
-                  />
+                <pattern id="fp-grid" width={GRID * 2 * zoom} height={GRID * 2 * zoom} patternUnits="userSpaceOnUse" x={pan.x % (GRID * 2 * zoom)} y={pan.y % (GRID * 2 * zoom)}>
+                  <path d={`M ${GRID * 2 * zoom} 0 L 0 0 0 ${GRID * 2 * zoom}`} fill="none" stroke="currentColor" strokeWidth="0.6" className="text-border" />
                 </pattern>
               </defs>
-              <rect width="100%" height="100%" fill="url(#grid)" />
+              <rect width="100%" height="100%" fill="url(#fp-grid)" />
             </svg>
           )}
 
-          {/* Tables layer */}
-          <div
-            style={{
-              position: "absolute",
-              left: pan.x,
-              top: pan.y,
-              transformOrigin: "0 0",
-              transform: `scale(${zoom})`,
-            }}
-          >
-            {nodes.map((table) => (
-              <div
-                key={table.id}
-                style={{
-                  position: "absolute",
-                  left: table.posX,
-                  top: table.posY,
-                  width: table.width,
-                  height: table.height,
-                  transform: `rotate(${table.rotation}deg)`,
-                  transformOrigin: "center center",
-                  cursor: "grab",
-                  userSelect: "none",
-                }}
-                onMouseDown={(e) => handleTableMouseDown(e, table.id)}
-              >
-                <TableFurniture
-                  width={table.width}
-                  height={table.height}
-                  shape={table.shape}
-                  capacity={table.capacity}
-                  name={table.name}
-                  status={table.isOccupied ? "open" : "empty"}
-                  selected={table.id === selectedId}
-                  isDirty={table.isDirty}
-                  isActive={table.isActive}
+          <div style={{ position: "absolute", left: pan.x, top: pan.y, transformOrigin: "0 0", transform: `scale(${zoom})` }}>
+            {/* Alignment guides while dragging */}
+            {guides.map((g, i) =>
+              g.axis === "x" ? (
+                <div
+                  key={i}
+                  className={cn("pointer-events-none absolute border-l border-dashed", g.kind === "center" ? "border-blue-500" : "border-red-500")}
+                  style={{ left: g.at, top: -2000, height: 6000 }}
                 />
-              </div>
-            ))}
+              ) : (
+                <div
+                  key={i}
+                  className={cn("pointer-events-none absolute border-t border-dashed", g.kind === "center" ? "border-blue-500" : "border-red-500")}
+                  style={{ top: g.at, left: -2000, width: 6000 }}
+                />
+              ),
+            )}
+
+            {visible.map((table) => {
+              const isSel = table.id === selectedId;
+              return (
+                <div
+                  key={table.id}
+                  style={{
+                    position: "absolute",
+                    left: table.posX,
+                    top: table.posY,
+                    width: table.width,
+                    height: table.height,
+                    transform: `rotate(${table.rotation}deg)`,
+                    transformOrigin: "center center",
+                    cursor: drag.current?.tableId === table.id ? "grabbing" : "grab",
+                    userSelect: "none",
+                  }}
+                  onMouseDown={(e) => startDrag(e, table, "move")}
+                  title={`${table.name} — ${table.capacity} nəfərlik`}
+                >
+                  <DesignTable t={table} selected={isSel} />
+                  {isSel && (
+                    <span
+                      role="presentation"
+                      title="Ölçünü dəyiş"
+                      onMouseDown={(e) => startDrag(e, table, "resize")}
+                      className="absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-sm border-2 border-white bg-teal-500 shadow"
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
 
-          {/* Empty state */}
-          {nodes.length === 0 && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <p className="text-muted-foreground text-sm">
-                Bu restoran üçün masa tapılmadı. Əvvəlcə masa yaradın.
+          {visible.length === 0 && (
+            <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
+              <p className="text-sm text-muted-foreground">
+                {nodes.length === 0 ? "Bu filial üçün masa yoxdur — yuxarıdakı düymələrlə əlavə edin." : "Bu bölmədə masa yoxdur."}
               </p>
             </div>
           )}
 
-          {/* Hint */}
-          <div className="absolute bottom-2 right-3 text-[10px] text-muted-foreground/60 pointer-events-none">
-            Masanı sürüşdürün • Scroll = zoom • Orta/Sağ klik = pan
+          <div className="pointer-events-none absolute bottom-2 right-3 text-[11px] text-muted-foreground">
+            Masaları sürüşdürün • Oxlar = dəqiq hərəkət • Scroll = zoom • Orta/Sağ klik = pan
           </div>
         </div>
 
-        {/* Inspector panel */}
+        {/* Inspector */}
         {selected && (
-          <div className="w-56 shrink-0 rounded-xl border border-border bg-card p-4 flex flex-col gap-4 overflow-y-auto">
+          <div className="flex w-60 shrink-0 flex-col gap-4 overflow-y-auto rounded-2xl border bg-card p-4 shadow-sm">
             <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-                Masa
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Seçilmiş masa</p>
+              <p className="font-semibold">{selected.name}</p>
+              <p className="text-xs text-muted-foreground">
+                {selected.capacity} nəfərlik{selected.type === RestaurantTableType.Kabinet && " · VIP"}
               </p>
-              <p className="font-semibold text-sm">{selected.name}</p>
-              <p className="text-xs text-muted-foreground">{selected.capacity} nəfər</p>
             </div>
 
-            <Inspector label="X" value={selected.posX} min={0} max={2000}
-              onChange={(v) => changeSelected({ posX: snap(v) })} />
-            <Inspector label="Y" value={selected.posY} min={0} max={2000}
-              onChange={(v) => changeSelected({ posY: snap(v) })} />
-            <Inspector label="Eni" value={selected.width} min={40} max={300}
-              onChange={(v) => changeSelected({ width: snap(v) })} />
-            <Inspector label="Hündürlük" value={selected.height} min={40} max={300}
-              onChange={(v) => changeSelected({ height: snap(v) })} />
-            <Inspector label="Fırlanma" value={selected.rotation} min={0} max={359}
-              onChange={(v) => changeSelected({ rotation: v })} />
+            {sections.length > 0 && (
+              <div>
+                <p className="mb-1.5 text-xs text-muted-foreground">Bölmə</p>
+                <select
+                  value={selected.sectionId ?? ""}
+                  onChange={(e) => void moveToSection(e.target.value ? Number(e.target.value) : null)}
+                  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                >
+                  <option value="">Bölməsiz</option>
+                  {sections.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div>
-              <p className="text-xs text-muted-foreground mb-1.5">Forma</p>
-              <div className="flex flex-col gap-1.5">
-                {(["square", "round", "rectangle"] as const).map((shape) => (
+              <p className="mb-1.5 text-xs text-muted-foreground">Forma</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(["round", "square", "rectangle"] as const).map((shape) => (
                   <button
                     key={shape}
-                    onClick={() => changeSelected({ shape })}
+                    type="button"
+                    onClick={() =>
+                      changeSelected(
+                        shape === "rectangle"
+                          ? { shape, width: Math.max(selected.width, selected.height + 50) }
+                          : { shape, width: Math.max(selected.width, selected.height), height: Math.max(selected.width, selected.height) },
+                      )
+                    }
                     className={cn(
-                      "text-left px-3 py-1.5 rounded-lg text-xs border transition-colors",
-                      selected.shape === shape
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "border-border hover:border-primary/40",
+                      "rounded-lg border px-2 py-1.5 text-xs transition-colors",
+                      selected.shape === shape ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/40",
                     )}
                   >
                     {shape === "square" ? "Kvadrat" : shape === "round" ? "Dairəvi" : "Düzbucaqlı"}
@@ -415,12 +680,60 @@ export function FloorPlanDesigner({ tables, restaurantId, onSaved }: Props) {
               </div>
             </div>
 
-            {selected.isDirty && (
-              <p className="text-[10px] text-amber-600">● Dəyişiklik saxlanmayıb</p>
-            )}
+            <Inspector label="Eni" value={selected.width} min={MIN_SIZE} max={MAX_SIZE} onChange={(v) => changeSelected({ width: snap(v) })} />
+            <Inspector label="Hündürlük" value={selected.height} min={MIN_SIZE} max={MAX_SIZE} onChange={(v) => changeSelected({ height: snap(v) })} />
+            <Inspector label="Fırlanma (°)" value={selected.rotation} min={0} max={359} onChange={(v) => changeSelected({ rotation: v })} />
+            <div className="grid grid-cols-2 gap-2">
+              <Inspector label="X" value={selected.posX} min={0} max={3000} onChange={(v) => changeSelected({ posX: snap(v) })} compact />
+              <Inspector label="Y" value={selected.posY} min={0} max={3000} onChange={(v) => changeSelected({ posY: snap(v) })} compact />
+            </div>
+
+            {selected.isDirty && <p className="text-[11px] text-amber-600">● Dəyişiklik saxlanmayıb</p>}
+
+            <Button
+              variant="outline"
+              className="mt-auto gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => void deleteSelected()}
+              disabled={deleting}
+            >
+              <Trash2 className="h-4 w-4" />
+              {deleting ? "Silinir…" : "Masanı sil"}
+            </Button>
           </div>
         )}
       </div>
+
+      {/* New table */}
+      <Dialog open={addKind != null} onOpenChange={(o) => !o && !creating && setAddKind(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{addKind ? PRESETS[addKind].label : ""} əlavə et</DialogTitle>
+            <DialogDescription>
+              {tab !== ALL && tab !== NONE
+                ? `"${sections.find((s) => String(s.id) === tab)?.name ?? ""}" bölməsinə əlavə olunacaq.`
+                : "Masa planın ortasına qoyulacaq, sonra sürüşdürüb yerini seçin."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="fp-new-name">Ad</Label>
+              <Input id="fp-new-name" value={newName} onChange={(e) => setNewName(e.target.value)} autoFocus />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="fp-new-capacity">Tutum (nəfər)</Label>
+              <Input id="fp-new-capacity" type="number" min={1} max={50} value={newCapacity} onChange={(e) => setNewCapacity(e.target.value)} />
+            </div>
+          </div>
+          <div className="mt-2 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setAddKind(null)} disabled={creating}>
+              Ləğv et
+            </Button>
+            <Button onClick={() => void handleCreate()} disabled={creating}>
+              {creating ? "Əlavə olunur…" : "Əlavə et"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -431,34 +744,31 @@ function Inspector({
   min,
   max,
   onChange,
+  compact = false,
 }: {
   label: string;
   value: number;
   min: number;
   max: number;
   onChange: (v: number) => void;
+  compact?: boolean;
 }) {
   return (
     <div>
-      <div className="flex items-center justify-between mb-1">
+      <div className="mb-1 flex items-center justify-between">
         <p className="text-xs text-muted-foreground">{label}</p>
-        <span className="text-xs font-mono">{value}</span>
+        {!compact && <span className="font-mono text-xs">{value}</span>}
       </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-primary"
-      />
+      {!compact && (
+        <input type="range" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-primary" />
+      )}
       <input
         type="number"
         min={min}
         max={max}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1 text-xs"
+        className="mt-1 h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
       />
     </div>
   );

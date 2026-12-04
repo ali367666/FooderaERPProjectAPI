@@ -1,4 +1,6 @@
 using Application.Auth.Dtos.Responce;
+using Application.Common.Exceptions;
+using Infrastructure.Persistence.Context;
 using Application.Common.Interfaces.Abstracts.İnterfaces;
 using Application.Common.Interfaces.Abstracts.Services;
 using Domain.Entities;
@@ -14,21 +16,28 @@ public class AuthTokenIssuer : IAuthTokenIssuer
     private readonly RoleManager<AppRole> _roleManager;
     private readonly IJwtTokenService _jwtTokenService;
     private readonly ILogger<AuthTokenIssuer> _logger;
+    private readonly AppDbContext _context;
 
     public AuthTokenIssuer(
         UserManager<User> userManager,
         RoleManager<AppRole> roleManager,
         IJwtTokenService jwtTokenService,
-        ILogger<AuthTokenIssuer> logger)
+        ILogger<AuthTokenIssuer> logger,
+        AppDbContext context)
     {
         _userManager = userManager;
         _roleManager = roleManager;
         _jwtTokenService = jwtTokenService;
         _logger = logger;
+        _context = context;
     }
 
     public async Task<LoginResponse> IssueForUserAsync(User user, string? ipAddress, CancellationToken cancellationToken)
     {
+        // A suspended company cannot sign in, whichever way (admin panel, POS, token refresh) — all of them end up here.
+        if (await _context.Companies.AsNoTracking().AnyAsync(c => c.Id == user.CompanyId && c.IsArchived, cancellationToken))
+            throw new BadRequestException("Bu şirkətin fəaliyyəti dayandırılıb. Platforma ilə əlaqə saxlayın.");
+
         var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var userClaims = await _userManager.GetClaimsAsync(user);

@@ -28,7 +28,7 @@ public class SetStoreCostMethodCommandHandler : IRequestHandler<SetStoreCostMeth
             return BaseResponse.Fail("Bu əməliyyat yalnız SuperAdmin üçündür.");
         if (!Enum.IsDefined(request.Method))
             return BaseResponse.Fail("Maya metodu yanlışdır.");
-        if (!await _companyRepository.ExistsAsync(request.CompanyId, ct))
+        if (!await _companyRepository.TenantExistsAsync(request.CompanyId, ct))
             return BaseResponse.Fail("Company tapılmadı.");
 
         var settings = await _settings.GetByCompanyIdAsync(request.CompanyId, ct);

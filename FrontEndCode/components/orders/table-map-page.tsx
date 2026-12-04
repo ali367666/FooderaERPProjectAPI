@@ -3,25 +3,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
-import { getRestaurantTables, type RestaurantTable } from "@/lib/services/restaurant-table-service";
+import {
+  getRestaurantTables,
+  getTableCards,
+  type RestaurantTable,
+  type TableCards,
+} from "@/lib/services/restaurant-table-service";
 import { getOrders, type OrderDto } from "@/lib/services/order-service";
 import { cn } from "@/lib/utils";
-import {
-  Users,
-  Clock,
-  ChefHat,
-  CheckCircle,
-  Plus,
-  LayoutGrid,
-  Map,
-  ZoomIn,
-  ZoomOut,
-  RefreshCw,
-} from "lucide-react";
-// Users, Clock, ChefHat, CheckCircle used in grid view cards and status helpers
+import { LayoutGrid, Map as MapIcon, Minus, Plus, RefreshCw, RotateCcw, ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toApiFormError } from "@/lib/api-error";
-import { TableFurniture, type TableStatus } from "@/components/floor-plan/table-furniture";
+import type { TableStatus } from "@/components/floor-plan/table-furniture";
+import { MAP_STATUS, MAP_TABLE_VARS, MapTable } from "@/components/orders/map-table";
 
 type TableWithOrder = RestaurantTable & {
   activeOrder: OrderDto | null;
@@ -29,11 +23,10 @@ type TableWithOrder = RestaurantTable & {
 
 type ViewMode = "grid" | "plan";
 
-// ── Status helpers ───────────────────────────────────────────────────────────
+const azn = (v: number) => `${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₼`;
 
-// Any order considered "active" (draft/open/etc.) but without a dedicated
-// color gets mapped to "open" — an occupied table should never render as
-// visually empty, regardless of its exact workflow status.
+// Any order considered "active" (draft/open/etc.) but without a dedicated colour is shown as "open" — an occupied
+// table should never look empty, whatever its exact workflow status.
 function toTableStatus(status: OrderDto["status"]): TableStatus {
   switch (status) {
     case "in_preparation":
@@ -45,79 +38,33 @@ function toTableStatus(status: OrderDto["status"]): TableStatus {
   }
 }
 
-// Keep in sync with STATUS_COLORS in components/floor-plan/table-furniture.tsx
-function statusBg(status: OrderDto["status"] | null): string {
-  if (!status) return "";
-  switch (status) {
-    case "in_preparation":  return "bg-[#fb923c]";
-    case "ready":           return "bg-[#34d399]";
-    case "served":          return "bg-[#f472b6]";
-    default:                return "bg-[#6366f1]"; // open / draft / anything active
-  }
+const statusOf = (t: TableWithOrder): TableStatus => (t.activeOrder ? toTableStatus(t.activeOrder.status) : "empty");
+
+function tooltip(t: TableWithOrder): string {
+  const o = t.activeOrder;
+  return o ? `${t.name} — Sifariş #${o.id} (${MAP_STATUS[toTableStatus(o.status)].label}), ${azn(o.totalAmount)}` : `${t.name} — Boş`;
 }
 
-function statusLabel(status: OrderDto["status"]): string {
-  switch (status) {
-    case "open":            return "Açıq";
-    case "in_preparation":  return "Hazırlanır";
-    case "ready":           return "Hazır";
-    case "served":          return "Verildi";
-    case "paid":            return "Ödəndi";
-    case "cancelled":       return "Ləğv";
-    default:                return status;
-  }
-}
-
-function StatusIcon({ status }: { status: OrderDto["status"] }) {
-  switch (status) {
-    case "open":            return <Clock className="h-3 w-3" />;
-    case "in_preparation":  return <ChefHat className="h-3 w-3" />;
-    case "ready":           return <CheckCircle className="h-3 w-3" />;
-    default:                return null;
-  }
-}
-
-// ── Grid view card ───────────────────────────────────────────────────────────
-
-function TableCard({ table, onClick }: { table: TableWithOrder; onClick: () => void }) {
-  const order = table.activeOrder;
-  const occupied = order !== null;
-
+function StatCard({
+  label,
+  value,
+  dot,
+  extra,
+}: {
+  label: string;
+  value: string;
+  dot?: string;
+  extra?: React.ReactNode;
+}) {
   return (
-    <button
-      onClick={onClick}
-      className={cn(
-        "relative flex flex-col items-center justify-center rounded-xl border-2 transition-all duration-200",
-        "w-28 h-28 gap-1 cursor-pointer select-none",
-        "hover:scale-105 hover:shadow-lg active:scale-95",
-        occupied
-          ? "border-transparent shadow-md text-white " + statusBg(order!.status)
-          : "border-border bg-card text-card-foreground hover:border-primary/40",
-        !table.isActive && "opacity-40 cursor-not-allowed",
-      )}
-      disabled={!table.isActive}
-      title={occupied ? `Sifariş #${order!.id} — ${statusLabel(order!.status)}` : "Boş masa"}
-    >
-      <span className={cn("text-lg font-bold leading-none", occupied ? "text-white" : "text-foreground")}>
-        {table.name}
-      </span>
-      <span className={cn("flex items-center gap-1 text-xs", occupied ? "text-white/80" : "text-muted-foreground")}>
-        <Users className="h-3 w-3" />
-        {table.capacity}
-      </span>
-      {occupied && (
-        <span className="flex items-center gap-1 text-xs font-medium text-white/90 mt-1">
-          <StatusIcon status={order!.status} />
-          {statusLabel(order!.status)}
-        </span>
-      )}
-      {occupied && (
-        <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-white/80 animate-pulse" />
-      )}
-      {!occupied && (
-        <span className="text-xs text-muted-foreground mt-0.5">Boş</span>
-      )}
-    </button>
+    <div className="rounded-2xl border bg-card px-5 py-4 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-medium text-foreground">{label}</p>
+        {dot && <span className="h-3.5 w-3.5 rounded-full" style={{ background: dot }} />}
+        {extra}
+      </div>
+      <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-foreground">{value}</p>
+    </div>
   );
 }
 
@@ -125,6 +72,7 @@ function TableCard({ table, onClick }: { table: TableWithOrder; onClick: () => v
 
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 2;
+const START_PAN = { x: 40, y: 40 };
 
 function PlanView({
   tables,
@@ -134,43 +82,51 @@ function PlanView({
   onTableClick: (table: TableWithOrder) => void;
 }) {
   const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 40, y: 40 });
-  const panDrag = useRef<{
-    active: boolean;
-    startMouseX: number;
-    startMouseY: number;
-    startPanX: number;
-    startPanY: number;
-  } | null>(null);
+  const [pan, setPan] = useState(START_PAN);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const panDrag = useRef<{ startMouseX: number; startMouseY: number; startPanX: number; startPanY: number } | null>(null);
 
-  // Check if any tables have been positioned (non-zero)
+  // Whether any table has been placed on the plan (all at 0,0 = never arranged in "Zal Dizaynı").
   const hasPositions = tables.some((t) => t.posX !== 0 || t.posY !== 0);
+
+  /** Fits every table into the canvas, centred, with a margin. */
+  const fit = useCallback(() => {
+    const el = canvasRef.current;
+    if (!el || tables.length === 0) return;
+    const minX = Math.min(...tables.map((t) => t.posX));
+    const minY = Math.min(...tables.map((t) => t.posY));
+    const maxX = Math.max(...tables.map((t) => t.posX + t.width));
+    const maxY = Math.max(...tables.map((t) => t.posY + t.height));
+    const margin = 32;
+    const w = Math.max(1, maxX - minX);
+    const h = Math.max(1, maxY - minY);
+    const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min((el.clientWidth - margin * 2) / w, (el.clientHeight - margin * 2) / h)));
+    setZoom(z);
+    setPan({ x: (el.clientWidth - w * z) / 2 - minX * z, y: (el.clientHeight - h * z) / 2 - minY * z });
+  }, [tables]);
 
   function handleCanvasMouseDown(e: React.MouseEvent) {
     if (e.button === 1 || e.button === 2) {
       e.preventDefault();
-      panDrag.current = {
-        active: true,
-        startMouseX: e.clientX,
-        startMouseY: e.clientY,
-        startPanX: pan.x,
-        startPanY: pan.y,
-      };
+      panDrag.current = { startMouseX: e.clientX, startMouseY: e.clientY, startPanX: pan.x, startPanY: pan.y };
     }
   }
 
   useEffect(() => {
     function onMove(e: MouseEvent) {
-      if (!panDrag.current?.active) return;
-      setPan({
-        x: panDrag.current.startPanX + (e.clientX - panDrag.current.startMouseX),
-        y: panDrag.current.startPanY + (e.clientY - panDrag.current.startMouseY),
-      });
+      const d = panDrag.current;
+      if (!d) return;
+      setPan({ x: d.startPanX + (e.clientX - d.startMouseX), y: d.startPanY + (e.clientY - d.startMouseY) });
     }
-    function onUp() { panDrag.current = null; }
+    function onUp() {
+      panDrag.current = null;
+    }
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
-    return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
   }, []);
 
   function handleWheel(e: React.WheelEvent) {
@@ -178,22 +134,36 @@ function PlanView({
     setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z - e.deltaY * 0.001)));
   }
 
+  const toolBtn = "h-9 w-9 bg-card shadow-sm";
+
   return (
-    <div className="flex flex-col gap-2 flex-1 min-h-0">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {/* Mini toolbar */}
-      <div className="flex items-center gap-2">
-        <Button size="sm" variant="outline" onClick={() => setZoom((z) => Math.min(MAX_ZOOM, z + 0.1))}>
-          <ZoomIn className="h-4 w-4" />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="icon" variant="outline" className={toolBtn} title="Bütün masaları ekrana sığdır" onClick={fit}>
+          <ScanSearch className="h-4 w-4" />
         </Button>
-        <span className="text-xs text-muted-foreground w-10 text-center">{Math.round(zoom * 100)}%</span>
-        <Button size="sm" variant="outline" onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z - 0.1))}>
-          <ZoomOut className="h-4 w-4" />
+        <span className="w-12 text-center text-sm tabular-nums text-foreground">{Math.round(zoom * 100)}%</span>
+        <Button size="icon" variant="outline" className={toolBtn} title="Yaxınlaşdır" onClick={() => setZoom((z) => Math.min(MAX_ZOOM, z + 0.1))}>
+          <Plus className="h-4 w-4" />
         </Button>
-        <Button size="sm" variant="outline" onClick={() => { setZoom(1); setPan({ x: 40, y: 40 }); }}>
-          <RefreshCw className="h-4 w-4" />
+        <Button size="icon" variant="outline" className={toolBtn} title="Uzaqlaşdır" onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z - 0.1))}>
+          <Minus className="h-4 w-4" />
         </Button>
-        {!hasPositions && (
-          <span className="text-xs text-amber-600 ml-2">
+        <Button
+          size="icon"
+          variant="outline"
+          className={toolBtn}
+          title="Sıfırla (100%)"
+          onClick={() => {
+            setZoom(1);
+            setPan(START_PAN);
+          }}
+        >
+          <RotateCcw className="h-4 w-4" />
+        </Button>
+        {!hasPositions && tables.length > 1 && (
+          <span className="ml-2 text-xs text-amber-600">
             ⚠ Masaların mövqeyi hələ təyin edilməyib — əvvəlcə &quot;Zal Dizaynı&quot;nda düzənləyin
           </span>
         )}
@@ -201,82 +171,70 @@ function PlanView({
 
       {/* Canvas */}
       <div
-        className="flex-1 rounded-xl border border-border bg-muted/30 overflow-hidden relative"
-        style={{ cursor: "default" }}
+        ref={canvasRef}
+        className={cn("relative min-h-[420px] flex-1 overflow-hidden rounded-2xl border bg-card shadow-sm", MAP_TABLE_VARS)}
         onMouseDown={handleCanvasMouseDown}
         onWheel={handleWheel}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {/* Grid dots */}
-        <svg className="absolute inset-0 w-full h-full pointer-events-none" xmlns="http://www.w3.org/2000/svg">
+        {/* Dotted grid */}
+        <svg className="pointer-events-none absolute inset-0 h-full w-full" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <pattern id="dots" width={20 * zoom} height={20 * zoom} patternUnits="userSpaceOnUse"
-              x={pan.x % (20 * zoom)} y={pan.y % (20 * zoom)}>
-              <circle cx={zoom} cy={zoom} r="0.8" fill="currentColor" className="text-border" />
+            <pattern
+              id="table-map-dots"
+              width={20 * zoom}
+              height={20 * zoom}
+              patternUnits="userSpaceOnUse"
+              x={pan.x % (20 * zoom)}
+              y={pan.y % (20 * zoom)}
+            >
+              <circle cx={zoom} cy={zoom} r="1" fill="currentColor" className="text-border" />
             </pattern>
           </defs>
-          <rect width="100%" height="100%" fill="url(#dots)" />
+          <rect width="100%" height="100%" fill="url(#table-map-dots)" />
         </svg>
 
         {/* Tables */}
-        <div
-          style={{
-            position: "absolute",
-            left: pan.x,
-            top: pan.y,
-            transformOrigin: "0 0",
-            transform: `scale(${zoom})`,
-          }}
-        >
-          {tables.map((table) => {
-            const order = table.activeOrder;
-            const tableStatus: TableStatus = order
-              ? toTableStatus(order.status)
-              : "empty";
-
-            return (
-              <div
-                key={table.id}
-                onClick={() => table.isActive && onTableClick(table)}
-                style={{
-                  position: "absolute",
-                  left: table.posX,
-                  top: table.posY,
-                  width: table.width,
-                  height: table.height,
-                  transform: `rotate(${table.rotation}deg)`,
-                  transformOrigin: "center center",
-                  cursor: table.isActive ? "pointer" : "not-allowed",
-                  transition: "transform 0.1s",
-                }}
-                className="hover:scale-105 active:scale-95 select-none"
-                title={
-                  order
-                    ? `${table.name} — Sifariş #${order.id} (${statusLabel(order.status)})`
-                    : `${table.name} — Boş`
-                }
-              >
-                <TableFurniture
-                  width={table.width}
-                  height={table.height}
-                  shape={table.shape}
-                  capacity={table.capacity}
-                  name={table.name}
-                  status={tableStatus}
-                  isActive={table.isActive}
-                />
-              </div>
-            );
-          })}
+        <div style={{ position: "absolute", left: pan.x, top: pan.y, transformOrigin: "0 0", transform: `scale(${zoom})` }}>
+          {tables.map((table) => (
+            <button
+              key={table.id}
+              type="button"
+              onClick={() => table.isActive && onTableClick(table)}
+              disabled={!table.isActive}
+              style={{
+                position: "absolute",
+                left: table.posX,
+                top: table.posY,
+                width: table.width,
+                height: table.height,
+                transform: `rotate(${table.rotation}deg)`,
+                transformOrigin: "center center",
+              }}
+              className="select-none rounded-xl outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed"
+              title={tooltip(table)}
+            >
+              <MapTable
+                width={table.width}
+                height={table.height}
+                shape={table.shape}
+                capacity={table.capacity}
+                name={table.name}
+                status={statusOf(table)}
+                amountLabel={table.activeOrder ? azn(table.activeOrder.totalAmount) : null}
+                isActive={table.isActive}
+              />
+            </button>
+          ))}
         </div>
 
         {tables.length === 0 && (
           <div className="absolute inset-0 flex items-center justify-center">
-            <p className="text-muted-foreground text-sm">Bu filial üçün masa tapılmadı.</p>
+            <p className="text-sm text-muted-foreground">Bu filial üçün masa tapılmadı.</p>
           </div>
         )}
 
-        <div className="absolute bottom-2 right-3 text-[10px] text-muted-foreground/50 pointer-events-none">
+        <div className="pointer-events-none absolute bottom-2 right-3 text-[11px] text-muted-foreground">
           Scroll = zoom • Sağ klik+sürüşdür = pan
         </div>
       </div>
@@ -291,30 +249,36 @@ export function TableMapPage() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [tables, setTables] = useState<RestaurantTable[]>([]);
   const [orders, setOrders] = useState<OrderDto[]>([]);
+  const [cards, setCards] = useState<TableCards | null>(null);
   const [selectedRestaurantId, setSelectedRestaurantId] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("plan");
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setLoading(true);
+      setRefreshing(true);
       setError(null);
-      const [r, t, o] = await Promise.all([
-        getRestaurants(),
-        getRestaurantTables(),
-        getOrders(),
-      ]);
+      const [r, t, o] = await Promise.all([getRestaurants(), getRestaurantTables(), getOrders()]);
       setRestaurants(r);
       setTables(t);
       setOrders(o);
-      if (r.length > 0 && selectedRestaurantId === null) {
-        setSelectedRestaurantId(r[0].id);
-      }
+      setSelectedRestaurantId((current) => current ?? r[0]?.id ?? null);
     } catch (e) {
       setError(toApiFormError(e, "Yüklənmə xətası").message);
     } finally {
       setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  // The cards are the branch's own totals, counted on the server.
+  const loadCards = useCallback(async (restaurantId: number | null) => {
+    try {
+      setCards(await getTableCards(restaurantId));
+    } catch {
+      setCards(null);
     }
   }, []);
 
@@ -324,125 +288,109 @@ export function TableMapPage() {
     return () => clearInterval(interval);
   }, [load]);
 
-  const activeOrders = useMemo(
-    () => orders.filter((o) => o.status !== "paid" && o.status !== "cancelled"),
-    [orders],
-  );
+  useEffect(() => {
+    if (loading) return;
+    void loadCards(selectedRestaurantId);
+    const interval = setInterval(() => void loadCards(selectedRestaurantId), 30_000);
+    return () => clearInterval(interval);
+  }, [loading, selectedRestaurantId, loadCards]);
 
-  const filteredTables = useMemo(
-    () =>
-      selectedRestaurantId
-        ? tables.filter((t) => t.restaurantId === selectedRestaurantId)
-        : tables,
-    [tables, selectedRestaurantId],
-  );
+  const activeOrders = useMemo(() => orders.filter((o) => o.status !== "paid" && o.status !== "cancelled"), [orders]);
 
   const tablesWithOrders: TableWithOrder[] = useMemo(
     () =>
-      filteredTables.map((t) => ({
+      (selectedRestaurantId ? tables.filter((t) => t.restaurantId === selectedRestaurantId) : tables).map((t) => ({
         ...t,
         activeOrder: activeOrders.find((o) => o.tableId === t.id) ?? null,
       })),
-    [filteredTables, activeOrders],
+    [tables, selectedRestaurantId, activeOrders],
   );
-
-  const stats = useMemo(() => {
-    const occupied = tablesWithOrders.filter((t) => t.activeOrder !== null).length;
-    const total = tablesWithOrders.filter((t) => t.isActive).length;
-    return { occupied, free: total - occupied, total };
-  }, [tablesWithOrders]);
 
   function handleTableClick(table: TableWithOrder) {
     if (!table.isActive) return;
-    if (table.activeOrder) {
-      router.push(`/dashboard/orders/${table.activeOrder.id}`);
-    } else {
-      router.push(`/dashboard/orders/create?tableId=${table.id}&restaurantId=${table.restaurantId}`);
-    }
+    if (table.activeOrder) router.push(`/dashboard/orders/${table.activeOrder.id}`);
+    else router.push(`/dashboard/orders/create?tableId=${table.id}&restaurantId=${table.restaurantId}`);
   }
 
+  const refresh = () => {
+    void load();
+    void loadCards(selectedRestaurantId);
+  };
+
+  const segment = (active: boolean) =>
+    cn(
+      "flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium transition-colors",
+      active ? "bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-muted",
+    );
+
   return (
-    <div className="flex flex-col gap-4" style={{ height: "calc(100vh - 8rem)" }}>
+    <div className="flex flex-col gap-4" style={{ minHeight: "calc(100vh - 8rem)" }}>
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between shrink-0">
+      <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Table Map</h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Masaya klikləyin — boşdursa yeni sifariş, doludursa mövcud sifarişi açır.
-          </p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Masa Xəritəsi</h1>
+          <p className="mt-1 text-muted-foreground">Masaya klikləyin — boşdursa yeni sifariş, doludursa mövcud sifarişi açın.</p>
         </div>
-        <div className="flex gap-2 items-center">
-          {/* View toggle */}
-          <div className="flex rounded-lg border border-border overflow-hidden">
-            <button
-              onClick={() => setViewMode("plan")}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 text-sm transition-colors",
-                viewMode === "plan"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-card hover:bg-muted text-foreground",
-              )}
-            >
-              <Map className="h-4 w-4" />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex overflow-hidden rounded-lg border shadow-sm">
+            <button type="button" onClick={() => setViewMode("plan")} className={segment(viewMode === "plan")} aria-pressed={viewMode === "plan"}>
+              <MapIcon className="h-4 w-4" />
               Plan
             </button>
             <button
+              type="button"
               onClick={() => setViewMode("grid")}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 text-sm transition-colors border-l border-border",
-                viewMode === "grid"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-card hover:bg-muted text-foreground",
-              )}
+              className={cn(segment(viewMode === "grid"), "border-l")}
+              aria-pressed={viewMode === "grid"}
             >
               <LayoutGrid className="h-4 w-4" />
-              Grid
+              Şəbəkə
             </button>
           </div>
-          <Button variant="outline" size="sm" onClick={() => void load()}>
+          <Button variant="outline" className="bg-card shadow-sm" onClick={refresh} disabled={refreshing}>
+            <RefreshCw className={cn("mr-1.5 h-4 w-4", refreshing && "animate-spin")} />
             Yenilə
           </Button>
-          <Button size="sm" onClick={() => router.push("/dashboard/orders/create")}>
-            <Plus className="h-4 w-4 mr-1" />
+          <Button className="shadow-sm" onClick={() => router.push("/dashboard/orders/create")}>
+            <Plus className="mr-1 h-4 w-4" />
             Yeni sifariş
           </Button>
         </div>
       </div>
 
       {error && (
-        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive shrink-0">
-          {error}
-        </div>
+        <div className="shrink-0 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div>
       )}
 
-      {/* Stats */}
-      <div className="flex gap-4 flex-wrap shrink-0">
-        <div className="rounded-lg border border-border bg-card px-4 py-3 flex items-center gap-3">
-          <span className="w-3 h-3 rounded-full bg-muted-foreground/30" />
-          <span className="text-sm">Boş: <strong>{stats.free}</strong></span>
-        </div>
-        <div className="rounded-lg border border-border bg-card px-4 py-3 flex items-center gap-3">
-          <span className="w-3 h-3 rounded-full bg-[#6366f1]" />
-          <span className="text-sm">Dolu: <strong>{stats.occupied}</strong></span>
-        </div>
-        <div className="rounded-lg border border-border bg-card px-4 py-3 flex items-center gap-3">
-          <span className="w-3 h-3 rounded-full bg-border" />
-          <span className="text-sm">Cəmi: <strong>{stats.total}</strong></span>
-        </div>
+      {/* Cards — the branch's totals from the server */}
+      <div className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Ümumi Masalar" value={cards ? String(cards.total) : "…"} dot="#c4c8ce" />
+        <StatCard label="Boş Masalar" value={cards ? String(cards.free) : "…"} dot="#86e0b5" />
+        <StatCard label="Dolu Masalar" value={cards ? String(cards.occupied) : "…"} dot={MAP_STATUS.open.fill} />
+        <StatCard
+          label="Cari Sifariş Həcmi"
+          value={cards ? azn(cards.openOrdersAmount) : "…"}
+          extra={
+            cards && cards.occupied > 0 ? (
+              <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-medium tabular-nums text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                {cards.occupied} masa
+              </span>
+            ) : null
+          }
+        />
       </div>
 
-      {/* Restaurant tabs */}
+      {/* Branch tabs */}
       {restaurants.length > 1 && (
-        <div className="flex gap-2 flex-wrap shrink-0">
+        <div className="flex shrink-0 flex-wrap gap-2">
           {restaurants.map((r) => (
             <button
               key={r.id}
+              type="button"
               onClick={() => setSelectedRestaurantId(r.id)}
               className={cn(
-                "px-4 py-2 rounded-lg text-sm font-medium border transition-colors",
-                selectedRestaurantId === r.id
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "bg-card border-border hover:border-primary/40",
+                "rounded-lg border px-4 py-2 text-sm font-medium shadow-sm transition-colors",
+                selectedRestaurantId === r.id ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary/40",
               )}
             >
               {r.name}
@@ -452,36 +400,48 @@ export function TableMapPage() {
       )}
 
       {/* Legend */}
-      <div className="flex gap-4 flex-wrap text-xs text-muted-foreground shrink-0">
-        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#f0fdfa] border border-[#5eead4]" /> Boş</span>
-        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#6366f1]" /> Açıq sifariş</span>
-        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#fb923c]" /> Hazırlanır</span>
-        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#34d399]" /> Hazır</span>
-        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#f472b6]" /> Verildi</span>
+      <div className={cn("flex shrink-0 flex-wrap gap-4 text-sm text-foreground", MAP_TABLE_VARS)}>
+        {(Object.keys(MAP_STATUS) as TableStatus[]).map((s) => (
+          <span key={s} className="flex items-center gap-1.5">
+            <span className="h-3.5 w-3.5 rounded" style={{ background: MAP_STATUS[s].fill }} />
+            {MAP_STATUS[s].label}
+          </span>
+        ))}
       </div>
 
       {/* Content */}
       {loading ? (
-        <div className="flex-1 rounded-xl bg-muted animate-pulse" />
+        <div className="min-h-[420px] flex-1 animate-pulse rounded-2xl bg-muted" />
       ) : viewMode === "plan" ? (
         <PlanView tables={tablesWithOrders} onTableClick={handleTableClick} />
+      ) : tablesWithOrders.length === 0 ? (
+        <div className="rounded-2xl border bg-card py-16 text-center text-sm text-muted-foreground shadow-sm">
+          Bu filial üçün masa tapılmadı.
+        </div>
       ) : (
-        /* Grid view */
-        tablesWithOrders.length === 0 ? (
-          <div className="py-16 text-center text-muted-foreground text-sm">
-            Bu restoran üçün masa tapılmadı.
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-4 pt-2 overflow-y-auto">
-            {tablesWithOrders.map((table) => (
-              <TableCard
-                key={table.id}
-                table={table}
-                onClick={() => handleTableClick(table)}
+        <div className={cn("grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4 rounded-2xl border bg-card p-5 shadow-sm", MAP_TABLE_VARS)}>
+          {tablesWithOrders.map((table) => (
+            <button
+              key={table.id}
+              type="button"
+              onClick={() => handleTableClick(table)}
+              disabled={!table.isActive}
+              title={tooltip(table)}
+              className="flex items-center justify-center rounded-xl p-2 outline-none transition-transform hover:scale-105 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed"
+            >
+              <MapTable
+                width={140}
+                height={table.shape === "rectangle" ? 110 : 130}
+                shape={table.shape}
+                capacity={table.capacity}
+                name={table.name}
+                status={statusOf(table)}
+                amountLabel={table.activeOrder ? azn(table.activeOrder.totalAmount) : null}
+                isActive={table.isActive}
               />
-            ))}
-          </div>
-        )
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );

@@ -58,31 +58,44 @@ export function SidebarModeSwitch({ isStoreMode, collapsed }: { isStoreMode: boo
     }
   };
 
+  const current = MODES.find((m) => m.store === isStoreMode) ?? MODES[0];
+
   return (
-    <div className={cn("flex shrink-0 gap-1 px-4 pt-3", collapsed && "lg:flex-col lg:items-center lg:px-2")} role="group" aria-label="Rejim">
-      {MODES.map((mode) => {
-        const active = mode.store === isStoreMode;
-        return (
-          <button
-            key={mode.label}
-            type="button"
-            aria-pressed={active}
-            disabled={switching}
-            title={mode.label}
-            onClick={() => void switchTo(mode.store)}
-            className={cn(
-              "flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md border border-sidebar-border text-sm font-medium transition-colors disabled:opacity-60",
-              collapsed && "lg:w-11 lg:flex-none",
-              active
-                ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                : "text-sidebar-foreground/70 hover:bg-sidebar-accent/20 hover:text-sidebar-foreground",
-            )}
-          >
-            <mode.icon size={16} />
-            <span className={cn(collapsed && "lg:sr-only")}>{mode.label}</span>
-          </button>
-        );
-      })}
-    </div>
+    <>
+      {/* Folded strip: only which mode is on, as a quiet label. Switching happens in the open panel (hover opens it). */}
+      {collapsed && (
+        <div
+          className="mx-2 mt-3 hidden shrink-0 flex-col items-center gap-1 rounded-md bg-sidebar-accent/10 py-2 text-sidebar-foreground/80 lg:flex"
+          title={`Rejim: ${current.label}`}
+        >
+          <current.icon size={18} />
+          <span className="text-[10px] font-medium uppercase leading-none tracking-wide">{current.label}</span>
+        </div>
+      )}
+      <div className={cn("flex shrink-0 gap-1 px-4 pt-3", collapsed && "lg:hidden")} role="group" aria-label="Rejim">
+        {MODES.map((mode) => {
+          const active = mode.store === isStoreMode;
+          return (
+            <button
+              key={mode.label}
+              type="button"
+              aria-pressed={active}
+              disabled={switching}
+              title={mode.label}
+              onClick={() => void switchTo(mode.store)}
+              className={cn(
+                "flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md border border-sidebar-border text-sm font-medium transition-colors disabled:opacity-60",
+                active
+                  ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent/20 hover:text-sidebar-foreground",
+              )}
+            >
+              <mode.icon size={16} />
+              <span>{mode.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </>
   );
 }

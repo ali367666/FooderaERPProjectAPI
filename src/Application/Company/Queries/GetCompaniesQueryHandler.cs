@@ -34,7 +34,7 @@ public class GetCompaniesQueryHandler : IRequestHandler<GetCompaniesQuery, List<
         // Company.View is grantable to a tenant's own role (e.g. to power the "Company filter"
         // toolbar for them) but that must never expose OTHER tenants' company records — only the
         // platform SuperAdmin gets the full cross-tenant list.
-        var companies = await _repository.GetAllAsync(cancellationToken);
+        var companies = await _repository.GetAllAsync(request.IncludeArchived, cancellationToken);
         if (!_currentUserService.IsSuperAdmin)
         {
             companies = companies.Where(c => c.Id == _currentUserService.CompanyId).ToList();
@@ -50,6 +50,11 @@ public class GetCompaniesQueryHandler : IRequestHandler<GetCompaniesQuery, List<
             "Company list uğurla gətirildi. Count: {Count}",
             companies.Count);
 
-        return _mapper.Map<List<GetAllCompaniesResponse>>(companies);
+        var result = _mapper.Map<List<GetAllCompaniesResponse>>(companies);
+        var stats = await _repository.GetStatsAsync(result.Select(c => c.Id).ToList(), cancellationToken);
+        foreach (var item in result)
+            if (stats.TryGetValue(item.Id, out var row))
+                item.Stats = row;
+        return result;
     }
 }

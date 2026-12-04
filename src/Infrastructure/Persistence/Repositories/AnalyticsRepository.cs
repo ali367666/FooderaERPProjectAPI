@@ -378,6 +378,99 @@ public class AnalyticsRepository : IAnalyticsRepository
         };
     }
 
+    public async Task<SalesReceiptsResponse> SearchReceiptsAsync(
+        int companyId, SalesReceiptFilter filter, CancellationToken cancellationToken)
+    {
+        var orders = _context.Orders.AsNoTracking()
+            .Where(o => o.CompanyId == companyId && o.IsPaid && o.PaidAt != null && o.PaidAt >= filter.From && o.PaidAt < filter.To);
+
+        if (filter.TableId is { } tableId)
+            orders = orders.Where(o => o.TableId == tableId);
+        if (filter.WaiterId is { } waiterId)
+            orders = orders.Where(o => o.WaiterId == waiterId);
+        if (filter.MinAmount is { } min)
+            orders = orders.Where(o => o.TotalAmount >= min);
+        if (filter.MaxAmount is { } max)
+            orders = orders.Where(o => o.TotalAmount <= max);
+
+        // A bill paid in parts matches on any of its parts; a bill paid in one go on its own method.
+        if (filter.PaymentMethod is { } method)
+            orders = orders.Where(o =>
+                _context.OrderPayments.Any(p => p.OrderId == o.Id && p.Method == method)
+                || (!_context.OrderPayments.Any(p => p.OrderId == o.Id) && o.PaymentMethod == method));
+        if (filter.BankCounterpartyId is { } bankId)
+            orders = orders.Where(o =>
+                _context.OrderPayments.Any(p => p.OrderId == o.Id && p.Method == PaymentMethod.Card && p.BankCounterpartyId == bankId)
+                || (!_context.OrderPayments.Any(p => p.OrderId == o.Id) && o.PaymentMethod == PaymentMethod.Card && o.BankCounterpartyId == bankId));
+
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var q = filter.Search.Trim();
+            orders = orders.Where(o =>
+                o.OrderNumber.Contains(q)
+                || (o.ReceiptNumber != null && o.ReceiptNumber.Contains(q))
+                || (o.Table != null && o.Table.Name.Contains(q))
+                || (o.Waiter != null && (o.Waiter.FirstName + " " + o.Waiter.LastName).Contains(q)));
+        }
+
+        var rows = await orders
+            .Select(o => new SalesReportReceiptDto
+            {
+                OrderId = o.Id,
+                OrderNumber = o.OrderNumber,
+                ReceiptNumber = o.ReceiptNumber,
+                TableId = o.TableId,
+                TableName = o.Table != null && o.Table.Name != "" ? o.Table.Name : "#" + o.TableId,
+                WaiterName = o.Waiter != null ? (o.Waiter.FirstName + " " + o.Waiter.LastName).Trim() : "Naməlum",
+                GuestCount = o.GuestCount,
+                OpenedAt = o.OpenedAt,
+                PaidAt = o.PaidAt,
+                PaymentMethod = o.PaymentMethod.ToString(),
+                Amount = o.TotalAmount,
+                DiscountAmount = o.DiscountAmount,
+                ServiceCharge = o.ServiceChargeAmount ?? 0,
+            })
+            .OrderByDescending(r => r.PaidAt)
+            .ToListAsync(cancellationToken);
+
+        // Time of day is read on the business clock, so it is filtered here rather than in SQL.
+        if (filter.FromTime is { } fromTime && filter.ToTime is { } toTime)
+        {
+            rows = rows.Where(r =>
+            {
+                var time = Application.Common.Helpers.BusinessTime.FromUtc(r.PaidAt!.Value).TimeOfDay;
+                return fromTime <= toTime ? time >= fromTime && time < toTime : time >= fromTime || time < toTime;
+            }).ToList();
+        }
+        else if (filter.FromTime is { } onlyFrom)
+            rows = rows.Where(r => Application.Common.Helpers.BusinessTime.FromUtc(r.PaidAt!.Value).TimeOfDay >= onlyFrom).ToList();
+        else if (filter.ToTime is { } onlyTo)
+            rows = rows.Where(r => Application.Common.Helpers.BusinessTime.FromUtc(r.PaidAt!.Value).TimeOfDay < onlyTo).ToList();
+
+        var page = rows.Skip((filter.Page - 1) * filter.PageSize).Take(filter.PageSize).ToList();
+
+        var money = await Infrastructure.Persistence.Repositories.OrderPaymentSplit.ComputeAsync(
+            _context, page.Select(r => (r.OrderId, ParseMethod(r.PaymentMethod), r.Amount)).ToList(), cancellationToken);
+        var banks = await Infrastructure.Persistence.Repositories.CardBankTotals.NamesByOrderAsync(_context, page.Select(r => r.OrderId).ToList(), cancellationToken);
+        foreach (var receipt in page)
+        {
+            var split = money.GetValueOrDefault(receipt.OrderId, Infrastructure.Persistence.Repositories.MoneySplit.None);
+            receipt.CashAmount = split.Cash;
+            receipt.CardAmount = split.Card;
+            receipt.CreditAmount = split.Credit;
+            receipt.BankName = banks.GetValueOrDefault(receipt.OrderId);
+        }
+
+        return new SalesReceiptsResponse
+        {
+            Total = rows.Count,
+            TotalAmount = rows.Sum(r => r.Amount),
+            Page = filter.Page,
+            PageSize = filter.PageSize,
+            Items = page,
+        };
+    }
+
     public async Task AddSalesInsightsAsync(
         int companyId,
         SalesReportResponse report,
@@ -398,6 +491,10 @@ public class AnalyticsRepository : IAnalyticsRepository
             receipt.CardAmount = split.Card;
             receipt.CreditAmount = split.Credit;
         }
+        var bankNames = await Infrastructure.Persistence.Repositories.CardBankTotals.NamesByOrderAsync(
+            _context, report.Receipts.Select(r => r.OrderId).ToList(), cancellationToken);
+        foreach (var receipt in report.Receipts)
+            receipt.BankName = bankNames.GetValueOrDefault(receipt.OrderId);
         report.CashTotal = report.Receipts.Sum(r => r.CashAmount);
         report.CardTotal = report.Receipts.Sum(r => r.CardAmount);
         report.CreditTotal = report.Receipts.Sum(r => r.CreditAmount);
@@ -455,6 +552,22 @@ public class AnalyticsRepository : IAnalyticsRepository
                 CardTotal = byDay[day].Sum(r => r.CardAmount),
                 CreditTotal = byDay[day].Sum(r => r.CreditAmount),
                 OrderCount = byDay[day].Count(),
+            })
+            .ToList();
+
+        // ---- hours: the same split on the business clock, so one day still has a trend
+        var byHour = report.Receipts
+            .Where(r => r.PaidAt != null)
+            .ToLookup(r => Application.Common.Helpers.BusinessTime.FromUtc(r.PaidAt!.Value).Hour);
+        report.Hourly = Enumerable.Range(0, 24)
+            .Select(hour => new SalesReportHourDto
+            {
+                Hour = hour,
+                Revenue = byHour[hour].Sum(r => r.Amount),
+                CashTotal = byHour[hour].Sum(r => r.CashAmount),
+                CardTotal = byHour[hour].Sum(r => r.CardAmount),
+                CreditTotal = byHour[hour].Sum(r => r.CreditAmount),
+                OrderCount = byHour[hour].Count(),
             })
             .ToList();
 

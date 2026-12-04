@@ -26,13 +26,13 @@ function friendlyError(err: unknown, fallback: string): string {
 }
 
 function userLabel(u: AppUser): string {
-  const primary = u.fullName?.trim() || u.userName || u.email || `User #${u.id}`;
+  const primary = u.fullName?.trim() || u.userName || u.email || `İstifadəçi #${u.id}`;
   const extra = u.email && u.email !== primary ? ` · ${u.email}` : "";
   return `${primary}${extra}`;
 }
 
 function roleLabel(r: AppRole): string {
-  return r.name || `Role #${r.id}`;
+  return r.name || `Rol #${r.id}`;
 }
 
 export default function UserRolesPage() {
@@ -59,7 +59,7 @@ export default function UserRolesPage() {
       setUsers(u);
       setRoles(r);
     } catch (e) {
-      setError(friendlyError(e, "Failed to load data."));
+      setError(friendlyError(e, "Məlumat yüklənmədi."));
     } finally {
       setLoading(false);
     }
@@ -83,7 +83,7 @@ export default function UserRolesPage() {
     () => [
       {
         id: "user",
-        label: "User",
+        label: "İstifadəçi",
         ui: "text",
         match: (row, get) => {
           const q = get("user").trim().toLowerCase();
@@ -97,7 +97,7 @@ export default function UserRolesPage() {
       },
       {
         id: "role",
-        label: "Role",
+        label: "Rol",
         ui: "text",
         match: (row, get) => {
           const q = get("role").trim().toLowerCase();
@@ -112,7 +112,7 @@ export default function UserRolesPage() {
   const columns = [
     {
       key: "userFullName" as const,
-      label: "User",
+      label: "İstifadəçi",
       render: (_: string, row: Row) => (
         <div>
           <div className="font-medium">{row.userFullName}</div>
@@ -120,19 +120,16 @@ export default function UserRolesPage() {
         </div>
       ),
     },
-    { key: "roleName" as const, label: "Role" },
+    { key: "roleName" as const, label: "Rol", render: (v: string) => <span className="font-medium">{v}</span> },
     {
       key: "id" as const,
       label: "",
       render: (_: string, row: Row) => (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void handleRemove(row)}
-        >
-          Remove
-        </Button>
+        <div className="flex justify-end">
+          <Button type="button" variant="outline" size="sm" className="bg-card shadow-sm" onClick={() => void handleRemove(row)}>
+            Sil
+          </Button>
+        </div>
       ),
     },
   ];
@@ -141,66 +138,66 @@ export default function UserRolesPage() {
     const uid = Number(selUserId);
     const rid = Number(selRoleId);
     if (!Number.isFinite(uid) || uid <= 0) {
-      toast.error("Select a user.");
+      toast.error("İstifadəçi seçin.");
       return;
     }
     if (!Number.isFinite(rid) || rid <= 0) {
-      toast.error("Select a role.");
+      toast.error("Rol seçin.");
       return;
     }
     setAssigning(true);
     try {
       await assignUserRole(uid, rid);
-      toast.success("Role assigned.");
+      toast.success("Rol təyin edildi.");
       setSelUserId("");
       setSelRoleId("");
       await loadAll();
     } catch (e) {
-      toast.error(friendlyError(e, "Could not assign role."));
+      toast.error(friendlyError(e, "Rol təyin edilmədi."));
     } finally {
       setAssigning(false);
     }
   };
 
   const handleRemove = async (row: Row) => {
-    if (!window.confirm(`Remove role "${row.roleName}" from ${row.userFullName}?`)) return;
+    if (!window.confirm(`${row.userFullName} istifadəçisindən "${row.roleName}" rolu silinsin?`)) return;
     try {
       await removeUserRole(row.userId, row.roleId);
-      toast.success("Role removed.");
+      toast.success("Rol silindi.");
       await loadAll();
     } catch (e) {
-      toast.error(friendlyError(e, "Could not remove role."));
+      toast.error(friendlyError(e, "Rol silinmədi."));
     }
   };
 
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Yüklənir…</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">User roles</h1>
-        <p className="text-muted-foreground mt-1">Assign or remove roles for application users.</p>
+        <h1 className="text-3xl font-bold text-foreground">İstifadəçi rolları</h1>
+        <p className="mt-1 text-muted-foreground">Tətbiq istifadəçiləri üçün rolları təyin edin və ya silin.</p>
       </div>
 
       {error && (
         <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</div>
       )}
 
-      <Card>
+      <Card className="rounded-2xl shadow-sm">
         <CardHeader>
-          <CardTitle className="text-base">Assign role</CardTitle>
+          <CardTitle className="text-xl">Rol təyin et</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1 space-y-1">
-            <label className="text-sm font-medium">User</label>
+            <label className="text-sm font-medium">İstifadəçi</label>
             <select
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="flex h-11 w-full rounded-lg border border-input bg-muted/60 px-3 py-2 text-sm"
               value={selUserId}
               onChange={(e) => setSelUserId(e.target.value)}
             >
-              <option value="">Select user</option>
+              <option value="">İstifadəçi seçin</option>
               {users
                 .slice()
                 .sort((a, b) => userLabel(a).localeCompare(userLabel(b)))
@@ -212,13 +209,13 @@ export default function UserRolesPage() {
             </select>
           </div>
           <div className="flex-1 space-y-1">
-            <label className="text-sm font-medium">Role</label>
+            <label className="text-sm font-medium">Rol</label>
             <select
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="flex h-11 w-full rounded-lg border border-input bg-muted/60 px-3 py-2 text-sm"
               value={selRoleId}
               onChange={(e) => setSelRoleId(e.target.value)}
             >
-              <option value="">Select role</option>
+              <option value="">Rol seçin</option>
               {roles
                 .slice()
                 .sort((a, b) => a.name.localeCompare(b.name))
@@ -229,8 +226,8 @@ export default function UserRolesPage() {
                 ))}
             </select>
           </div>
-          <Button type="button" onClick={() => void handleAssign()} disabled={assigning}>
-            {assigning ? "Assigning…" : "Assign"}
+          <Button type="button" className="h-11 px-5 shadow-sm" onClick={() => void handleAssign()} disabled={assigning}>
+            {assigning ? "Təyin edilir…" : "Təyin et"}
           </Button>
         </CardContent>
       </Card>
@@ -238,11 +235,11 @@ export default function UserRolesPage() {
       <AdvancedTableFilters defs={filterDefs} data={rows}>
         {(filtered) => (
           <DataTable
-            title="Current assignments"
+            title="Cari təyinatlar"
             columns={columns}
             data={filtered}
             idSortKey="userId"
-            searchPlaceholder="Search assignments…"
+            searchPlaceholder="Təyinatları axtar..."
             searchableFields={["userFullName", "userName", "email", "roleName", "id"]}
           />
         )}

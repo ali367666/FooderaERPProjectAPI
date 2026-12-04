@@ -75,6 +75,7 @@ public class GetCompanySettingsBrandingQueryHandler
                 ModuleKompleks = settings.ModuleKompleks,
                 ModuleDepartment = settings.ModuleDepartment,
                 SalesEditLocked = settings.SalesEditLocked,
+                StoreCorrectionsAllowed = settings.StoreCorrectionsAllowed,
                 KitchenApprovalRequired = settings.KitchenApprovalRequired,
                 StoreCostMethod = (int)settings.StoreCostMethod,
                 PrintAutoOnPayment = settings.PrintAutoOnPayment,

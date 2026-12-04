@@ -18,10 +18,14 @@ import {
   createRestaurantTable,
   deleteRestaurantTable,
   getRestaurantTables,
+  getTableCards,
   updateRestaurantTable,
   RestaurantTableType,
   type RestaurantTable,
+  type TableCards,
 } from "@/lib/services/restaurant-table-service";
+import { Armchair, Users, Utensils, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
 import { getRestaurantSections, type RestaurantSection } from "@/lib/services/restaurant-section-service";
 import { ApiFormError, getFieldErrorMessage, type FieldErrors } from "@/lib/api-error";
@@ -52,6 +56,48 @@ type FormState = {
   isActive: boolean;
 };
 
+function StatCard({
+  label,
+  value,
+  icon: Icon,
+  tone = "plain",
+}: {
+  label: string;
+  value: React.ReactNode;
+  icon?: LucideIcon;
+  tone?: "plain" | "green" | "red";
+}) {
+  const t = {
+    plain: { card: "bg-card", icon: "bg-muted text-muted-foreground", value: "text-foreground" },
+    green: {
+      card: "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30",
+      icon: "bg-emerald-200/70 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300",
+      value: "text-emerald-700 dark:text-emerald-400",
+    },
+    red: {
+      card: "border-rose-200 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/30",
+      icon: "bg-rose-200/70 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300",
+      value: "text-rose-700 dark:text-rose-400",
+    },
+  }[tone];
+  return (
+    <div className={cn("flex items-center gap-3 rounded-2xl border p-5 shadow-sm", t.card)}>
+      {Icon && tone !== "plain" && (
+        <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", t.icon)}>
+          <Icon className="h-5 w-5" />
+        </div>
+      )}
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-foreground">{label}</p>
+        <p className={cn("mt-0.5 flex items-center gap-2 text-3xl font-bold tracking-tight tabular-nums", t.value)}>
+          {Icon && tone === "plain" && <Icon className="h-6 w-6 text-foreground" strokeWidth={1.75} />}
+          {value}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function emptyForm(): FormState {
   return { id: null, restaurantId: "", name: "", capacity: "", sectionId: "", note: "", isActive: true };
 }
@@ -59,6 +105,7 @@ function emptyForm(): FormState {
 export default function RestaurantTablesPage() {
   const { companiesLoading, selectedCompanyId: scopeCompanyId } = useSelectedCompany();
   const [tables, setTables] = useState<RestaurantTable[]>([]);
+  const [cards, setCards] = useState<TableCards | null>(null);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [sections, setSections] = useState<RestaurantSection[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,8 +144,13 @@ export default function RestaurantTablesPage() {
     try {
       if (!silent) setLoading(true);
       setError(null);
-      const [tableData, restaurantData] = await Promise.all([getRestaurantTables(), getRestaurants()]);
+      const [tableData, restaurantData, totals] = await Promise.all([
+        getRestaurantTables(),
+        getRestaurants(),
+        getTableCards().catch(() => null),
+      ]);
       setTables(tableData);
+      setCards(totals);
       setRestaurants(restaurantData);
       // Halls are listed per branch; a failure here only hides the hall names.
       const sectionLists = await Promise.all(
@@ -106,7 +158,7 @@ export default function RestaurantTablesPage() {
       );
       setSections(sectionLists.flat());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load branch tables.");
+      setError(err instanceof Error ? err.message : "Filial masaları yüklənmədi.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -137,8 +189,8 @@ export default function RestaurantTablesPage() {
       name: table.name,
       capacity: table.capacity,
       sectionName: (table.sectionId != null && sectionNameById.get(table.sectionId)) || "—",
-      statusLabel: table.isActive ? "Active" : "Inactive",
-      occupiedLabel: table.isOccupied ? "Occupied" : "Available",
+      statusLabel: table.isActive ? "Aktiv" : "Passiv",
+      occupiedLabel: table.isOccupied ? "Dolu" : "Boş",
       restaurantId: table.restaurantId,
       isActive: table.isActive,
       isOccupied: table.isOccupied,
@@ -167,7 +219,7 @@ export default function RestaurantTablesPage() {
       },
       {
         id: "restaurant",
-        label: "Branch",
+        label: "Filial",
         ui: "select",
         options: sortedRestaurantOptions,
         match: (row, get) => {
@@ -178,7 +230,7 @@ export default function RestaurantTablesPage() {
       },
       {
         id: "name",
-        label: "Table No",
+        label: "Masa №",
         ui: "text",
         match: (row, get) => {
           const q = get("name").trim().toLowerCase();
@@ -188,7 +240,7 @@ export default function RestaurantTablesPage() {
       },
       {
         id: "capacity",
-        label: "Capacity",
+        label: "Tutum",
         ui: "numberRange",
         match: (row, get) => {
           const minCap = get("capacity:min").trim();
@@ -202,7 +254,7 @@ export default function RestaurantTablesPage() {
       },
       {
         id: "occupancy",
-        label: "Occupancy",
+        label: "Doluluq",
         ui: "occupancy",
         match: (row, get) => {
           const v = get("occupancy");
@@ -228,23 +280,40 @@ export default function RestaurantTablesPage() {
     [sortedRestaurantOptions],
   );
 
+  const pill = "rounded-full px-2.5 py-0.5 text-xs font-medium";
   const columns = [
     { key: "tableId" as const, label: "ID" },
-    { key: "restaurantName" as const, label: "Branch" },
-    { key: "sectionName" as const, label: "Bölmə" },
-    { key: "name" as const, label: "Table No" },
-    { key: "capacity" as const, label: "Capacity", render: (value: number) => value || "—" },
-    { key: "occupiedLabel" as const, label: "Occupancy" },
+    { key: "restaurantName" as const, label: "Filial", render: (v: string) => <span className="font-medium">{v}</span> },
+    { key: "sectionName" as const, label: "Bölmə / Zona" },
+    { key: "name" as const, label: "Masa №" },
+    { key: "capacity" as const, label: "Tutum", render: (value: number) => <span className="tabular-nums">{value || "—"}</span> },
+    {
+      key: "occupiedLabel" as const,
+      label: "Doluluq",
+      render: (_: string, row: RestaurantTableRow) => (
+        <Badge
+          className={cn(
+            pill,
+            row.isOccupied
+              ? "bg-rose-100 text-rose-800 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300"
+              : "bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300",
+          )}
+        >
+          {row.occupiedLabel}
+        </Badge>
+      ),
+    },
     {
       key: "statusLabel" as const,
       label: "Status",
       render: (_: string, row: RestaurantTableRow) => (
         <Badge
-          className={
+          className={cn(
+            pill,
             row.isActive
-              ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100"
-              : "bg-amber-100 text-amber-800 hover:bg-amber-100"
-          }
+              ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
+              : "bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300",
+          )}
         >
           {row.statusLabel}
         </Badge>
@@ -277,7 +346,7 @@ export default function RestaurantTablesPage() {
   };
 
   const handleDelete = async (row: RestaurantTableRow) => {
-    if (!window.confirm(`Delete table "${row.name}"?`)) return;
+    if (!window.confirm(`"${row.name}" masasını silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteRestaurantTable(row.tableId);
@@ -342,20 +411,38 @@ export default function RestaurantTablesPage() {
   };
 
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading branch tables...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Filial masaları yüklənir…</div>;
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Branch Tables</h1>
-          <p className="text-muted-foreground mt-1">Manage tables with branch names and capacity.</p>
+          <h1 className="text-3xl font-bold text-foreground">Filial Masaları</h1>
+          <p className="mt-1 text-muted-foreground">Filiallar üzrə masaların, zonaların və tutumların idarə edilməsi.</p>
         </div>
-        <Button variant="outline" onClick={() => setIsBulkOpen(true)}>
+        <Button variant="outline" className="h-10 bg-card shadow-sm" onClick={() => setIsBulkOpen(true)}>
           Toplu masa yarat
         </Button>
       </div>
+
+      {cards && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="Ümumi Masalar" value={String(cards.total)} />
+          <StatCard label="Boş Masalar" value={String(cards.free)} icon={Utensils} tone="green" />
+          <StatCard label="Dolu Masalar" value={String(cards.occupied)} icon={Armchair} tone="red" />
+          <StatCard
+            label="Ümumi Tutum"
+            value={
+              <>
+                {cards.totalCapacity}
+                <span className="text-2xl font-bold">Nəfər</span>
+              </>
+            }
+            icon={Users}
+          />
+        </div>
+      )}
 
       <BulkTablesDialog
         open={isBulkOpen}
@@ -385,7 +472,8 @@ export default function RestaurantTablesPage() {
         <AdvancedTableFilters defs={restaurantTableFilterDefs} data={scopedRows}>
           {(filtered) => (
             <DataTable
-              title="Branch Table List"
+              title="Masa Siyahısı"
+              addLabel="Yeni Masa Əlavə Et"
               columns={columns}
               data={filtered}
               idSortKey="tableId"
@@ -398,7 +486,7 @@ export default function RestaurantTablesPage() {
                 "occupiedLabel",
                 "statusLabel",
               ]}
-              searchPlaceholder="Search branch tables..."
+              searchPlaceholder="Filial masalarında axtar..."
               onAdd={handleAdd}
               onEdit={handleEdit}
               onDelete={handleDelete}

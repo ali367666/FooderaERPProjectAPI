@@ -16,6 +16,7 @@ public class LicensePaymentResponse
     public DateTime PeriodFromUtc { get; set; }
     public DateTime PeriodToUtc { get; set; }
     public string? Note { get; set; }
+    public string Kind { get; set; } = "Online";
     public string? CreatedByUserName { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 }

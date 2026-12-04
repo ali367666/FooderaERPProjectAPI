@@ -1339,3 +1339,28 @@ export async function getPaymentReceipt(orderId: number, paymentId: number): Pro
     throw toApiFormError(error, "Failed to load receipt");
   }
 }
+
+/** The cards of the orders page (`GET /Orders/summary`): today = the current business day. */
+export type OrderCards = {
+  /** Orders opened today, cancelled ones left out. */
+  todayCount: number;
+  /** Not paid and not cancelled, whenever opened. */
+  openCount: number;
+  paidToday: number;
+  turnoverToday: number;
+};
+
+export async function getOrderCards(restaurantId?: number | null): Promise<OrderCards> {
+  try {
+    const response = await api.get<unknown>("/Orders/summary", { params: restaurantId ? { restaurantId } : undefined });
+    const raw = (unwrapData<unknown>(response.data) ?? {}) as Record<string, unknown>;
+    return {
+      todayCount: num(raw, "todayCount", "TodayCount"),
+      openCount: num(raw, "openCount", "OpenCount"),
+      paidToday: num(raw, "paidToday", "PaidToday"),
+      turnoverToday: num(raw, "turnoverToday", "TurnoverToday"),
+    };
+  } catch (error) {
+    throw toApiFormError(error, "Sifariş xülasəsi yüklənmədi.");
+  }
+}

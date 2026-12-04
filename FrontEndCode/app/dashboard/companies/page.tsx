@@ -1,11 +1,11 @@
 "use client";
 
-import { KeyRound } from "lucide-react";
+import { Archive, ArchiveRestore, KeyRound } from "lucide-react";
 import { LicenseDialog } from "@/components/companies/license-dialog";
 import { useEffect, useMemo, useState } from "react";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { DataTable } from "@/components/data-table";
@@ -22,6 +22,7 @@ import {
   deleteCompany,
   getCompanyById,
   getCompanies,
+  setCompanyArchived,
   setCompanyModules,
   updateCompany,
   type Company,
@@ -64,6 +65,7 @@ function emptyCompanyModules(): CompanyModules {
 
 type CompanyRow = {
   id: string;
+  no: number;
   companyId: number;
   name: string;
   companyCode: string;
@@ -71,6 +73,7 @@ type CompanyRow = {
   phone: string;
   address: string;
   description: string;
+  isArchived: boolean;
 };
 
 type CompanyFormState = {
@@ -145,12 +148,15 @@ export default function CompaniesPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [modules, setModules] = useState<CompanyModules>(emptyCompanyModules);
   const [licenseCompany, setLicenseCompany] = useState<{ id: number; name: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CompanyRow | null>(null);
+  const [deleteText, setDeleteText] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   const loadCompanies = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
       setError(null);
-      const data = await getCompanies();
+      const data = await getCompanies(true);
       setCompanies(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load companies.");
@@ -166,7 +172,7 @@ export default function CompaniesPage() {
       try {
         setLoading(true);
         setError(null);
-        const data = await getCompanies();
+        const data = await getCompanies(true);
         if (isMounted) setCompanies(data);
       } catch (err) {
         if (isMounted) {
@@ -184,7 +190,8 @@ export default function CompaniesPage() {
 
   const rows: CompanyRow[] = useMemo(
     () =>
-      companies.map((company) => ({
+      [...companies].sort((a, b) => a.id - b.id).map((company, index) => ({
+        no: index + 1,
         id: String(company.id),
         companyId: company.id,
         name: company.name,
@@ -193,6 +200,7 @@ export default function CompaniesPage() {
         phone: company.primaryPhoneNumber || company.secondaryPhoneNumber || "-",
         address: company.address || "-",
         description: (company.description || "").trim(),
+        isArchived: company.isArchived === true,
       })),
     [companies],
   );
@@ -200,18 +208,18 @@ export default function CompaniesPage() {
   const companyFilterDefs = useMemo<TableFilterDef<CompanyRow>[]>(
     () => [
       {
-        id: "companyId",
-        label: "ID",
+        id: "no",
+        label: "№",
         ui: "number",
         match: (row, get) => {
-          const q = get("companyId").trim().toLowerCase();
+          const q = get("no").trim().toLowerCase();
           if (!q) return true;
-          return String(row.companyId).toLowerCase().includes(q);
+          return String(row.no).toLowerCase().includes(q);
         },
       },
       {
         id: "name",
-        label: "Company Name",
+        label: "Şirkət adı",
         ui: "text",
         match: (row, get) => {
           const q = get("name").trim().toLowerCase();
@@ -221,7 +229,7 @@ export default function CompaniesPage() {
       },
       {
         id: "companyCode",
-        label: "Code",
+        label: "Kod",
         ui: "text",
         match: (row, get) => {
           const q = get("companyCode").trim().toLowerCase();
@@ -241,7 +249,7 @@ export default function CompaniesPage() {
       },
       {
         id: "phone",
-        label: "Phone",
+        label: "Telefon",
         ui: "text",
         match: (row, get) => {
           const q = get("phone").trim().toLowerCase();
@@ -251,7 +259,7 @@ export default function CompaniesPage() {
       },
       {
         id: "address",
-        label: "Address",
+        label: "Ünvan",
         ui: "text",
         match: (row, get) => {
           const q = get("address").trim().toLowerCase();
@@ -261,7 +269,7 @@ export default function CompaniesPage() {
       },
       {
         id: "description",
-        label: "Description",
+        label: "Təsvir",
         ui: "text",
         match: (row, get) => {
           const q = get("description").trim().toLowerCase();
@@ -273,10 +281,10 @@ export default function CompaniesPage() {
         id: "status",
         label: "Status",
         ui: "status",
-        match: (_row, get) => {
+        match: (row, get) => {
           const v = get("status");
-          if (v === "all" || v === "active") return true;
-          return false;
+          if (v === "all") return true;
+          return v === "active" ? !row.isArchived : row.isArchived;
         },
       },
     ],
@@ -284,20 +292,21 @@ export default function CompaniesPage() {
   );
 
   const columns = [
-    { key: "companyId" as const, label: "ID" },
-    { key: "name" as const, label: "Company Name" },
-    { key: "companyCode" as const, label: "Code" },
+    { key: "no" as const, label: "№" },
+    { key: "name" as const, label: "Şirkət adı", render: (v: string) => <span className="font-medium">{v}</span> },
+    { key: "companyCode" as const, label: "Kod" },
     { key: "email" as const, label: "Email" },
-    { key: "phone" as const, label: "Phone" },
-    { key: "address" as const, label: "Address" },
+    { key: "phone" as const, label: "Telefon" },
+    { key: "address" as const, label: "Ünvan" },
     {
       key: "id" as const,
       label: "Status",
-      render: () => (
-        <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
-          Active
-        </Badge>
-      ),
+      render: (_: unknown, row: CompanyRow) =>
+        row.isArchived ? (
+          <Badge className="bg-slate-200 text-slate-700 hover:bg-slate-200">Dayandırılıb</Badge>
+        ) : (
+          <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Aktiv</Badge>
+        ),
     },
     {
       key: "description" as const,
@@ -306,6 +315,7 @@ export default function CompaniesPage() {
         <Button
           size="sm"
           variant="outline"
+          className="h-8 rounded-full border-emerald-300 bg-emerald-50 px-3 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
           onClick={(e) => {
             e.stopPropagation();
             setLicenseCompany({ id: row.companyId, name: row.name });
@@ -316,7 +326,50 @@ export default function CompaniesPage() {
         </Button>
       ),
     },
+    {
+      key: "isArchived" as const,
+      label: "Fəaliyyət",
+      render: (_: boolean, row: CompanyRow) => (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={(e) => {
+            e.stopPropagation();
+            void handleArchive(row);
+          }}
+        >
+          {row.isArchived ? (
+            <>
+              <ArchiveRestore className="mr-1 h-3.5 w-3.5" />
+              Bərpa et
+            </>
+          ) : (
+            <>
+              <Archive className="mr-1 h-3.5 w-3.5" />
+              Dayandır
+            </>
+          )}
+        </Button>
+      ),
+    },
   ];
+
+  const handleArchive = async (row: CompanyRow) => {
+    const text = row.isArchived
+      ? `"${row.name}" şirkəti bərpa olunsun? İşçiləri yenidən daxil ola biləcək.`
+      : `"${row.name}" şirkəti dayandırılsın? Heç kim (işçilər, POS) daxil ola bilməyəcək, data saxlanılacaq. İstədiyiniz vaxt bərpa edə bilərsiniz.`;
+    if (!window.confirm(text)) return;
+    try {
+      setError(null);
+      await setCompanyArchived(row.companyId, !row.isArchived);
+      await loadCompanies(true);
+      await reloadCompanies();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to change the company's state.";
+      setError(message);
+      window.alert(message);
+    }
+  };
 
   const handleAdd = () => {
     setForm(emptyCompanyForm());
@@ -375,18 +428,27 @@ export default function CompaniesPage() {
   };
 
   const handleDelete = async (row: CompanyRow) => {
-    const confirmed = window.confirm(`Delete "${row.name}"?`);
-    if (!confirmed) return;
+    if (!row.isArchived) {
+      window.alert("Şirkəti silmək üçün əvvəlcə onu «Dayandır» edin. Dayandırılmış şirkət silinə bilər.");
+      return;
+    }
+    setDeleteText("");
+    setDeleteTarget(row);
+  };
 
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
+      setDeleting(true);
       setError(null);
-      await deleteCompany(row.companyId);
+      await deleteCompany(deleteTarget.companyId, deleteText);
+      setDeleteTarget(null);
       await loadCompanies(true);
       await reloadCompanies();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to delete company.";
-      setError(message);
-      window.alert(message);
+      setError(err instanceof Error ? err.message : "Failed to delete company.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -416,7 +478,7 @@ export default function CompaniesPage() {
       !isEditMode &&
       (!form.ownerFullName.trim() || !form.ownerUserName.trim() || !form.ownerEmail.trim() || !form.ownerPassword)
     ) {
-      const msg = "Şirkət SuperAdmin-inin ad, istifadəçi adı, email və şifrəsi tələb olunur.";
+      const msg = "Şirkət SuperAdmin-inin ad, istifadəçi adı, email və kodu tələb olunur.";
       setError(msg);
       window.alert(msg);
       return;
@@ -481,14 +543,14 @@ export default function CompaniesPage() {
   };
 
   if (loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading companies...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Şirkətlər yüklənir…</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Companies</h1>
-        <p className="text-muted-foreground mt-1">Manage companies and master details.</p>
+        <h1 className="text-3xl font-bold text-foreground">Şirkətlər</h1>
+        <p className="mt-1 text-muted-foreground">Şirkətləri, onların əsas məlumatlarını və lisenziyalarını idarə edin.</p>
       </div>
 
       {error && (
@@ -511,12 +573,13 @@ export default function CompaniesPage() {
         <AdvancedTableFilters defs={companyFilterDefs} data={rows}>
           {(filtered) => (
             <DataTable
-              title="Company List"
+              title={`Şirkət siyahısı (${filtered.length})`}
+              addLabel="Yeni şirkət əlavə et"
               columns={columns}
               data={filtered}
               idSortKey="companyId"
               searchableFields={["name", "companyCode", "email", "phone", "address", "description", "id"]}
-              searchPlaceholder="Search companies..."
+              searchPlaceholder="Şirkətlərdə axtar..."
               onAdd={handleAdd}
               onEdit={handleEdit}
               onDelete={handleDelete}
@@ -711,7 +774,7 @@ export default function CompaniesPage() {
                     { key: "ownerFullName", label: "Ad Soyad", type: "text", field: "ownerfullname" },
                     { key: "ownerUserName", label: "İstifadəçi adı", type: "text", field: "ownerusername" },
                     { key: "ownerEmail", label: "Email", type: "email", field: "owneremail" },
-                    { key: "ownerPassword", label: "Şifrə", type: "password", field: "ownerpassword" },
+                    { key: "ownerPassword", label: "Kod (giriş şifrəsi, rəqəm)", type: "password", field: "ownerpassword" },
                   ] as const
                 ).map((f) => (
                   <div key={f.key}>
@@ -803,6 +866,45 @@ export default function CompaniesPage() {
         </DialogContent>
       </Dialog>
       <LicenseDialog company={licenseCompany} onOpenChange={(o) => !o && setLicenseCompany(null)} />
+
+      <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Şirkəti həmişəlik sil</DialogTitle>
+            <DialogDescription>
+              Bu şirkət və ona aid bütün məlumat (filiallar, istifadəçilər, sənədlər, tənzimləmələr) silinəcək. Geri
+              qaytarmaq olmaz.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2">
+            <p className="text-sm text-foreground">
+              Silinəcək şirkət: <span className="font-semibold">{deleteTarget?.name}</span>
+            </p>
+            <Label htmlFor="delete-company-name">Təsdiq üçün bu şirkətin adını yazın</Label>
+            <Input
+              id="delete-company-name"
+              value={deleteText}
+              onChange={(e) => setDeleteText(e.target.value)}
+              placeholder={deleteTarget?.name}
+              autoComplete="off"
+            />
+          </div>
+
+          <div className="mt-2 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>
+              Ləğv et
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => void confirmDelete()}
+              disabled={deleting || deleteText.trim() !== (deleteTarget?.name ?? "").trim()}
+            >
+              {deleting ? "Silinir..." : "Həmişəlik sil"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

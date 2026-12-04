@@ -1031,13 +1031,10 @@ public class IdentityAdminService : IIdentityAdminService
         if (await _userManager.FindByNameAsync(userName.Trim()) is not null)
             return "Bu istifadəçi adı artıq mövcuddur.";
 
-        var probe = new User { UserName = userName.Trim(), Email = email.Trim() };
-        foreach (var validator in _userManager.PasswordValidators)
-        {
-            var result = await validator.ValidateAsync(_userManager, probe, password);
-            if (!result.Succeeded)
-                return string.Join(" ", result.Errors.Select(x => x.Description));
-        }
+        // The owner signs in with a code, like every staff member: the same code opens the admin panel and the POS.
+        // A company just created has no store mode yet, so the code is digits only.
+        if (!StaffCodeRules.IsValid(password.Trim(), allowLetters: false))
+            return StaffCodeLengthMessage;
 
         return null;
     }
@@ -1130,11 +1127,12 @@ public class IdentityAdminService : IIdentityAdminService
             IsActive = true,
             CompanyId = companyId,
             WorkplaceType = EmployeeWorkplaceType.HeadOffice,
+            Code = password.Trim(),
             CanAccessAdminPanel = true,
             CanAccessFrontOffice = false
         };
 
-        var res = await _userManager.CreateAsync(user, password);
+        var res = await _userManager.CreateAsync(user);
         if (!res.Succeeded)
             return (false, string.Join(" ", res.Errors.Select(x => x.Description)));
 

@@ -33,13 +33,27 @@ public class ExtendCompanyLicenseCommandHandler : IRequestHandler<ExtendCompanyL
         var now = DateTime.UtcNow;
         var license = await _repo.GetOrCreateAsync(request.CompanyId, cancellationToken);
 
+        var kind = string.Equals(dto.Kind, "Base", StringComparison.OrdinalIgnoreCase)
+            ? LicensePaymentKind.Base
+            : LicensePaymentKind.Online;
+
         // Paying early extends from the current end date; after expiry it starts from today.
-        var from = license.RemoteAccessExpiresAtUtc is { } until && until > now ? until : now;
+        // Same day of the following month(s): 4 December + 1 month = 4 January.
+        var current = kind == LicensePaymentKind.Base ? license.BaseExpiresAtUtc : license.RemoteAccessExpiresAtUtc;
+        var from = current is { } until && until > now ? until : now;
         var to = from.AddMonths(dto.Months);
 
-        license.RemoteAccessEnabled = true;
-        license.RemoteAccessExpiresAtUtc = to;
-        license.LastExpiryNoticeDays = null;
+        if (kind == LicensePaymentKind.Base)
+        {
+            license.BaseExpiresAtUtc = to;
+            license.LastBaseNoticeDays = null;
+        }
+        else
+        {
+            license.RemoteAccessEnabled = true;
+            license.RemoteAccessExpiresAtUtc = to;
+            license.LastExpiryNoticeDays = null;
+        }
         license.LastModifiedAtUtc = now;
         license.LastModifiedByUserId = _currentUser.UserId;
 
@@ -51,6 +65,7 @@ public class ExtendCompanyLicenseCommandHandler : IRequestHandler<ExtendCompanyL
             PeriodFromUtc = from,
             PeriodToUtc = to,
             Note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note.Trim(),
+            Kind = kind,
             CreatedByUserId = _currentUser.UserId,
             CreatedAtUtc = now
         }, cancellationToken);

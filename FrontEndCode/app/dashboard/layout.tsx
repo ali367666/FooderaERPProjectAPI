@@ -13,6 +13,7 @@ import { SelectedCompanyProvider } from "@/contexts/selected-company-context";
 import { SelectedRestaurantProvider } from "@/contexts/selected-restaurant-context";
 import { MyProfileProvider } from "@/contexts/my-profile-context";
 import { ProfileCorner } from "@/components/profile/profile-corner";
+import { PlatformContactButton } from "@/components/platform-contact-button";
 import { useSidebarCollapsed } from "@/hooks/use-sidebar-collapsed";
 import { cn } from "@/lib/utils";
 
@@ -37,12 +38,18 @@ export default function DashboardLayout({
                   sidebarCollapsed ? "lg:pl-26" : "lg:pl-70",
                 )}
               >
-                <div className="mb-2 flex flex-col items-end gap-1.5">
-                  <ProfileCorner />
-                  <DashboardLicenseBadge />
+                {/* One compact header row: the data scope (company, branch) on the left, licence and account on the right. */}
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <DashboardCompanyToolbar />
+                    <DashboardBranchToolbar />
+                  </div>
+                  <div className="ml-auto flex items-center gap-2">
+                    <DashboardLicenseBadge />
+                    <PlatformContactButton />
+                    <ProfileCorner />
+                  </div>
                 </div>
-                <DashboardCompanyToolbar />
-                <DashboardBranchToolbar />
                 <Toaster richColors closeButton position="top-center" />
                 <PageFindHighlighter />
                 <SectionTabs />

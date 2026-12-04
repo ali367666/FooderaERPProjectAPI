@@ -98,6 +98,15 @@ public class RestaurantController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>Chooses which seat is the company's head office.</summary>
+    [Authorize(Policy = AppPermissions.RestaurantUpdate)]
+    [HttpPut("{id:int}/head-office")]
+    public async Task<IActionResult> SetHeadOffice([FromRoute] int id, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new Application.Restaurant.Commands.SetHeadOffice.SetHeadOfficeCommand(id), cancellationToken);
+        return result.Success ? Ok(result) : BadRequest(result);
+    }
+
     [Authorize(Policy = AppPermissions.RestaurantDelete)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(

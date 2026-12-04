@@ -34,6 +34,8 @@ export type ReservationDto = {
   banquetHallId?: number | null;
   banquetHallName?: string | null;
   banquetTables?: BanquetTableRef[];
+  /** Deposit the guest paid in advance (AZN); 0 when none. */
+  depositAmount?: number;
 };
 
 /** A banquet hall as the reservation screen offers it: free for the asked time, or busy with the reason why not. */
@@ -84,6 +86,8 @@ export type CreateReservationInput = {
   reservationTime: string;
   durationMinutes?: number;
   note?: string | null;
+  /** Deposit the guest paid in advance (AZN); empty / 0 = none. */
+  depositAmount?: number | null;
 };
 
 /**
@@ -202,5 +206,31 @@ export async function deleteReservation(id: number): Promise<void> {
     await api.delete(`/Reservations/${id}`);
   } catch (e) {
     throw toApiFormError(e, "Rezervasiya silinmədi");
+  }
+}
+
+/** The cards of the reservations page for one day (`GET /Reservations/summary`); cancelled ones are left out. */
+export type ReservationCards = {
+  count: number;
+  expectedGuests: number;
+  banquets: number;
+  /** Seated or completed. */
+  arrived: number;
+};
+
+export async function getReservationCards(date: string, restaurantId?: number | null): Promise<ReservationCards> {
+  try {
+    const res = await api.get<Partial<ReservationCards>>("/Reservations/summary", {
+      params: { date, ...(restaurantId ? { restaurantId } : {}) },
+    });
+    const d = res.data ?? {};
+    return {
+      count: Number(d.count ?? 0),
+      expectedGuests: Number(d.expectedGuests ?? 0),
+      banquets: Number(d.banquets ?? 0),
+      arrived: Number(d.arrived ?? 0),
+    };
+  } catch (e) {
+    throw toApiFormError(e, "Rezervasiya xülasəsi yüklənmədi");
   }
 }

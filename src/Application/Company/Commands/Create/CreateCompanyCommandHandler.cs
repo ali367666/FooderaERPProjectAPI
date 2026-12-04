@@ -105,20 +105,28 @@ public sealed class CreateCompanyCommandHandler
             await _repository.AddAsync(company, cancellationToken);
             await _repository.SaveChangesAsync(cancellationToken);
 
-            await _identityAdminService.CloneDefaultRolesForCompanyAsync(company.Id, cancellationToken);
-
+            // The company's owner comes first: if it cannot be created the company is taken back, so there is
+            // never a company nobody can sign in to (and the real reason is shown instead of a silent success).
             var (ownerOk, ownerCreateError) = await _identityAdminService.CreateCompanySuperAdminAsync(
                 company.Id, dto.OwnerFullName, dto.OwnerUserName, dto.OwnerEmail, dto.OwnerPassword, cancellationToken);
             if (!ownerOk)
+            {
                 _logger.LogError(
                     "Şirkət SuperAdmin-i yaradılmadı. CompanyId: {CompanyId}, Xəta: {Error}",
                     company.Id, ownerCreateError);
+                _repository.Delete(company);
+                await _repository.SaveChangesAsync(cancellationToken);
+                return BaseResponse<CreateCompanyResponse>.Fail(
+                    $"Şirkət SuperAdmin-i yaradıla bilmədi: {ownerCreateError}");
+            }
+
+            await _identityAdminService.CloneDefaultRolesForCompanyAsync(company.Id, cancellationToken);
             await _companyDefaultsSeeder.EnsureDefaultsAsync(company.Id, cancellationToken);
 
             // Tək-filiallı biznes üçün Filiallar səhifəsinə əlavə addım atmasın deyə, şirkətin adı
             // ilə eyni adda ilk filial avtomatik yaradılır — çox-filiallı olanlar sadəcə üstünə əlavə edir.
             await _restaurantRepository.AddAsync(
-                new Domain.Entities.Restaurant { Name = company.Name, CompanyId = company.Id },
+                new Domain.Entities.Restaurant { Name = company.Name, CompanyId = company.Id, IsHeadOffice = true },
                 cancellationToken);
             await _restaurantRepository.SaveChangesAsync(cancellationToken);
 

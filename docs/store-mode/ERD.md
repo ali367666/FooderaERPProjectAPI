@@ -154,6 +154,16 @@ erDiagram
     int32 StoreCashShiftId FK
     int32 StoreCustomerId FK
   }
+  StoreDeletionMark {
+    int32 Id PK
+    int32 CompanyId FK
+    datetime CreatedAtUtc
+    int32 CreatedByUserId
+    datetime LastModifiedAtUtc
+    int32 LastModifiedByUserId
+    int32 ObjectId
+    int ObjectType
+  }
   StoreExpense {
     int32 Id PK
     string CancelReason
@@ -691,6 +701,7 @@ erDiagram
   Company ||--o{ StoreCostLayer : "CompanyId"
   Company ||--o{ StoreCustomer : "CompanyId"
   Company ||--o{ StoreCustomerPayment : "CompanyId"
+  Company ||--o{ StoreDeletionMark : "CompanyId"
   Company ||--o{ StoreExpense : "CompanyId"
   Company ||--o{ StoreExpenseItem : "CompanyId"
   Company ||--o{ StoreHeldSale : "CompanyId"
@@ -798,6 +809,7 @@ erDiagram
 | StoreCustomerPayments | StoreCashShiftId |  |
 | StoreCustomerPayments | StoreCustomerId |  |
 | StoreCustomerPayments | CompanyId, DocumentNo | bəli |
+| StoreDeletionMarks | CompanyId, ObjectType, ObjectId | bəli |
 | StoreExpenses | CompanyId, DocumentDate |  |
 | StoreExpenseItems | CompanyId, Name | bəli |
 | StoreExpenseLines | StoreCashRegisterId |  |

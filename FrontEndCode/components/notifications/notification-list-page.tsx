@@ -108,7 +108,7 @@ export function NotificationListPage() {
       const data = await getNotifications(listCompanyFilter);
       setItems(data);
     } catch (e) {
-      setError(toApiFormError(e, "Failed to load notifications").message);
+      setError(toApiFormError(e, "Bildirişlər yüklənmədi").message);
     } finally {
       setLoading(false);
     }
@@ -177,7 +177,7 @@ export function NotificationListPage() {
       },
       {
         id: "titleMsg",
-        label: "Title / message",
+        label: "Başlıq / mesaj",
         ui: "text",
         match: (row, get) => {
           const q = (get("titleMsg") ?? "").trim().toLowerCase();
@@ -189,7 +189,7 @@ export function NotificationListPage() {
       },
       {
         id: "ntype",
-        label: "Type",
+        label: "Növ",
         ui: "text",
         match: (row, get) => {
           const q = (get("ntype") ?? "").trim().toLowerCase();
@@ -199,7 +199,7 @@ export function NotificationListPage() {
       },
       {
         id: "nmodule",
-        label: "Related module",
+        label: "Əlaqəli modul",
         ui: "text",
         match: (row, get) => {
           const q = (get("nmodule") ?? "").trim().toLowerCase();
@@ -209,12 +209,12 @@ export function NotificationListPage() {
       },
       {
         id: "readStatus",
-        label: "Read status",
+        label: "Oxunma statusu",
         ui: "select",
         options: [
-          { value: "", label: "All" },
-          { value: "unread", label: "Unread" },
-          { value: "read", label: "Read" },
+          { value: "", label: "Hamısı" },
+          { value: "unread", label: "Oxunmamış" },
+          { value: "read", label: "Oxunmuş" },
         ],
         match: (row, get) => {
           const v = get("readStatus");
@@ -226,7 +226,7 @@ export function NotificationListPage() {
       },
       {
         id: "ncreated",
-        label: "Created",
+        label: "Yaradılma tarixi",
         ui: "dateRange",
         gridClassName: "min-w-[260px] max-w-full flex-[2_1_360px]",
         match: (row, get) => matchesDateTimeRange(row.createdMs, get, "ncreated"),
@@ -236,19 +236,19 @@ export function NotificationListPage() {
   );
 
   const sortLabel: Record<SortMode, string> = {
-    newest: "Newest first",
-    oldest: "Oldest first",
-    unread: "Unread first",
-    idAsc: "ID ascending",
-    idDesc: "ID descending",
+    newest: "Əvvəlcə ən yenilər",
+    oldest: "Əvvəlcə ən köhnələr",
+    unread: "Əvvəlcə oxunmamışlar",
+    idAsc: "ID artan",
+    idDesc: "ID azalan",
   };
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Notifications</h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          Alerts for approvals, stock movements, transfers, and other ERP events for your account.
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Bildirişlər</h1>
+        <p className="mt-1 text-muted-foreground">
+          Hesabınız üçün təsdiqlər, anbar hərəkətləri, transferlər və digər ERP hadisələri barədə xəbərdarlıqlar.
         </p>
       </div>
 
@@ -259,9 +259,9 @@ export function NotificationListPage() {
       ) : null}
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p className="text-sm text-muted-foreground">Yüklənir…</p>
       ) : (
-        <AdvancedTableFilters defs={filterDefs} data={scopedRows} title="Filters">
+        <AdvancedTableFilters defs={filterDefs} data={scopedRows} title="Filtrlər">
           {(filtered) => {
             const searched = filtered.filter((row) => {
               const q = search.trim().toLowerCase();
@@ -314,19 +314,19 @@ export function NotificationListPage() {
 
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                   <Input
-                    placeholder="Search title, message, module, document…"
+                    placeholder="Başlıq, mesaj, modul, sənəd üzrə axtar..."
                     value={search}
                     onChange={(e) => {
                       setSearch(e.target.value);
                       setPage(1);
                     }}
-                    className="max-w-md"
+                    className="h-10 max-w-md bg-card"
                   />
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
+                      className="h-10 bg-card shadow-sm"
                       onClick={() => {
                         setSortMode((m) => {
                           const order: SortMode[] = [
@@ -342,7 +342,7 @@ export function NotificationListPage() {
                         setPage(1);
                       }}
                     >
-                      Sort: {sortLabel[sortMode]}
+                      Sıralama: {sortLabel[sortMode]}
                     </Button>
                   </div>
                 </div>
@@ -353,7 +353,7 @@ export function NotificationListPage() {
                   actions={[
                     {
                       id: "view",
-                      label: "View",
+                      label: "Bax",
                       icon: Eye,
                       enabled: hasSelection,
                       onClick: () => {
@@ -363,41 +363,41 @@ export function NotificationListPage() {
                     },
                     {
                       id: "read",
-                      label: "Mark read",
+                      label: "Oxunmuş kimi qeyd et",
                       icon: MailOpen,
                       enabled: hasSelection && selectedRow && !selectedRow.isRead,
-                      disabledReason: selectedRow?.isRead ? "Already read." : undefined,
+                      disabledReason: selectedRow?.isRead ? "Artıq oxunub." : undefined,
                       onClick: async () => {
                         if (!selectedRow || selectedRow.isRead) return;
                         try {
                           await markNotificationRead(selectedRow.numericId, mutationCompanyId(selectedRow.raw));
-                          toast.success("Marked as read");
+                          toast.success("Oxunmuş kimi qeyd edildi");
                           void load();
                         } catch (e) {
-                          toast.error(toApiFormError(e, "Update failed").message);
+                          toast.error(toApiFormError(e, "Yenilənmədi").message);
                         }
                       },
                     },
                     {
                       id: "unread",
-                      label: "Mark unread",
+                      label: "Oxunmamış kimi qeyd et",
                       icon: Mail,
                       enabled: hasSelection && selectedRow && selectedRow.isRead,
-                      disabledReason: selectedRow && !selectedRow.isRead ? "Already unread." : undefined,
+                      disabledReason: selectedRow && !selectedRow.isRead ? "Artıq oxunmamışdır." : undefined,
                       onClick: async () => {
                         if (!selectedRow || !selectedRow.isRead) return;
                         try {
                           await markNotificationUnread(selectedRow.numericId, mutationCompanyId(selectedRow.raw));
-                          toast.success("Marked as unread");
+                          toast.success("Oxunmamış kimi qeyd edildi");
                           void load();
                         } catch (e) {
-                          toast.error(toApiFormError(e, "Update failed").message);
+                          toast.error(toApiFormError(e, "Yenilənmədi").message);
                         }
                       },
                     },
                     {
                       id: "delete",
-                      label: "Delete",
+                      label: "Sil",
                       icon: Trash2,
                       variant: "destructive",
                       enabled: hasSelection,
@@ -406,26 +406,26 @@ export function NotificationListPage() {
                   ]}
                 />
 
-                <div className="rounded-lg border border-border overflow-x-auto">
+                <div className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
                   <table className="w-full text-sm leading-[1.2] [&_td]:align-top [&_th]:align-top">
                     <thead>
                       <tr className="border-b border-border bg-muted/40">
-                        <th className="w-[1%] py-2 px-3 font-medium" aria-label="Select" />
-                        <th className="text-right py-2 px-3 font-medium">ID</th>
-                        <th className="text-left py-2 px-3 font-medium">Title</th>
-                        <th className="text-left py-2 px-3 font-medium">Message</th>
-                        <th className="text-left py-2 px-3 font-medium">Type</th>
-                        <th className="text-left py-2 px-3 font-medium">Module</th>
-                        <th className="text-left py-2 px-3 font-medium">Document</th>
-                        <th className="text-left py-2 px-3 font-medium">Status</th>
-                        <th className="text-left py-2 px-3 font-medium">Created</th>
+                        <th className="w-[1%] px-3 py-3 font-semibold" aria-label="Seç" />
+                        <th className="px-3 py-3 text-right font-semibold">ID</th>
+                        <th className="px-3 py-3 text-left font-semibold">Başlıq</th>
+                        <th className="px-3 py-3 text-left font-semibold">Mesaj</th>
+                        <th className="px-3 py-3 text-left font-semibold">Növ</th>
+                        <th className="px-3 py-3 text-left font-semibold">Modul</th>
+                        <th className="px-3 py-3 text-left font-semibold">Sənəd</th>
+                        <th className="px-3 py-3 text-left font-semibold">Status</th>
+                        <th className="px-3 py-3 text-left font-semibold">Yaradılma tarixi</th>
                       </tr>
                     </thead>
                     <tbody>
                       {slice.length === 0 ? (
                         <tr>
                           <td colSpan={9} className="py-12 text-center text-muted-foreground">
-                            No notifications match your filters.
+                            Filtrlərinizə uyğun heç bir bildiriş tapılmadı.
                           </td>
                         </tr>
                       ) : (
@@ -449,7 +449,7 @@ export function NotificationListPage() {
                                   onCheckedChange={(c) =>
                                     setSelectedRowId(c === true ? row.id : null)
                                   }
-                                  aria-label={`Select notification ${row.numericId}`}
+                                  aria-label={`${row.numericId} nömrəli bildirişi seç`}
                                 />
                               </td>
                               <td className="py-2 px-3 text-right tabular-nums text-muted-foreground">
@@ -472,7 +472,7 @@ export function NotificationListPage() {
                               </td>
                               <td className="py-2 px-3">
                                 <Badge variant={row.isRead ? "secondary" : "default"} className="text-xs">
-                                  {row.isRead ? "Read" : "Unread"}
+                                  {row.isRead ? "Oxunub" : "Oxunmayıb"}
                                 </Badge>
                               </td>
                               <td className="py-2 px-3 text-muted-foreground whitespace-nowrap">
@@ -488,9 +488,8 @@ export function NotificationListPage() {
 
                 {totalPages > 1 ? (
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <span>
-                      Showing {(current - 1) * ITEMS_PER_PAGE + 1}–
-                      {Math.min(current * ITEMS_PER_PAGE, sorted.length)} of {sorted.length}
+                    <span className="tabular-nums">
+                      {(current - 1) * ITEMS_PER_PAGE + 1}–{Math.min(current * ITEMS_PER_PAGE, sorted.length)} / {sorted.length}
                     </span>
                     <div className="flex gap-2">
                       <Button
@@ -500,7 +499,7 @@ export function NotificationListPage() {
                         disabled={current <= 1}
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
                       >
-                        Previous
+                        Əvvəlki
                       </Button>
                       <Button
                         type="button"
@@ -509,7 +508,7 @@ export function NotificationListPage() {
                         disabled={current >= totalPages}
                         onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                       >
-                        Next
+                        Növbəti
                       </Button>
                     </div>
                   </div>
@@ -531,18 +530,18 @@ export function NotificationListPage() {
                               {selectedRow.typeLabel}
                             </Badge>
                             <Badge variant={selectedRow.isRead ? "secondary" : "default"}>
-                              {selectedRow.isRead ? "Read" : "Unread"}
+                              {selectedRow.isRead ? "Oxunub" : "Oxunmayıb"}
                             </Badge>
                           </div>
                           <p className="text-muted-foreground whitespace-pre-wrap">{selectedRow.raw.message}</p>
                           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
                             <dt className="text-muted-foreground">ID</dt>
                             <dd className="tabular-nums">{selectedRow.numericId}</dd>
-                            <dt className="text-muted-foreground">Created</dt>
+                            <dt className="text-muted-foreground">Yaradılıb</dt>
                             <dd>{selectedRow.createdLabel}</dd>
-                            <dt className="text-muted-foreground">Module</dt>
+                            <dt className="text-muted-foreground">Modul</dt>
                             <dd>{selectedRow.relatedModule}</dd>
-                            <dt className="text-muted-foreground">Reference</dt>
+                            <dt className="text-muted-foreground">Sənəd</dt>
                             <dd className="font-mono">{selectedRow.relatedDoc}</dd>
                           </dl>
                           {(() => {
@@ -552,7 +551,7 @@ export function NotificationListPage() {
                               <Button type="button" variant="outline" size="sm" className="gap-2" asChild>
                                 <Link href={href}>
                                   <ExternalLink className="size-4" />
-                                  Go to document
+                                  Sənədə keç
                                 </Link>
                               </Button>
                             );
@@ -565,15 +564,15 @@ export function NotificationListPage() {
                                 onClick={async () => {
                                   try {
                                     await markNotificationRead(selectedRow.numericId, mutationCompanyId(selectedRow.raw));
-                                    toast.success("Marked as read");
+                                    toast.success("Oxunmuş kimi qeyd edildi");
                                     setDetailOpen(false);
                                     void load();
                                   } catch (e) {
-                                    toast.error(toApiFormError(e, "Update failed").message);
+                                    toast.error(toApiFormError(e, "Yenilənmədi").message);
                                   }
                                 }}
                               >
-                                Mark read
+                                Oxunmuş kimi qeyd et
                               </Button>
                             ) : (
                               <Button
@@ -583,14 +582,14 @@ export function NotificationListPage() {
                                 onClick={async () => {
                                   try {
                                     await markNotificationUnread(selectedRow.numericId, mutationCompanyId(selectedRow.raw));
-                                    toast.success("Marked as unread");
+                                    toast.success("Oxunmamış kimi qeyd edildi");
                                     void load();
                                   } catch (e) {
-                                    toast.error(toApiFormError(e, "Update failed").message);
+                                    toast.error(toApiFormError(e, "Yenilənmədi").message);
                                   }
                                 }}
                               >
-                                Mark unread
+                                Oxunmamış kimi qeyd et
                               </Button>
                             )}
                           </div>
@@ -608,9 +607,9 @@ export function NotificationListPage() {
       <ConfirmDialog
         open={deleteOpen}
         onOpenChange={(o) => !o && setDeleteOpen(false)}
-        title="Delete notification?"
-        description="This removes the notification from your inbox."
-        confirmLabel="Delete"
+        title="Bildiriş silinsin?"
+        description="Bildiriş sizin siyahınızdan silinəcək."
+        confirmLabel="Sil"
         destructive
         onConfirm={async () => {
           if (!selectedRowId) return;
@@ -619,12 +618,12 @@ export function NotificationListPage() {
           const target = items.find((r) => String(r.id) === selectedRowId);
           try {
             await deleteNotification(id, target ? mutationCompanyId(target) : undefined);
-            toast.success("Deleted");
+            toast.success("Silindi");
             setDeleteOpen(false);
             setSelectedRowId(null);
             void load();
           } catch (e) {
-            toast.error(toApiFormError(e, "Delete failed").message);
+            toast.error(toApiFormError(e, "Silinmədi").message);
           }
         }}
       />

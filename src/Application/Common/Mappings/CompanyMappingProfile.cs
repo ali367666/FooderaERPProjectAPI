@@ -11,7 +11,7 @@ public class CompanyMappingProfile : Profile
         CreateMap<CreateCompanyRequest, Domain.Entities.Company>();
 
         CreateMap<Domain.Entities.Company, GetCompanyByIdResponse>();
-        CreateMap<Domain.Entities.Company, GetAllCompaniesResponse>();
+        CreateMap<Domain.Entities.Company, GetAllCompaniesResponse>().ForMember(d => d.Stats, o => o.Ignore());
         CreateMap<Domain.Entities.Company, CreateCompanyResponse>();
 
         CreateMap<Domain.Entities.Company, GetCompanyByCodeResponse>()

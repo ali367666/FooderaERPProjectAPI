@@ -229,7 +229,7 @@ export default function ScaleDevicesPage() {
       <div>
         <h1 className="text-3xl font-bold text-foreground">Tərəzilər</h1>
         <p className="text-muted-foreground mt-1">
-          Çəki tərəzilərini qeydə alın: məhsul faylının formatını və çəkinin tərəzidən necə oxunduğunu burada qurun.
+          Çəki tərəzilərini qeydə alın.Hazırda yalnız qeydiyyat saxlanılır - real inteqrasiya (tərəzidən çəki oxuma) markaya uygun ayrıca qurulur.
         </p>
       </div>
 

@@ -1,50 +1,33 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { FILTER_SELECT_CLASS } from "@/components/advanced-table-filters";
+import { Building2 } from "lucide-react";
+import { DashboardScopeChip } from "@/components/dashboard-scope-chip";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { useIsSuperAdmin } from "@/hooks/use-auth-permissions";
-import { cn } from "@/lib/utils";
 
-/** Global company scope control of the platform SuperAdmin (everyone else works in their own company); hidden on pages where it does not apply. */
+/**
+ * The platform SuperAdmin's company scope, as a compact chip in the dashboard header (everyone else works in their own
+ * company); hidden on the companies pages, where it does not apply.
+ */
 export function DashboardCompanyToolbar() {
   const pathname = usePathname() ?? "";
   const isSuperAdmin = useIsSuperAdmin();
-  const { companies, companiesLoading, companiesError, selectedCompanyId, setSelectedCompanyId } =
-    useSelectedCompany();
+  const { companies, companiesLoading, companiesError, selectedCompanyId, setSelectedCompanyId } = useSelectedCompany();
 
-  if (!isSuperAdmin) {
-    return null;
-  }
-
-  if (pathname === "/dashboard/companies" || pathname === "/dashboard/company") {
-    return null;
-  }
+  if (!isSuperAdmin) return null;
+  if (pathname === "/dashboard/companies" || pathname === "/dashboard/company") return null;
 
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-border/80 bg-muted/20 px-3 py-2 shadow-sm">
-      <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2">
-        <span className="text-xs font-medium text-foreground whitespace-nowrap">Company filter</span>
-        <select
-          className={cn(FILTER_SELECT_CLASS, "min-w-[200px]")}
-          disabled={companiesLoading || companies.length === 0}
-          value={selectedCompanyId ?? ""}
-          onChange={(e) => {
-            const v = e.target.value;
-            setSelectedCompanyId(v === "" ? null : Number(v));
-          }}
-          aria-label="Filter dashboard data by company"
-        >
-          <option value="">All Companies</option>
-          {companies.map((c) => (
-            <option key={c.id} value={String(c.id)}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      {companiesError && <p className="text-xs text-destructive">{companiesError}</p>}
-      {companiesLoading && <p className="text-xs text-muted-foreground">Loading companies…</p>}
-    </div>
+    <DashboardScopeChip
+      icon={Building2}
+      label="Şirkət"
+      allLabel="Bütün şirkətlər"
+      value={selectedCompanyId}
+      options={companies.map((c) => ({ id: c.id, name: c.name }))}
+      onChange={setSelectedCompanyId}
+      loading={companiesLoading}
+      error={companiesError}
+    />
   );
 }

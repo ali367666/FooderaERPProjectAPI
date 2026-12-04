@@ -125,6 +125,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IStoreWarehouseOpsRepository, StoreWarehouseOpsRepository>();
         services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IFiscalReturnRepository, global::Persistence.Repositories.FiscalReturnRepository>();
         services.AddScoped<Application.Common.Interfaces.Abstracts.Services.IScaleReader, Infrastructure.Services.TcpScaleReader>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IStoreBulkRepository, global::Persistence.Repositories.StoreBulkRepository>();
         // Fiscal registers, one adapter per brand (Services/Fiscal). The HTTP one needs no code for a new register:
         // it follows the settings saved on the device. Redirects are refused so keys are not sent elsewhere.
         services.AddHttpClient(Infrastructure.Services.Fiscal.CustomHttpFiscalAdapter.ClientName,
@@ -168,6 +169,9 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<CompanyEmailService>();
         services.AddScoped<Application.Common.Interfaces.Abstracts.Services.ICompanyEmailService>(sp => sp.GetRequiredService<CompanyEmailService>());
         services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.ICompanyEmailSettingsRepository, CompanyEmailSettingsRepository>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IPlatformContactRepository, global::Persistence.Repositories.PlatformContactRepository>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.ICompanyDataResetRepository, global::Persistence.Repositories.CompanyDataResetRepository>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.ICompanyPurgeRepository, global::Persistence.Repositories.CompanyPurgeRepository>();
 
 
         return services;

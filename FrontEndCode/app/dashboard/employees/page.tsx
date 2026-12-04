@@ -282,9 +282,9 @@ export default function EmployeesPage() {
         isSuperAdmin || ownCompanyId == null
           ? positions
           : positions.filter((p) => {
-              const cid = departmentCompanyMap.get(Number(p.departmentId ?? 0));
-              return cid === ownCompanyId;
-            });
+            const cid = departmentCompanyMap.get(Number(p.departmentId ?? 0));
+            return cid === ownCompanyId;
+          });
       return pool;
     }
 
@@ -621,9 +621,9 @@ export default function EmployeesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Employees</h1>
+        <h1 className="text-3xl font-bold text-foreground">İşçilər</h1>
         <p className="text-muted-foreground mt-1">
-          Manage employees, departments, and positions.
+          Əməkdaşları, şöbələri və tapşırıqarı idare edin.
         </p>
       </div>
 
@@ -749,35 +749,35 @@ export default function EmployeesPage() {
             </div>
 
             {departmentsOn && (
-            <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">
-                Department
-              </label>
-              <select
-                value={form.departmentId}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    departmentId: e.target.value,
-                    positionId: "",
-                    restaurantId: "",
-                  }))
-                }
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
-              >
-                <option value="">Select department</option>
-                {departmentsForForm.map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </select>
-              {getFieldErrorMessage(fieldErrors, "departmentid") && (
-                <p className="mt-1 text-xs text-red-600">
-                  {getFieldErrorMessage(fieldErrors, "departmentid")}
-                </p>
-              )}
-            </div>
+              <div>
+                <label className="mb-2 block text-sm font-medium text-foreground">
+                  Department
+                </label>
+                <select
+                  value={form.departmentId}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      departmentId: e.target.value,
+                      positionId: "",
+                      restaurantId: "",
+                    }))
+                  }
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
+                >
+                  <option value="">Select department</option>
+                  {departmentsForForm.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </select>
+                {getFieldErrorMessage(fieldErrors, "departmentid") && (
+                  <p className="mt-1 text-xs text-red-600">
+                    {getFieldErrorMessage(fieldErrors, "departmentid")}
+                  </p>
+                )}
+              </div>
             )}
 
             <div>

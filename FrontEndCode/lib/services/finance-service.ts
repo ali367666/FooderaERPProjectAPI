@@ -46,6 +46,8 @@ export type FinanceReport = {
   days: FinanceDay[];
   incomeByName: FinanceNameTotal[];
   expenseByName: FinanceNameTotal[];
+  /** Profit as a share of income, in percent; 0 without income. */
+  profitMarginPercent?: number;
 };
 
 export type FinanceEntryPayload = {
@@ -110,5 +112,26 @@ export async function deleteFinanceEntry(id: number): Promise<void> {
     await api.delete(`/Finance/entries/${id}`);
   } catch (error) {
     throw toApiFormError(error, "Qeyd silinmədi.");
+  }
+}
+
+/** The same report as a CSV file (opens in Excel), from `GET /Finance/report/export`. */
+export async function downloadFinanceReportCsv(
+  params: { granularity: FinanceGranularityValue; date: string; restaurantId?: number | null },
+  fileName: string,
+): Promise<void> {
+  try {
+    const response = await api.get<Blob>("/Finance/report/export", {
+      params: { granularity: params.granularity, date: params.date, restaurantId: params.restaurantId ?? undefined },
+      responseType: "blob",
+    });
+    const url = URL.createObjectURL(response.data);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    throw toApiFormError(error, "Fayl yüklənmədi.");
   }
 }

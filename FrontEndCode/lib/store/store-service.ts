@@ -396,6 +396,8 @@ export type CreateStoreSalePayload = {
   }[];
   payments: { method: StorePaymentMethodValue; amount: number; reference?: string | null }[];
   note?: string | null;
+  /** A discount on the whole receipt in AZN; the server shares it over the lines. */
+  generalDiscountAmount?: number | null;
   approval?: StoreApproval | null;
   /** A wholesale sale of the admin panel: wholesale price, the chosen warehouse, any open shift of the till. */
   wholesale?: boolean;
@@ -1012,6 +1014,20 @@ export const confirmStorePurchase = (id: number, payment?: { amount: number; met
 
 export const cancelStorePurchase = (id: number, reason: string) =>
   call(() => api.post<StorePurchase>(`/store/purchases/${id}/cancel`, { reason }), "Alış ləğv edilmədi");
+
+/** Takes a confirmed purchase back to a draft so it can be edited (supplier, date, lines) and confirmed again. */
+export const reopenStorePurchase = (id: number, reason: string) =>
+  call(() => api.post<StorePurchase>(`/store/corrections/purchases/${id}/reopen`, { reason }), "Alış düzəlişə açılmadı");
+
+/** Quantities and prices per existing line (0 removes it) and the payments the sale ends up with. */
+export const correctStoreSale = (
+  id: number,
+  body: {
+    reason: string;
+    lines: { lineId: number; quantity: number; unitPrice: number }[];
+    payments: { method: number; amount: number }[];
+  },
+) => call(() => api.post<StoreSale>(`/store/corrections/sales/${id}`, body), "Satış düzəldilmədi");
 
 export const returnStorePurchase = (
   id: number,
@@ -1665,6 +1681,17 @@ export const importStoreProductsCsv = (file: File) => {
   const form = new FormData();
   form.append("file", file);
   return call(() => api.post<StoreProductImportResult>("/store/products/import", form), "İdxal alınmadı");
+};
+
+export type StorePurchaseTerminalImport = { purchase: StorePurchase | null; lines: number; skipped: string[] };
+
+/** Unloads a data-collection terminal: its file (code; quantity; optional price per row) becomes a draft purchase. */
+export const importPurchaseFromTerminal = (file: File, supplierId: number, warehouseId: number) => {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("supplierId", String(supplierId));
+  form.append("warehouseId", String(warehouseId));
+  return call(() => api.post<StorePurchaseTerminalImport>("/store/purchases/import-terminal", form), "Terminal boşaldılmadı");
 };
 
 export const reopenStoreShift = (id: number, reason: string) =>

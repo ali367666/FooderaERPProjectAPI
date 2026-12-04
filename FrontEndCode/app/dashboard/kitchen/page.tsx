@@ -1,32 +1,187 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { CircleCheckBig, ClipboardList, Clock3, Loader2, NotebookText, RefreshCw, type LucideIcon } from "lucide-react";
 import { usePermissionSet } from "@/hooks/use-auth-permissions";
 import { AppPermissions } from "@/lib/app-permissions";
 import {
+  getKitchenCards,
   getKitchenOrders,
   markKitchenLineReady,
   startPreparingKitchenLine,
+  type KitchenCards,
+  type KitchenLineDto,
   type KitchenLineStatus,
   type KitchenOrderGroupDto,
 } from "@/lib/services/kitchen-service";
 import { toApiFormError } from "@/lib/api-error";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
+import { cn } from "@/lib/utils";
 
 type KitchenStatusFilter = "active" | "pending" | "inPreparation" | "ready" | "all";
 
-const statusBadge: Record<KitchenLineStatus, string> = {
-  Pending: "bg-amber-100 text-amber-800",
-  InPreparation: "bg-blue-100 text-blue-800",
-  Ready: "bg-emerald-100 text-emerald-800",
-  Served: "bg-slate-100 text-slate-800",
+const FILTERS: { value: KitchenStatusFilter; label: string }[] = [
+  { value: "active", label: "Aktiv / Hazır deyil" },
+  { value: "pending", label: "Gözləyir" },
+  { value: "inPreparation", label: "Hazırlanır" },
+  { value: "ready", label: "Hazır" },
+  { value: "all", label: "Hamısı" },
+];
+
+const LINE_STATUS: Record<KitchenLineStatus, { label: string; className: string }> = {
+  Pending: { label: "Gözləyir", className: "text-amber-700 dark:text-amber-400" },
+  InPreparation: { label: "Hazırlanır", className: "text-blue-700 dark:text-blue-400" },
+  Ready: { label: "Hazır", className: "text-emerald-700 dark:text-emerald-400" },
+  Served: { label: "Verildi", className: "text-muted-foreground" },
 };
+
+/** An order this many minutes old is late: its card turns red. */
+const LATE_MINUTES = 15;
+const WARN_MINUTES = 5;
+const REFRESH_MS = 20_000;
+
+/** The server keeps UTC; a value without a zone suffix is read as UTC too. */
+function parseUtc(value: string): number {
+  if (!value) return Date.now();
+  return Date.parse(/(Z|[+-]\d\d:?\d\d)$/i.test(value) ? value : `${value}Z`);
+}
+
+function matches(status: KitchenLineStatus, filter: KitchenStatusFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "active") return status === "Pending" || status === "InPreparation";
+  if (filter === "pending") return status === "Pending";
+  if (filter === "inPreparation") return status === "InPreparation";
+  return status === "Ready";
+}
+
+function StatCard({ label, value, icon: Icon, tone }: { label: string; value: string; icon: LucideIcon; tone: "amber" | "blue" | "slate" | "green" }) {
+  const tones = {
+    amber: { border: "border-amber-300 dark:border-amber-800", icon: "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300" },
+    blue: { border: "border-sky-300 dark:border-sky-800", icon: "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300" },
+    slate: { border: "", icon: "bg-muted text-muted-foreground" },
+    green: { border: "border-emerald-300 dark:border-emerald-800", icon: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" },
+  }[tone];
+  return (
+    <div className={cn("flex items-center gap-4 rounded-2xl border bg-card p-5 shadow-sm", tones.border)}>
+      <div className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl", tones.icon)}>
+        <Icon className="h-6 w-6" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-foreground">{label}</p>
+        <p className="mt-0.5 text-3xl font-bold tracking-tight tabular-nums text-foreground">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+function OrderCard({
+  order,
+  now,
+  busy,
+  canStart,
+  canReady,
+  onLine,
+  onStartAll,
+  onReadyAll,
+}: {
+  order: KitchenOrderGroupDto;
+  now: number;
+  busy: boolean;
+  canStart: boolean;
+  canReady: boolean;
+  onLine: (line: KitchenLineDto) => void;
+  onStartAll: () => void;
+  onReadyAll: () => void;
+}) {
+  const minutes = Math.max(0, Math.floor((now - parseUtc(order.createdAt)) / 60_000));
+  const late = minutes >= LATE_MINUTES;
+  const pending = order.lines.filter((l) => l.kitchenStatus === "Pending").length;
+  const preparing = order.lines.filter((l) => l.kitchenStatus === "InPreparation").length;
+
+  return (
+    <div
+      className={cn(
+        "flex flex-col rounded-2xl border bg-card p-5 shadow-sm",
+        late && "border-red-400 bg-red-50 dark:border-red-800 dark:bg-red-950/30",
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="truncate text-xl font-bold text-foreground">{order.tableName || `#${order.tableId}`}</h3>
+          <p className="text-sm text-muted-foreground">Ofisiant: {order.waiterName || "—"}</p>
+        </div>
+        <span
+          className={cn(
+            "shrink-0 rounded-md px-2 py-0.5 text-sm font-medium tabular-nums",
+            late
+              ? "bg-red-600 text-white"
+              : minutes >= WARN_MINUTES
+                ? "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300"
+                : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+          )}
+          title="Sifariş verildikdən bəri"
+        >
+          {minutes} dəq
+        </span>
+      </div>
+
+      <ul className="mt-3 flex-1 divide-y border-t">
+        {order.lines.map((line) => {
+          const status = LINE_STATUS[line.kitchenStatus];
+          const actionable =
+            (line.kitchenStatus === "Pending" && canStart) || (line.kitchenStatus === "InPreparation" && canReady);
+          return (
+            <li key={line.orderLineId}>
+              <button
+                type="button"
+                disabled={!actionable || busy}
+                onClick={() => onLine(line)}
+                title={
+                  line.kitchenStatus === "Pending"
+                    ? "Bu məhsulun hazırlanmasına başla"
+                    : line.kitchenStatus === "InPreparation"
+                      ? "Bu məhsulu hazır et"
+                      : undefined
+                }
+                className="flex w-full items-start gap-3 py-2.5 text-left enabled:hover:bg-muted/40 disabled:cursor-default"
+              >
+                <span className="w-8 shrink-0 font-semibold tabular-nums">{line.quantity}x</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-foreground">{line.menuItemName}</span>
+                  {line.note && <span className="block text-xs italic text-muted-foreground">{line.note}</span>}
+                </span>
+                <span className={cn("shrink-0 text-xs font-medium", status.className)}>{status.label}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <Button
+          className="bg-blue-600 text-white hover:bg-blue-700"
+          disabled={!canStart || pending === 0 || busy}
+          onClick={onStartAll}
+          title={pending === 0 ? "Başlanmamış məhsul yoxdur" : `${pending} məhsulun hazırlanmasına başla`}
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Başla"}
+        </Button>
+        <Button
+          className="bg-emerald-700 text-white hover:bg-emerald-800"
+          disabled={!canReady || preparing === 0 || busy}
+          onClick={onReadyAll}
+          title={preparing === 0 ? "Hazırlanan məhsul yoxdur" : `${preparing} məhsulu hazır et`}
+        >
+          Hazırdır
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 export default function KitchenPage() {
   const permissions = usePermissionSet();
@@ -36,224 +191,172 @@ export default function KitchenPage() {
   const { selectedCompanyId } = useSelectedCompany();
 
   const [orders, setOrders] = useState<KitchenOrderGroupDto[]>([]);
+  const [cards, setCards] = useState<KitchenCards | null>(null);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [restaurantId, setRestaurantId] = useState<string>("");
-  const [restaurantsLoading, setRestaurantsLoading] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pendingLineId, setPendingLineId] = useState<number | null>(null);
+  const [busyOrderId, setBusyOrderId] = useState<number | null>(null);
   const [statusFilter, setStatusFilter] = useState<KitchenStatusFilter>("active");
+  const [now, setNow] = useState(() => Date.now());
 
-  const loadRestaurants = useCallback(async () => {
-    try {
-      setRestaurantsLoading(true);
-      const list = await getRestaurants();
-      setRestaurants(list);
-    } catch (e) {
-      setError(toApiFormError(e, "Failed to load branches").message);
-    } finally {
-      setRestaurantsLoading(false);
-    }
-  }, []);
+  const restaurantOptions = selectedCompanyId ? restaurants.filter((r) => r.companyId === selectedCompanyId) : restaurants;
 
+  useEffect(() => {
+    if (!canView) return;
+    getRestaurants()
+      .then(setRestaurants)
+      .catch((e) => setError(toApiFormError(e, "Filiallar yüklənmədi.").message));
+  }, [canView]);
+
+  // The first branch is picked by itself, so the screen shows orders straight away.
+  useEffect(() => {
+    if (!restaurantId && restaurantOptions.length > 0) setRestaurantId(String(restaurantOptions[0].id));
+  }, [restaurantId, restaurantOptions]);
+
+  const requestSeq = useRef(0);
   const load = useCallback(async () => {
-    const selectedRestaurantId = Number(restaurantId);
-    if (!Number.isFinite(selectedRestaurantId) || selectedRestaurantId <= 0) {
-      setOrders([]);
-      setLoading(false);
-      setError("Please select branch");
-      return;
-    }
-
+    const rid = Number(restaurantId);
+    if (!Number.isFinite(rid) || rid <= 0) return;
+    const seq = ++requestSeq.current;
     try {
       setLoading(true);
       setError(null);
-      const nextOrders = await getKitchenOrders(selectedRestaurantId);
-      console.log("Kitchen lines after refresh", nextOrders.flatMap((x) => x.lines));
-      setOrders(nextOrders);
+      const [list, totals] = await Promise.all([getKitchenOrders(rid), getKitchenCards(rid).catch(() => null)]);
+      if (seq !== requestSeq.current) return;
+      setOrders(list);
+      setCards(totals);
     } catch (e) {
-      setError(toApiFormError(e, "Failed to load kitchen dashboard").message);
+      if (seq === requestSeq.current) setError(toApiFormError(e, "Mətbəx sifarişləri yüklənmədi.").message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }, [restaurantId]);
 
-  useEffect(() => {
-    if (!canView) return;
-    void loadRestaurants();
-  }, [canView, loadRestaurants]);
-
+  // A kitchen screen keeps itself up to date; the minute badges tick every half minute.
   useEffect(() => {
     if (!canView) return;
     void load();
+    const refresh = setInterval(() => void load(), REFRESH_MS);
+    const tick = setInterval(() => setNow(Date.now()), 30_000);
+    return () => {
+      clearInterval(refresh);
+      clearInterval(tick);
+    };
   }, [canView, load]);
 
-  const runAction = useCallback(
-    async (orderLineId: number, action: "start" | "ready") => {
+  /** Runs the start / ready call for each line, one after the other, then reloads once. */
+  const runLines = useCallback(
+    async (orderId: number, lines: KitchenLineDto[], action: "start" | "ready") => {
+      if (lines.length === 0) return;
+      setBusyOrderId(orderId);
       try {
-        setPendingLineId(orderLineId);
-        if (action === "start") await startPreparingKitchenLine(orderLineId);
-        else await markKitchenLineReady(orderLineId);
-        toast.success("Kitchen line status updated");
+        for (const line of lines) {
+          if (action === "start") await startPreparingKitchenLine(line.orderLineId);
+          else await markKitchenLineReady(line.orderLineId);
+        }
+        toast.success(action === "start" ? "Hazırlanmağa başlandı." : "Hazır kimi işarələndi.");
         window.dispatchEvent(new Event("orders:refresh"));
-        await load();
       } catch (e) {
-        toast.error(toApiFormError(e, "Failed to update kitchen line").message);
+        toast.error(toApiFormError(e, "Status dəyişmədi.").message);
       } finally {
-        setPendingLineId(null);
+        setBusyOrderId(null);
+        await load();
       }
     },
     [load],
   );
 
   if (!canView) {
-    return <div className="text-sm text-muted-foreground">You do not have Kitchen view permission.</div>;
+    return <div className="text-sm text-muted-foreground">Mətbəx ekranına baxmaq üçün icazəniz yoxdur.</div>;
   }
 
-  const restaurantOptions = selectedCompanyId
-    ? restaurants.filter((r) => r.companyId === selectedCompanyId)
-    : restaurants;
-
-  const getLineStatusValue = (status: unknown): number => {
-    if (typeof status === "number") return status;
-    if (typeof status === "string") {
-      if (status === "Pending") return 1;
-      if (status === "InPreparation") return 2;
-      if (status === "Ready") return 3;
-      if (status === "Served") return 4;
-      if (status === "Cancelled") return 5;
-      const normalized = status.trim().toLowerCase();
-      if (normalized === "pending") return 1;
-      if (normalized === "inpreparation" || normalized === "in_preparation" || normalized === "inprogress") return 2;
-      if (normalized === "ready") return 3;
-      if (normalized === "served") return 4;
-      if (normalized === "cancelled") return 5;
-    }
-    return 0;
-  };
-
-  const lineMatchesFilter = (status: unknown) => {
-    const statusValue = getLineStatusValue(status);
-    if (statusFilter === "all") return true;
-    if (statusFilter === "active") return statusValue === 1 || statusValue === 2;
-    if (statusFilter === "pending") return statusValue === 1;
-    if (statusFilter === "inPreparation") return statusValue === 2;
-    if (statusFilter === "ready") return statusValue === 3;
-    return true;
-  };
-
   const filteredOrders = orders
-    .map((order) => ({
-      ...order,
-      lines: order.lines.filter((line) => lineMatchesFilter(line.kitchenStatus)),
-    }))
+    .map((order) => ({ ...order, lines: order.lines.filter((line) => matches(line.kitchenStatus, statusFilter)) }))
     .filter((order) => order.lines.length > 0);
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Kitchen Orders</h1>
-          <p className="text-muted-foreground mt-1">Kitchen-only order lines grouped by order and table</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Mətbəx Sifarişləri</h1>
+          <p className="mt-1 text-muted-foreground">Masa və sifarişlər üzrə canlı mətbəx sifarişləri (KDS)</p>
         </div>
-        <div className="flex items-center gap-2">
-          <select
-            className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
-            value={restaurantId}
-            onChange={(e) => setRestaurantId(e.target.value)}
-            disabled={restaurantsLoading}
-          >
-            <option value="">Select branch</option>
-            {restaurantOptions.map((restaurant) => (
-              <option key={restaurant.id} value={restaurant.id}>
-                {restaurant.name}
-              </option>
-            ))}
-          </select>
-          <select
-            className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as KitchenStatusFilter)}
-          >
-            <option value="active">Active / Not Ready</option>
-            <option value="pending">Pending</option>
-            <option value="inPreparation">In Preparation</option>
-            <option value="ready">Ready</option>
-            <option value="all">All</option>
-          </select>
-          <Button variant="outline" onClick={() => void load()} disabled={loading || !restaurantId}>
-            Refresh
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={restaurantId} onValueChange={setRestaurantId}>
+            <SelectTrigger className="h-10! w-44 bg-card shadow-sm">
+              <SelectValue placeholder="Filial seçin" />
+            </SelectTrigger>
+            <SelectContent>
+              {restaurantOptions.map((r) => (
+                <SelectItem key={r.id} value={String(r.id)}>
+                  {r.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as KitchenStatusFilter)}>
+            <SelectTrigger className="h-10! w-48 bg-card shadow-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {FILTERS.map((f) => (
+                <SelectItem key={f.value} value={f.value}>
+                  {f.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button variant="outline" className="h-10 bg-card shadow-sm" onClick={() => void load()} disabled={loading || !restaurantId}>
+            <RefreshCw className={cn("mr-1.5 h-4 w-4", loading && "animate-spin")} />
+            Yenilə
           </Button>
         </div>
       </div>
 
       {error ? (
-        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {error}
-        </div>
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div>
       ) : null}
 
-      {!restaurantId ? (
-        <div className="rounded-md border p-6 text-sm text-muted-foreground">Please select branch</div>
-      ) : loading ? (
-        <div className="text-sm text-muted-foreground">Loading kitchen orders...</div>
-      ) : filteredOrders.length === 0 ? (
-        <div className="rounded-md border p-6 text-sm text-muted-foreground">No kitchen lines for selected filter.</div>
-      ) : (
-        filteredOrders.map((order) => (
-          <Card key={order.orderId}>
-            <CardHeader>
-              <CardTitle>{order.orderNumber}</CardTitle>
-              <CardDescription>
-                {order.restaurantName ? `${order.restaurantName} | ` : ""}
-                Table: {order.tableName || `#${order.tableId}`} | Order status: {order.orderStatus}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {order.lines.map((line) => (
-                <div
-                  key={line.orderLineId}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
-                >
-                  <div className="space-y-1">
-                    <div className="font-medium">{line.menuItemName}</div>
-                    <div className="text-sm text-muted-foreground">Qty: {line.quantity}</div>
-                    {line.note ? <div className="text-sm text-muted-foreground">Note: {line.note}</div> : null}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge className={statusBadge[line.kitchenStatus]}>{line.kitchenStatus}</Badge>
-                    {line.kitchenStatus === "Pending" ? (
-                      <Button
-                        size="sm"
-                        disabled={!canStart || pendingLineId === line.orderLineId}
-                        onClick={() => void runAction(line.orderLineId, "start")}
-                      >
-                        {pendingLineId === line.orderLineId ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                        Start Preparation
-                      </Button>
-                    ) : null}
-                    {line.kitchenStatus === "InPreparation" ? (
-                      <Button
-                        size="sm"
-                        disabled={!canReady || pendingLineId === line.orderLineId}
-                        onClick={() => void runAction(line.orderLineId, "ready")}
-                      >
-                        {pendingLineId === line.orderLineId ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                        Mark Ready
-                      </Button>
-                    ) : null}
-                    {line.kitchenStatus === "Ready" ? (
-                      <Button size="sm" variant="outline" disabled>
-                        Ready
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        ))
-      )}
+      {/* Cards — counted on the server */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Gözləyən Sifarişlər" value={cards ? String(cards.waiting) : "…"} icon={NotebookText} tone="amber" />
+        <StatCard label="Hazırlanan Sifarişlər" value={cards ? String(cards.preparing) : "…"} icon={ClipboardList} tone="blue" />
+        <StatCard
+          label="Orta hazırlıq müddəti"
+          value={cards ? (cards.averagePreparationMinutes != null ? `${cards.averagePreparationMinutes} dəq` : "—") : "…"}
+          icon={Clock3}
+          tone="slate"
+        />
+        <StatCard label="Tamamlanmış" value={cards ? String(cards.completedToday) : "…"} icon={CircleCheckBig} tone="green" />
+      </div>
+
+      <div className="space-y-3">
+        <h2 className="text-2xl font-bold text-foreground">Aktiv Sifarişlər</h2>
+        {!restaurantId ? (
+          <div className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground">Filial seçin.</div>
+        ) : loading && orders.length === 0 ? (
+          <div className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground">Yüklənir…</div>
+        ) : filteredOrders.length === 0 ? (
+          <div className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground">Seçilmiş filtrdə mətbəx sifarişi yoxdur.</div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {filteredOrders.map((order) => (
+              <OrderCard
+                key={order.orderId}
+                order={order}
+                now={now}
+                busy={busyOrderId === order.orderId}
+                canStart={canStart}
+                canReady={canReady}
+                onLine={(line) => void runLines(order.orderId, [line], line.kitchenStatus === "Pending" ? "start" : "ready")}
+                onStartAll={() => void runLines(order.orderId, order.lines.filter((l) => l.kitchenStatus === "Pending"), "start")}
+                onReadyAll={() => void runLines(order.orderId, order.lines.filter((l) => l.kitchenStatus === "InPreparation"), "ready")}
+              />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

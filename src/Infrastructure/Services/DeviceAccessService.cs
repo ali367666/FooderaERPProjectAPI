@@ -34,6 +34,28 @@ public class DeviceAccessService : IDeviceAccessService
     {
         var version = Versions.GetOrAdd(companyId, 0);
 
+        var archived = await _cache.GetOrCreateAsync($"arch:{companyId}:{version}", async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = CacheFor;
+            return await _context.Companies.AsNoTracking().AnyAsync(x => x.Id == companyId && x.IsArchived, cancellationToken);
+        });
+        if (archived)
+            return AccessDecision.CompanyArchived;
+
+        // The base subscription (cloud companies; a Local installation is licensed by its key instead).
+        if (!_deployment.IsLocal)
+        {
+            var baseExpired = await _cache.GetOrCreateAsync($"base:{companyId}:{version}", async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = CacheFor;
+                var until = await _context.CompanyLicenses.AsNoTracking()
+                    .Where(x => x.CompanyId == companyId).Select(x => x.BaseExpiresAtUtc).FirstOrDefaultAsync(cancellationToken);
+                return until is { } u && u <= DateTime.UtcNow;
+            });
+            if (baseExpired)
+                return AccessDecision.SubscriptionExpired;
+        }
+
         // A Local installation is only reachable on the restaurant's own network, so there's no
         // device gate — instead the whole system runs only while its licence key is valid.
         if (_deployment.IsLocal)

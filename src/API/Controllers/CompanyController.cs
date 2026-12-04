@@ -45,21 +45,31 @@ public class CompanyController(IMediator mediator) : BaseController(mediator)
         return response.Success ? Ok(response) : BadRequest(response);
     }
 
+    /// <summary>Suspends the company (sign-in blocked, data kept) or restores it.</summary>
+    [Authorize(Policy = AppPermissions.CompanyUpdate)]
+    [HttpPut("{id:int}/archived")]
+    public async Task<IActionResult> SetArchived([FromRoute] int id, [FromQuery] bool archived, CancellationToken cancellationToken)
+    {
+        var response = await Mediator.Send(new Application.Company.Commands.SetArchived.SetCompanyArchivedCommand(id, archived), cancellationToken);
+        return response.Success ? Ok(response) : BadRequest(response);
+    }
+
     [Authorize(Policy = AppPermissions.CompanyDelete)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(
         [FromRoute] int id,
+        [FromQuery] string? confirmName,
         CancellationToken cancellationToken)
     {
-        var response = await Mediator.Send(new DeleteCompanyCommand(id), cancellationToken);
+        var response = await Mediator.Send(new DeleteCompanyCommand(id, confirmName), cancellationToken);
         return response.Success ? Ok(response) : BadRequest(response);
     }
 
     [Authorize(Policy = AppPermissions.CompanyView)]
     [HttpGet]
-    public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll([FromQuery] bool includeArchived, CancellationToken cancellationToken)
     {
-        var companies = await Mediator.Send(new GetCompaniesQuery(), cancellationToken);
+        var companies = await Mediator.Send(new GetCompaniesQuery(includeArchived), cancellationToken);
         return Ok(companies);
     }
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  getDiscounts, createDiscount, updateDiscount, deleteDiscount,
-  type DiscountDto, type DiscountInput, type DiscountType,
+  getDiscounts, createDiscount, updateDiscount, deleteDiscount, getDiscountCards,
+  type DiscountDto, type DiscountInput, type DiscountType, type DiscountCards,
 } from "@/lib/services/discount-service";
 import { toApiFormError } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,22 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
   Plus, RefreshCw, X, Trash2, Edit2, Tag, Percent, Wallet,
-  Clock, Calendar, CheckCircle2, XCircle,
+  Clock, Calendar, Ticket, BarChart3, Search, type LucideIcon,
 } from "lucide-react";
+
+function StatCard({ label, value, icon: Icon, iconClass }: { label: string; value: string; icon: LucideIcon; iconClass: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border bg-card p-5 shadow-sm">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-foreground">{label}</p>
+        <p className="mt-2 truncate text-3xl font-bold tracking-tight tabular-nums text-foreground">{value}</p>
+      </div>
+      <div className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl", iconClass)}>
+        <Icon className="h-6 w-6" />
+      </div>
+    </div>
+  );
+}
 
 function fmtAzn(n: number) {
   return new Intl.NumberFormat("az-AZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + " ₼";
@@ -39,6 +53,8 @@ export function DiscountsPage() {
   const [form, setForm] = useState<DiscountInput>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [useTimeWindow, setUseTimeWindow] = useState(false);
+  const [cards, setCards] = useState<DiscountCards | null>(null);
+  const [search, setSearch] = useState("");
 
   // Numeric fields are edited as free-form text (not bound directly to the number) so
   // typing over a "0" replaces it instead of appending after it (was showing "05").
@@ -67,7 +83,9 @@ export function DiscountsPage() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      setItems(await getDiscounts());
+      const [list, totals] = await Promise.all([getDiscounts(), getDiscountCards().catch(() => null)]);
+      setItems(list);
+      setCards(totals);
     } catch (e) {
       toast.error(toApiFormError(e, "Yüklənmə xətası").message);
     } finally {
@@ -148,6 +166,12 @@ export function DiscountsPage() {
     }
   }
 
+  const shown = useMemo(() => {
+    const q = search.trim().toLocaleLowerCase("az");
+    if (!q) return items;
+    return items.filter((i) => i.name.toLocaleLowerCase("az").includes(q) || i.code.toLocaleLowerCase("az").includes(q));
+  }, [items, search]);
+
   async function handleDelete(id: number) {
     if (!confirm("Endirimi silmək istəyirsiniz?")) return;
     try {
@@ -161,93 +185,121 @@ export function DiscountsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Endirimlər</h1>
-          <p className="text-muted-foreground text-sm mt-1">Kupon kodları, faiz/məbləğ endirimlər, happy hour</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Endirimlər</h1>
+          <p className="mt-1 text-muted-foreground">Kupon kodları, faiz/məbləğ endirimləri, happy hour kampaniyaları</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
+          <Button variant="outline" size="icon" className="h-10 w-10 bg-card shadow-sm" title="Yenilə" onClick={() => void load()} disabled={loading}>
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
           </Button>
-          <Button size="sm" onClick={openCreate} className="gap-1.5">
+          <Button onClick={openCreate} className="h-10 gap-1.5 shadow-sm">
             <Plus className="h-4 w-4" />
             Yeni endirim
           </Button>
         </div>
       </div>
 
-      {loading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-24 rounded-xl bg-muted animate-pulse" />)}
-        </div>
-      ) : items.length === 0 ? (
-        <div className="py-16 text-center text-muted-foreground text-sm">Heç bir endirim yaradılmayıb.</div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {items.map(item => (
-            <div key={item.id} className="rounded-xl border border-border bg-card p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <div className={cn(
-                    "rounded-lg p-2",
-                    item.type === "Percentage" ? "bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400"
-                      : "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
-                  )}>
-                    {item.type === "Percentage" ? <Percent className="h-4 w-4" /> : <Wallet className="h-4 w-4" />}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-sm bg-muted px-2 py-0.5 rounded">{item.code}</span>
-                      {item.isCurrentlyValid ? (
-                        <span className="text-[10px] flex items-center gap-0.5 text-emerald-600"><CheckCircle2 className="h-3 w-3" />Aktiv</span>
-                      ) : (
-                        <span className="text-[10px] flex items-center gap-0.5 text-muted-foreground"><XCircle className="h-3 w-3" />Qeyri-aktiv</span>
-                      )}
-                    </div>
-                    <p className="text-sm font-medium mt-0.5">{item.name}</p>
-                  </div>
-                </div>
-                <span className="text-lg font-bold text-primary">
-                  {item.type === "Percentage" ? `${item.value}%` : fmtAzn(item.value)}
-                </span>
-              </div>
+      {/* Cards — counted on the server */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Aktiv Endirimlər" value={cards ? String(cards.active) : "…"} icon={Tag}
+          iconClass="bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" />
+        <StatCard label="Kupon Kodları" value={cards ? String(cards.coupons) : "…"} icon={Ticket}
+          iconClass="bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300" />
+        <StatCard label="Happy Hour" value={cards ? String(cards.happyHours) : "…"} icon={Clock}
+          iconClass="bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300" />
+        <StatCard label="Aylıq İstifadə" value={cards ? `${cards.usedThisMonth} dəfə` : "…"} icon={BarChart3}
+          iconClass="bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300" />
+      </div>
 
-              <div className="flex flex-wrap gap-3 mt-3 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{fmtDate(item.startDate)} – {fmtDate(item.endDate)}</span>
-                {item.startTime && (
-                  <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{item.startTime}–{item.endTime}</span>
-                )}
-                {item.minOrderAmount && (
-                  <span className="flex items-center gap-1"><Tag className="h-3 w-3" />min {fmtAzn(item.minOrderAmount)}</span>
-                )}
-                {item.maxUsageCount && (
-                  <span>{item.usedCount}/{item.maxUsageCount} istifadə</span>
-                )}
-                {!item.maxUsageCount && item.usedCount > 0 && (
-                  <span>{item.usedCount} dəfə istifadə olunub</span>
-                )}
-              </div>
-
-              <div className="flex gap-2 mt-3">
-                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openEdit(item)}>
-                  <Edit2 className="h-3 w-3 mr-1" />Düzəlt
-                </Button>
-                <Button
-                  size="sm" variant="outline" className="h-7 text-xs"
-                  onClick={() => handleToggleActive(item)}
-                >
-                  {item.isActive ? "Deaktiv et" : "Aktiv et"}
-                </Button>
-                <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive hover:text-destructive ml-auto"
-                  onClick={() => handleDelete(item.id)}>
-                  <Trash2 className="h-3 w-3" />
-                </Button>
-              </div>
-            </div>
-          ))}
+      {/* List */}
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <h2 className="text-xl font-semibold text-foreground">Endirim Siyahısı</h2>
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Axtar..." className="h-10 pl-9" />
+          </div>
         </div>
-      )}
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-y bg-muted/50 text-left text-foreground">
+                <th className="px-5 py-3 font-semibold">Endirim adı</th>
+                <th className="px-5 py-3 font-semibold">Dəyər</th>
+                <th className="px-5 py-3 font-semibold">Kupon kodu</th>
+                <th className="px-5 py-3 font-semibold">İstifadə limiti</th>
+                <th className="px-5 py-3 font-semibold">Bitmə tarixi</th>
+                <th className="px-5 py-3 font-semibold">Status</th>
+                <th className="px-5 py-3 font-semibold">Əməliyyatlar</th>
+              </tr>
+            </thead>
+            <tbody className={cn(loading && items.length > 0 && "opacity-60")}>
+              {loading && items.length === 0 ? (
+                <tr><td colSpan={7} className="px-5 py-10 text-center text-muted-foreground">Yüklənir…</td></tr>
+              ) : shown.length === 0 ? (
+                <tr><td colSpan={7} className="px-5 py-10 text-center text-muted-foreground">
+                  {items.length === 0 ? "Heç bir endirim yaradılmayıb." : "Axtarışa uyğun endirim tapılmadı."}
+                </td></tr>
+              ) : (
+                shown.map((item) => {
+                  const status = !item.isActive
+                    ? { label: "Deaktiv", cls: "bg-muted text-muted-foreground" }
+                    : item.isCurrentlyValid
+                      ? { label: "Aktiv", cls: "bg-emerald-500 text-white dark:bg-emerald-600" }
+                      : { label: "Qüvvədə deyil", cls: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300" };
+                  return (
+                    <tr key={item.id} className="border-b last:border-0 hover:bg-muted/30">
+                      <td className="px-5 py-3.5">
+                        <p className="font-medium text-foreground">{item.name}</p>
+                        {item.startTime && (
+                          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                            <Clock className="h-3 w-3" />Happy hour {item.startTime}–{item.endTime}
+                          </p>
+                        )}
+                        {item.minOrderAmount ? (
+                          <p className="mt-0.5 text-xs text-muted-foreground">min. sifariş {fmtAzn(item.minOrderAmount)}</p>
+                        ) : null}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 font-medium tabular-nums">
+                        {item.type === "Percentage" ? `${item.value}%` : `${item.value} AZN`}
+                      </td>
+                      <td className="px-5 py-3.5 font-mono">{item.code || "—"}</td>
+                      <td className="whitespace-nowrap px-5 py-3.5 tabular-nums">
+                        {item.maxUsageCount ? `${item.usedCount} / ${item.maxUsageCount}` : item.usedCount > 0 ? `Limitsiz · ${item.usedCount}` : "Limitsiz"}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 tabular-nums" title={`${fmtDate(item.startDate)} – ${fmtDate(item.endDate)}`}>
+                        {fmtDate(item.endDate)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleActive(item)}
+                          title={item.isActive ? "Deaktiv etmək üçün klikləyin" : "Aktiv etmək üçün klikləyin"}
+                          className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium transition-opacity hover:opacity-80", status.cls)}
+                        >
+                          {status.label}
+                        </button>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-2">
+                          <Button variant="outline" size="icon" className="h-8 w-8 bg-card" title="Redaktə et" onClick={() => openEdit(item)}>
+                            <Edit2 className="h-4 w-4" />
+                          </Button>
+                          <Button variant="outline" size="icon" className="h-8 w-8 bg-card text-destructive hover:text-destructive" title="Sil" onClick={() => void handleDelete(item.id)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

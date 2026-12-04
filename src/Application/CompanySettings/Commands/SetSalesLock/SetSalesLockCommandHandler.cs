@@ -21,7 +21,7 @@ public class SetSalesLockCommandHandler : IRequestHandler<SetSalesLockCommand, B
     {
         if (!_currentUser.IsSuperAdmin)
             return BaseResponse.Fail("Bu əməliyyat yalnız SuperAdmin üçündür.");
-        if (!await _companyRepository.ExistsAsync(request.CompanyId, ct))
+        if (!await _companyRepository.TenantExistsAsync(request.CompanyId, ct))
             return BaseResponse.Fail("Company tapılmadı.");
 
         var settings = await _settings.GetByCompanyIdAsync(request.CompanyId, ct);

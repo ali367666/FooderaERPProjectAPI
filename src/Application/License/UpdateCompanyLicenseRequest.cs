@@ -14,5 +14,7 @@ public class UpdateCompanyLicenseRequest
     public bool RemoteAccessEnabled { get; set; }
     public DateTime? RemoteAccessExpiresAtUtc { get; set; }
     public bool OfflineModeEnabled { get; set; }
+    /// <summary>Price of the Online add-on.</summary>
     public decimal? MonthlyPrice { get; set; }
+    public decimal? BaseMonthlyPrice { get; set; }
 }

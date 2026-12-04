@@ -37,6 +37,9 @@ public sealed class UpdateCompanyCommandHandler
 
         var company = await _repository.GetByIdAsync(request.Id, cancellationToken);
 
+        if (company is not null && company.CompanyCode == Domain.Constants.PlatformCompany.Code)
+            return BaseResponse<UpdateCompanyResponse>.Fail(Domain.Constants.PlatformCompany.Message);
+
         if (company is null)
         {
             _logger.LogWarning(

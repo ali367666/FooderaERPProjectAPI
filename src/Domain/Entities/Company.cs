@@ -23,6 +23,10 @@ public class Company : BaseEntity<int>
 
     public string? Email { get; set; }
 
+    /// <summary>A suspended company: nobody of it can sign in and it is out of the lists; its data stays and it can be restored.</summary>
+    public bool IsArchived { get; set; }
+    public DateTime? ArchivedAtUtc { get; set; }
+
     public ICollection<Restaurant> Restaurants { get; set; } = new List<Restaurant>();
 
 }

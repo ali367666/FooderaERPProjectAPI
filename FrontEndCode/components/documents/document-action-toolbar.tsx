@@ -29,9 +29,9 @@ function actionTitle(
   hasSelection: boolean,
   action: DocumentToolbarAction,
 ): string | undefined {
-  if (!hasSelection) return "Select a row to enable actions";
+  if (!hasSelection) return "Əməliyyatları aktivləşdirmək üçün sətir seçin";
   if (action.enabled) return action.label;
-  return action.disabledReason?.trim() || "This action is not available for the current status.";
+  return action.disabledReason?.trim() || "Bu əməliyyat cari status üçün mümkün deyil.";
 }
 
 export function DocumentActionToolbar({
@@ -50,7 +50,7 @@ export function DocumentActionToolbar({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 text-sm text-muted-foreground">
           {!hasSelection ? (
-            <span>Select a row to enable actions</span>
+            <span>Əməliyyatları aktivləşdirmək üçün sətir seçin</span>
           ) : selectedSummary ? (
             <span className="text-foreground">
               Selected: <span className="font-medium tabular-nums">{selectedSummary}</span>

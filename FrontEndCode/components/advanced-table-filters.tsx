@@ -50,7 +50,10 @@ export function createInitialFilterState<T>(defs: TableFilterDef<T>[]): Record<s
   return s;
 }
 
-const inputCompactClass = "h-8 px-2 py-1 text-xs placeholder:text-xs";
+const inputCompactClass = "h-9 bg-card px-3 py-1 text-sm placeholder:text-sm";
+/** The selects of the filter bar (the exported FILTER_SELECT_CLASS stays as it is for the forms that use it). */
+const filterSelectClass =
+  "flex h-9 w-full rounded-md border border-input bg-card px-2.5 py-1 text-sm ring-offset-background";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -92,7 +95,7 @@ type FilterControlProps<T> = {
 function FilterControl<T>({ def, state, setVal }: FilterControlProps<T>) {
   const wrap = (inner: ReactNode) => <div className="space-y-1">{inner}</div>;
 
-  const labelCls = "text-xs font-medium text-muted-foreground leading-tight";
+  const labelCls = "text-sm font-medium text-foreground leading-tight";
 
   switch (def.ui) {
     case "text":
@@ -107,7 +110,7 @@ function FilterControl<T>({ def, state, setVal }: FilterControlProps<T>) {
             type="text"
             inputMode={def.ui === "number" ? "numeric" : undefined}
             className={inputCompactClass}
-            placeholder={def.ui === "number" ? "e.g. 12" : "Contains…"}
+            placeholder={def.ui === "number" ? "məs. 12" : "Daxildir..."}
             value={state[def.id] ?? ""}
             onChange={(e) => setVal(def.id, e.target.value)}
           />
@@ -145,9 +148,9 @@ function FilterControl<T>({ def, state, setVal }: FilterControlProps<T>) {
             id={`filter-${def.id}`}
             value={state[def.id] ?? ""}
             onChange={(e) => setVal(def.id, e.target.value)}
-            className={FILTER_SELECT_CLASS}
+            className={filterSelectClass}
           >
-            <option value="">All</option>
+            <option value="">Hamısı</option>
             {(def.options ?? []).map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
@@ -166,11 +169,11 @@ function FilterControl<T>({ def, state, setVal }: FilterControlProps<T>) {
             id={`filter-${def.id}`}
             value={state[def.id] ?? "all"}
             onChange={(e) => setVal(def.id, e.target.value)}
-            className={FILTER_SELECT_CLASS}
+            className={filterSelectClass}
           >
-            <option value="all">All</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
+            <option value="all">Hamısı</option>
+            <option value="active">Aktiv</option>
+            <option value="inactive">Passiv</option>
           </select>
         </>,
       );
@@ -184,18 +187,18 @@ function FilterControl<T>({ def, state, setVal }: FilterControlProps<T>) {
             id={`filter-${def.id}`}
             value={state[def.id] ?? "all"}
             onChange={(e) => setVal(def.id, e.target.value)}
-            className={FILTER_SELECT_CLASS}
+            className={filterSelectClass}
           >
-            <option value="all">All</option>
-            <option value="available">Available</option>
-            <option value="occupied">Occupied</option>
+            <option value="all">Hamısı</option>
+            <option value="available">Boş</option>
+            <option value="occupied">Dolu</option>
           </select>
         </>,
       );
     case "dateRange":
       return wrap(
         <>
-          <Label className={labelCls}>{def.label} (from / to)</Label>
+          <Label className={labelCls}>{def.label} (başlanğıc / son)</Label>
           <div className="flex gap-1.5">
             <Input
               type="date"
@@ -249,7 +252,7 @@ export function AdvancedTableFilters<T>({
   defs,
   data,
   children,
-  title = "Column filters",
+  title = "Sütun filtrləri",
   className,
   collapsible = false,
   defaultCollapsed = false,
@@ -289,7 +292,7 @@ export function AdvancedTableFilters<T>({
     <>
       <div
         className={cn(
-          "mb-3 rounded-md border border-border/80 bg-muted/20 p-3 shadow-sm",
+          "mb-4 rounded-2xl border bg-muted/60 p-4 shadow-sm",
           className,
         )}
       >
@@ -297,7 +300,7 @@ export function AdvancedTableFilters<T>({
           {collapsible ? (
             <button
               type="button"
-              className="flex h-8 shrink-0 items-center gap-1 rounded-md px-1 text-xs font-medium text-foreground hover:bg-muted/60"
+              className="flex h-9 shrink-0 items-center gap-1 rounded-md px-1 text-sm font-semibold text-foreground hover:bg-muted/60"
               onClick={() => setCollapsed((c) => !c)}
               aria-expanded={showFields}
             >
@@ -308,7 +311,7 @@ export function AdvancedTableFilters<T>({
               {title}
             </button>
           ) : (
-            <span className="flex h-8 shrink-0 items-center text-xs font-medium text-foreground">
+            <span className="flex h-9 shrink-0 items-center text-sm font-semibold text-foreground">
               {title}
             </span>
           )}
@@ -318,7 +321,7 @@ export function AdvancedTableFilters<T>({
               <div
                 key={def.id}
                 className={cn(
-                  "min-w-[180px] flex-1 basis-[180px]",
+                  "min-w-[160px] flex-1 basis-[160px]",
                   def.gridClassName ?? "max-w-[min(100%,320px)]",
                 )}
               >
@@ -329,10 +332,10 @@ export function AdvancedTableFilters<T>({
           <Button
             type="button"
             variant="outline"
-            className="h-8 shrink-0 px-2.5 text-xs font-medium ms-auto"
+            className="ms-auto h-9 shrink-0 bg-card px-3 text-sm font-medium shadow-sm"
             onClick={reset}
           >
-            Reset filters
+            Filtrləri sıfırla
           </Button>
         </div>
       </div>

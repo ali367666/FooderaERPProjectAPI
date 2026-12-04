@@ -5,11 +5,11 @@ import { Store, UtensilsCrossed } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getCompanies, getCompanyPaymentBanks, setCompanyKitchenApproval, setCompanyPaymentBanks, setCompanyStoreCostMethod, type PaymentBankStatus, setCompanyModules, setCompanySalesLock, type Company, type CompanyModules } from "@/lib/services/company-service";
+import { getCompanies, getCompanyPaymentBanks, setCompanyKitchenApproval, setCompanyPaymentBanks, setCompanyStoreCostMethod, type PaymentBankStatus, setCompanyModules, setCompanySalesLock, setCompanyStoreCorrections, type Company, type CompanyModules } from "@/lib/services/company-service";
 import { getCompanySettingsBranding } from "@/lib/services/company-settings-service";
 import { useIsSuperAdmin } from "@/hooks/use-auth-permissions";
 
-type Row = { company: Company; modules: CompanyModules | null; salesLocked: boolean; kitchenRequired: boolean; costMethod: number; banks: PaymentBankStatus[] };
+type Row = { company: Company; modules: CompanyModules | null; salesLocked: boolean; corrections: boolean; kitchenRequired: boolean; costMethod: number; banks: PaymentBankStatus[] };
 
 const COST_METHODS: { value: number; label: string; hint: string }[] = [
   { value: 0, label: "Orta maya", hint: "Standart: bütün alışların orta qiyməti" },
@@ -59,9 +59,9 @@ export default function ModesPage() {
               moduleDepartment: b.moduleDepartment,
             };
             const banks = await getCompanyPaymentBanks(company.id).catch(() => [] as PaymentBankStatus[]);
-            return { company, modules, salesLocked: b.salesEditLocked, kitchenRequired: b.kitchenApprovalRequired, costMethod: b.storeCostMethod, banks } as Row;
+            return { company, modules, salesLocked: b.salesEditLocked, corrections: b.storeCorrectionsAllowed, kitchenRequired: b.kitchenApprovalRequired, costMethod: b.storeCostMethod, banks } as Row;
           } catch {
-            return { company, modules: null, salesLocked: false, kitchenRequired: true, costMethod: 0, banks: [] } as Row;
+            return { company, modules: null, salesLocked: false, corrections: false, kitchenRequired: true, costMethod: 0, banks: [] } as Row;
           }
         }),
       );
@@ -76,6 +76,19 @@ export default function ModesPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const toggleCorrections = async (row: Row) => {
+    setSaving(row.company.id);
+    try {
+      await setCompanyStoreCorrections(row.company.id, !row.corrections);
+      setRows((prev) => prev.map((r) => (r.company.id === row.company.id ? { ...r, corrections: !row.corrections } : r)));
+      toast.success(`${row.company.name}: çek və alış düzəlişləri ${row.corrections ? "bağlandı" : "icazə verildi"}.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Yazılmadı.");
+    } finally {
+      setSaving(null);
+    }
+  };
 
   const toggleSalesLock = async (row: Row) => {
     setSaving(row.company.id);
@@ -227,6 +240,17 @@ export default function ModesPage() {
                     </span>
                     <Button size="sm" variant="outline" disabled={saving === row.company.id} onClick={() => void toggleSalesLock(row)}>
                       {row.salesLocked ? "Aç" : "Bağla"}
+                    </Button>
+                  </div>
+                )}
+                {m && isStore && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
+                    <span>
+                      Çek və alış düzəlişləri (xüsusi icazəsi olanlar üçün):{" "}
+                      <b className={row.corrections ? "text-emerald-600" : "text-red-600"}>{row.corrections ? "icazə verilib" : "bağlıdır"}</b>
+                    </span>
+                    <Button size="sm" variant="outline" disabled={saving === row.company.id} onClick={() => void toggleCorrections(row)}>
+                      {row.corrections ? "Bağla" : "İcazə ver"}
                     </Button>
                   </div>
                 )}
