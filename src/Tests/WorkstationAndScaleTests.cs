@@ -38,11 +38,11 @@ public class WorkstationAndScaleTests
 
     // ---- workstations ----
 
-    private Task<Application.Common.Responce.BaseResponse<Application.Workstation.Dtos.Responce.WorkstationResponse>> CreateWs(int? restaurantId = 2, string name = " Till 1 ")
+    private Task<Application.Common.Responce.BaseResponse<Application.Workstation.Dtos.Responce.WorkstationResponse>> CreateWs(int? restaurantId = 2, string name = " Till 1 ", int? companyId = null)
         => new Application.Workstation.Commands.Create.CreateWorkstationCommandHandler(_workstations, _restaurants, _user, _mapper,
                 NullLogger<Application.Workstation.Commands.Create.CreateWorkstationCommandHandler>.Instance)
             .Handle(new Application.Workstation.Commands.Create.CreateWorkstationCommand(
-                new Application.Workstation.Dtos.Request.CreateWorkstationRequest { Name = name, RestaurantId = restaurantId, IsActive = true }), default);
+                new Application.Workstation.Dtos.Request.CreateWorkstationRequest { Name = name, RestaurantId = restaurantId, IsActive = true, CompanyId = companyId }), default);
 
     private Task<Application.Common.Responce.BaseResponse<Application.Workstation.Dtos.Responce.WorkstationResponse>> UpdateWs(int id = 5, int? restaurantId = 2, string name = " Till 2 ")
         => new Application.Workstation.Commands.Update.UpdateWorkstationCommandHandler(_workstations, _restaurants, _user, _mapper,
@@ -76,25 +76,31 @@ public class WorkstationAndScaleTests
     }
 
     [Fact]
-    public async Task A_super_admin_in_the_all_companies_view_creates_the_terminal_in_the_picked_branchs_company()
+    public async Task A_super_admin_names_the_company_of_the_terminal_and_the_branch_must_belong_to_it()
     {
         _user.IsSuperAdmin.Returns(true);
         _user.CompanyId.Returns(0);
+        _restaurants.ExistsAsync(Arg.Do<Expression<Func<Restaurant, bool>>>(p => _predicate = p), Arg.Any<CancellationToken>()).Returns(true);
 
-        var r = await CreateWs(restaurantId: 3);
+        var r = await CreateWs(restaurantId: 2, companyId: 2);
 
         Assert.True(r.Success);
-        await _workstations.Received(1).AddAsync(Arg.Is<Workstation>(w => w.CompanyId == 2 && w.RestaurantId == 3), Arg.Any<CancellationToken>());
-        Assert.False((await CreateWs(restaurantId: 99)).Success);
+        await _workstations.Received(1).AddAsync(Arg.Is<Workstation>(w => w.CompanyId == 2), Arg.Any<CancellationToken>());
+        Assert.True(_predicate!.Compile()(new Restaurant { Id = 2, CompanyId = 2 }));
+        Assert.False(_predicate.Compile()(new Restaurant { Id = 2, CompanyId = 1 }));
     }
 
     [Fact]
-    public async Task A_super_admin_with_a_company_picked_cannot_attach_a_terminal_to_another_companys_branch()
+    public async Task A_terminal_needs_a_company_and_only_the_super_admin_can_choose_one()
     {
         _user.IsSuperAdmin.Returns(true);
+        _user.CompanyId.Returns(0);
+        Assert.False((await CreateWs(restaurantId: null)).Success);
 
-        Assert.False((await CreateWs(restaurantId: 3)).Success);
-        await _workstations.DidNotReceive().AddAsync(Arg.Any<Workstation>(), Arg.Any<CancellationToken>());
+        _user.IsSuperAdmin.Returns(false);
+        _user.CompanyId.Returns(1);
+        Assert.True((await CreateWs(restaurantId: null, companyId: 2)).Success);
+        await _workstations.Received(1).AddAsync(Arg.Is<Workstation>(w => w.CompanyId == 1), Arg.Any<CancellationToken>());
     }
 
     [Fact]

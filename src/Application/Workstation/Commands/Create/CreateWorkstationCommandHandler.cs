@@ -35,24 +35,17 @@ public class CreateWorkstationCommandHandler
         CreateWorkstationCommand request,
         CancellationToken cancellationToken)
     {
-        var companyId = _currentUserService.CompanyId;
         var dto = request.Request;
+        var companyId = _currentUserService.ResolveCompanyId(dto.CompanyId);
         var name = dto.Name.Trim();
 
-        if (dto.RestaurantId.HasValue)
-        {
-            if (_currentUserService.IsSuperAdmin && companyId <= 0)
-            {
-                // No company picked in the dashboard filter: the branch list spans every company, so the terminal belongs to the picked branch's company.
-                var restaurant = await _restaurantRepository.GetByIdAsync(dto.RestaurantId.Value, cancellationToken);
-                if (restaurant is null)
-                    return BaseResponse<WorkstationResponse>.Fail("Filial tapılmadı.");
-                companyId = restaurant.CompanyId;
-            }
-            else if (!await _restaurantRepository.ExistsAsync(
-                         r => r.Id == dto.RestaurantId.Value && r.CompanyId == companyId, cancellationToken))
-                return BaseResponse<WorkstationResponse>.Fail("Filial tapılmadı.");
-        }
+        if (companyId <= 0)
+            return BaseResponse<WorkstationResponse>.Fail("Şirkət seçilməyib.");
+
+        if (dto.RestaurantId.HasValue
+            && !await _restaurantRepository.ExistsAsync(
+                r => r.Id == dto.RestaurantId.Value && r.CompanyId == companyId, cancellationToken))
+            return BaseResponse<WorkstationResponse>.Fail("Filial tapılmadı.");
 
         if (await _repository.ExistsByNameAsync(companyId, name, null, cancellationToken))
             return BaseResponse<WorkstationResponse>.Fail("Bu adda workstation artıq mövcuddur.");

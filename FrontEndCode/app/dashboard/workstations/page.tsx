@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
+import { useIsSuperAdmin } from "@/hooks/use-auth-permissions";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
 import {
   createWorkstation,
@@ -44,12 +45,15 @@ function formatLastSeen(iso: string | null): string {
 }
 
 export default function WorkstationsPage() {
-  const { selectedCompanyId } = useSelectedCompany();
+  const { companies, selectedCompanyId } = useSelectedCompany();
+  const isSuperAdmin = useIsSuperAdmin();
   const [allRestaurants, setRestaurants] = useState<Restaurant[]>([]);
-  // The branch list must follow the company picked in the dashboard filter, or a branch of another company can be chosen.
+  const [formCompanyId, setFormCompanyId] = useState("");
+  // The company a terminal belongs to: the SuperAdmin picks it in the form, everyone else works in their own company.
+  const targetCompanyId = isSuperAdmin ? Number(formCompanyId) || null : selectedCompanyId;
   const restaurants = useMemo(
-    () => (selectedCompanyId ? allRestaurants.filter((r) => r.companyId === selectedCompanyId) : allRestaurants),
-    [allRestaurants, selectedCompanyId],
+    () => (targetCompanyId ? allRestaurants.filter((r) => r.companyId === targetCompanyId) : allRestaurants),
+    [allRestaurants, targetCompanyId],
   );
   const [terminals, setTerminals] = useState<WorkstationItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,6 +88,7 @@ export default function WorkstationsPage() {
     setEditingId(null);
     setName("");
     setRestaurantId("");
+    setFormCompanyId(selectedCompanyId ? String(selectedCompanyId) : "");
     setIsActive(true);
   };
 
@@ -93,6 +98,7 @@ export default function WorkstationsPage() {
     setEditingId(target.id);
     setName(target.name);
     setRestaurantId(target.restaurantId ? String(target.restaurantId) : "");
+    setFormCompanyId(selectedCompanyId ? String(selectedCompanyId) : "");
     setIsActive(target.isActive);
     setDialogOpen(true);
   };
@@ -113,9 +119,14 @@ export default function WorkstationsPage() {
       toast.error("Terminalın adı vacibdir.");
       return;
     }
+    if (editingId == null && isSuperAdmin && !targetCompanyId) {
+      toast.error("Şirkəti seçin.");
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
+        companyId: editingId == null && isSuperAdmin ? targetCompanyId : undefined,
         name: name.trim(),
         restaurantId: restaurantId ? Number(restaurantId) : null,
         isActive,
@@ -210,6 +221,27 @@ export default function WorkstationsPage() {
             </DialogHeader>
 
             <div className="space-y-3">
+              {isSuperAdmin && editingId == null && (
+                <div>
+                  <Label htmlFor="pt-company">Şirkət</Label>
+                  <select
+                    id="pt-company"
+                    className={selectClass + " mt-1"}
+                    value={formCompanyId}
+                    onChange={(e) => {
+                      setFormCompanyId(e.target.value);
+                      setRestaurantId("");
+                    }}
+                  >
+                    <option value="">Şirkət seçin</option>
+                    {companies.map((c) => (
+                      <option key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div>
                 <Label htmlFor="pt-name">Ad</Label>
                 <Input id="pt-name" className="mt-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="Kassa 1" />
