@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
 import {
   createWorkstation,
@@ -43,7 +44,13 @@ function formatLastSeen(iso: string | null): string {
 }
 
 export default function WorkstationsPage() {
-  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const { selectedCompanyId } = useSelectedCompany();
+  const [allRestaurants, setRestaurants] = useState<Restaurant[]>([]);
+  // The branch list must follow the company picked in the dashboard filter, or a branch of another company can be chosen.
+  const restaurants = useMemo(
+    () => (selectedCompanyId ? allRestaurants.filter((r) => r.companyId === selectedCompanyId) : allRestaurants),
+    [allRestaurants, selectedCompanyId],
+  );
   const [terminals, setTerminals] = useState<WorkstationItem[]>([]);
   const [loading, setLoading] = useState(true);
 

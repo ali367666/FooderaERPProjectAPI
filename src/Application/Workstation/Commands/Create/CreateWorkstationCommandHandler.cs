@@ -41,9 +41,9 @@ public class CreateWorkstationCommandHandler
 
         if (dto.RestaurantId.HasValue)
         {
-            if (_currentUserService.IsSuperAdmin)
+            if (_currentUserService.IsSuperAdmin && companyId <= 0)
             {
-                // In the "all companies" view the branch list spans every company, so the terminal belongs to the picked branch's company.
+                // No company picked in the dashboard filter: the branch list spans every company, so the terminal belongs to the picked branch's company.
                 var restaurant = await _restaurantRepository.GetByIdAsync(dto.RestaurantId.Value, cancellationToken);
                 if (restaurant is null)
                     return BaseResponse<WorkstationResponse>.Fail("Filial tapılmadı.");

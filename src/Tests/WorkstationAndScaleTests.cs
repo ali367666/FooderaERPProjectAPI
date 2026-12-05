@@ -89,6 +89,15 @@ public class WorkstationAndScaleTests
     }
 
     [Fact]
+    public async Task A_super_admin_with_a_company_picked_cannot_attach_a_terminal_to_another_companys_branch()
+    {
+        _user.IsSuperAdmin.Returns(true);
+
+        Assert.False((await CreateWs(restaurantId: 3)).Success);
+        await _workstations.DidNotReceive().AddAsync(Arg.Any<Workstation>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Updating_a_workstation_checks_the_branch_against_the_terminals_own_company()
     {
         var ws = new Workstation { Id = 5, CompanyId = 1, Name = "Old", IsActive = true };
