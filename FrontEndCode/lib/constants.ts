@@ -424,7 +424,7 @@ export const navGroups: NavGroup[] = [
         href: "/dashboard/menu-item-recipes",
         hiddenForStoreMode: true,
         icon: FileText,
-        permission: "Permissions.MenuItemRecipe.View",
+        permission: "MenuItem.View",
       },
     ],
   },

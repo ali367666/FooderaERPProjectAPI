@@ -85,7 +85,7 @@ function SortHeader({
 
 export function FoodCostPage() {
   const permissions = usePermissionSet();
-  const canRecipes = hasPermission("Permissions.MenuItemRecipe.View", permissions);
+  const canRecipes = hasPermission("MenuItem.View", permissions);
 
   const [items, setItems] = useState<FoodCostItem[]>([]);
   const [summary, setSummary] = useState<FoodCostSummary | null>(null);
