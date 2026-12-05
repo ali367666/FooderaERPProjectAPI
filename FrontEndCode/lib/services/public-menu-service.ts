@@ -63,7 +63,7 @@ export async function getPublicMenu(restaurantId: number, tableToken?: string | 
   const response = await api.get<unknown>(`/public-menu/${restaurantId}`, {
     params: tableToken ? { t: tableToken } : undefined,
   });
-  const raw = response.data as Record<string, unknown>;
+  const raw = (response.data ?? {}) as Record<string, unknown>;
   const categories = pick<unknown[]>(raw, "categories", "Categories") ?? [];
   return {
     restaurantId: Number(pick(raw, "restaurantId", "RestaurantId") ?? restaurantId),

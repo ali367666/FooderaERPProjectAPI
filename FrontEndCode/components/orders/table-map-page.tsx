@@ -260,7 +260,7 @@ export function TableMapPage() {
     try {
       setRefreshing(true);
       setError(null);
-      const [r, t, o] = await Promise.all([getRestaurants(), getRestaurantTables(), getOrders()]);
+      const [r, t, o] = await Promise.all([getRestaurants(), getRestaurantTables(), getOrders({ activeOnly: true })]);
       setRestaurants(r);
       setTables(t);
       setOrders(o);

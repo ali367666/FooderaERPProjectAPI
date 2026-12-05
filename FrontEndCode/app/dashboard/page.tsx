@@ -130,6 +130,11 @@ export default function DashboardPage() {
           return;
         }
 
+        const movementsFrom = new Date();
+        movementsFrom.setHours(0, 0, 0, 0);
+        movementsFrom.setDate(movementsFrom.getDate() - (days - 1));
+        const movementsFromUtc = movementsFrom.toISOString();
+
         const [
           warehouses,
           warehouseStocks,
@@ -143,9 +148,11 @@ export default function DashboardPage() {
           searchWarehouseStockBalancesForAllCompanies(companyIds),
           getStockItemsForAllCompanies(companyIds),
           getAllStockCategoriesForAllCompanies(companyIds),
-          searchStockMovementsForAllCompanies(companyIds),
+          // Only the days the dashboard shows; the whole movement history is not needed here.
+          searchStockMovementsForAllCompanies(companyIds, undefined, movementsFromUtc),
           getStockRequests(),
-          getOrders(),
+          // The orders of the shown days; the dashboard does not need the whole history.
+          getOrders({ openedFromUtc: movementsFromUtc }),
         ]);
 
         const filtered = buildDashboardData({

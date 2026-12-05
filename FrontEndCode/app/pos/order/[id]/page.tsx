@@ -44,7 +44,8 @@ import {
   startTimeBasedLine,
   stopTimeBasedLine,
   startTableRental,
-  stopTableRental,
+  pauseTableRental,
+  resumeTableRental,
   removeDiscountFromOrder,
   updateOrder,
   type OrderDto,
@@ -1205,14 +1206,28 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     }
   };
 
-  const handleStopRental = async () => {
+  // Pause is recoverable (a mistaken stop can't happen); the timer ends for good when the order is paid.
+  const handlePauseRental = async () => {
     if (!order || busy) return;
     setBusy(true);
     try {
-      const updated = await stopTableRental(order.id);
+      const updated = await pauseTableRental(order.id);
       setOrder(updated);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "İcarə dayandırılmadı");
+      toast.error(err instanceof Error ? err.message : "İcarə fasilə verilmədi");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResumeRental = async () => {
+    if (!order || busy) return;
+    setBusy(true);
+    try {
+      const updated = await resumeTableRental(order.id);
+      setOrder(updated);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "İcarə davam etdirilmədi");
     } finally {
       setBusy(false);
     }
@@ -1222,9 +1237,9 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     if (!order) return;
     const hasRental = order.tableHourlyRate != null;
     if (order.lines.length === 0 && !hasRental) return;
-    if (hasRental && order.tableRentalStartedAt != null && order.tableRentalStoppedAt == null) {
-      toast.error("Əvvəlcə icarə taymerini dayandırın");
-      return;
+    // The timer stops counting while the payment is made; the payment itself ends it.
+    if (hasRental && order.tableRentalStartedAt != null && order.tableRentalStoppedAt == null && order.tableRentalPausedAt == null) {
+      void handlePauseRental();
     }
     setPayMethod(method);
     setPayOpen(true);
@@ -1640,7 +1655,10 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
   // normal receipt's — each company decides separately what appears in each mode.
   const isRentalRunning =
     order.tableHourlyRate != null && order.tableRentalStartedAt != null && order.tableRentalStoppedAt == null;
-  const rentalElapsedMs = isRentalRunning ? now - new Date(order.tableRentalStartedAt!).getTime() : 0;
+  const isRentalPaused = isRentalRunning && order.tableRentalPausedAt != null;
+  const rentalElapsedMs = isRentalRunning
+    ? (isRentalPaused ? new Date(order.tableRentalPausedAt!).getTime() : now) - new Date(order.tableRentalStartedAt!).getTime()
+    : 0;
   const rentalLiveTotal = isRentalRunning
     ? (order.tableHourlyRate ?? 0) * (rentalElapsedMs / 3_600_000)
     : order.tableRentalAmount ?? 0;
@@ -1887,7 +1905,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
           <>
             <button
               type="button"
-              disabled={busy || !canEditProduct}
+              disabled={busy || !canEditProduct || inKitchenStage(line)}
               onClick={() => void handleQuantityChange(line.id, line.quantity, -1)}
               className="flex h-8 w-8 items-center justify-center rounded-md border disabled:opacity-50"
               aria-label="Azalt"
@@ -2169,20 +2187,21 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
               )}
               {isRentalRunning ? (
                 <>
-                  <span className="flex items-center gap-1 text-sm font-semibold text-emerald-700">
+                  <span className={`flex items-center gap-1 text-sm font-semibold ${isRentalPaused ? "text-amber-600" : "text-emerald-700"}`}>
                     <Clock className="h-3.5 w-3.5" />
                     {formatDuration(rentalElapsedMs)} — {rentalLiveTotal.toFixed(2)} ₼
+                    {isRentalPaused && " (fasilədə)"}
                   </span>
                   {!isPaid && (
                     <Button
                       size="sm"
                       variant="outline"
-                      className="ml-auto gap-1 text-emerald-700"
+                      className={`ml-auto gap-1 ${isRentalPaused ? "text-amber-600" : "text-emerald-700"}`}
                       disabled={busy}
-                      onClick={() => void handleStopRental()}
+                      onClick={() => void (isRentalPaused ? handleResumeRental() : handlePauseRental())}
                     >
-                      <Square className="h-3.5 w-3.5" />
-                      Dayandır
+                      {isRentalPaused ? <Play className="h-3.5 w-3.5" /> : <Square className="h-3.5 w-3.5" />}
+                      {isRentalPaused ? "Davam et" : "Fasilə"}
                     </Button>
                   )}
                 </>

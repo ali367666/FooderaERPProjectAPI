@@ -251,7 +251,9 @@ export default function PosTablesPage() {
     setLoading(true);
     setError(null);
     try {
-      const [allTables, allOrders] = await Promise.all([getRestaurantTables(), getOrders()]);
+      const [allTables, allOrders] = await Promise.all([getRestaurantTables(),
+        getOrders({ activeOnly: true, restaurantId: terminal.restaurantId }),
+      ]);
       const restaurantTables = allTables.filter(
         (t) => !terminal.restaurantId || t.restaurantId === terminal.restaurantId,
       );

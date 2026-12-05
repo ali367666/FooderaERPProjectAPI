@@ -124,6 +124,7 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
   const hasWarehouseAmountChange = useHasPermission("Pos.WarehouseAmountChange");
   const canAccessSettings = useHasPermission("Pos.AccessSettings");
   const canZReport = useHasPermission("Pos.ZReport");
+  const canOpenShift = useHasPermission("Pos.OpenShift");
   const permissionMap: Record<string, boolean> = {
     "Orders.View": hasOrdersView,
     "Reservation.View": hasReservationView,
@@ -374,7 +375,10 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
                 : "Kassadakı başlanğıc nağd məbləği daxil edin."}
             </DialogDescription>
           </DialogHeader>
-          {!shift && (
+          {!shift && !canOpenShift && (
+            <p className="text-sm text-muted-foreground">Növbə açmaq üçün icazəniz yoxdur.</p>
+          )}
+          {!shift && canOpenShift && (
             <div className="space-y-2">
               <Label htmlFor="opening-cash">Başlanğıc nağd</Label>
               <Input id="opening-cash" type="number" step="0.01" value={openingCashInput} onChange={(e) => setOpeningCashInput(e.target.value)} />
@@ -393,7 +397,7 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
             <Button variant="outline" onClick={() => setShiftDialogOpen(false)}>
               Bağla
             </Button>
-            {!shift && (
+            {!shift && canOpenShift && (
               <Button disabled={shiftBusy} onClick={() => void handleOpenShift()}>
                 {shiftBusy ? "Açılır…" : "Növbəni aç"}
               </Button>

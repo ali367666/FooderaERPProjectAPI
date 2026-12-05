@@ -376,7 +376,7 @@ export function ReservationsPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-44">
-                            {item.status === "Pending" && (
+                            {(item.status === "Pending" || item.status === "Cancelled" || item.status === "NoShow") && (
                               <DropdownMenuItem onClick={() => void handleAction(item.id, "confirm")}>
                                 <Check className="h-4 w-4" />
                                 Təsdiqlə

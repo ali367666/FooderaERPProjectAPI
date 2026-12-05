@@ -57,6 +57,11 @@ export default function DeliveryIntegrationsPage() {
   const [externalVenueId, setExternalVenueId] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
+  // Saved secrets are never sent to the browser: the fields stay empty, a blank one keeps the saved value.
+  const [savedApiKeyHint, setSavedApiKeyHint] = useState<string | null>(null);
+  const [savedSecretHint, setSavedSecretHint] = useState<string | null>(null);
+  const [clearApiKey, setClearApiKey] = useState(false);
+  const [clearWebhookSecret, setClearWebhookSecret] = useState(false);
   const [isActive, setIsActive] = useState(true);
 
   useEffect(() => {
@@ -107,6 +112,10 @@ export default function DeliveryIntegrationsPage() {
     setExternalVenueId("");
     setApiKey("");
     setWebhookSecret("");
+    setSavedApiKeyHint(null);
+    setSavedSecretHint(null);
+    setClearApiKey(false);
+    setClearWebhookSecret(false);
     setIsActive(true);
   };
 
@@ -122,8 +131,12 @@ export default function DeliveryIntegrationsPage() {
     setName(target.name);
     setProvider(String(target.provider));
     setExternalVenueId(target.externalVenueId ?? "");
-    setApiKey(target.apiKey ?? "");
-    setWebhookSecret(target.webhookSecret ?? "");
+    setApiKey("");
+    setWebhookSecret("");
+    setSavedApiKeyHint(target.hasApiKey ? target.apiKeyHint ?? "••••" : null);
+    setSavedSecretHint(target.hasWebhookSecret ? target.webhookSecretHint ?? "••••" : null);
+    setClearApiKey(false);
+    setClearWebhookSecret(false);
     setIsActive(target.isActive);
     setDialogOpen(true);
   };
@@ -155,6 +168,8 @@ export default function DeliveryIntegrationsPage() {
         externalVenueId: externalVenueId.trim() || null,
         apiKey: apiKey.trim() || null,
         webhookSecret: webhookSecret.trim() || null,
+        clearApiKey: editingId != null && clearApiKey,
+        clearWebhookSecret: editingId != null && clearWebhookSecret,
         isActive,
       };
       if (editingId == null) {
@@ -306,9 +321,16 @@ export default function DeliveryIntegrationsPage() {
                   id="di-apikey"
                   className="mt-1"
                   value={apiKey}
+                  disabled={clearApiKey}
                   onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="Platformadan alınan açar (opsional)"
+                  placeholder={savedApiKeyHint ? `Saxlanılıb (${savedApiKeyHint}) — dəyişmək üçün yenisini yazın` : "Platformadan alınan açar (opsional)"}
                 />
+                {savedApiKeyHint && (
+                  <div className="mt-1 flex items-center gap-2">
+                    <Checkbox id="di-clear-apikey" checked={clearApiKey} onCheckedChange={(v) => setClearApiKey(v === true)} />
+                    <Label htmlFor="di-clear-apikey" className="text-xs font-normal">Saxlanılmış açarı sil</Label>
+                  </div>
+                )}
               </div>
               <div>
                 <Label htmlFor="di-secret">Webhook sirri (HMAC secret)</Label>
@@ -316,9 +338,16 @@ export default function DeliveryIntegrationsPage() {
                   id="di-secret"
                   className="mt-1"
                   value={webhookSecret}
+                  disabled={clearWebhookSecret}
                   onChange={(e) => setWebhookSecret(e.target.value)}
-                  placeholder="Platformadan alınan webhook açarı (opsional)"
+                  placeholder={savedSecretHint ? `Saxlanılıb (${savedSecretHint}) — dəyişmək üçün yenisini yazın` : "Platformadan alınan webhook açarı (opsional)"}
                 />
+                {savedSecretHint && (
+                  <div className="mt-1 flex items-center gap-2">
+                    <Checkbox id="di-clear-secret" checked={clearWebhookSecret} onCheckedChange={(v) => setClearWebhookSecret(v === true)} />
+                    <Label htmlFor="di-clear-secret" className="text-xs font-normal">Saxlanılmış sirri sil</Label>
+                  </div>
+                )}
               </div>
               {webhookUrl && (
                 <div>

@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AdvancedTableFilters, matchesDateTimeRange, type TableFilterDef } from "@/components/advanced-table-filters";
+import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { DataTable } from "@/components/data-table";
 import {
-  searchWarehouseStockDocumentsForAllCompanies,
+  getWarehouseStockDocumentPage,
   warehouseStockDocumentStatusLabel,
   type WarehouseStockDocumentSummary,
 } from "@/lib/services/warehouse-stock-service";
 import { getWarehouses } from "@/lib/services/warehouse-service";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
-import { filterBySelectedCompany } from "@/lib/company-scope-utils";
+import { useDebounced } from "@/hooks/use-debounced";
+import { dateRangeToUtc } from "@/lib/date-range-utc";
+
+const PAGE_SIZE = 25;
 
 type Row = {
   id: string;
@@ -28,40 +31,63 @@ type Row = {
 
 export default function WarehouseStockDocumentsPage() {
   const router = useRouter();
-  const { companies, companiesLoading, selectedCompanyId: scopeCompanyId } = useSelectedCompany();
+  const { companiesLoading, selectedCompanyId: scopeCompanyId } = useSelectedCompany();
   const [documents, setDocuments] = useState<WarehouseStockDocumentSummary[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [warehouses, setWarehouses] = useState<Awaited<ReturnType<typeof getWarehouses>>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [filterState, setFilterState] = useState<Record<string, string>>({});
 
-  const loadData = async (silent = false) => {
-    if (companies.length === 0) {
-      setDocuments([]);
-      setWarehouses([]);
-      setLoading(false);
-      return;
-    }
+  // The server searches, filters and pages; typing waits a moment so every key does not send a request.
+  const debouncedSearch = useDebounced(search, 350);
+  const debouncedFilters = useDebounced(filterState, 350);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, debouncedFilters, scopeCompanyId]);
+
+  // The warehouse list only fills the filter's choices, so it is loaded once.
+  useEffect(() => {
+    if (companiesLoading) return;
+    getWarehouses()
+      .then(setWarehouses)
+      .catch(() => setWarehouses([]));
+  }, [companiesLoading]);
+
+  // Only the newest request may fill the table; a slower, older answer is dropped.
+  const requestSeq = useRef(0);
+
+  const loadData = useCallback(async () => {
+    const seq = ++requestSeq.current;
     try {
-      if (!silent) setLoading(true);
+      setLoading(true);
       setError(null);
-      const ids = companies.map((c) => c.id);
-      const [docs, wh] = await Promise.all([
-        searchWarehouseStockDocumentsForAllCompanies(ids),
-        getWarehouses(),
-      ]);
-      setDocuments(docs);
-      setWarehouses(wh);
+      const result = await getWarehouseStockDocumentPage({
+        companyId: scopeCompanyId,
+        search: debouncedSearch,
+        warehouseId: Number(debouncedFilters.warehouse) || undefined,
+        ...dateRangeToUtc(debouncedFilters, "date"),
+        page,
+        pageSize: PAGE_SIZE,
+      });
+      if (seq !== requestSeq.current) return;
+      setDocuments(result.items);
+      setTotalCount(result.totalCount);
     } catch (err) {
+      if (seq !== requestSeq.current) return;
       setError(err instanceof Error ? err.message : "Failed to load documents.");
     } finally {
-      if (!silent) setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  };
+  }, [scopeCompanyId, debouncedSearch, debouncedFilters, page]);
 
   useEffect(() => {
     if (companiesLoading) return;
     void loadData();
-  }, [companiesLoading, companies]);
+  }, [companiesLoading, loadData]);
 
   const warehouseCompanyMap = useMemo(
     () => new Map(warehouses.map((w) => [w.id, w.companyId])),
@@ -98,43 +124,23 @@ export default function WarehouseStockDocumentsPage() {
     [documents, warehouseCompanyMap],
   );
 
-  const scopedRows = useMemo(
-    () => filterBySelectedCompany(rows, scopeCompanyId, (r) => r.warehouseCompanyId || null),
-    [rows, scopeCompanyId],
-  );
-
+  // The server filters (see getWarehouseStockDocumentPage), so the definitions only describe the fields.
+  // The document id is found by the search box.
   const filterDefs = useMemo<TableFilterDef<Row>[]>(
     () => [
-      {
-        id: "docId",
-        label: "Document ID",
-        ui: "number",
-        match: (row, get) => {
-          const q = get("docId").trim().toLowerCase();
-          if (!q) return true;
-          return String(row.documentId).includes(q);
-        },
-      },
       {
         id: "warehouse",
         label: "Warehouse",
         ui: "select",
         options: sortedWarehouseOptions,
-        match: (row, get) => {
-          const v = get("warehouse");
-          if (!v) return true;
-          return row.warehouseId === Number(v);
-        },
+        match: () => true,
       },
       {
         id: "date",
         label: "Yaradılma tarixi və saatı",
         ui: "dateRange",
         gridClassName: "min-w-[260px] max-w-full flex-[2_1_360px]",
-        match: (row, get) => {
-          const iso = row.createdAtUtc;
-          return matchesDateTimeRange(iso ? Date.parse(iso) : 0, get, "date");
-        },
+        match: () => true,
       },
     ],
     [sortedWarehouseOptions],
@@ -148,7 +154,7 @@ export default function WarehouseStockDocumentsPage() {
     { key: "lineCount" as const, label: "Lines" },
   ];
 
-  if (companiesLoading || loading) {
+  if (companiesLoading) {
     return <div className="p-6 text-sm text-muted-foreground">Loading warehouse stock documents…</div>;
   }
 
@@ -163,17 +169,25 @@ export default function WarehouseStockDocumentsPage() {
         <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</div>
       )}
 
-      <AdvancedTableFilters defs={filterDefs} data={scopedRows}>
-        {(filtered) => (
+      {/* The filter bar stays mounted while a page loads, so what was typed in it is kept. */}
+      <AdvancedTableFilters defs={filterDefs} data={rows} serverSide onStateChange={setFilterState}>
+        {(pageRows) => (
           <DataTable
             title="Warehouse stock documents"
             columns={columns}
-            data={filtered}
-            idSortKey="documentId"
-            searchableFields={["documentNo", "warehouseName", "createdDisplay", "statusLabel", "lineCount", "id"]}
-            searchPlaceholder="Search documents…"
+            data={pageRows}
+            searchPlaceholder="Search documents (number, warehouse, id)…"
+            emptyText={loading ? "Loading warehouse stock documents…" : undefined}
             onAdd={() => router.push("/dashboard/warehouse-stock-documents/new")}
             onEdit={(row) => router.push(`/dashboard/warehouse-stock-documents/${row.documentId}`)}
+            serverPaging={{
+              page,
+              pageSize: PAGE_SIZE,
+              totalCount,
+              onPageChange: setPage,
+              search,
+              onSearchChange: setSearch,
+            }}
           />
         )}
       </AdvancedTableFilters>

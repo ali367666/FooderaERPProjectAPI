@@ -246,6 +246,13 @@ export type AdvancedTableFiltersProps<T> = {
   collapsible?: boolean;
   /** Initial collapsed state when `collapsible` is true. */
   defaultCollapsed?: boolean;
+  /**
+   * The server does the filtering (a paged list): the rows are passed on as they are, and the filter values go to
+   * `onStateChange` to be sent with the request instead of being applied in the browser.
+   */
+  serverSide?: boolean;
+  /** Called with the filter values on first render and every time one changes (also after a reset). */
+  onStateChange?: (state: Record<string, string>) => void;
 };
 
 export function AdvancedTableFilters<T>({
@@ -256,6 +263,8 @@ export function AdvancedTableFilters<T>({
   className,
   collapsible = false,
   defaultCollapsed = false,
+  serverSide = false,
+  onStateChange,
 }: AdvancedTableFiltersProps<T>) {
   const defSignature = useMemo(() => defs.map((d) => `${d.id}:${d.ui}`).join("|"), [defs]);
   const defsRef = useRef(defs);
@@ -281,10 +290,17 @@ export function AdvancedTableFilters<T>({
     setState(createInitialFilterState(defs));
   }, [defs]);
 
+  const onStateChangeRef = useRef(onStateChange);
+  onStateChangeRef.current = onStateChange;
+  useEffect(() => {
+    onStateChangeRef.current?.(state);
+  }, [state]);
+
   const filteredData = useMemo(() => {
+    if (serverSide) return data;
     const get = (key: string) => state[key] ?? "";
     return data.filter((row) => defs.every((def) => def.match(row, get)));
-  }, [data, defs, state]);
+  }, [data, defs, state, serverSide]);
 
   const showFields = !collapsible || !collapsed;
 
