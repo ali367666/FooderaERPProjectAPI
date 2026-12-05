@@ -39,13 +39,23 @@ public class CreateWorkstationCommandHandler
         var dto = request.Request;
         var name = dto.Name.Trim();
 
+        if (dto.RestaurantId.HasValue)
+        {
+            if (_currentUserService.IsSuperAdmin)
+            {
+                // In the "all companies" view the branch list spans every company, so the terminal belongs to the picked branch's company.
+                var restaurant = await _restaurantRepository.GetByIdAsync(dto.RestaurantId.Value, cancellationToken);
+                if (restaurant is null)
+                    return BaseResponse<WorkstationResponse>.Fail("Filial tapılmadı.");
+                companyId = restaurant.CompanyId;
+            }
+            else if (!await _restaurantRepository.ExistsAsync(
+                         r => r.Id == dto.RestaurantId.Value && r.CompanyId == companyId, cancellationToken))
+                return BaseResponse<WorkstationResponse>.Fail("Filial tapılmadı.");
+        }
+
         if (await _repository.ExistsByNameAsync(companyId, name, null, cancellationToken))
             return BaseResponse<WorkstationResponse>.Fail("Bu adda workstation artıq mövcuddur.");
-
-        if (dto.RestaurantId.HasValue
-            && !await _restaurantRepository.ExistsAsync(
-                r => r.Id == dto.RestaurantId.Value && r.CompanyId == companyId, cancellationToken))
-            return BaseResponse<WorkstationResponse>.Fail("Filial tapılmadı.");
 
         var workstation = new Domain.Entities.Workstation
 

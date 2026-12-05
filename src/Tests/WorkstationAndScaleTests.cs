@@ -76,6 +76,31 @@ public class WorkstationAndScaleTests
     }
 
     [Fact]
+    public async Task A_super_admin_in_the_all_companies_view_creates_the_terminal_in_the_picked_branchs_company()
+    {
+        _user.IsSuperAdmin.Returns(true);
+        _user.CompanyId.Returns(0);
+
+        var r = await CreateWs(restaurantId: 3);
+
+        Assert.True(r.Success);
+        await _workstations.Received(1).AddAsync(Arg.Is<Workstation>(w => w.CompanyId == 2 && w.RestaurantId == 3), Arg.Any<CancellationToken>());
+        Assert.False((await CreateWs(restaurantId: 99)).Success);
+    }
+
+    [Fact]
+    public async Task Updating_a_workstation_checks_the_branch_against_the_terminals_own_company()
+    {
+        var ws = new Workstation { Id = 5, CompanyId = 1, Name = "Old", IsActive = true };
+        _workstations.GetByIdAsync(5, 1, Arg.Any<CancellationToken>()).Returns(ws);
+
+        await UpdateWs();
+
+        Assert.True(_predicate!.Compile()(new Restaurant { Id = 2, CompanyId = 1 }));
+        Assert.False(_predicate.Compile()(new Restaurant { Id = 2, CompanyId = 2 }));
+    }
+
+    [Fact]
     public async Task Updating_a_workstation_changes_it_and_refuses_missing_or_taken_names()
     {
         var ws = new Workstation { Id = 5, CompanyId = 1, Name = "Old", IsActive = true };
