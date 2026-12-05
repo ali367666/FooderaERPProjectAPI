@@ -38,7 +38,7 @@ public class StoreWholesaleSaleTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
             .Options;
-        _db = new AppDbContext(options);
+        _db = new InMemoryAppDbContext(options);
 
         var user = Substitute.For<ICurrentUserService>();
         user.UserId.Returns(7);
@@ -65,9 +65,9 @@ public class StoreWholesaleSaleTests
         _db.StoreCashRegisters.Add(new StoreCashRegister { Id = Register, CompanyId = Company, RestaurantId = Branch, WarehouseId = Warehouse, Name = "K1" });
         _db.StoreCashShifts.Add(new StoreCashShift { Id = 1, CompanyId = Company, StoreCashRegisterId = Register, RestaurantId = Branch, CashierUserId = 99, OpeningCash = 0 });
         _db.StoreProducts.Add(new StoreProduct { Id = Product, CompanyId = Company, Name = "Süd", SalePrice = 2m, WholesalePrice = 1.5m, AverageCost = 1m, Unit = UnitOfMeasure.Piece });
-        _db.StoreStockBalances.Add(new StoreStockBalance { CompanyId = Company, WarehouseId = Warehouse, StoreProductId = Product, Quantity = 10, RowVersion = new byte[8] });
+        _db.StoreStockBalances.Add(new StoreStockBalance { CompanyId = Company, WarehouseId = Warehouse, StoreProductId = Product, Quantity = 10 });
         _db.Warehouses.Add(new Domain.Entities.Warehouse { Id = 2, CompanyId = Company, RestaurantId = Branch, Name = "Mərkəzi anbar" });
-        _db.StoreStockBalances.Add(new StoreStockBalance { CompanyId = Company, WarehouseId = 2, StoreProductId = Product, Quantity = 100, RowVersion = new byte[8] });
+        _db.StoreStockBalances.Add(new StoreStockBalance { CompanyId = Company, WarehouseId = 2, StoreProductId = Product, Quantity = 100 });
         _db.StoreCustomers.Add(new StoreCustomer { Id = 1, CompanyId = Company, Code = "C1", Name = "Topdan alıcı", CreditLimit = 1000m, IsActive = true });
         _db.SaveChanges();
     }

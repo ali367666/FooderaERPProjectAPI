@@ -39,7 +39,7 @@ public class StoreSaleIntegrationTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
             .Options;
-        _db = new AppDbContext(options);
+        _db = new InMemoryAppDbContext(options);
 
         var user = Substitute.For<ICurrentUserService>();
         user.UserId.Returns(7);
@@ -66,7 +66,7 @@ public class StoreSaleIntegrationTests
         _db.StoreCashRegisters.Add(new StoreCashRegister { Id = Register, CompanyId = Company, RestaurantId = Branch, WarehouseId = Warehouse, Name = "K1" });
         _db.StoreCashShifts.Add(new StoreCashShift { Id = 1, CompanyId = Company, StoreCashRegisterId = Register, RestaurantId = Branch, CashierUserId = 7, OpeningCash = 0 });
         _db.StoreProducts.Add(new StoreProduct { Id = Product, CompanyId = Company, Name = "Süd", SalePrice = 2m, AverageCost = 1m, Unit = UnitOfMeasure.Piece });
-        _db.StoreStockBalances.Add(new StoreStockBalance { CompanyId = Company, WarehouseId = Warehouse, StoreProductId = Product, Quantity = 10, RowVersion = new byte[8] });
+        _db.StoreStockBalances.Add(new StoreStockBalance { CompanyId = Company, WarehouseId = Warehouse, StoreProductId = Product, Quantity = 10 });
         _db.SaveChanges();
     }
 
