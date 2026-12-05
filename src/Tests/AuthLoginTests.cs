@@ -197,6 +197,15 @@ public class PosLoginTests
     }
 
     [Fact]
+    public async Task A_head_office_user_without_a_branch_can_sign_in_at_any_branch_terminal()
+    {
+        var f = new Fixture();
+        f.Resolver.ResolveAsync(1, "4821", Arg.Any<CancellationToken>()).Returns(Cashier(restaurantId: null));
+
+        Assert.True((await f.Handler().Handle(Cmd(restaurantId: 4), default)).Success);
+    }
+
+    [Fact]
     public async Task An_rfid_card_of_another_company_is_refused()
     {
         var f = new Fixture();
