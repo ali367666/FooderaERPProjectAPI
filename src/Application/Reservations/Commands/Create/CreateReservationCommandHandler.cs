@@ -29,18 +29,23 @@ public class CreateReservationCommandHandler
         if (!TimeSpan.TryParse(dto.ReservationTime, out var time))
             throw new Exception("Vaxt formatı yanlışdır. HH:mm formatında daxil edin.");
 
+        var companyId = _currentUser.CompanyId;
+        // the SuperAdmin acts in the branch's company even when no company is picked in the dashboard filter
+        if (_currentUser.IsSuperAdmin)
+            companyId = await _tableRepo.GetRestaurantCompanyIdAsync(dto.RestaurantId, cancellationToken) ?? companyId;
+
         var duration = dto.DurationMinutes > 0 ? dto.DurationMinutes : 90;
-        if (!await _tableRepo.RestaurantExistsAsync(_currentUser.CompanyId, dto.RestaurantId, cancellationToken))
+        if (!await _tableRepo.RestaurantExistsAsync(companyId, dto.RestaurantId, cancellationToken))
             throw new BadRequestException("Filial tapılmadı.");
 
         if (dto.TableId is int tableId)
         {
-            var table = await _tableRepo.GetByIdAsync(tableId, _currentUser.CompanyId, cancellationToken);
+            var table = await _tableRepo.GetByIdAsync(tableId, companyId, cancellationToken);
             if (table is null || table.RestaurantId != dto.RestaurantId)
                 throw new BadRequestException("Masa bu filial üçün tapılmadı.");
 
             var clash = await _repo.FindOverlappingAsync(
-                _currentUser.CompanyId, tableId, dto.ReservationDate.Date + time, duration, null, cancellationToken);
+                companyId, tableId, dto.ReservationDate.Date + time, duration, null, cancellationToken);
             if (clash is not null)
                 throw new BadRequestException(
                     $"Bu masa həmin vaxtda artıq rezerv olunub ({clash.ReservationTime:hh\\:mm}, {clash.GuestName}).");
@@ -48,7 +53,7 @@ public class CreateReservationCommandHandler
 
         var reservation = new Reservation
         {
-            CompanyId = _currentUser.CompanyId,
+            CompanyId = companyId,
             RestaurantId = dto.RestaurantId,
             TableId = dto.TableId,
             GuestName = dto.GuestName.Trim(),
@@ -65,7 +70,7 @@ public class CreateReservationCommandHandler
         await _repo.AddAsync(reservation, cancellationToken);
         await _repo.SaveChangesAsync(cancellationToken);
 
-        var created = await _repo.GetByIdAsync(reservation.Id, _currentUser.CompanyId, cancellationToken)
+        var created = await _repo.GetByIdAsync(reservation.Id, companyId, cancellationToken)
             ?? reservation;
         return ReservationMapper.ToResponse(created);
     }

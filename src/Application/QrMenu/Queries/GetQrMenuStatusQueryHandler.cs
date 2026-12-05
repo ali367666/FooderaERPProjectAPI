@@ -31,8 +31,11 @@ public class GetQrMenuStatusQueryHandler : IRequestHandler<GetQrMenuStatusQuery,
     {
         var companyId = _currentUserService.CompanyId;
         var restaurant = await _restaurantRepository.GetByIdAsync(request.RestaurantId, cancellationToken);
-        if (restaurant is null || restaurant.CompanyId != companyId)
+        if (restaurant is null || !_currentUserService.CanAccessCompany(restaurant.CompanyId))
             throw new NotFoundException("Filial tapılmadı.");
+
+        // the SuperAdmin in the all-companies view has no company of their own: the branch decides it
+        companyId = restaurant.CompanyId;
 
         // Every table gets its own token the first time the QR screen asks for it.
         var tables = await _qrMenuRepository.GetQrTablesAsync(companyId, request.RestaurantId, cancellationToken);

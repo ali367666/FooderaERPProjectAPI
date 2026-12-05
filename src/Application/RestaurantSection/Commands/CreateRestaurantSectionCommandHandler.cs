@@ -28,8 +28,11 @@ public class CreateRestaurantSectionCommandHandler : IRequestHandler<CreateResta
         var dto = request.Request;
 
         var restaurant = await _restaurantRepository.GetByIdAsync(dto.RestaurantId, cancellationToken);
-        if (restaurant is null || restaurant.CompanyId != companyId)
+        if (restaurant is null || !_currentUserService.CanAccessCompany(restaurant.CompanyId))
             throw new NotFoundException("Filial tapılmadı.");
+
+        // the SuperAdmin in the all-companies view has no company of their own: the branch decides it
+        companyId = restaurant.CompanyId;
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(dto.RestaurantId, name, null, cancellationToken))

@@ -177,6 +177,17 @@ public class WorkstationAndScaleTests
     }
 
     [Fact]
+    public async Task A_super_admin_without_a_picked_company_creates_the_scale_in_the_branchs_company()
+    {
+        _user.IsSuperAdmin.Returns(true);
+        _user.CompanyId.Returns(0);
+
+        await CreateScale(x => x.RestaurantId = 3);
+
+        await _scales.Received(1).AddAsync(Arg.Is<Scale>(s => s.CompanyId == 2 && s.RestaurantId == 3), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Bad_scale_settings_or_a_duplicate_name_are_refused()
     {
         await Assert.ThrowsAsync<BadRequestException>(() => CreateScale(x => x.ExportColumns = "plu,bogus"));

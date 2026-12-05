@@ -55,10 +55,22 @@ function normalizeRestaurant(item: unknown): Restaurant | null {
   };
 }
 
+/** The company picked in the dashboard filter, so a branch list never shows another company's branches. */
+function pickedDashboardCompany(): number | undefined {
+  if (typeof window === "undefined" || !window.location.pathname.startsWith("/dashboard")) return undefined;
+  try {
+    const picked = Number(localStorage.getItem("dashboardSelectedCompanyId"));
+    return Number.isFinite(picked) && picked > 0 ? picked : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function getRestaurants(companyId?: number): Promise<Restaurant[]> {
   try {
+    const scope = companyId ?? pickedDashboardCompany();
     const response = await api.get<ApiResponse<Restaurant[]>>("/Restaurant", {
-      params: companyId ? { companyId } : undefined,
+      params: scope ? { companyId: scope } : undefined,
     });
     const payload = response.data;
     if (payload?.success === false) {

@@ -37,6 +37,9 @@ public class UpdateRestaurantTableCommandHandler
     {
         var companyId = _currentUserService.CompanyId;
         var dto = request.Request;
+        // the SuperAdmin acts in the branch's company even when no company is picked in the dashboard filter
+        if (_currentUserService.IsSuperAdmin)
+            companyId = await _restaurantTableRepository.GetRestaurantCompanyIdAsync(dto.RestaurantId, cancellationToken) ?? companyId;
         var trimmedName = dto.Name.Trim();
 
         _logger.LogInformation(

@@ -62,6 +62,20 @@ public class TableUpdateAndBulkTests
     }
 
     [Fact]
+    public async Task A_super_admin_without_a_picked_company_updates_a_table_in_the_branchs_company()
+    {
+        var t = Existing();
+        _user.IsSuperAdmin.Returns(true);
+        _user.CompanyId.Returns(0);
+        _tables.GetRestaurantCompanyIdAsync(2, Arg.Any<CancellationToken>()).Returns(1);
+
+        var r = await Update();
+
+        Assert.Equal("T1", r.Name);
+        _tables.Received(1).Update(t);
+    }
+
+    [Fact]
     public async Task Hall_zero_takes_the_table_out_of_its_hall_and_a_valid_hall_moves_it()
     {
         var t = Existing();

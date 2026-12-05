@@ -71,6 +71,14 @@ public class RestaurantTableRepository : IRestaurantTableRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<int?> GetRestaurantCompanyIdAsync(int restaurantId, CancellationToken cancellationToken)
+    {
+        return await _context.Restaurants
+            .Where(x => x.Id == restaurantId)
+            .Select(x => (int?)x.CompanyId)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<bool> RestaurantExistsAsync(int companyId, int restaurantId, CancellationToken cancellationToken)
     {
         return await _context.Restaurants
