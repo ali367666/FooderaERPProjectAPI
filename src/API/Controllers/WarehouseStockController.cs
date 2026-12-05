@@ -11,6 +11,7 @@ using Application.WarehouseStock.Queries.GetDocumentById;
 using Application.WarehouseStock.Queries.GetDocumentsByWarehouseId;
 using Application.WarehouseStock.Queries.GetPosBalances;
 using Application.WarehouseStock.Queries.SearchDocuments;
+using Application.WarehouseStock.Queries.SearchDocumentsPage;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -79,6 +80,22 @@ public class WarehouseStockController : ControllerBase
             return BadRequest(result);
 
         return Ok(result);
+    }
+
+    /// <summary>One page of the documents, newest first, with the line count of each.</summary>
+    [HttpGet("search/paged")]
+    [Authorize(Policy = AppPermissions.WarehouseStockView)]
+    public async Task<ActionResult<BaseResponse<PagedResponse<WarehouseStockDocumentSummaryResponse>>>> SearchPage(
+        [FromQuery] int companyId,
+        [FromQuery] string? search,
+        [FromQuery] int? warehouseId,
+        [FromQuery] DateTime? fromUtc,
+        [FromQuery] DateTime? toUtc,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = PageRequest.DefaultPageSize)
+    {
+        var result = await _mediator.Send(new SearchWarehouseStockDocumentsPageQuery(companyId, search, warehouseId, fromUtc, toUtc, page, pageSize));
+        return result.Success ? Ok(result) : BadRequest(result);
     }
 
     [HttpPatch("{id:int}")]

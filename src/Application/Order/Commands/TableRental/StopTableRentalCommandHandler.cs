@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Orders.Dtos;
@@ -28,14 +29,10 @@ public class StopTableRentalCommandHandler : IRequestHandler<StopTableRentalComm
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
             throw new Exception("Bu sifariş dəyişdirilə bilməz.");
 
-        if (order.TableRentalStartedAt is null || order.TableRentalStoppedAt is not null)
+        if (!TableRentalClock.IsActive(order))
             throw new Exception("Taymer başladılmayıb.");
 
-        var stoppedAt = DateTime.UtcNow;
-        var elapsedHours = (decimal)(stoppedAt - order.TableRentalStartedAt.Value).TotalHours;
-
-        order.TableRentalStoppedAt = stoppedAt;
-        order.TableRentalAmount = Math.Round((order.Table?.HourlyRate ?? 0) * elapsedHours, 2);
+        TableRentalClock.Stop(order, DateTime.UtcNow);
 
         _orderRepository.Update(order);
         await _orderRepository.SaveChangesAsync(cancellationToken);
@@ -71,6 +68,7 @@ public class StopTableRentalCommandHandler : IRequestHandler<StopTableRentalComm
             TableHourlyRate = updatedOrder.Table?.HourlyRate,
             TableRentalStartedAt = updatedOrder.TableRentalStartedAt,
             TableRentalStoppedAt = updatedOrder.TableRentalStoppedAt,
+            TableRentalPausedAt = updatedOrder.TableRentalPausedAt,
             TableRentalAmount = updatedOrder.TableRentalAmount,
             HoldUntilUtc = updatedOrder.HoldUntilUtc,
             BillPrintedAt = updatedOrder.BillPrintedAt,

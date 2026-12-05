@@ -46,7 +46,8 @@ public class ApplyDiscountToOrderCommandHandler : IRequestHandler<ApplyDiscountT
             discount = await _discountRepository.GetByCodeAsync(code, companyId, cancellationToken)
                 ?? throw new Exception($"'{code}' kodlu endirim tapılmadı.");
 
-        var now = DateTime.UtcNow;
+        // The dates and the happy-hour window are set on the clock of the business location, not on UTC.
+        var now = BusinessTime.Now;
 
         if (!discount.IsActive)
             throw new Exception("Bu endirim deaktivdir.");
@@ -153,6 +154,7 @@ public class ApplyDiscountToOrderCommandHandler : IRequestHandler<ApplyDiscountT
             TableHourlyRate = order.Table?.HourlyRate,
             TableRentalStartedAt = order.TableRentalStartedAt,
             TableRentalStoppedAt = order.TableRentalStoppedAt,
+            TableRentalPausedAt = order.TableRentalPausedAt,
             TableRentalAmount = order.TableRentalAmount,
             HoldUntilUtc = order.HoldUntilUtc,
             BillPrintedAt = order.BillPrintedAt,

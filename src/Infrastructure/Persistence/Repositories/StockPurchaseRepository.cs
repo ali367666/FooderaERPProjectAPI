@@ -14,8 +14,11 @@ public class StockPurchaseRepository : IStockPurchaseRepository
         _context = context;
     }
 
-    public async Task<List<StockPurchase>> GetAllAsync(CancellationToken cancellationToken = default)
+    public async Task<List<StockPurchase>> GetAllAsync(int? companyId, CancellationToken cancellationToken = default)
         => await _context.StockPurchases
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Where(p => companyId == null || p.CompanyId == companyId)
             .Include(p => p.Warehouse)
             .Include(p => p.Counterparty)
             .Include(p => p.Payments)

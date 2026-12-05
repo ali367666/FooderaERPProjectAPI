@@ -20,7 +20,7 @@ public class DiscountRepository : IDiscountRepository
         => _context.Discounts.FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId, ct);
 
     public Task<Discount?> GetByCodeAsync(string code, int companyId, CancellationToken ct)
-        => _context.Discounts.FirstOrDefaultAsync(x => x.Code == code && x.CompanyId == companyId, ct);
+        => _context.Discounts.FirstOrDefaultAsync(x => x.Code.ToLower() == code.ToLower() && x.CompanyId == companyId, ct);
 
     public async Task<HashSet<int>> GetDiscountExcludedMenuItemIdsAsync(int companyId, IReadOnlyCollection<int> menuItemIds, CancellationToken ct)
     {
@@ -51,7 +51,7 @@ public class DiscountRepository : IDiscountRepository
 
     public Task<bool> CodeExistsAsync(string code, int companyId, int? excludeId, CancellationToken ct)
         => _context.Discounts.AnyAsync(x =>
-            x.Code == code && x.CompanyId == companyId && (excludeId == null || x.Id != excludeId), ct);
+            x.Code.ToLower() == code.ToLower() && x.CompanyId == companyId && (excludeId == null || x.Id != excludeId), ct);
 
     public async Task AddAsync(Discount discount, CancellationToken ct)
         => await _context.Discounts.AddAsync(discount, ct);

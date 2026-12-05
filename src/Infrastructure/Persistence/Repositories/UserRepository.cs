@@ -30,7 +30,7 @@ public class UserRepository : IUserRepository
     public async Task<User?> GetByCompanyAndCodeAsync(int companyId, string code, CancellationToken cancellationToken)
     {
         return await _context.Users
-            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Code == code, cancellationToken);
+            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Code.ToLower() == code.ToLower(), cancellationToken);
     }
 
     public async Task<User?> GetByRfidCardIdAsync(string rfidCardId, CancellationToken cancellationToken)

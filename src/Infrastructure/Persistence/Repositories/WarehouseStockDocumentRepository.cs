@@ -30,16 +30,12 @@ public class WarehouseStockDocumentRepository : IWarehouseStockDocumentRepositor
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
-    public async Task<List<WarehouseStockDocument>> SearchByCompanyAsync(
-        int companyId,
-        string? search,
-        CancellationToken cancellationToken)
+    private IQueryable<WarehouseStockDocument> Filtered(
+        int? companyId, string? search, int? warehouseId = null, DateTime? fromUtc = null, DateTime? toUtc = null)
     {
         var query = _context.WarehouseStockDocuments
             .AsNoTracking()
-            .Include(x => x.Warehouse)
-            .Include(x => x.Lines)
-            .Where(x => x.CompanyId == companyId);
+            .Where(x => companyId == null || x.CompanyId == companyId);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -50,9 +46,49 @@ public class WarehouseStockDocumentRepository : IWarehouseStockDocumentRepositor
                 x.Id.ToString().Contains(s));
         }
 
-        return await query
+        if (warehouseId is { } warehouse)
+            query = query.Where(x => x.WarehouseId == warehouse);
+        if (fromUtc is { } from)
+            query = query.Where(x => x.CreatedAtUtc >= from);
+        if (toUtc is { } to)
+            query = query.Where(x => x.CreatedAtUtc <= to);
+
+        return query;
+    }
+
+    public async Task<List<WarehouseStockDocument>> SearchByCompanyAsync(
+        int companyId,
+        string? search,
+        CancellationToken cancellationToken)
+        => await Filtered(companyId, search)
+            .Include(x => x.Warehouse)
+            .Include(x => x.Lines)
             .OrderByDescending(x => x.Id)
             .ToListAsync(cancellationToken);
+
+    public async Task<(List<WarehouseStockDocument> Items, Dictionary<int, int> LineCounts, int Total)> SearchPageAsync(
+        int? companyId, string? search, int? warehouseId, DateTime? fromUtc, DateTime? toUtc, int skip, int take,
+        CancellationToken cancellationToken)
+    {
+        var filtered = Filtered(companyId, search, warehouseId, fromUtc, toUtc);
+        var total = await filtered.CountAsync(cancellationToken);
+
+        var items = await filtered
+            .Include(x => x.Warehouse)
+            .OrderByDescending(x => x.Id)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+        var ids = items.Select(x => x.Id).ToList();
+        var lineCounts = await _context.WarehouseStockLines
+            .AsNoTracking()
+            .Where(l => ids.Contains(l.WarehouseStockDocumentId))
+            .GroupBy(l => l.WarehouseStockDocumentId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
+
+        return (items, lineCounts, total);
     }
 
     public async Task<List<WarehouseStockDocument>> GetByWarehouseIdAsync(

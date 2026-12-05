@@ -11,13 +11,16 @@ public class CreatePrinterCommandHandler : IRequestHandler<CreatePrinterCommand,
 {
     private readonly IPrinterRepository _repository;
     private readonly IPrinterStationTypeRepository _stationTypeRepository;
+    private readonly IRestaurantRepository _restaurantRepository;
     private readonly ICurrentUserService _currentUserService;
 
     public CreatePrinterCommandHandler(
         IPrinterRepository repository,
         IPrinterStationTypeRepository stationTypeRepository,
+        IRestaurantRepository restaurantRepository,
         ICurrentUserService currentUserService)
     {
+        _restaurantRepository = restaurantRepository;
         _repository = repository;
         _stationTypeRepository = stationTypeRepository;
         _currentUserService = currentUserService;
@@ -27,6 +30,10 @@ public class CreatePrinterCommandHandler : IRequestHandler<CreatePrinterCommand,
     {
         var companyId = _currentUserService.CompanyId;
         var dto = request.Request;
+
+        var restaurant = await _restaurantRepository.GetByIdAsync(dto.RestaurantId, cancellationToken);
+        if (restaurant is null || restaurant.CompanyId != companyId)
+            throw new NotFoundException("Filial tapılmadı.");
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(dto.RestaurantId, name, null, cancellationToken))

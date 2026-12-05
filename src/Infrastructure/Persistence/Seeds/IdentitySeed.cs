@@ -93,6 +93,7 @@ public static class IdentitySeeder
         }
 
         await GrantLowerPriceToChangePriceRolesAsync(dbContext, newPermissionNames);
+        await GrantOpenShiftToZReportRolesAsync(dbContext, newPermissionNames);
         await GrantReceiptPrintToReceiptViewRolesAsync(roleManager, dbContext, newPermissionNames);
         await GrantReceiptPermissionsToCompanyAdminsOnceAsync(roleManager, dbContext);
         await GrantNewDeletionPermissionsToCompanyAdminsAsync(roleManager, dbContext, newPermissionNames);
@@ -185,6 +186,34 @@ public static class IdentitySeeder
     /// Pos.ChangePrice used to let a role set any price. When Pos.LowerPrice first appears, every role
     /// that already holds Pos.ChangePrice gets it too, so nobody loses the ability to lower prices.
     /// </summary>
+    /// <summary>
+    /// Opening a shift used to be open to everyone signed in. The first time the permission exists, the roles that may close a shift
+    /// (Pos.ZReport) get it, so nobody loses the ability; afterwards the admin hands it out on the role-permissions screen.
+    /// </summary>
+    private static async Task GrantOpenShiftToZReportRolesAsync(AppDbContext dbContext, List<string> newPermissionNames)
+    {
+        if (!newPermissionNames.Contains(AppPermissions.PosOpenShift))
+            return;
+
+        var open = await dbContext.Permissions.FirstAsync(x => x.Name == AppPermissions.PosOpenShift);
+        var roleIds = await dbContext.RolePermissions
+            .Where(x => x.Permission.Name == AppPermissions.PosZReport)
+            .Select(x => x.RoleId)
+            .Distinct()
+            .ToListAsync();
+
+        foreach (var roleId in roleIds)
+        {
+            if (!await dbContext.RolePermissions.AnyAsync(x => x.RoleId == roleId && x.PermissionId == open.Id))
+                dbContext.RolePermissions.Add(new RolePermission { RoleId = roleId, PermissionId = open.Id });
+
+            if (!await dbContext.RoleClaims.AnyAsync(x => x.RoleId == roleId && x.ClaimType == "Permission" && x.ClaimValue == open.Name))
+                dbContext.RoleClaims.Add(new IdentityRoleClaim<int> { RoleId = roleId, ClaimType = "Permission", ClaimValue = open.Name });
+        }
+
+        await dbContext.SaveChangesAsync();
+    }
+
     private static async Task GrantLowerPriceToChangePriceRolesAsync(AppDbContext dbContext, List<string> newPermissionNames)
     {
         if (!newPermissionNames.Contains(AppPermissions.PosLowerPrice))

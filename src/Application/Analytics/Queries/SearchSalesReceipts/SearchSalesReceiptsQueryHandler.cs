@@ -24,8 +24,9 @@ public class SearchSalesReceiptsQueryHandler : IRequestHandler<SearchSalesReceip
             throw new BadRequestException("Bitmə tarixi başlanğıcdan sonra olmalıdır.");
         if (filter.MinAmount is { } min && filter.MaxAmount is { } max && max < min)
             throw new BadRequestException("Ən çox məbləğ ən azdan kiçik ola bilməz.");
-        if (filter.FromTime is { } from && filter.ToTime is { } to
-            && (from < TimeSpan.Zero || from >= TimeSpan.FromDays(1) || to < TimeSpan.Zero || to > TimeSpan.FromDays(1)))
+        // each end is checked on its own — a start time alone outside the day must not slip through
+        if ((filter.FromTime is { } from && (from < TimeSpan.Zero || from >= TimeSpan.FromDays(1)))
+            || (filter.ToTime is { } to && (to < TimeSpan.Zero || to > TimeSpan.FromDays(1))))
             throw new BadRequestException("Saat 00:00 ilə 24:00 arasında olmalıdır.");
 
         filter.Page = Math.Max(1, filter.Page);

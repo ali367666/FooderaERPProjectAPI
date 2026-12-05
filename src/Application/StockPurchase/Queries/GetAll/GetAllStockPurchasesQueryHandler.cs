@@ -23,18 +23,12 @@ public class GetAllStockPurchasesQueryHandler
     public async Task<BaseResponse<List<StockPurchaseResponse>>> Handle(
         GetAllStockPurchasesQuery request, CancellationToken cancellationToken)
     {
-        var purchases = await _purchaseRepository.GetAllAsync(cancellationToken);
-
         // A tenant Admin only ever sees their own company's purchase documents. SuperAdmin can
         // target one company via CompanyId, or omit it to browse every company.
-        if (!_currentUserService.IsSuperAdmin)
-        {
-            purchases = purchases.Where(p => p.CompanyId == _currentUserService.CompanyId).ToList();
-        }
-        else if (request.CompanyId is > 0)
-        {
-            purchases = purchases.Where(p => p.CompanyId == request.CompanyId.Value).ToList();
-        }
+        int? companyId = !_currentUserService.IsSuperAdmin
+            ? _currentUserService.CompanyId
+            : request.CompanyId is > 0 ? request.CompanyId : null;
+        var purchases = await _purchaseRepository.GetAllAsync(companyId, cancellationToken);
 
         var userNames = await _purchaseRepository.GetUserNamesAsync(
             purchases.SelectMany(p => p.Payments.Select(x => x.CreatedByUserId)

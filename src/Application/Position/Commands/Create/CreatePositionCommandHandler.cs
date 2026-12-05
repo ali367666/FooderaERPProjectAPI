@@ -51,6 +51,9 @@ public class CreatePositionCommandHandler
             departmentId,
             companyId);
 
+        if (!await _positionRepository.DepartmentExistsAsync(departmentId, companyId, cancellationToken))
+            return BaseResponse<int>.Fail("Department not found.");
+
         var exists = await _positionRepository.ExistsByNameAsync(
             companyId,
             departmentId,

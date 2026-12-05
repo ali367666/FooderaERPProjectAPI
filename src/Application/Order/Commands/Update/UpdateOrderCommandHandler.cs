@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
@@ -72,6 +73,10 @@ public class UpdateOrderCommandHandler : IRequestHandler<UpdateOrderCommand, Ord
             throw new Exception("Masa tapılmadı.");
         }
 
+        // The branch of an order is the branch of its table: a request cannot file it under another branch (or another company's).
+        if (table.RestaurantId != request.Request.RestaurantId)
+            throw new BadRequestException("Masa bu filiala aid deyil.");
+
         var waiter = await _employeeRepository.GetByIdAsync(
             request.Request.WaiterId,
             companyId,
@@ -112,12 +117,21 @@ public class UpdateOrderCommandHandler : IRequestHandler<UpdateOrderCommand, Ord
                 throw new Exception("Order status düzgün deyil.");
             }
 
-            order.Status = parsedStatus;
+            // "Paid" is only ever set by a payment, and a paid order's status never goes back.
+            if (parsedStatus != order.Status)
+            {
+                if (order.IsPaid || order.Status == OrderStatus.Paid)
+                    throw new BadRequestException("Ödənilmiş sifarişin statusu dəyişdirilə bilməz.");
+                if (parsedStatus == OrderStatus.Paid)
+                    throw new BadRequestException("Sifariş yalnız ödəniş edildikdə 'Paid' statusuna keçir.");
 
-            if (parsedStatus == OrderStatus.Paid || parsedStatus == OrderStatus.Cancelled)
-                order.ClosedAt = DateTime.UtcNow;
-            else
-                order.ClosedAt = null;
+                order.Status = parsedStatus;
+
+                if (parsedStatus == OrderStatus.Cancelled)
+                    order.ClosedAt = DateTime.UtcNow;
+                else
+                    order.ClosedAt = null;
+            }
         }
 
         order.RestaurantId = request.Request.RestaurantId;
@@ -221,6 +235,7 @@ public class UpdateOrderCommandHandler : IRequestHandler<UpdateOrderCommand, Ord
             TableHourlyRate = updatedOrder.Table?.HourlyRate,
             TableRentalStartedAt = updatedOrder.TableRentalStartedAt,
             TableRentalStoppedAt = updatedOrder.TableRentalStoppedAt,
+            TableRentalPausedAt = updatedOrder.TableRentalPausedAt,
             TableRentalAmount = updatedOrder.TableRentalAmount,
             HoldUntilUtc = updatedOrder.HoldUntilUtc,
             BillPrintedAt = updatedOrder.BillPrintedAt,

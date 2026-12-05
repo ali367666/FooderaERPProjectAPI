@@ -134,6 +134,8 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("CompanyId", "CreatedAtUtc");
+
                     b.ToTable("AuditLogs", (string)null);
                 });
 
@@ -1878,7 +1880,7 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CompanyId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "IsRead", "CompanyId");
 
                     b.ToTable("Notifications", (string)null);
                 });
@@ -2025,6 +2027,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("TableRentalAmount")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<DateTime?>("TableRentalPausedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("TableRentalStartedAt")
                         .HasColumnType("datetime2");
 
@@ -2057,8 +2062,14 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("WaiterId");
 
+                    b.HasIndex("CompanyId", "OpenedAt");
+
                     b.HasIndex("CompanyId", "OrderNumber")
                         .IsUnique();
+
+                    b.HasIndex("CompanyId", "PaidAt");
+
+                    b.HasIndex("CompanyId", "RestaurantId", "Status");
 
                     b.ToTable("Orders", (string)null);
                 });

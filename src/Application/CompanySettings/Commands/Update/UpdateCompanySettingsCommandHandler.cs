@@ -45,15 +45,20 @@ public class UpdateCompanySettingsCommandHandler
 
         settings.OpeningTime = dto.OpeningTime;
 
-        settings.ModuleFilial = dto.ModuleFilial;
-        settings.ModuleAnbar = dto.ModuleAnbar;
-        settings.ModuleRezervasyon = dto.ModuleRezervasyon;
-        settings.ModuleMasaBolge = dto.ModuleMasaBolge;
-        settings.ModulePaket = dto.ModulePaket;
-        settings.ModuleOtel = dto.ModuleOtel;
-        settings.ModuleFitnes = dto.ModuleFitnes;
-        settings.ModuleDataSecimi = dto.ModuleDataSecimi;
-        settings.ModuleQiymetSor = dto.ModuleQiymetSor;
+        // The modules are what the company has bought: the platform sets them (SetCompanyModules); a company's own admin cannot
+        // switch one on by sending it with the rest of the settings.
+        if (_currentUserService.IsSuperAdmin)
+        {
+            settings.ModuleFilial = dto.ModuleFilial;
+            settings.ModuleAnbar = dto.ModuleAnbar;
+            settings.ModuleRezervasyon = dto.ModuleRezervasyon;
+            settings.ModuleMasaBolge = dto.ModuleMasaBolge;
+            settings.ModulePaket = dto.ModulePaket;
+            settings.ModuleOtel = dto.ModuleOtel;
+            settings.ModuleFitnes = dto.ModuleFitnes;
+            settings.ModuleDataSecimi = dto.ModuleDataSecimi;
+            settings.ModuleQiymetSor = dto.ModuleQiymetSor;
+        }
 
         settings.IntegrationWolt = dto.IntegrationWolt;
         settings.IntegrationBolt = dto.IntegrationBolt;

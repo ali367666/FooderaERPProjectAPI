@@ -113,6 +113,18 @@ public class UpdateStockCategoryCommandHandler
 
                 return BaseResponse<CreateStockCategoryResponse>.Fail("Parent category does not belong to the selected company.");
             }
+
+            // The new parent must not sit below the category itself, or the tree would turn into a loop.
+            var seen = new HashSet<int> { stockCategory.Id };
+            for (var ancestor = parentCategory; ancestor is not null;)
+            {
+                if (!seen.Add(ancestor.Id))
+                    return BaseResponse<CreateStockCategoryResponse>.Fail("Kateqoriya öz alt kateqoriyasının altına köçürülə bilməz.");
+
+                ancestor = ancestor.ParentId is { } parentId
+                    ? await _stockCategoryRepository.GetByIdAsync(parentId, cancellationToken)
+                    : null;
+            }
         }
 
         var oldValues = JsonSerializer.Serialize(new

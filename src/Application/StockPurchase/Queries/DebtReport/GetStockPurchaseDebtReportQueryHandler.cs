@@ -31,9 +31,8 @@ public class GetStockPurchaseDebtReportQueryHandler
         DateTime? fromUtc = query.From is { } f ? BusinessTime.ToUtc(f.Date + ReportPeriodResolver.DayStart) : null;
         DateTime? toUtc = query.To is { } t ? BusinessTime.ToUtc(t.Date.AddDays(1) + ReportPeriodResolver.DayStart) : null;
 
-        var purchases = (await _purchaseRepository.GetAllAsync(cancellationToken))
-            .Where(p => p.CompanyId == companyId
-                && p.Status == StockPurchaseStatus.Completed
+        var purchases = (await _purchaseRepository.GetAllAsync(companyId, cancellationToken))
+            .Where(p => p.Status == StockPurchaseStatus.Completed
                 && (fromUtc == null || p.PurchaseDate.ToUniversalTime() >= fromUtc)
                 && (toUtc == null || p.PurchaseDate.ToUniversalTime() < toUtc)
                 && (query.CounterpartyId == null || p.CounterpartyId == query.CounterpartyId))

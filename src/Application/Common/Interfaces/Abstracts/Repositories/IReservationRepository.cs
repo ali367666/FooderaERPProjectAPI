@@ -19,6 +19,12 @@ public interface IReservationRepository
     /// </summary>
     Task<Reservation?> FindOverlappingAsync(
         int companyId, int tableId, DateTime start, int durationMinutes, int? excludeReservationId, CancellationToken ct);
+    /// <summary>
+    /// The same check as <see cref="FindOverlappingAsync"/> for many tables in one query: the earliest overlapping reservation per table
+    /// (a table with no clash is not in the result).
+    /// </summary>
+    Task<Dictionary<int, Reservation>> FindOverlappingForTablesAsync(
+        int companyId, IReadOnlyCollection<int> tableIds, DateTime start, int durationMinutes, int? excludeReservationId, CancellationToken ct);
     Task AddAsync(Reservation reservation, CancellationToken ct);
     void Update(Reservation reservation);
     void Remove(Reservation reservation);

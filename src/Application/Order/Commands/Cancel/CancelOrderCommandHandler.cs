@@ -100,6 +100,7 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand, Ord
             TableHourlyRate = order.Table?.HourlyRate,
             TableRentalStartedAt = order.TableRentalStartedAt,
             TableRentalStoppedAt = order.TableRentalStoppedAt,
+            TableRentalPausedAt = order.TableRentalPausedAt,
             TableRentalAmount = order.TableRentalAmount,
             HoldUntilUtc = order.HoldUntilUtc,
             BillPrintedAt = order.BillPrintedAt,

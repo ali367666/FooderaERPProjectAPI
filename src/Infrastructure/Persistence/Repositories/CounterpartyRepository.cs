@@ -41,7 +41,7 @@ public class CounterpartyRepository : ICounterpartyRepository
     public async Task<bool> ExistsByNameAsync(int companyId, string name, int? excludeId, CancellationToken cancellationToken)
     {
         return await _context.Counterparties
-            .AnyAsync(x => x.CompanyId == companyId && x.Name == name && (excludeId == null || x.Id != excludeId), cancellationToken);
+            .AnyAsync(x => x.CompanyId == companyId && x.Name.ToLower() == name.ToLower() && (excludeId == null || x.Id != excludeId), cancellationToken);
     }
 
     public async Task<bool> ExistsByCategoryIdAsync(int categoryId, CancellationToken cancellationToken)

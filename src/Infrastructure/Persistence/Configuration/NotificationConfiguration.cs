@@ -27,6 +27,9 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
         builder.Property(x => x.ReferenceType)
             .HasMaxLength(100);
 
+        // The unread badge and the list run on every page load: by person, unread first, then the company.
+        builder.HasIndex(x => new { x.UserId, x.IsRead, x.CompanyId });
+
         builder.HasOne(x => x.User)
             .WithMany()
             .HasForeignKey(x => x.UserId)

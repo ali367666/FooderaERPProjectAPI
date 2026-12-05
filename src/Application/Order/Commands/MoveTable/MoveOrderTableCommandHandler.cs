@@ -145,6 +145,7 @@ public class MoveOrderTableCommandHandler : IRequestHandler<MoveOrderTableComman
             TableHourlyRate = updatedOrder.Table?.HourlyRate,
             TableRentalStartedAt = updatedOrder.TableRentalStartedAt,
             TableRentalStoppedAt = updatedOrder.TableRentalStoppedAt,
+            TableRentalPausedAt = updatedOrder.TableRentalPausedAt,
             TableRentalAmount = updatedOrder.TableRentalAmount,
             HoldUntilUtc = updatedOrder.HoldUntilUtc,
             BillPrintedAt = updatedOrder.BillPrintedAt,

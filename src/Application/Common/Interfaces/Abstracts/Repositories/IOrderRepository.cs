@@ -21,10 +21,26 @@ public interface IOrderRepository
     Task<List<Application.Orders.Dtos.Response.ReceiptListItem>> GetReceiptsAsync(int companyId, int? restaurantId, DateTime fromUtc, DateTime toUtcExclusive, CancellationToken cancellationToken);
 
     Task<List<Domain.Entities.Order>> GetAllAsync(int companyId, Application.Order.Models.OrderListFilter? filter, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One page of the same list, newest first, with the total of all the pages; the opened range keeps the orders opened inside it.
+    /// The orders are tracked, like the plain list's.
+    /// </summary>
+    Task<(List<Domain.Entities.Order> Items, int Total)> GetPageAsync(
+        int companyId,
+        Application.Order.Models.OrderListFilter? filter,
+        DateTime? openedFromUtc,
+        DateTime? openedToUtc,
+        int skip,
+        int take,
+        CancellationToken cancellationToken);
     /// <summary>Every unpaid, uncancelled order on the given tables, newest first, with the waiter and the customer.</summary>
     Task<List<Domain.Entities.Order>> GetActiveForTablesAsync(int companyId, IReadOnlyCollection<int> tableIds, CancellationToken cancellationToken);
 
     Task<bool> HasOpenOrderForTableAsync(int tableId, int companyId, CancellationToken cancellationToken);
+
+    /// <summary>Which of the tables have an open order, in one query.</summary>
+    Task<HashSet<int>> GetTableIdsWithOpenOrderAsync(IReadOnlyCollection<int> tableIds, int companyId, CancellationToken cancellationToken);
     Task<bool> ExistsByOrderNumberAsync(string orderNumber, int companyId, CancellationToken cancellationToken);
     void Update(Domain.Entities.Order order);
     void Delete(Domain.Entities.Order order);

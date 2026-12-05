@@ -22,4 +22,6 @@ public enum StockMovementType
     PurchaseReturnOut = 10,
     /// <summary>Stock increase entered by hand (a gift, a found item, a correction) without a purchase document.</summary>
     ManualIn = 11,
+    /// <summary>Stock decrease from a correction of the counted quantity (POS correction) without a write-off document.</summary>
+    AdjustmentOut = 12,
 }

@@ -25,6 +25,7 @@ public class SubmitStockRequestCommandHandler
     private readonly IMailActionTokenService _mailActionTokenService;
     private readonly ILogger<SubmitStockRequestCommandHandler> _logger;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IPublicUrlProvider _publicUrl;
 
     public SubmitStockRequestCommandHandler(
         IStockRequestRepository stockRequestRepository,
@@ -36,8 +37,10 @@ public class SubmitStockRequestCommandHandler
         IAuthenticatedUserAccessor authenticatedUserAccessor,
         IMailActionTokenService mailActionTokenService,
         ILogger<SubmitStockRequestCommandHandler> logger,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IPublicUrlProvider publicUrl)
     {
+        _publicUrl = publicUrl;
         _currentUserService = currentUserService;
         _stockRequestRepository = stockRequestRepository;
         _warehouseRepository = warehouseRepository;
@@ -253,7 +256,7 @@ public class SubmitStockRequestCommandHandler
 
                 if (!string.IsNullOrWhiteSpace(approverEmail))
                 {
-                    var baseUrl = "https://localhost:7145";
+                    var baseUrl = _publicUrl.ApiBaseUrl;
                     var mailToken = _mailActionTokenService.GenerateToken(entity.Id, TimeSpan.FromDays(7));
 
                     var approveUrl = $"{baseUrl}/api/StockRequests/{entity.Id}/approve-from-mail?token={Uri.EscapeDataString(mailToken)}";

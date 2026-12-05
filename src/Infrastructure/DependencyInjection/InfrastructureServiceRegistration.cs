@@ -149,6 +149,7 @@ public static class InfrastructureServiceRegistration
         services.Configure<Infrastructure.Options.DeploymentOptions>(configuration.GetSection("Deployment"));
         services.AddSingleton<ILicenseKeyService, LicenseKeyService>();
         services.AddSingleton<IDeploymentInfo, DeploymentInfo>();
+        services.AddScoped<IPublicUrlProvider, PublicUrlProvider>();
         services.AddMemoryCache();
         services.AddHostedService<LicenseExpiryNotifier>();
         services.AddHostedService<StoreBonusExpiryWorker>();

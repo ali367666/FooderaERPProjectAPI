@@ -73,6 +73,11 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasIndex(x => new { x.CompanyId, x.OrderNumber })
             .IsUnique();
 
+        // Hot paths: the POS list of open orders per branch, and the paid / opened date ranges of the lists, cards and reports.
+        builder.HasIndex(x => new { x.CompanyId, x.RestaurantId, x.Status });
+        builder.HasIndex(x => new { x.CompanyId, x.PaidAt });
+        builder.HasIndex(x => new { x.CompanyId, x.OpenedAt });
+
         builder.Property(x => x.TotalAmount)
                 .HasColumnType("decimal(18,2)")
                 .HasDefaultValue(0);

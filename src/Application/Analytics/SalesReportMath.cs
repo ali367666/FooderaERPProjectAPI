@@ -25,8 +25,9 @@ public static class SalesReportMath
 
         if (local.Day == 1 && length > TimeSpan.FromDays(1) && length <= TimeSpan.FromDays(32))
         {
-            var from = fromUtc.AddMonths(-1);
-            var to = until.AddMonths(-1);
+            // months are counted on the business calendar: the 1st at 00:00 there is the evening of the 28th–31st in UTC
+            var from = BusinessTime.ToUtc(local.AddMonths(-1));
+            var to = BusinessTime.ToUtc(BusinessTime.FromUtc(until).AddMonths(-1));
             return (from, to > fromUtc ? fromUtc : to);
         }
 

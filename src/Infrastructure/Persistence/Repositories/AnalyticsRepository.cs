@@ -405,12 +405,12 @@ public class AnalyticsRepository : IAnalyticsRepository
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            var q = filter.Search.Trim();
+            var q = filter.Search.Trim().ToLower();
             orders = orders.Where(o =>
-                o.OrderNumber.Contains(q)
-                || (o.ReceiptNumber != null && o.ReceiptNumber.Contains(q))
-                || (o.Table != null && o.Table.Name.Contains(q))
-                || (o.Waiter != null && (o.Waiter.FirstName + " " + o.Waiter.LastName).Contains(q)));
+                o.OrderNumber.ToLower().Contains(q)
+                || (o.ReceiptNumber != null && o.ReceiptNumber.ToLower().Contains(q))
+                || (o.Table != null && o.Table.Name.ToLower().Contains(q))
+                || (o.Waiter != null && (o.Waiter.FirstName + " " + o.Waiter.LastName).ToLower().Contains(q)));
         }
 
         var rows = await orders

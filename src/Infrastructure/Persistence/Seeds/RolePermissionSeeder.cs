@@ -38,6 +38,7 @@ public static class RolePermissionSeeder
         (AppPermissions.PosDeleteProductInSale, "Delete Product In Sale", "Pos", "DeleteProductInSale"),
         (AppPermissions.PosDeleteOrder, "Delete Order (POS)", "Pos", "DeleteOrder"),
         (AppPermissions.PosDeleteReceipt, "Delete Receipt (POS)", "Pos", "DeleteReceipt"),
+        (AppPermissions.PosOpenShift, "Open Shift (POS)", "Pos", "OpenShift"),
         (AppPermissions.RestaurantSectionView, "View Restaurant Sections", "RestaurantSection", "View"),
         (AppPermissions.PrinterView, "View Printers", "Printer", "View"),
     ];
@@ -67,7 +68,7 @@ public static class RolePermissionSeeder
                 AppPermissions.PosEditProductInSale, AppPermissions.PosDeleteProductInSale,
                 AppPermissions.PosMoveTable, AppPermissions.PosRedirectUser, AppPermissions.PosChangeWaiter, AppPermissions.PosChangePrice,
                 AppPermissions.PosLowerPrice, AppPermissions.PosOverridePrice, AppPermissions.PosTableServiceCharge,
-                AppPermissions.PosWarehouseAmountChange, AppPermissions.PosZReport,
+                AppPermissions.PosWarehouseAmountChange, AppPermissions.PosZReport, AppPermissions.PosOpenShift,
                 AppPermissions.PosAccessSettings, AppPermissions.PosPrintOldReceipt, AppPermissions.PosReturnSale, AppPermissions.PosUnlockBill, AppPermissions.PosChangeDepartment,
                 AppPermissions.PosPrintReceipt,
                 AppPermissions.RestaurantSectionView, AppPermissions.RestaurantSectionCreate,
@@ -111,7 +112,7 @@ public static class RolePermissionSeeder
             {
                 AppPermissions.OrdersView, AppPermissions.OrdersPay, AppPermissions.PaymentCreate,
                 AppPermissions.DiscountApply, AppPermissions.PosPrintReceipt, AppPermissions.PrinterPrint,
-                AppPermissions.PosZReport
+                AppPermissions.PosZReport, AppPermissions.PosOpenShift
             }
         },
         {

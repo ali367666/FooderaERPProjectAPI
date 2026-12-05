@@ -250,7 +250,7 @@ public class IdentityAdminService : IIdentityAdminService
             }
 
             var codeTaken = await _db.Users.AsNoTracking()
-                .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code == code, cancellationToken);
+                .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code.ToLower() == code.ToLower(), cancellationToken);
             if (codeTaken)
                 return (false, null, "This code is already in use in this company.",
                     new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Code"] = new[] { "This code is already in use." } });
@@ -405,7 +405,7 @@ public class IdentityAdminService : IIdentityAdminService
             }
 
             var codeTaken = await _db.Users.AsNoTracking()
-                .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code == code && x.Id != id, cancellationToken);
+                .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code.ToLower() == code.ToLower() && x.Id != id, cancellationToken);
             if (codeTaken)
                 return (false, "This code is already in use in this company.",
                     new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Code"] = new[] { "This code is already in use." } });

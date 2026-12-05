@@ -19,8 +19,7 @@ public class GetStockPurchaseCardsQueryHandler : IRequestHandler<GetStockPurchas
 
     public async Task<StockPurchaseCards> Handle(GetStockPurchaseCardsQuery query, CancellationToken ct)
     {
-        var rows = (await _repository.GetAllAsync(ct))
-            .Where(p => p.CompanyId == _currentUser.CompanyId)
+        var rows = (await _repository.GetAllAsync(_currentUser.CompanyId, ct))
             .Select(p => (p.Status, Figures: StockPurchaseMapper.ToResponse(p, new Dictionary<int, string>())))
             .ToList();
         var completed = rows.Where(r => r.Status == StockPurchaseStatus.Completed).Select(r => r.Figures).ToList();

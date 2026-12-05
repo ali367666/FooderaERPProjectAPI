@@ -4,5 +4,6 @@ using MediatR;
 
 namespace Application.StockMovements.Queries.SearchStockMovements;
 
-public record SearchStockMovementsQuery(int CompanyId, string? Search)
+/// <param name="FromUtc">Only the movements from this moment on; null means all of them.</param>
+public record SearchStockMovementsQuery(int CompanyId, string? Search, DateTime? FromUtc = null)
     : IRequest<BaseResponse<List<StockMovementListItemResponse>>>;

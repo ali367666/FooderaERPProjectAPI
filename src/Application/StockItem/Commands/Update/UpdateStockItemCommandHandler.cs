@@ -80,6 +80,14 @@ public class UpdateStockItemCommandHandler
             }
         }
 
+        // A changed barcode must not collide with another product of the company (creating checks it too).
+        if (!string.IsNullOrWhiteSpace(request.Request.Barcode)
+            && request.Request.Barcode != stockItem.Barcode
+            && await _stockItemRepository.BarcodeExistsAsync(request.Request.Barcode, request.Request.CompanyId, cancellationToken))
+        {
+            return BaseResponse.Fail("Barcode already exists for this company.");
+        }
+
         var oldName = stockItem.Name;
         var oldBarcode = stockItem.Barcode;
         var oldType = stockItem.Type;

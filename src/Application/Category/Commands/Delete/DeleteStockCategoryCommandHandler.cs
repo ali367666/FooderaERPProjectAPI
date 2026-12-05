@@ -63,6 +63,16 @@ public class DeleteStockCategoryCommandHandler
             return BaseResponse.Fail("Cannot delete category with subcategories.");
         }
 
+        var itemCounts = await _stockCategoryRepository.GetItemCountsAsync(new[] { category.Id }, cancellationToken);
+        if (itemCounts.GetValueOrDefault(category.Id) > 0)
+        {
+            _logger.LogWarning(
+                "DeleteStockCategory failed. Category has stock items. Id: {Id}",
+                request.Id);
+
+            return BaseResponse.Fail("Bu kateqoriyada stok maddəsi var — silmək olmaz. Əvvəlcə maddələri başqa kateqoriyaya köçürün.");
+        }
+
         var oldValues = JsonSerializer.Serialize(new
         {
             category.Id,

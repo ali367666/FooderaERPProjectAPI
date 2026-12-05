@@ -51,6 +51,10 @@ public class GetBanquetHallsQueryHandler : IRequestHandler<GetBanquetHallsQuery,
                 && t.Type is not (RestaurantTableType.Delivery or RestaurantTableType.TakeAway))
             .ToLookup(t => t.SectionId!.Value);
 
+        var hallIds = halls.Select(h => h.Id).ToHashSet();
+        var reasons = await _checker.GetReasonsAsync(
+            companyId, tablesBySection.Where(g => hallIds.Contains(g.Key)).SelectMany(g => g).ToList(), start, duration, cancellationToken);
+
         var result = new List<BanquetHallResponse>();
         foreach (var hall in halls)
         {
@@ -61,10 +65,7 @@ public class GetBanquetHallsQueryHandler : IRequestHandler<GetBanquetHallsQuery,
             string? busyReason = null;
             foreach (var table in tables)
             {
-                var reason = start is { } s
-                    ? await _checker.GetBookedReasonAsync(companyId, table, s, duration, cancellationToken)
-                    : await _checker.GetBusyReasonNowAsync(companyId, table, cancellationToken);
-                if (reason is not null)
+                if (reasons.TryGetValue(table.Id, out var reason))
                 {
                     busyReason = $"{table.Name}: {reason}";
                     break;

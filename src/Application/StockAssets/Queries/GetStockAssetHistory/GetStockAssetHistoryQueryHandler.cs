@@ -64,6 +64,7 @@ public class GetStockAssetHistoryQueryHandler : IRequestHandler<GetStockAssetHis
         StockMovementType.OrderConsumptionReversalIn => ("Sifariş ləğvi (geri)", true),
         StockMovementType.PurchaseReversalOut => ("Alışın ləğvi", false),
         StockMovementType.PurchaseReturnOut => ("Təchizatçıya qaytarma", false),
+        StockMovementType.AdjustmentOut => ("Düzəliş (azalma)", false),
         StockMovementType.TransferOut => ("Transfer (çıxış)", false),
         StockMovementType.OrderConsumptionOut => ("Sifariş sərfi", false),
         StockMovementType.WriteOffOut => (reason switch

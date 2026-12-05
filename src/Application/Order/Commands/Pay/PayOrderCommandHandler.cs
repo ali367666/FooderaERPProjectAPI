@@ -51,8 +51,8 @@ public class PayOrderCommandHandler : IRequestHandler<PayOrderCommand, OrderResp
         if (!Application.Orders.Services.OrderPayability.CanPay(order.Status, kitchenApproval))
             throw new BadRequestException(Application.Orders.Services.OrderPayability.RefusalMessage(order.Status, kitchenApproval));
 
-        if (order.TableRentalStartedAt is not null && order.TableRentalStoppedAt is null)
-            throw new BadRequestException("Masa icarəsi taymeri hələ işləyir — əvvəlcə dayandırın.");
+        // Payment ends the table-rental timer (a paused one ends where it paused) and fixes the amount.
+        Application.Common.Helpers.TableRentalClock.Stop(order, DateTime.UtcNow);
 
         if (!Enum.TryParse<PaymentMethod>(request.Request.PaymentMethod, true, out var paymentMethod))
             throw new BadRequestException("Please select a valid payment method.");
@@ -184,6 +184,7 @@ public class PayOrderCommandHandler : IRequestHandler<PayOrderCommand, OrderResp
             TableHourlyRate = order.Table?.HourlyRate,
             TableRentalStartedAt = order.TableRentalStartedAt,
             TableRentalStoppedAt = order.TableRentalStoppedAt,
+            TableRentalPausedAt = order.TableRentalPausedAt,
             TableRentalAmount = order.TableRentalAmount,
             HoldUntilUtc = order.HoldUntilUtc,
             BillPrintedAt = order.BillPrintedAt,

@@ -11,12 +11,14 @@ public class CreateReservationCommandHandler
     : IRequestHandler<CreateReservationCommand, ReservationResponse>
 {
     private readonly IReservationRepository _repo;
+    private readonly IRestaurantTableRepository _tableRepo;
     private readonly ICurrentUserService _currentUser;
 
     public CreateReservationCommandHandler(
-        IReservationRepository repo, ICurrentUserService currentUser)
+        IReservationRepository repo, IRestaurantTableRepository tableRepo, ICurrentUserService currentUser)
     {
         _repo = repo;
+        _tableRepo = tableRepo;
         _currentUser = currentUser;
     }
 
@@ -28,8 +30,15 @@ public class CreateReservationCommandHandler
             throw new Exception("Vaxt formatı yanlışdır. HH:mm formatında daxil edin.");
 
         var duration = dto.DurationMinutes > 0 ? dto.DurationMinutes : 90;
+        if (!await _tableRepo.RestaurantExistsAsync(_currentUser.CompanyId, dto.RestaurantId, cancellationToken))
+            throw new BadRequestException("Filial tapılmadı.");
+
         if (dto.TableId is int tableId)
         {
+            var table = await _tableRepo.GetByIdAsync(tableId, _currentUser.CompanyId, cancellationToken);
+            if (table is null || table.RestaurantId != dto.RestaurantId)
+                throw new BadRequestException("Masa bu filial üçün tapılmadı.");
+
             var clash = await _repo.FindOverlappingAsync(
                 _currentUser.CompanyId, tableId, dto.ReservationDate.Date + time, duration, null, cancellationToken);
             if (clash is not null)

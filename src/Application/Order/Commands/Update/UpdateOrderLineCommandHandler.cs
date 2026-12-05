@@ -139,6 +139,12 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
         var previousQuantity = line.Quantity;
         var newQuantity = request.Request.Quantity;
 
+        // Once the kitchen started on a line the quantity can only go up: lowering it would leave food made but not billed
+        // (removing the line is blocked for the same reason).
+        if (newQuantity < previousQuantity
+            && line.Status is OrderLineStatus.InPreparation or OrderLineStatus.Ready or OrderLineStatus.Served)
+            throw new BadRequestException("Bu məhsul artıq hazırlanmağa başlayıb, miqdarı azaltmaq olmaz.");
+
         // SET component line: capped by the component's Limit (per set × set quantity).
         var parentLine = line.ParentLineId is null ? null : order.Lines.FirstOrDefault(x => x.Id == line.ParentLineId);
         if (parentLine is not null && newQuantity != previousQuantity)
@@ -403,6 +409,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
             TableHourlyRate = updatedOrder.Table?.HourlyRate,
             TableRentalStartedAt = updatedOrder.TableRentalStartedAt,
             TableRentalStoppedAt = updatedOrder.TableRentalStoppedAt,
+            TableRentalPausedAt = updatedOrder.TableRentalPausedAt,
             TableRentalAmount = updatedOrder.TableRentalAmount,
             HoldUntilUtc = updatedOrder.HoldUntilUtc,
             BillPrintedAt = updatedOrder.BillPrintedAt,

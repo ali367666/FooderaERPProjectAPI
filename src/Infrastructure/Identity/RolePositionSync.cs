@@ -57,7 +57,7 @@ public static class RolePositionSync
     {
         if (position.Name == name) return;
         // (company, department, name) is unique: skip the rename when another position of that department already has the name.
-        var taken = await db.Positions.AnyAsync(p => p.CompanyId == position.CompanyId && p.DepartmentId == position.DepartmentId && p.Name == name && p.Id != position.Id, ct);
+        var taken = await db.Positions.AnyAsync(p => p.CompanyId == position.CompanyId && p.DepartmentId == position.DepartmentId && p.Name.ToLower() == name.ToLower() && p.Id != position.Id, ct);
         if (taken) return;
         position.Name = name;
         await db.SaveChangesAsync(ct);

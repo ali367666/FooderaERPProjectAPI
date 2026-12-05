@@ -57,7 +57,7 @@ public class RestaurantTableRepository : IRestaurantTableRepository
     {
         return await _context.RestaurantTables
             .Include(x => x.Restaurant)
-            .Where(x => x.CompanyId == companyId && x.RestaurantId == restaurantId && x.Type == type && x.Name == name)
+            .Where(x => x.CompanyId == companyId && x.RestaurantId == restaurantId && x.Type == type && x.Name.ToLower() == name.ToLower())
             .OrderBy(x => x.Id)
             .FirstOrDefaultAsync(cancellationToken);
     }
@@ -84,7 +84,7 @@ public class RestaurantTableRepository : IRestaurantTableRepository
                 x.CompanyId == companyId &&
                 x.RestaurantId == restaurantId &&
                 x.SectionId == sectionId &&
-                x.Name == name,
+                x.Name.ToLower() == name.ToLower(),
                 cancellationToken);
     }
 
@@ -96,7 +96,7 @@ public class RestaurantTableRepository : IRestaurantTableRepository
                 x.RestaurantId == restaurantId &&
                 x.SectionId == sectionId &&
                 x.Id != excludeId &&
-                x.Name == name,
+                x.Name.ToLower() == name.ToLower(),
                 cancellationToken);
     }
 

@@ -9,11 +9,16 @@ namespace Application.DeliveryIntegration.Commands;
 public class CreateDeliveryIntegrationCommandHandler : IRequestHandler<CreateDeliveryIntegrationCommand, DeliveryIntegrationResponse>
 {
     private readonly IDeliveryIntegrationRepository _repository;
+    private readonly IRestaurantRepository _restaurantRepository;
     private readonly ICurrentUserService _currentUserService;
 
-    public CreateDeliveryIntegrationCommandHandler(IDeliveryIntegrationRepository repository, ICurrentUserService currentUserService)
+    public CreateDeliveryIntegrationCommandHandler(
+        IDeliveryIntegrationRepository repository,
+        IRestaurantRepository restaurantRepository,
+        ICurrentUserService currentUserService)
     {
         _repository = repository;
+        _restaurantRepository = restaurantRepository;
         _currentUserService = currentUserService;
     }
 
@@ -21,6 +26,10 @@ public class CreateDeliveryIntegrationCommandHandler : IRequestHandler<CreateDel
     {
         var companyId = _currentUserService.CompanyId;
         var dto = request.Request;
+
+        var restaurant = await _restaurantRepository.GetByIdAsync(dto.RestaurantId, cancellationToken);
+        if (restaurant is null || restaurant.CompanyId != companyId)
+            throw new NotFoundException("Filial tapılmadı.");
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(dto.RestaurantId, name, null, cancellationToken))
@@ -44,6 +53,10 @@ public class CreateDeliveryIntegrationCommandHandler : IRequestHandler<CreateDel
         return Map(integration);
     }
 
+    /// <summary>"••••a1b2" — enough to recognise a secret, nothing that can be used. Short secrets show no characters at all.</summary>
+    internal static string? Hint(string? secret) =>
+        string.IsNullOrEmpty(secret) ? null : secret.Length >= 8 ? "••••" + secret[^4..] : "••••";
+
     internal static DeliveryIntegrationResponse Map(Domain.Entities.DeliveryIntegration d) => new()
     {
         Id = d.Id,
@@ -51,8 +64,10 @@ public class CreateDeliveryIntegrationCommandHandler : IRequestHandler<CreateDel
         Name = d.Name,
         Provider = d.Provider,
         ExternalVenueId = d.ExternalVenueId,
-        ApiKey = d.ApiKey,
-        WebhookSecret = d.WebhookSecret,
+        HasApiKey = !string.IsNullOrEmpty(d.ApiKey),
+        ApiKeyHint = Hint(d.ApiKey),
+        HasWebhookSecret = !string.IsNullOrEmpty(d.WebhookSecret),
+        WebhookSecretHint = Hint(d.WebhookSecret),
         IsActive = d.IsActive
     };
 }

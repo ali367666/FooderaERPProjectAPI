@@ -64,6 +64,19 @@ public sealed class UpdateRestaurantCommandHandler
             return BaseResponse.Fail("Şirkət tapılmadı.");
         }
 
+        if (restaurant.IsHeadOffice)
+        {
+            if (dto.CompanyId != restaurant.CompanyId)
+                return BaseResponse.Fail("Baş ofis başqa şirkətə köçürülə bilməz — əvvəlcə başqa filialı baş ofis edin.");
+
+            if (dto.IsActive == false)
+            {
+                var branches = await _restaurantRepository.GetByCompanyIdAsync(restaurant.CompanyId, cancellationToken);
+                if (branches.Any(b => b.Id != restaurant.Id))
+                    return BaseResponse.Fail("Baş ofisi deaktiv etmək olmaz — əvvəlcə başqa filialı baş ofis edin.");
+            }
+        }
+
         var duplicateNameExists = await _restaurantRepository.ExistsAsync(
             x => x.Id != request.Id &&
                  x.CompanyId == dto.CompanyId &&

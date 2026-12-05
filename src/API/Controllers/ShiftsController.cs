@@ -20,6 +20,7 @@ public class ShiftsController : ControllerBase
         _mediator = mediator;
     }
 
+    [Authorize(Policy = AppPermissions.PosOpenShift)]
     [HttpPost("open")]
     public async Task<ActionResult<ShiftResponse>> Open([FromBody] OpenShiftRequest request)
     {

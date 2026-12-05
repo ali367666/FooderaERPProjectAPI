@@ -10,11 +10,16 @@ namespace Application.CashMovement.Commands;
 public class CreateCashMovementCommandHandler : IRequestHandler<CreateCashMovementCommand, CashMovementResponse>
 {
     private readonly ICashMovementRepository _repository;
+    private readonly IRestaurantRepository _restaurantRepository;
     private readonly ICurrentUserService _currentUserService;
 
-    public CreateCashMovementCommandHandler(ICashMovementRepository repository, ICurrentUserService currentUserService)
+    public CreateCashMovementCommandHandler(
+        ICashMovementRepository repository,
+        IRestaurantRepository restaurantRepository,
+        ICurrentUserService currentUserService)
     {
         _repository = repository;
+        _restaurantRepository = restaurantRepository;
         _currentUserService = currentUserService;
     }
 
@@ -25,6 +30,10 @@ public class CreateCashMovementCommandHandler : IRequestHandler<CreateCashMoveme
 
         if (dto.Amount <= 0)
             throw new Exception("Məbləğ 0-dan böyük olmalıdır.");
+
+        var restaurant = await _restaurantRepository.GetByIdAsync(dto.RestaurantId, cancellationToken);
+        if (restaurant is null || restaurant.CompanyId != companyId)
+            throw new NotFoundException("Filial tapılmadı.");
 
         var attachment = OptionalFields.Text(dto.AttachmentUrl, null, 500, "Fayl ünvanı");
         // Only a web address: anything else could run as a script when the link is opened.
