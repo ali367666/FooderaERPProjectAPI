@@ -48,17 +48,23 @@ describe("DataTable", () => {
     fireEvent.change(screen.getByPlaceholderText("Axtar..."), { target: { value: "zzz" } });
     expect(screen.getByText("Məlumat tapılmadı.")).toBeTruthy();
   });
+  it("shows 1, 2, 3 in creation order instead of the database id", () => {
+    const data = [{ id: "2043", name: "b", num: 2 }, { id: "2001", name: "a", num: 1 }];
+    render(<DataTable columns={columns} data={data} idSortKey="id" />);
+    expect(bodyRows().map((r) => r.querySelectorAll("td")[0].textContent)).toEqual(["2", "1"]);
+    expect(screen.queryByText("2043")).toBeNull();
+  });
   it("cycles the id sort: ascending, descending, none", () => {
     const data = [{ id: "2", name: "b", num: 2 }, { id: "10", name: "c", num: 10 }, { id: "1", name: "a", num: 1 }];
     render(<DataTable columns={columns} data={data} idSortKey="id" />);
-    const ids = () => bodyRows().map((r) => r.querySelectorAll("td")[0].textContent);
-    expect(ids()).toEqual(["2", "10", "1"]);
+    const ids = () => bodyRows().map((r) => r.querySelectorAll("td")[1].textContent);
+    expect(ids()).toEqual(["b", "c", "a"]);
     fireEvent.click(screen.getByTitle("ID üzrə sırala"));
-    expect(ids()).toEqual(["1", "2", "10"]);
+    expect(ids()).toEqual(["a", "b", "c"]);
     fireEvent.click(screen.getByTitle("ID üzrə sırala"));
-    expect(ids()).toEqual(["10", "2", "1"]);
+    expect(ids()).toEqual(["c", "b", "a"]);
     fireEvent.click(screen.getByTitle("ID üzrə sırala"));
-    expect(ids()).toEqual(["2", "10", "1"]);
+    expect(ids()).toEqual(["b", "c", "a"]);
   });
   it("calls back for add, edit, delete and row click, without a click on the buttons selecting the row", () => {
     const onAdd = vi.fn(), onEdit = vi.fn(), onDelete = vi.fn(), onRowClick = vi.fn();

@@ -105,6 +105,15 @@ export function DataTable<T extends { id: string }>({
     return copy;
   }, [filteredData, idSortKey, idSortDirection, serverPaging]);
 
+  // The database id ("2043") means nothing to the user: the "ID" column shows 1, 2, 3… in creation order instead.
+  const ordinals = useMemo(() => {
+    if (!idSortKey || serverPaging) return null;
+    const byId = [...data].sort((a, b) => sortKeyNumericValue(a[idSortKey]) - sortKeyNumericValue(b[idSortKey]));
+    return new Map(byId.map((item, index) => [item.id, index + 1]));
+  }, [data, idSortKey, serverPaging]);
+
+  const isNumberColumn = (column: Column<T>) => column.key === idSortKey && column.label === "ID" && !column.render;
+
   const totalPages = Math.ceil(sortedData.length / itemsPerPage) || 1;
 
   useEffect(() => {
@@ -191,7 +200,7 @@ export function DataTable<T extends { id: string }>({
                         className="inline-flex items-center gap-1.5 rounded-md py-0.5 -mx-1 px-1 text-left hover:bg-muted/80 hover:text-foreground transition-colors"
                         title="ID üzrə sırala"
                       >
-                        <span>{column.label}</span>
+                        <span>{isNumberColumn(column) ? "№" : column.label}</span>
                         {idSortDirection === "asc" ? (
                           <ArrowUp className="h-4 w-4 shrink-0 text-primary" aria-hidden />
                         ) : idSortDirection === "desc" ? (
@@ -224,7 +233,7 @@ export function DataTable<T extends { id: string }>({
                 </td>
               </tr>
             ) : (
-              paginatedData.map((item) => (
+              paginatedData.map((item, rowIndex) => (
                 <tr
                   key={item.id}
                   onClick={onRowClick ? () => onRowClick(item) : undefined}
@@ -237,9 +246,11 @@ export function DataTable<T extends { id: string }>({
                       key={String(column.key)}
                       className="px-4 py-4 text-foreground"
                     >
-                      {column.render
-                        ? column.render(item[column.key], item)
-                        : String(item[column.key])}
+                      {isNumberColumn(column)
+                        ? (ordinals?.get(item.id) ?? (shownPage - 1) * shownPageSize + rowIndex + 1)
+                        : column.render
+                          ? column.render(item[column.key], item)
+                          : String(item[column.key])}
                     </td>
                   ))}
                   {(onEdit || onDelete) && (
