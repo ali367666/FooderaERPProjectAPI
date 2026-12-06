@@ -204,6 +204,16 @@ public class PosLoginTests
     }
 
     [Fact]
+    public async Task The_company_super_admin_may_use_the_pos_without_front_office_access()
+    {
+        var f = new Fixture();
+        f.Resolver.ResolveAsync(1, "4821", Arg.Any<CancellationToken>()).Returns(Cashier(frontOffice: false, restaurantId: null));
+        f.Users.GetRolesAsync(Arg.Any<User>()).Returns(new List<string> { Domain.Constants.AppRoles.CompanySuperAdmin });
+
+        Assert.True((await f.Handler().Handle(Cmd(restaurantId: 4), default)).Success);
+    }
+
+    [Fact]
     public async Task An_inactive_user_cannot_use_the_pos()
     {
         var f = new Fixture();
