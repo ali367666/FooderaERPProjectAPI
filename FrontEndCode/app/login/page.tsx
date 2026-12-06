@@ -428,11 +428,11 @@ function LoginForm() {
 
             <div className="space-y-2">
               <Label htmlFor="login-email" className="text-sm">
-                Email or username
+                Email, username or company code
               </Label>
               <Input
                 id="login-email"
-                placeholder="Email or username"
+                placeholder="Email, username or company code"
                 autoComplete="username"
                 value={emailOrUserName}
                 onChange={(e) => setEmailOrUserName(e.target.value)}

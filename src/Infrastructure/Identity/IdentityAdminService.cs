@@ -128,7 +128,7 @@ public class IdentityAdminService : IIdentityAdminService
         if (effectiveCompanyId is > 0)
             q = q.Where(u => u.CompanyId == effectiveCompanyId);
         if (!IsSuperAdmin)
-            q = q.Where(u => !PlatformSuperAdminUserIds.Contains(u.Id));
+            q = q.Where(u => !ProtectedUserIds.Contains(u.Id));
 
         var users = await q.OrderBy(u => u.Id).ToListAsync(cancellationToken);
         var result = new List<UserListItemDto>();
@@ -947,7 +947,7 @@ public class IdentityAdminService : IIdentityAdminService
                      select new { u, role };
 
         if (!IsSuperAdmin)
-            query = query.Where(x => x.u.CompanyId == companyId && !PlatformSuperAdminUserIds.Contains(x.u.Id));
+            query = query.Where(x => x.u.CompanyId == companyId && !ProtectedUserIds.Contains(x.u.Id));
 
         return await query
             .OrderBy(x => x.u.Id).ThenBy(x => x.role.Name)
@@ -1129,7 +1129,7 @@ public class IdentityAdminService : IIdentityAdminService
             WorkplaceType = EmployeeWorkplaceType.HeadOffice,
             Code = password.Trim(),
             CanAccessAdminPanel = true,
-            CanAccessFrontOffice = false
+            CanAccessFrontOffice = true
         };
 
         var res = await _userManager.CreateAsync(user);

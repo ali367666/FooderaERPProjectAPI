@@ -29,7 +29,14 @@ public class AdminLoginTests
         users.GetRolesAsync(Arg.Any<User>()).Returns(roles.ToList());
         var issuer = Substitute.For<IAuthTokenIssuer>();
         issuer.IssueForUserAsync(Arg.Any<User>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(new LoginResponse { AccessToken = "tok" });
-        return (new LoginCommandHandler(users, issuer, NullLogger<LoginCommandHandler>.Instance), users, issuer);
+        return (new LoginCommandHandler(users, issuer, NullLogger<LoginCommandHandler>.Instance, NoCompanyAccounts()), users, issuer);
+    }
+
+    private static IUserRepository NoCompanyAccounts()
+    {
+        var repo = Substitute.For<IUserRepository>();
+        repo.GetCompanySuperAdminsByCompanyCodeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new List<User>());
+        return repo;
     }
 
     private static LoginCommand Cmd(string name = "u", string password = "1234") =>
@@ -44,6 +51,23 @@ public class AdminLoginTests
         var result = await handler.Handle(Cmd(), default);
         Assert.False(result.Success);
         await issuer.DidNotReceive().IssueForUserAsync(Arg.Any<User>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_company_code_with_the_super_admins_code_opens_that_company()
+    {
+        var users = IdentityMocks.UserManager();
+        var repo = Substitute.For<IUserRepository>();
+        var account = Staff("482193");
+        repo.GetCompanySuperAdminsByCompanyCodeAsync("001", Arg.Any<CancellationToken>()).Returns(new List<User> { account });
+        var issuer = Substitute.For<IAuthTokenIssuer>();
+        issuer.IssueForUserAsync(account, Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(new LoginResponse { AccessToken = "tok" });
+        var handler = new LoginCommandHandler(users, issuer, NullLogger<LoginCommandHandler>.Instance, repo);
+
+        Assert.False((await handler.Handle(Cmd("001", "000000"), default)).Success);
+        await users.Received(1).AccessFailedAsync(account);
+
+        Assert.True((await handler.Handle(Cmd("001", "482193"), default)).Success);
     }
 
     [Fact]

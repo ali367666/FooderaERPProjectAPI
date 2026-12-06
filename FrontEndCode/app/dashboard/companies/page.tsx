@@ -88,10 +88,7 @@ type CompanyFormState = {
   taxNumber: string;
   taxOfficeCode: string;
   country: string;
-  ownerFullName: string;
-  ownerUserName: string;
-  ownerEmail: string;
-  ownerPassword: string;
+  ownerCode: string;
   openingDeposit: string;
 };
 
@@ -128,10 +125,7 @@ function emptyCompanyForm(): CompanyFormState {
     taxNumber: "",
     taxOfficeCode: "",
     country: "",
-    ownerFullName: "",
-    ownerUserName: "",
-    ownerEmail: "",
-    ownerPassword: "",
+    ownerCode: "",
     openingDeposit: "",
   };
 }
@@ -474,11 +468,8 @@ export default function CompaniesPage() {
       return;
     }
 
-    if (
-      !isEditMode &&
-      (!form.ownerFullName.trim() || !form.ownerUserName.trim() || !form.ownerEmail.trim() || !form.ownerPassword)
-    ) {
-      const msg = "Şirkət SuperAdmin-inin ad, istifadəçi adı, email və kodu tələb olunur.";
+    if (!isEditMode && !/^\d{6,20}$/.test(form.ownerCode.trim())) {
+      const msg = "Şirkət SuperAdmin-inin kodu 6-20 rəqəm olmalıdır.";
       setError(msg);
       window.alert(msg);
       return;
@@ -509,10 +500,7 @@ export default function CompaniesPage() {
       } else {
         companyId = await createCompany({
           ...payload,
-          ownerFullName: form.ownerFullName.trim(),
-          ownerUserName: form.ownerUserName.trim(),
-          ownerEmail: form.ownerEmail.trim(),
-          ownerPassword: form.ownerPassword,
+          ownerCode: form.ownerCode.trim(),
           openingDepositAmount: openingDepositAmount > 0 ? openingDepositAmount : null,
         });
       }
@@ -765,31 +753,21 @@ export default function CompaniesPage() {
               <div>
                 <Label className="block">Şirkət SuperAdmin-i</Label>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Şirkətin baş hesabı — şirkətlə birlikdə yaradılır. İcazələrini yalnız siz idarə edirsiniz.
+                  Platforma komandasının hesabı: giriş ekranında şirkət kodu və bu kodla daxil olunur. Şirkətin işçiləri onu görmür.
                 </p>
               </div>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {(
-                  [
-                    { key: "ownerFullName", label: "Ad Soyad", type: "text", field: "ownerfullname" },
-                    { key: "ownerUserName", label: "İstifadəçi adı", type: "text", field: "ownerusername" },
-                    { key: "ownerEmail", label: "Email", type: "email", field: "owneremail" },
-                    { key: "ownerPassword", label: "Kod (giriş şifrəsi, rəqəm)", type: "password", field: "ownerpassword" },
-                  ] as const
-                ).map((f) => (
-                  <div key={f.key}>
-                    <label className="mb-2 block text-sm font-medium text-foreground">{f.label}</label>
-                    <Input
-                      type={f.type}
-                      value={form[f.key]}
-                      onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                      autoComplete={f.type === "password" ? "new-password" : "off"}
-                    />
-                    {getFieldErrorMessage(fieldErrors, f.field) && (
-                      <p className="mt-1 text-xs text-red-600">{getFieldErrorMessage(fieldErrors, f.field)}</p>
-                    )}
-                  </div>
-                ))}
+              <div>
+                <label className="mb-2 block text-sm font-medium text-foreground">Kod (6-20 rəqəm)</label>
+                <Input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  value={form.ownerCode}
+                  onChange={(e) => setForm((prev) => ({ ...prev, ownerCode: e.target.value }))}
+                />
+                {getFieldErrorMessage(fieldErrors, "ownercode") && (
+                  <p className="mt-1 text-xs text-red-600">{getFieldErrorMessage(fieldErrors, "ownercode")}</p>
+                )}
               </div>
               <div>
                 <label className="mb-2 block text-sm font-medium text-foreground">Başlanğıc depozit (AZN)</label>

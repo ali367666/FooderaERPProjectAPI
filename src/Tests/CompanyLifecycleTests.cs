@@ -44,7 +44,7 @@ public class CreateCompanyTests
     private static CreateCompanyCommand Cmd(decimal? deposit = null) => new(new CreateCompanyRequest
     {
         CompanyCode = "ACME", Name = "Acme", Country = Country.Azerbaijan,
-        OwnerFullName = "Owner", OwnerUserName = "owner", OwnerEmail = "o@acme.az", OwnerPassword = "4821",
+        OwnerCode = "482193",
         OpeningDepositAmount = deposit
     });
 
@@ -56,7 +56,7 @@ public class CreateCompanyTests
         var result = await f.Handler().Handle(Cmd(), default);
 
         Assert.True(result.Success);
-        await f.Identity.Received(1).CreateCompanySuperAdminAsync(5, "Owner", "owner", "o@acme.az", "4821", Arg.Any<CancellationToken>());
+        await f.Identity.Received(1).CreateCompanySuperAdminAsync(5, "Platforma SuperAdmin", Arg.Is<string>(n => n.StartsWith("sa-")), Arg.Any<string>(), "482193", Arg.Any<CancellationToken>());
         await f.Identity.Received(1).CloneDefaultRolesForCompanyAsync(5, Arg.Any<CancellationToken>());
         await f.Defaults.Received(1).EnsureDefaultsAsync(5, Arg.Any<CancellationToken>());
         await f.Restaurants.Received(1).AddAsync(

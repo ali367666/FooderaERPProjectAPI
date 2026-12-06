@@ -79,6 +79,20 @@ public class UserRepository : IUserRepository
             cancellationToken);
     }
 
+    public Task<List<User>> GetCompanySuperAdminsByCompanyCodeAsync(string companyCode, CancellationToken cancellationToken)
+    {
+        var roleName = Domain.Constants.AppRoles.CompanySuperAdmin.ToUpperInvariant();
+        return (
+            from company in _context.Companies
+            where company.CompanyCode == companyCode
+            join user in _context.Users on company.Id equals user.CompanyId
+            join userRole in _context.UserRoles on user.Id equals userRole.UserId
+            join role in _context.Roles on userRole.RoleId equals role.Id
+            where role.CompanyId == null && role.NormalizedName == roleName
+            select user)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<List<User>> GetAllByWarehouseIdAsync(int warehouseId, CancellationToken cancellationToken)
     {
         return await _context.Users

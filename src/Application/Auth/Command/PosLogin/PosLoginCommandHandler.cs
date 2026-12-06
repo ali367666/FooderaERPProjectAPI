@@ -67,7 +67,10 @@ public sealed class PosLoginCommandHandler
             return BaseResponse<LoginResponse>.Fail("Invalid code or card");
         }
 
-        if (!user.IsActive || !user.CanAccessFrontOffice)
+        // The company SuperAdmin (the platform team's account) may use the POS even if it was created without front office access.
+        var mayUsePos = user.CanAccessFrontOffice
+            || (await _userManager.GetRolesAsync(user)).Contains(Domain.Constants.AppRoles.CompanySuperAdmin);
+        if (!user.IsActive || !mayUsePos)
         {
             _logger.LogWarning("POS login failed. User {UserId} inactive or lacks front office access", user.Id);
             return BaseResponse<LoginResponse>.Fail("Invalid code or card");
