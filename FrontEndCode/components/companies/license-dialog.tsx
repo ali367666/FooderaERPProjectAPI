@@ -45,8 +45,12 @@ function fmtDate(utc: string | null): string {
 function endAfter(currentUtc: string | null, months: number): string {
   const now = new Date();
   const start = currentUtc && new Date(currentUtc) > now ? new Date(currentUtc) : now;
+  // As the server counts (AddMonths, in UTC): 31 January + 1 month is the last day of February, not 3 March.
   const end = new Date(start);
-  end.setMonth(end.getMonth() + months);
+  end.setUTCDate(1);
+  end.setUTCMonth(end.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+  end.setUTCDate(Math.min(start.getUTCDate(), lastDay));
   return end.toLocaleDateString("az-AZ");
 }
 
