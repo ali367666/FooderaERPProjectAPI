@@ -180,7 +180,7 @@ describe("audit log", () => {
 
   it.each([
     ["Employee", "/dashboard/employees"],
-    ["Position", "/dashboard/positions"],
+    ["Position", "/dashboard/roles"],
     ["Department", "/dashboard/departments"],
     ["Order", "/dashboard/orders/12"],
     ["Warehouse", "/dashboard/warehouses?selectedId=12"],

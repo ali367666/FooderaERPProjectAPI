@@ -773,6 +773,7 @@ export const LEDGER_TYPE_LABELS: Record<number, string> = {
   7: "Borca satış",
   8: "Müştəri ödənişi",
   9: "Satış qaytarması",
+  10: "Ödənişin ləğvi",
 };
 
 export type StoreSupplier = {
@@ -1233,6 +1234,7 @@ export const BONUS_TYPE_LABELS: Record<number, string> = {
   3: "Geri alınıb (qaytarma/ləğv)",
   4: "Geri qaytarılıb",
   5: "Düzəliş",
+  6: "Vaxtı bitib",
 };
 
 export type StoreCustomerStatement = {

@@ -145,8 +145,9 @@ function getEntityRoute(entityName: string, entityId: string | number) {
     // These have no page of their own, so the link opens their list.
     case "Employee":
       return "/dashboard/employees";
+    // A position is a role's job title: it is managed with the role.
     case "Position":
-      return "/dashboard/positions";
+      return "/dashboard/roles";
     case "Department":
       return "/dashboard/departments";
     case "Order":

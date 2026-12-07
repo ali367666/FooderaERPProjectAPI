@@ -67,13 +67,6 @@ vi.mock("@/lib/services/restaurant-table-service", async (original) => ({
 vi.mock("@/lib/services/department-service", () => ({
   getDepartmentsForAllCompanies: vi.fn(async () => [{ id: 5, name: "Mətbəx", companyId: 1 }]),
 }));
-vi.mock("@/lib/services/position-service", async (original) => ({
-  ...(await original<object>()),
-  getPositionsForAllCompanies: vi.fn(),
-  createPosition: vi.fn(),
-  updatePosition: vi.fn(),
-  deletePosition: vi.fn(),
-}));
 vi.mock("@/lib/services/company-service", () => ({
   getCompanies: vi.fn(async () => []),
   getCompanyById: vi.fn(),
@@ -87,14 +80,12 @@ vi.mock("@/lib/services/company-settings-service", () => ({ getCompanySettingsBr
 
 import PrintersPage from "@/app/dashboard/printers/page";
 import SectionsPage from "@/app/dashboard/restaurant-sections/page";
-import PositionsPage from "@/app/dashboard/positions/page";
 import TablesPage from "@/app/dashboard/restaurant-tables/page";
 import CompaniesPage from "@/app/dashboard/companies/page";
 import * as printers from "@/lib/services/printer-service";
 import * as sections from "@/lib/services/restaurant-section-service";
 import * as tables from "@/lib/services/restaurant-table-service";
 import { getRestaurants } from "@/lib/services/restaurant-service";
-import * as positions from "@/lib/services/position-service";
 import * as companies from "@/lib/services/company-service";
 
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
@@ -154,35 +145,6 @@ describe("section tables", () => {
     await press(/^(Saxla|Yadda saxla)$/);
     expect(sections.updateRestaurantSection).toHaveBeenCalled();
     expect(tables.updateTableSection).not.toHaveBeenCalled();
-  });
-});
-
-describe("positions", () => {
-  const open = async () => {
-    vi.mocked(positions.getPositionsForAllCompanies).mockResolvedValue([
-      { id: 3, name: "Köməkçi", departmentId: 5, companyId: 1, isActive: false },
-    ] as never);
-    await show(<PositionsPage />);
-    await press("aç Köməkçi");
-  };
-  it("leaves a switched-off position switched off", async () => {
-    await open();
-    await press(/^Save/);
-    expect(positions.updatePosition).toHaveBeenCalledWith(3, expect.objectContaining({ isActive: false }));
-  });
-  it("forgets the department when the company changes", async () => {
-    await open();
-    await fill(field("Company"), "2");
-    await press(/^Save/);
-    expect(positions.updatePosition).not.toHaveBeenCalled();
-    expect(window.alert).toHaveBeenCalledWith("Department selection is required.");
-  });
-  it("does not call a saved position unsaved when only the refresh failed", async () => {
-    await open();
-    vi.mocked(positions.getPositionsForAllCompanies).mockRejectedValue(new Error("x"));
-    await press(/^Save/);
-    expect(window.alert).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

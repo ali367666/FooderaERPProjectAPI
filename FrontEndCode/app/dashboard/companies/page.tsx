@@ -489,16 +489,19 @@ export default function CompaniesPage() {
       return;
     }
 
+    // While editing, an emptied field is sent as "" so it is cleared; left out, the server would keep the old text.
+    const optional = (value: string) => value.trim() || (isEditMode ? "" : undefined);
+
     const payload: CompanyMutationInput = {
       companyCode: code,
       name,
-      description: form.description.trim() || undefined,
-      address: form.address.trim() || undefined,
+      description: optional(form.description),
+      address: optional(form.address),
       taxNumber: form.taxNumber.trim() || undefined,
       taxOfficeCode: form.taxOfficeCode.trim() || undefined,
-      email: form.email.trim() || undefined,
-      primaryPhoneNumber: form.primaryPhoneNumber.trim() || undefined,
-      secondaryPhoneNumber: form.secondaryPhoneNumber.trim() || undefined,
+      email: optional(form.email),
+      primaryPhoneNumber: optional(form.primaryPhoneNumber),
+      secondaryPhoneNumber: optional(form.secondaryPhoneNumber),
       country: selectedCountry,
     };
 

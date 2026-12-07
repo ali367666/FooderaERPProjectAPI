@@ -21,8 +21,8 @@ public class UpdateCompanyCommandValidator : AbstractValidator<UpdateCompanyComm
             .WithMessage("Şirkət adı boş ola bilməz.")
             .MinimumLength(3)
             .WithMessage("Şirkət adı minimum 3 simvol olmalıdır.")
-            .MaximumLength(200)
-            .WithMessage("Şirkət adı maksimum 200 simvol ola bilər.");
+            .MaximumLength(150)
+            .WithMessage("Şirkət adı maksimum 150 simvol ola bilər.");
 
         RuleFor(x => x.dto.Description)
             .MaximumLength(500)
@@ -45,6 +45,21 @@ public class UpdateCompanyCommandValidator : AbstractValidator<UpdateCompanyComm
             .WithMessage("Vergi idarə kodu boş ola bilməz.")
             .MaximumLength(50)
             .WithMessage("Vergi idarə kodu maksimum 50 simvol ola bilər.");
+
+        RuleFor(x => x.dto.PrimaryPhoneNumber)
+            .MaximumLength(30)
+            .WithMessage("Telefon nömrəsi maksimum 30 simvol ola bilər.");
+
+        RuleFor(x => x.dto.SecondaryPhoneNumber)
+            .MaximumLength(30)
+            .WithMessage("İkinci telefon nömrəsi maksimum 30 simvol ola bilər.");
+
+        RuleFor(x => x.dto.Email)
+            .MaximumLength(128)
+            .WithMessage("Email maksimum 128 simvol ola bilər.")
+            .EmailAddress()
+            .When(x => !string.IsNullOrWhiteSpace(x.dto.Email))
+            .WithMessage("Email formatı düzgün deyil.");
 
         RuleFor(x => x.dto.Country)
             .IsInEnum()

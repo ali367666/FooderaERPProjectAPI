@@ -519,6 +519,8 @@ export const STORE_EN: Record<string, string> = {
   "Vahid": "Unit",
   "Vahid qiyməti": "Unit price",
   "Vaxtı çatmayıb": "Not yet due",
+  "Ödənişin ləğvi": "Payment reversal",
+  "Vaxtı bitib": "Expired",
   "VÖEN": "Tax ID",
   "Vəziyyət": "Condition",
   "Xalis satış": "Net sales",

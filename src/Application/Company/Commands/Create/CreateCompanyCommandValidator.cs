@@ -40,10 +40,10 @@ public class CreateCompanyCommandValidator : AbstractValidator<CreateCompanyComm
             .MaximumLength(50).WithMessage("CountryName ən çox 50 simvol ola bilər.");
 
         RuleFor(x => x.Request.PrimaryPhoneNumber)
-            .MaximumLength(12).WithMessage("PrimaryPhoneNumber ən çox 12 simvol ola bilər.");
+            .MaximumLength(30).WithMessage("PrimaryPhoneNumber ən çox 30 simvol ola bilər.");
 
         RuleFor(x => x.Request.SecondaryPhoneNumber)
-            .MaximumLength(12).WithMessage("SecondaryPhoneNumber ən çox 12 simvol ola bilər.");
+            .MaximumLength(30).WithMessage("SecondaryPhoneNumber ən çox 30 simvol ola bilər.");
 
         RuleFor(x => x.Request.Email)
             .MaximumLength(128).WithMessage("Email ən çox 128 simvol ola bilər.");
