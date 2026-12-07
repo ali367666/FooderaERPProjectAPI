@@ -46,7 +46,7 @@ export default function WarehouseStockBalancesPage() {
       setWarehouses(wh);
       setStockItems(items);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load balances.");
+      setError(err instanceof Error ? err.message : "Qalıqlar yüklənmədi.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -102,7 +102,7 @@ export default function WarehouseStockBalancesPage() {
     () => [
       {
         id: "warehouse",
-        label: "Warehouse",
+        label: "Anbar",
         ui: "select",
         options: warehouseOptions,
         match: (row, get) => {
@@ -113,7 +113,7 @@ export default function WarehouseStockBalancesPage() {
       },
       {
         id: "stockItem",
-        label: "Stock item",
+        label: "Məhsul",
         ui: "select",
         options: stockItemOptions,
         match: (row, get) => {
@@ -127,20 +127,20 @@ export default function WarehouseStockBalancesPage() {
   );
 
   const columns = [
-    { key: "warehouseName" as const, label: "Warehouse" },
-    { key: "stockItemName" as const, label: "Stock item" },
-    { key: "quantityDisplay" as const, label: "Quantity" },
+    { key: "warehouseName" as const, label: "Anbar" },
+    { key: "stockItemName" as const, label: "Məhsul" },
+    { key: "quantityDisplay" as const, label: "Miqdar" },
   ];
 
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading warehouse stock balances…</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Anbar qalıqları yüklənir…</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Warehouse stock balances</h1>
-        <p className="text-muted-foreground mt-1">Current on-hand quantities per warehouse and item (updated when documents are approved or transfers are processed).</p>
+        <h1 className="text-3xl font-bold text-foreground">Anbar qalıqları</h1>
+        <p className="text-muted-foreground mt-1">Anbar və məhsul üzrə cari qalıqlar (sənədlər təsdiqləndikdə və ya transferlər icra edildikdə yenilənir).</p>
       </div>
 
       {error && (
@@ -150,12 +150,12 @@ export default function WarehouseStockBalancesPage() {
       <AdvancedTableFilters defs={filterDefs} data={scopedRows}>
         {(filtered) => (
           <DataTable
-            title="Current stock"
+            title="Cari qalıq"
             columns={columns}
             data={filtered}
             idSortKey="id"
             searchableFields={["warehouseName", "stockItemName", "quantityDisplay"]}
-            searchPlaceholder="Search warehouse or item…"
+            searchPlaceholder="Anbar və ya məhsul axtar…"
           />
         )}
       </AdvancedTableFilters>

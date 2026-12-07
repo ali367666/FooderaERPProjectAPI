@@ -185,7 +185,7 @@ export default function RestaurantTablesPage() {
       restaurantName:
         table.restaurantName?.trim() ||
         restaurantNameById.get(table.restaurantId) ||
-        `Branch #${table.restaurantId}`,
+        `Filial #${table.restaurantId}`,
       name: table.name,
       capacity: table.capacity,
       sectionName: (table.sectionId != null && sectionNameById.get(table.sectionId)) || "—",
@@ -352,7 +352,7 @@ export default function RestaurantTablesPage() {
       await deleteRestaurantTable(row.tableId);
       await loadData(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to delete branch table.";
+      const message = err instanceof Error ? err.message : "Filial masası silinmədi.";
       setError(message);
       window.alert(message);
     }
@@ -362,15 +362,15 @@ export default function RestaurantTablesPage() {
     const restaurantId = Number(form.restaurantId);
     const capacity = form.capacity.trim() === "" ? null : Number(form.capacity);
     if (!Number.isFinite(restaurantId) || restaurantId <= 0) {
-      setError("Branch selection is required.");
+      setError("Filial seçilməlidir.");
       return;
     }
     if (!form.name.trim()) {
-      setError("Table number is required.");
+      setError("Masa nömrəsi vacibdir.");
       return;
     }
     if (capacity != null && (!Number.isInteger(capacity) || capacity < 0)) {
-      setError("Capacity cannot be negative.");
+      setError("Tutum mənfi ola bilməz.");
       return;
     }
 
@@ -402,7 +402,7 @@ export default function RestaurantTablesPage() {
       const message =
         err instanceof Error
           ? err.message
-          : "Branch table save failed due to an unexpected error.";
+          : "Gözlənilməz xəta səbəbindən filial masası yadda saxlanılmadı.";
       setError(message);
       window.alert(message);
     } finally {
@@ -496,19 +496,19 @@ export default function RestaurantTablesPage() {
 
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{isEditMode ? "Edit Branch Table" : "Add Branch Table"}</DialogTitle>
-            <DialogDescription>Set branch and table number; capacity is optional.</DialogDescription>
+            <DialogTitle>{isEditMode ? "Filial masasını redaktə et" : "Filial masası əlavə et"}</DialogTitle>
+            <DialogDescription>Filialı və masa nömrəsini təyin edin; tutum istəyə bağlıdır.</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Branch</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Filial</label>
               <select
                 value={form.restaurantId}
                 onChange={(e) => setForm((f) => ({ ...f, restaurantId: e.target.value, sectionId: "" }))}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
               >
-                <option value="">Select branch</option>
+                <option value="">Filial seçin</option>
                 {restaurantsScoped.map((restaurant) => (
                   <option key={restaurant.id} value={restaurant.id}>
                     {restaurant.name}
@@ -544,7 +544,7 @@ export default function RestaurantTablesPage() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Table No</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Masa №</label>
               <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
               {getFieldErrorMessage(fieldErrors, "name") && (
                 <p className="mt-1 text-xs text-red-600">{getFieldErrorMessage(fieldErrors, "name")}</p>
@@ -552,7 +552,7 @@ export default function RestaurantTablesPage() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Capacity (optional)</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Tutum (istəyə bağlı)</label>
               <Input
                 type="number"
                 value={form.capacity}
@@ -564,11 +564,11 @@ export default function RestaurantTablesPage() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Note</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Qeyd</label>
               <Input
                 value={form.note}
                 onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-                placeholder="e.g. Near the window"
+                placeholder="məs. Pəncərənin yanında"
               />
             </div>
 
@@ -580,18 +580,18 @@ export default function RestaurantTablesPage() {
                   onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.value === "true" }))}
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
                 >
-                  <option value="true">Active</option>
-                  <option value="false">Inactive</option>
+                  <option value="true">Aktiv</option>
+                  <option value="false">Passiv</option>
                 </select>
               </div>
             )}
 
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={isSubmitting}>
-                Cancel
+                Ləğv et
               </Button>
               <Button onClick={handleSave} disabled={isSubmitting}>
-                {isSubmitting ? "Saving..." : "Save"}
+                {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
               </Button>
             </div>
           </div>

@@ -343,7 +343,7 @@ export default function RestaurantsPage() {
       const modules = await getRestaurantModules(row.restaurantId);
       setModuleForm(modules);
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Failed to load branch modules.");
+      window.alert(err instanceof Error ? err.message : "Filialın modulları yüklənmədi.");
       setModuleForm(null);
     } finally {
       setModuleFormLoading(false);
@@ -358,7 +358,7 @@ export default function RestaurantsPage() {
       setModuleTarget(null);
       setModuleForm(null);
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Failed to save branch modules.");
+      window.alert(err instanceof Error ? err.message : "Filialın modulları yadda saxlanılmadı.");
     } finally {
       setModuleFormSaving(false);
     }
@@ -396,7 +396,7 @@ export default function RestaurantsPage() {
       await deleteRestaurant(row.restaurantId);
       await loadData(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to delete branch.";
+      const message = err instanceof Error ? err.message : "Filial silinmədi.";
       setError(message);
       window.alert(message);
     }
@@ -405,12 +405,12 @@ export default function RestaurantsPage() {
   const handleSave = async () => {
     const companyId = Number(form.companyId);
     if (!form.name.trim()) {
-      const msg = "Branch name is required.";
+      const msg = "Filialın adı tələb olunur.";
       setError(msg);
       return;
     }
     if (!Number.isFinite(companyId) || companyId <= 0) {
-      const msg = "Company selection is required.";
+      const msg = "Şirkət seçilməlidir.";
       setError(msg);
       return;
     }
@@ -440,7 +440,7 @@ export default function RestaurantsPage() {
     } catch (err) {
       if (err instanceof ApiFormError) setFieldErrors(err.fieldErrors);
       const message =
-        err instanceof Error ? err.message : "Branch save failed due to an unexpected error.";
+        err instanceof Error ? err.message : "Gözlənilməz xəta: filial yadda saxlanılmadı.";
       setError(message);
       window.alert(message);
     } finally {
@@ -503,13 +503,13 @@ export default function RestaurantsPage() {
 
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{isEditMode ? "Edit Branch" : "Add Branch"}</DialogTitle>
-            <DialogDescription>Enter branch details and save changes.</DialogDescription>
+            <DialogTitle>{isEditMode ? "Filialı redaktə et" : "Filial əlavə et"}</DialogTitle>
+            <DialogDescription>Filialın məlumatlarını daxil edin və dəyişiklikləri yadda saxlayın.</DialogDescription>
           </DialogHeader>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Branch Name</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Filialın adı</label>
               <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
               {getFieldErrorMessage(fieldErrors, "name") && (
                 <p className="mt-1 text-xs text-red-600">{getFieldErrorMessage(fieldErrors, "name")}</p>
@@ -517,13 +517,13 @@ export default function RestaurantsPage() {
             </div>
             <SuperAdminOnly>
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Company</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Şirkət</label>
               <select
                 value={form.companyId}
                 onChange={(e) => setForm((f) => ({ ...f, companyId: e.target.value }))}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
               >
-                <option value="">Select company</option>
+                <option value="">Şirkət seçin</option>
                 {companiesForForm.map((company) => (
                   <option key={company.id} value={company.id}>
                     {company.name}
@@ -536,7 +536,7 @@ export default function RestaurantsPage() {
             </div>
             </SuperAdminOnly>
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Phone</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Telefon</label>
               <Input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
             </div>
             <div>
@@ -544,11 +544,11 @@ export default function RestaurantsPage() {
               <Input value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
             </div>
             <div className="md:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-foreground">Address</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Ünvan</label>
               <Input value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} />
             </div>
             <div className="md:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-foreground">Description</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Təsvir</label>
               <Input
                 value={form.description}
                 onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
@@ -558,10 +558,10 @@ export default function RestaurantsPage() {
 
           <div className="flex justify-end gap-3">
             <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={isSubmitting}>
-              Cancel
+              Ləğv et
             </Button>
             <Button onClick={handleSave} disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : "Save"}
+              {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
             </Button>
           </div>
         </DialogContent>
@@ -570,7 +570,7 @@ export default function RestaurantsPage() {
       <Dialog open={qrTarget != null} onOpenChange={(open) => !open && setQrTarget(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>{qrTarget?.name} — QR Menu</DialogTitle>
+            <DialogTitle>{qrTarget?.name} — QR Menyu</DialogTitle>
             <DialogDescription>Bu kodu masalara/qapıya çap edib qoya bilərsiniz.</DialogDescription>
           </DialogHeader>
           {qrTarget && (

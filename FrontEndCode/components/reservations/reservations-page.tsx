@@ -537,7 +537,7 @@ export function ReservationsPage() {
 
               {/* Table */}
               <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Masa (ixtiyari)</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Masa (istəyə bağlı)</label>
                 <select
                   value={form.tableId ?? ""}
                   onChange={e => setForm(f => ({ ...f, tableId: e.target.value ? Number(e.target.value) : null }))}

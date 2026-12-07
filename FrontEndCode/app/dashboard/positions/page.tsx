@@ -110,7 +110,7 @@ function normalizePositions(
       departmentName,
       companyName,
       isActive,
-      statusLabel: isActive ? "Active" : "Inactive",
+      statusLabel: isActive ? "Aktiv" : "Passiv",
     });
   }
 
@@ -134,7 +134,7 @@ export default function PositionsPage() {
   const formCompanyNumeric = Number(form.companyId) > 0 ? Number(form.companyId) : 0;
   const formCompanyName =
     companies.find((c) => c.id === formCompanyNumeric)?.name ||
-    (formCompanyNumeric > 0 ? `Company #${formCompanyNumeric}` : "");
+    (formCompanyNumeric > 0 ? `Şirkət #${formCompanyNumeric}` : "");
 
   const reloadPositionsData = async (options?: { silent?: boolean }) => {
     const silent = options?.silent === true;
@@ -158,7 +158,7 @@ export default function PositionsPage() {
       setPositions(normalized);
     } catch (err) {
       console.error(err);
-      setError(err instanceof Error ? err.message : "Failed to load positions.");
+      setError(err instanceof Error ? err.message : "Vəzifələr yüklənmədi.");
       throw err;
     } finally {
       if (!silent) setLoading(false);
@@ -201,7 +201,7 @@ export default function PositionsPage() {
   };
 
   const handleDelete = async (position: NormalizedPosition) => {
-    const confirmed = window.confirm(`Delete "${position.name}"?`);
+    const confirmed = window.confirm(`"${position.name}" silinsin?`);
     if (!confirmed) return;
 
     console.log("DELETE ROW:", position);
@@ -209,7 +209,7 @@ export default function PositionsPage() {
 
     const idNum = Number(position.id);
     if (!Number.isFinite(idNum) || idNum <= 0) {
-      const msg = "Invalid position id.";
+      const msg = "Vəzifənin ID-si yanlışdır.";
       setError(msg);
       window.alert(msg);
       return;
@@ -222,7 +222,7 @@ export default function PositionsPage() {
     } catch (err) {
       console.error(err);
       const message =
-        err instanceof Error ? err.message : "Failed to delete position.";
+        err instanceof Error ? err.message : "Vəzifə silinmədi.";
       setError(message);
       window.alert(message);
     }
@@ -234,21 +234,21 @@ export default function PositionsPage() {
     const parsedCompanyId = Number(form.companyId);
 
     if (!trimmedName) {
-      const msg = "Position name is required.";
+      const msg = "Vəzifənin adı tələb olunur.";
       setError(msg);
       window.alert(msg);
       return;
     }
 
     if (departmentsOn && (!Number.isFinite(parsedDepartmentId) || parsedDepartmentId <= 0)) {
-      const msg = "Department selection is required.";
+      const msg = "Şöbə seçilməlidir.";
       setError(msg);
       window.alert(msg);
       return;
     }
 
     if (!Number.isFinite(parsedCompanyId) || parsedCompanyId <= 0) {
-      const msg = "Company selection is required.";
+      const msg = "Şirkət seçilməlidir.";
       setError(msg);
       window.alert(msg);
       return;
@@ -304,7 +304,7 @@ export default function PositionsPage() {
       const message =
         err instanceof Error
           ? err.message
-          : "Position save failed due to an unexpected error.";
+          : "Gözlənilməz xəta: vəzifə yadda saxlanılmadı.";
       setError(message);
       window.alert(message);
     } finally {
@@ -314,10 +314,10 @@ export default function PositionsPage() {
 
   const columns = [
     { key: "id" as const, label: "ID" },
-    { key: "name" as const, label: "Position Name" },
-    { key: "departmentName" as const, label: "Department Name" },
-    { key: "description" as const, label: "Description" },
-    { key: "companyName" as const, label: "Company Name" },
+    { key: "name" as const, label: "Vəzifənin adı" },
+    { key: "departmentName" as const, label: "Şöbənin adı" },
+    { key: "description" as const, label: "Təsvir" },
+    { key: "companyName" as const, label: "Şirkətin adı" },
     {
       key: "statusLabel" as const,
       label: "Status",
@@ -386,7 +386,7 @@ export default function PositionsPage() {
       },
       {
         id: "name",
-        label: "Position Name",
+        label: "Vəzifənin adı",
         ui: "text",
         match: (row, get) => {
           const q = get("name").trim().toLowerCase();
@@ -396,7 +396,7 @@ export default function PositionsPage() {
       },
       {
         id: "description",
-        label: "Description",
+        label: "Təsvir",
         ui: "text",
         match: (row, get) => {
           const q = get("description").trim().toLowerCase();
@@ -406,7 +406,7 @@ export default function PositionsPage() {
       },
       {
         id: "department",
-        label: "Department",
+        label: "Şöbə",
         ui: "select",
         options: sortedDepartmentOptions,
         match: (row, get) => {
@@ -417,7 +417,7 @@ export default function PositionsPage() {
       },
       {
         id: "company",
-        label: "Company",
+        label: "Şirkət",
         ui: "select",
         options: sortedCompanyOptions,
         match: (row, get) => {
@@ -445,7 +445,7 @@ export default function PositionsPage() {
   if (loading) {
     return (
       <div className="p-6 text-sm text-muted-foreground">
-        Loading positions...
+        Vəzifələr yüklənir…
       </div>
     );
   }
@@ -453,9 +453,9 @@ export default function PositionsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Positions</h1>
+        <h1 className="text-3xl font-bold text-foreground">Vəzifələr</h1>
         <p className="text-muted-foreground mt-1">
-          Manage your organization&apos;s positions and role structure.
+          Təşkilatınızın vəzifələrini və rol strukturunu idarə edin.
         </p>
       </div>
 
@@ -478,7 +478,7 @@ export default function PositionsPage() {
         <AdvancedTableFilters defs={positionFilterDefs} data={scopedPositions}>
           {(filtered) => (
             <DataTable
-              title="Position List"
+              title="Vəzifə siyahısı"
               columns={columns}
               data={filtered}
               idSortKey="id"
@@ -490,7 +490,7 @@ export default function PositionsPage() {
                 "companyName",
                 "statusLabel",
               ]}
-              searchPlaceholder="Search positions..."
+              searchPlaceholder="Vəzifələrdə axtar..."
               onAdd={handleAdd}
               onEdit={handleEdit}
               onDelete={handleDelete}
@@ -501,24 +501,24 @@ export default function PositionsPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {isEditMode ? "Edit Position" : "Add Position"}
+              {isEditMode ? "Vəzifəni redaktə et" : "Vəzifə əlavə et"}
             </DialogTitle>
             <DialogDescription>
-              Enter position details and save changes.
+              Vəzifənin məlumatlarını daxil edin və dəyişiklikləri yadda saxlayın.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Position Name
+                Vəzifənin adı
               </label>
               <Input
                 value={form.name}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, name: e.target.value }))
                 }
-                placeholder="Enter position name"
+                placeholder="Vəzifənin adını daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "name") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -530,7 +530,7 @@ export default function PositionsPage() {
             {departmentsOn && (
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Department
+                Şöbə
               </label>
               <select
                 value={form.departmentId}
@@ -539,7 +539,7 @@ export default function PositionsPage() {
                 }
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
               >
-                <option value="">Select a department</option>
+                <option value="">Şöbə seçin</option>
                 {departmentsForForm.map((department) => (
                   <option key={department.id} value={department.id}>
                     {department.name}
@@ -557,7 +557,7 @@ export default function PositionsPage() {
             <SuperAdminOnly>
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Company
+                Şirkət
               </label>
               <select
                 value={form.companyId}
@@ -566,7 +566,7 @@ export default function PositionsPage() {
                 }
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
               >
-                <option value="">Select a company</option>
+                <option value="">Şirkət seçin</option>
                 {companiesForForm.map((company) => (
                   <option key={company.id} value={company.id}>
                     {company.name}
@@ -586,14 +586,14 @@ export default function PositionsPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Description
+                Təsvir
               </label>
               <Input
                 value={form.description}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, description: e.target.value }))
                 }
-                placeholder="Enter description"
+                placeholder="Təsvir daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "description") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -612,10 +612,10 @@ export default function PositionsPage() {
                 }}
                 disabled={isSubmitting}
               >
-                Cancel
+                Ləğv et
               </Button>
               <Button onClick={handleSave} disabled={isSubmitting}>
-                {isSubmitting ? "Saving..." : "Save"}
+                {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
               </Button>
             </div>
           </div>

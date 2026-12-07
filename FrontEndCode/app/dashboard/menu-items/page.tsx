@@ -747,7 +747,7 @@ export default function MenuItemsPage() {
   };
 
   if (loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading menu items...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Menyu elementləri yüklənir...</div>;
   }
 
   return (
@@ -879,7 +879,7 @@ export default function MenuItemsPage() {
           <DialogHeader>
             <DialogTitle>{isEditMode ? "Menyu elementini redaktə et" : "Menyu elementi əlavə et"}</DialogTitle>
             <DialogDescription>
-              Set the item&apos;s general info, prices, and POS behaviour.
+              Məhsulun ümumi məlumatlarını, qiymətlərini və POS-dakı davranışını təyin edin.
             </DialogDescription>
           </DialogHeader>
 
@@ -1345,7 +1345,7 @@ export default function MenuItemsPage() {
                     stockInfo?.stockItemId == null &&
                     (stockInfo?.recipeMakeablePortions.length ?? 0) === 0 && (
                       <p className="text-sm text-muted-foreground">
-                        Bu məhsul üçün nə birbaşa anbar əlaqəsi, nə də resept var — Menu Item Recipe bölümündən resept
+                        Bu məhsul üçün nə birbaşa anbar əlaqəsi, nə də resept var — Menyu reseptləri bölməsindən resept
                         əlavə edə bilərsiniz.
                       </p>
                     )}

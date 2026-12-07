@@ -81,9 +81,9 @@ export function StockRequestLinesTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="min-w-[200px]">Stock item</TableHead>
-              <TableHead className="w-[120px]">Quantity</TableHead>
-              <TableHead className="w-[100px]">Unit</TableHead>
+              <TableHead className="min-w-[200px]">Məhsul</TableHead>
+              <TableHead className="w-[120px]">Miqdar</TableHead>
+              <TableHead className="w-[100px]">Ölçü vahidi</TableHead>
               {!readOnly ? <TableHead className="w-[56px]" /> : null}
             </TableRow>
           </TableHeader>
@@ -94,7 +94,7 @@ export function StockRequestLinesTable({
                   colSpan={readOnly ? 3 : 4}
                   className="text-center text-muted-foreground py-10"
                 >
-                  {readOnly ? "No line items on this document." : "No lines. Add at least one line before saving."}
+                  {readOnly ? "Bu sənəddə sətir yoxdur." : "Sətir yoxdur. Yadda saxlamazdan əvvəl ən azı bir sətir əlavə edin."}
                 </TableCell>
               </TableRow>
             ) : (
@@ -146,7 +146,7 @@ export function StockRequestLinesTable({
                           size="icon"
                           className="text-destructive hover:text-destructive"
                           onClick={() => removeLine(line.key)}
-                          aria-label="Remove line"
+                          aria-label="Sətri sil"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -162,7 +162,7 @@ export function StockRequestLinesTable({
       {!readOnly ? (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={addLine}>
-            Add line
+            Sətir əlavə et
           </Button>
           <NewStockItemButton companyId={companyId} onCreated={addCreatedItem} />
         </div>

@@ -28,18 +28,18 @@ export function RecentActivitiesWidget({
     const hours = Math.floor(diff / (1000 * 60 * 60));
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
 
-    if (hours === 0) return "Just now";
-    if (hours < 24) return `${hours}h ago`;
-    if (days === 1) return "Yesterday";
-    return `${days}d ago`;
+    if (hours === 0) return "İndicə";
+    if (hours < 24) return `${hours} saat əvvəl`;
+    if (days === 1) return "Dünən";
+    return `${days} gün əvvəl`;
   };
 
   return (
     <Card className="p-6 border border-border bg-card">
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-semibold text-foreground">Recent Activity</h2>
+        <h2 className="text-lg font-semibold text-foreground">Son fəaliyyətlər</h2>
         <span className="text-xs font-medium text-muted-foreground">
-          Last 24 hours
+          Son 24 saat
         </span>
       </div>
 
@@ -75,7 +75,7 @@ export function RecentActivitiesWidget({
 
       {activities.length === 0 && (
         <div className="text-center py-8">
-          <p className="text-sm text-muted-foreground">No recent activity</p>
+          <p className="text-sm text-muted-foreground">Son fəaliyyət yoxdur</p>
         </div>
       )}
     </Card>

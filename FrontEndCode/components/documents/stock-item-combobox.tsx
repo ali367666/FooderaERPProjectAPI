@@ -29,7 +29,7 @@ export function StockItemCombobox({
   value,
   onChange,
   disabled,
-  placeholder = "Select stock item…",
+  placeholder = "Məhsul seçin…",
 }: StockItemComboboxProps) {
   const [open, setOpen] = useState(false);
   const selected = value != null ? items.find((i) => i.id === value) : undefined;
@@ -52,9 +52,9 @@ export function StockItemCombobox({
       </PopoverTrigger>
       <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[240px] p-0" align="start">
         <Command>
-          <CommandInput placeholder="Search items…" />
+          <CommandInput placeholder="Məhsul axtar…" />
           <CommandList>
-            <CommandEmpty>No item found.</CommandEmpty>
+            <CommandEmpty>Məhsul tapılmadı.</CommandEmpty>
             <CommandGroup>
               {items.map((item) => (
                 <CommandItem

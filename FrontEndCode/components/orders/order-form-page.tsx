@@ -129,7 +129,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
           if (urlTableId) setTableId(urlTableId);
         }
       } catch (e) {
-        toast.error(toApiFormError(e, "Failed to load order form").message);
+        toast.error(toApiFormError(e, "Sifariş forması yüklənmədi").message);
       } finally {
         setLoading(false);
       }
@@ -174,7 +174,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
 
   useEffect(() => {
     void loadWaiters().catch((e) => {
-      toast.error(toApiFormError(e, "Failed to load waiters").message);
+      toast.error(toApiFormError(e, "Ofisiantlar yüklənmədi").message);
       setWaiters([]);
     });
   }, [loadWaiters]);
@@ -222,7 +222,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
     const tid = Number(tableId);
     const wid = Number(waiterId);
     if (!rid || !tid || !wid) {
-      toast.error("Branch, table and waiter are required.");
+      toast.error("Filial, masa və ofisiant seçilməlidir.");
       return;
     }
 
@@ -230,7 +230,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
       setSaving(true);
       if (variant === "create") {
         const created = await createOrder({ restaurantId: rid, tableId: tid, waiterId: wid, note: note.trim() || null });
-        toast.success("Order created");
+        toast.success("Sifariş yaradıldı");
         router.push(`/dashboard/orders/${created.id}?mode=edit`);
         return;
       }
@@ -244,10 +244,10 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
         note: note.trim() || null,
         status: order.statusRaw,
       });
-      toast.success("Order updated");
+      toast.success("Sifariş yeniləndi");
       await refresh();
     } catch (e) {
-      toast.error(toApiFormError(e, "Failed to save order").message);
+      toast.error(toApiFormError(e, "Sifariş yadda saxlanılmadı").message);
     } finally {
       setSaving(false);
     }
@@ -259,17 +259,17 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
       const menuItemId = Number(newLineMenuItemId);
       const quantity = Number(newLineQty);
       if (!menuItemId || quantity <= 0) {
-        toast.error("Select menu item and quantity.");
+        toast.error("Menyu məhsulunu və miqdarı seçin.");
         return;
       }
       await addOrderLine({ orderId: order.id, menuItemId, quantity, note: newLineNote.trim() || null });
-      toast.success("Order line added");
+      toast.success("Sifariş sətri əlavə edildi");
       setNewLineMenuItemId("");
       setNewLineQty("1");
       setNewLineNote("");
       await refresh();
     } catch (e) {
-      toast.error(toApiFormError(e, "Failed to add order line").message);
+      toast.error(toApiFormError(e, "Sifariş sətri əlavə edilmədi").message);
     }
   }, [order, readOnly, newLineMenuItemId, newLineQty, newLineNote, refresh]);
 
@@ -278,10 +278,10 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
       if (readOnly) return;
       try {
         await updateOrderLine({ id: line.id, quantity: line.quantity, note: line.note, status: line.status });
-        toast.success("Order line updated");
+        toast.success("Sifariş sətri yeniləndi");
         await refresh();
       } catch (e) {
-        toast.error(toApiFormError(e, "Failed to update order line").message);
+        toast.error(toApiFormError(e, "Sifariş sətri yenilənmədi").message);
       }
     },
     [readOnly, refresh],
@@ -299,10 +299,10 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
       }
       try {
         await deleteOrderLine(lineId, cancel ?? undefined);
-        toast.success("Order line deleted");
+        toast.success("Sifariş sətri silindi");
         await refresh();
       } catch (e) {
-        toast.error(toApiFormError(e, "Failed to delete order line").message);
+        toast.error(toApiFormError(e, "Sifariş sətri silinmədi").message);
       }
     },
     [readOnly, refresh, order, askCancelReason],
@@ -312,10 +312,10 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
     if (!order || readOnly) return;
     try {
       await submitOrder(order.id);
-      toast.success("Order submitted");
+      toast.success("Sifariş göndərildi");
       await refresh();
     } catch (e) {
-      toast.error(toApiFormError(e, "Failed to submit order").message);
+      toast.error(toApiFormError(e, "Sifariş göndərilmədi").message);
     }
   }, [order, readOnly, refresh]);
 
@@ -337,7 +337,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
     try {
       const paid = Number(paidAmount);
       if (!Number.isFinite(paid) || paid <= 0) {
-        toast.error("Please enter a valid paid amount.");
+        toast.error("Düzgün ödənilən məbləğ daxil edin.");
         return;
       }
       if (paymentMethod === "Card" && bankId == null) {
@@ -351,11 +351,11 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
       });
       if (updated) setOrder(updated);
       setPaymentModalOpen(false);
-      toast.success("Order paid successfully.");
+      toast.success("Sifariş uğurla ödənildi.");
       await refresh();
       window.dispatchEvent(new Event("orders:refresh"));
     } catch (e) {
-      toast.error(toApiFormError(e, "Failed to process payment").message);
+      toast.error(toApiFormError(e, "Ödəniş həyata keçirilmədi").message);
     }
   }, [order, paidAmount, paymentMethod, bankId]);
 
@@ -363,10 +363,10 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
     if (!order) return;
     try {
       await serveOrder(order.id);
-      toast.success("Order marked as served.");
+      toast.success("Sifariş verildi kimi qeyd olundu.");
       await refresh();
     } catch (e) {
-      toast.error(toApiFormError(e, "Failed to serve order").message);
+      toast.error(toApiFormError(e, "Sifariş verildi kimi qeyd olunmadı").message);
     }
   }, [order, refresh]);
 
@@ -381,30 +381,30 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
     }
   }, [order, receiptEndpointAvailable]);
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading order...</p>;
+  if (loading) return <p className="text-sm text-muted-foreground">Sifariş yüklənir...</p>;
 
   return (
     <div className="space-y-6">
       {reasonDialog}
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{variant === "create" ? "Create Order" : `Order ${order?.orderNumber ?? ""}`}</h1>
+        <h1 className="text-2xl font-semibold">{variant === "create" ? "Yeni sifariş" : `Sifariş ${order?.orderNumber ?? ""}`}</h1>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => router.push("/dashboard/orders")}>
-            Back
+            Geri
           </Button>
           {!readOnly ? (
             <Button onClick={() => void saveMaster()} disabled={saving}>
-              Save Master
+              Yadda saxla
             </Button>
           ) : null}
           {order && order.status === "draft" && !readOnly ? (
             <Button variant="secondary" onClick={() => void submitCurrentOrder()}>
-              Submit
+              Göndər
             </Button>
           ) : null}
           {!isCreateMode && order?.id ? (
             <Badge className={isPaid ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}>
-              {isPaid ? "Paid / Odenilib" : "Unpaid"}
+              {isPaid ? "Ödənilib" : "Ödənilməyib"}
             </Badge>
           ) : null}
           {canShowPaidButton ? (
@@ -418,17 +418,17 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
                 setPaymentModalOpen(true);
               }}
             >
-              Paid / Odenildi
+              Ödənildi
             </Button>
           ) : null}
           {canServe ? (
             <Button variant="secondary" onClick={() => void markServed()}>
-              Serve / Servis edildi
+              Verildi
             </Button>
           ) : null}
           {receiptEndpointAvailable && order?.id ? (
             <Button variant="outline" onClick={() => void openReceipt()}>
-              Receipt
+              Çek
             </Button>
           ) : null}
         </div>
@@ -436,24 +436,24 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Master</CardTitle>
+          <CardTitle>Əsas məlumatlar</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-3">
           <SuperAdminOnly>
           <div>
-            <label className="mb-1 block text-sm">Company</label>
+            <label className="mb-1 block text-sm">Şirkət</label>
             <Input value={order?.companyId ?? ""} readOnly />
           </div>
           </SuperAdminOnly>
           <div>
-            <label className="mb-1 block text-sm">Branch</label>
+            <label className="mb-1 block text-sm">Filial</label>
             <select
               className="h-10 w-full rounded-md border px-3"
               value={restaurantId}
               onChange={(e) => setRestaurantId(e.target.value)}
               disabled={readOnly}
             >
-              <option value="">Select branch</option>
+              <option value="">Filial seçin</option>
               {restaurants.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.name}
@@ -462,9 +462,9 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-sm">Table</label>
+            <label className="mb-1 block text-sm">Masa</label>
             <select className="h-10 w-full rounded-md border px-3" value={tableId} onChange={(e) => setTableId(e.target.value)} disabled={readOnly}>
-              <option value="">Select table</option>
+              <option value="">Masa seçin</option>
               {visibleTables.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.name}
@@ -473,12 +473,12 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-sm">Waiter</label>
+            <label className="mb-1 block text-sm">Ofisiant</label>
             <select className="h-10 w-full rounded-md border px-3" value={waiterId} onChange={(e) => setWaiterId(e.target.value)} disabled={readOnly}>
-              <option value="">Select waiter</option>
+              <option value="">Ofisiant seçin</option>
               {waiters.length === 0 ? (
                 <option value="" disabled>
-                  No waiter employees found
+                  Ofisiant tapılmadı
                 </option>
               ) : (
                 waiters
@@ -492,18 +492,18 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
           </div>
           <div>
             <label className="mb-1 block text-sm">Status</label>
-            <Input value={order?.statusRaw ?? "Draft"} readOnly />
+            <Input value={order?.statusRaw ?? "Qaralama"} readOnly />
           </div>
           <div>
-            <label className="mb-1 block text-sm">Opened At</label>
+            <label className="mb-1 block text-sm">Açılma vaxtı</label>
             <Input value={order?.openedAt ? new Date(order.openedAt).toLocaleString() : "-"} readOnly />
           </div>
           <div className="md:col-span-2">
-            <label className="mb-1 block text-sm">Note</label>
+            <label className="mb-1 block text-sm">Qeyd</label>
             <Input value={note} onChange={(e) => setNote(e.target.value)} disabled={readOnly} />
           </div>
           <div>
-            <label className="mb-1 block text-sm">Total Amount</label>
+            <label className="mb-1 block text-sm">Cəmi məbləğ</label>
             <Input value={formatCurrency(order?.totalAmount)} readOnly />
             {order && order.discountAmount > 0 && (
               <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
@@ -559,13 +559,13 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
       {variant === "edit" ? (
         <Card>
           <CardHeader>
-            <CardTitle>Order Lines</CardTitle>
+            <CardTitle>Sifariş sətirləri</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {!readOnly ? (
               <div className="grid gap-2 md:grid-cols-5">
                 <select className="h-10 rounded-md border px-3" value={newLineMenuItemId} onChange={(e) => setNewLineMenuItemId(e.target.value)}>
-                  <option value="">Menu item</option>
+                  <option value="">Menyu məhsulu</option>
                   {menuItems.filter((x) => x.isActive).map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.name}
@@ -573,9 +573,9 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
                   ))}
                 </select>
                 <Input type="number" min={1} value={newLineQty} onChange={(e) => setNewLineQty(e.target.value)} />
-                <Input placeholder="Note" value={newLineNote} onChange={(e) => setNewLineNote(e.target.value)} />
+                <Input placeholder="Qeyd" value={newLineNote} onChange={(e) => setNewLineNote(e.target.value)} />
                 <div />
-                <Button onClick={() => void addLine()}>Add line</Button>
+                <Button onClick={() => void addLine()}>Sətir əlavə et</Button>
               </div>
             ) : null}
 
@@ -583,15 +583,15 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-muted/40">
-                    <th className="px-3 py-2 text-left">MenuItem</th>
-                    <th className="px-3 py-2 text-left">MenuItem Type</th>
-                    <th className="px-3 py-2 text-left">Quantity</th>
-                    <th className="px-3 py-2 text-left">UnitPrice</th>
-                    <th className="px-3 py-2 text-left">LineTotal</th>
-                    <th className="px-3 py-2 text-left">PreparationType</th>
-                    <th className="px-3 py-2 text-left">OrderLineStatus</th>
-                    <th className="px-3 py-2 text-left">Note</th>
-                    <th className="px-3 py-2 text-left">Actions</th>
+                    <th className="px-3 py-2 text-left">Menyu məhsulu</th>
+                    <th className="px-3 py-2 text-left">Məhsul növü</th>
+                    <th className="px-3 py-2 text-left">Miqdar</th>
+                    <th className="px-3 py-2 text-left">Vahid qiyməti</th>
+                    <th className="px-3 py-2 text-left">Sətir cəmi</th>
+                    <th className="px-3 py-2 text-left">Hazırlanma növü</th>
+                    <th className="px-3 py-2 text-left">Sətir statusu</th>
+                    <th className="px-3 py-2 text-left">Qeyd</th>
+                    <th className="px-3 py-2 text-left">Əməliyyatlar</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -609,7 +609,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
                         <td className="px-3 py-2">
                           <div className="flex gap-2 items-center">
                             <Badge variant="outline">{line.status}</Badge>
-                            {goesToKitchen ? <span className="text-xs text-muted-foreground">Kitchen line</span> : null}
+                            {goesToKitchen ? <span className="text-xs text-muted-foreground">Mətbəx sətri</span> : null}
                           </div>
                         </td>
                         <td className="px-3 py-2">{line.note ?? "-"}</td>
@@ -620,16 +620,16 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
                                 size="sm"
                                 variant="outline"
                                 onClick={() => {
-                                  const quantity = Number(window.prompt("Quantity", String(line.quantity)) ?? line.quantity);
-                                  const lineNote = window.prompt("Note", line.note ?? "") ?? line.note ?? "";
+                                  const quantity = Number(window.prompt("Miqdar", String(line.quantity)) ?? line.quantity);
+                                  const lineNote = window.prompt("Qeyd", line.note ?? "") ?? line.note ?? "";
                                   if (!Number.isFinite(quantity) || quantity <= 0) return;
                                   void updateLine({ ...line, quantity, note: lineNote });
                                 }}
                               >
-                                Edit
+                                Redaktə et
                               </Button>
                               <Button size="sm" variant="destructive" onClick={() => void removeLine(line.id)}>
-                                Delete
+                                Sil
                               </Button>
                             </div>
                           ) : (
@@ -658,19 +658,19 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Order Payment</DialogTitle>
-            <DialogDescription>Confirm payment and generate receipt.</DialogDescription>
+            <DialogTitle>Sifarişin ödənişi</DialogTitle>
+            <DialogDescription>Ödənişi təsdiqləyin və çek yaradın.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div>
-              <label className="mb-1 block text-sm">Payment Method</label>
+              <label className="mb-1 block text-sm">Ödəniş üsulu</label>
               <select
                 className="h-10 w-full rounded-md border px-3"
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
               >
-                <option value="Cash">Cash</option>
-                <option value="Card">Card</option>
+                <option value="Cash">Nağd</option>
+                <option value="Card">Kart</option>
               </select>
             </div>
             {paymentMethod === "Card" && (
@@ -691,15 +691,15 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
               </div>
             )}
             <div>
-              <label className="mb-1 block text-sm">Total Amount</label>
+              <label className="mb-1 block text-sm">Cəmi məbləğ</label>
               <Input value={formatCurrency(order?.totalAmount)} readOnly />
             </div>
             <div>
-              <label className="mb-1 block text-sm">Paid Amount</label>
+              <label className="mb-1 block text-sm">Ödənilən məbləğ</label>
               <Input type="number" min={0} value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} />
             </div>
             <div>
-              <label className="mb-1 block text-sm">Change Amount</label>
+              <label className="mb-1 block text-sm">Qalıq (pul qaytarılması)</label>
               <Input
                 value={formatCurrency(Math.max(0, Number(paidAmount || "0") - Number(order?.totalAmount ?? 0)))}
                 readOnly
@@ -707,9 +707,9 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
             </div>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setPaymentModalOpen(false)}>
-                Cancel
+                Ləğv et
               </Button>
-              <Button onClick={() => void confirmPayment()}>Confirm Payment</Button>
+              <Button onClick={() => void confirmPayment()}>Ödənişi təsdiqlə</Button>
             </div>
           </div>
         </DialogContent>
@@ -718,25 +718,25 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
       <Dialog open={receiptOpen} onOpenChange={setReceiptOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Receipt / Check</DialogTitle>
+            <DialogTitle>Çek</DialogTitle>
           </DialogHeader>
           {receipt ? (
             <div className="space-y-3" id="receipt-print-content">
               <div className="text-sm">
                 <div className="font-semibold">{receipt.restaurantName}</div>
-                <div>Receipt No: {receipt.receiptNumber}</div>
-                <div>Order No: {receipt.orderNumber}</div>
-                <div>Table: {receipt.tableName}</div>
-                <div>Waiter: {receipt.waiterName}</div>
-                <div>Date: {receipt.paidAt ? new Date(receipt.paidAt).toLocaleString() : "-"}</div>
+                <div>Çek №: {receipt.receiptNumber}</div>
+                <div>Sifariş №: {receipt.orderNumber}</div>
+                <div>Masa: {receipt.tableName}</div>
+                <div>Ofisiant: {receipt.waiterName}</div>
+                <div>Tarix: {receipt.paidAt ? new Date(receipt.paidAt).toLocaleString() : "-"}</div>
               </div>
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b">
-                    <th className="text-left py-1">Item</th>
-                    <th className="text-left py-1">Qty</th>
-                    <th className="text-left py-1">Price</th>
-                    <th className="text-left py-1">Total</th>
+                    <th className="text-left py-1">Məhsul</th>
+                    <th className="text-left py-1">Miqdar</th>
+                    <th className="text-left py-1">Qiymət</th>
+                    <th className="text-left py-1">Cəmi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -751,10 +751,10 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
                 </tbody>
               </table>
               <div className="text-sm">
-                <div>Total: {formatCurrency(receipt.totalAmount)}</div>
-                <div>Payment: {receipt.paymentMethod}</div>
-                <div>Paid: {formatCurrency(receipt.paidAmount)}</div>
-                <div>Change: {formatCurrency(receipt.changeAmount)}</div>
+                <div>Cəmi: {formatCurrency(receipt.totalAmount)}</div>
+                <div>Ödəniş: {receipt.paymentMethod}</div>
+                <div>Ödənilib: {formatCurrency(receipt.paidAmount)}</div>
+                <div>Qalıq: {formatCurrency(receipt.changeAmount)}</div>
               </div>
               <div className="flex justify-end">
                 <Button
@@ -770,7 +770,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
                     printWindow.close();
                   }}
                 >
-                  Print
+                  Çap et
                 </Button>
               </div>
             </div>

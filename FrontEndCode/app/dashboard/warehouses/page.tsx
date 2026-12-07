@@ -53,7 +53,7 @@ const TYPE_OPTIONS = [WarehouseType.HeadOffice, WarehouseType.Restaurant, Wareho
 function formatEmployeeName(e: Employee): string {
   const fromFull = e.fullName?.trim();
   if (fromFull) return fromFull;
-  return `${e.firstName} ${e.lastName}`.trim() || `Employee #${e.id}`;
+  return `${e.firstName} ${e.lastName}`.trim() || `İşçi #${e.id}`;
 }
 
 /** Prefer positions that look like driver; if none, use any employee with a linked app user. */
@@ -84,10 +84,10 @@ function normalizeDriverFieldError(message: string | null | undefined): string |
   if (!message) return null;
   const t = message.toLowerCase();
   if (t.includes("driveruser") && (t.includes("required") || t.includes("must") || t.includes("not"))) {
-    return "Please select a driver for vehicle warehouse.";
+    return "Maşın anbarı üçün sürücü seçin.";
   }
   if (t.includes("driver user") && t.includes("required")) {
-    return "Please select a driver for vehicle warehouse.";
+    return "Maşın anbarı üçün sürücü seçin.";
   }
   return message;
 }
@@ -137,7 +137,7 @@ export default function WarehousesPage() {
       setWarehouses(whData);
       setRestaurants(restData);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load warehouses.");
+      setError(err instanceof Error ? err.message : "Anbarlar yüklənmədi.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -174,9 +174,9 @@ export default function WarehousesPage() {
         if (!cancelled) {
           setEmployees([]);
           setResponsibleEmployees([]);
-          setEmployeesError(err instanceof Error ? err.message : "Failed to load employees.");
+          setEmployeesError(err instanceof Error ? err.message : "İşçilər yüklənmədi.");
           setResponsibleEmployeesError(
-            err instanceof Error ? err.message : "Failed to load warehouse keeper employees.",
+            err instanceof Error ? err.message : "Anbardarlar yüklənmədi.",
           );
         }
       } finally {
@@ -208,9 +208,9 @@ export default function WarehousesPage() {
         name: w.name,
         location: w.restaurantName?.trim() || "—",
         companyId: w.companyId,
-        companyName: companyNameById.get(w.companyId) || `Company #${w.companyId}`,
+        companyName: companyNameById.get(w.companyId) || `Şirkət #${w.companyId}`,
         isActive: true,
-        statusLabel: "Active",
+        statusLabel: "Aktiv",
       })),
     [warehouses, companyNameById],
   );
@@ -253,7 +253,7 @@ export default function WarehousesPage() {
       },
       {
         id: "name",
-        label: "Warehouse Name",
+        label: "Anbarın adı",
         ui: "text",
         match: (row, get) => {
           const q = get("name").trim().toLowerCase();
@@ -263,7 +263,7 @@ export default function WarehousesPage() {
       },
       {
         id: "company",
-        label: "Company",
+        label: "Şirkət",
         ui: "select",
         options: sortedCompanyOptions,
         match: (row, get) => {
@@ -297,9 +297,9 @@ export default function WarehousesPage() {
         </span>
       ),
     },
-    { key: "name" as const, label: "Warehouse Name" },
-    { key: "companyName" as const, label: "Company" },
-    { key: "location" as const, label: "Location / Address" },
+    { key: "name" as const, label: "Anbarın adı" },
+    { key: "companyName" as const, label: "Şirkət" },
+    { key: "location" as const, label: "Yeri / Ünvan" },
     {
       key: "statusLabel" as const,
       label: "Status",
@@ -343,20 +343,20 @@ export default function WarehousesPage() {
       setIsEditMode(true);
       setIsDialogOpen(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to load warehouse.";
+      const message = err instanceof Error ? err.message : "Anbar yüklənmədi.";
       setError(message);
       window.alert(message);
     }
   };
 
   const handleDelete = async (row: WarehouseRow) => {
-    if (!window.confirm(`Delete warehouse "${row.name}"?`)) return;
+    if (!window.confirm(`"${row.name}" anbarını silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteWarehouse(row.warehouseId);
       await loadData(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to delete.";
+      const message = err instanceof Error ? err.message : "Silinmədi.";
       setError(message);
       window.alert(message);
     }
@@ -367,11 +367,11 @@ export default function WarehousesPage() {
     const comp = Number(companyId);
     const t = Number(type) as WarehouseTypeValue;
     if (!trimmed) {
-      window.alert("Name is required.");
+      window.alert("Ad vacibdir.");
       return;
     }
     if (!Number.isFinite(comp) || comp <= 0) {
-      window.alert("Company is required.");
+      window.alert("Şirkət vacibdir.");
       return;
     }
     const resEmpRaw = responsibleEmployeeId.trim();
@@ -387,7 +387,7 @@ export default function WarehousesPage() {
 
     if (isVehicleT) {
       if (!Number.isFinite(driverNum) || driverNum <= 0) {
-        window.alert("Please select a driver for vehicle warehouse.");
+        window.alert("Maşın anbarı üçün sürücü seçin.");
         return;
       }
     }
@@ -416,7 +416,7 @@ export default function WarehousesPage() {
       await loadData(true);
     } catch (err) {
       if (err instanceof ApiFormError) setFieldErrors(err.fieldErrors);
-      const message = err instanceof Error ? err.message : "Save failed.";
+      const message = err instanceof Error ? err.message : "Yadda saxlanılmadı.";
       setError(message);
       window.alert(message);
     } finally {
@@ -425,14 +425,14 @@ export default function WarehousesPage() {
   };
 
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading warehouses...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Anbarlar yüklənir...</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Warehouses</h1>
-        <p className="text-muted-foreground mt-1">Manage storage locations linked to companies and branches.</p>
+        <h1 className="text-3xl font-bold text-foreground">Anbarlar</h1>
+        <p className="text-muted-foreground mt-1">Şirkət və filiallara bağlı anbarları idarə edin.</p>
       </div>
 
       {error && (
@@ -449,12 +449,12 @@ export default function WarehousesPage() {
         <AdvancedTableFilters defs={filterDefs} data={scopedRows}>
           {(filtered) => (
             <DataTable
-              title="Warehouse List"
+              title="Anbarların siyahısı"
               columns={columns}
               data={filtered}
               idSortKey="warehouseId"
               searchableFields={["name", "location", "companyName", "id"]}
-              searchPlaceholder="Search warehouses..."
+              searchPlaceholder="Axtar..."
               onAdd={handleAdd}
               onEdit={handleEdit}
               onDelete={handleDelete}
@@ -464,20 +464,20 @@ export default function WarehousesPage() {
 
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{isEditMode ? "Edit Warehouse" : "Add Warehouse"}</DialogTitle>
-            <DialogDescription>Configure warehouse type and company assignment.</DialogDescription>
+            <DialogTitle>{isEditMode ? "Anbarı redaktə et" : "Anbar əlavə et"}</DialogTitle>
+            <DialogDescription>Anbarın növünü və aid olduğu şirkəti təyin edin.</DialogDescription>
           </DialogHeader>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-foreground">Name</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Ad</label>
               <Input value={name} onChange={(e) => setName(e.target.value)} />
               {getFieldErrorMessage(fieldErrors, "name") && (
                 <p className="mt-1 text-xs text-red-600">{getFieldErrorMessage(fieldErrors, "name")}</p>
               )}
             </div>
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Type</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Növ</label>
               <select
                 value={type}
                 onChange={(e) => {
@@ -495,9 +495,9 @@ export default function WarehousesPage() {
             </div>
             <SuperAdminOnly>
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Company</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Şirkət</label>
               <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={selectClass}>
-                <option value="">Select</option>
+                <option value="">Seçin</option>
                 {companiesForForm.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
@@ -527,7 +527,7 @@ export default function WarehousesPage() {
                 className="mb-2 block text-sm font-medium text-foreground"
                 htmlFor="warehouse-responsible-employee"
               >
-                Responsible Employee
+                Məsul işçi
               </label>
               <select
                 id="warehouse-responsible-employee"
@@ -537,21 +537,21 @@ export default function WarehousesPage() {
                 disabled={responsibleEmployeesLoading}
               >
                 {responsibleEmployeesLoading ? (
-                  <option value="">Loading...</option>
+                  <option value="">Yüklənir...</option>
                 ) : responsibleEmployeesError ? (
                   <>
                     {responsibleEmployeeId ? (
                       <option value={responsibleEmployeeId}>
-                        Manager #{responsibleEmployeeId} (list unavailable)
+                        Məsul #{responsibleEmployeeId} (siyahı əlçatan deyil)
                       </option>
                     ) : null}
                     <option value="">{responsibleEmployeesError}</option>
                   </>
                 ) : responsibleEmployees.length === 0 ? (
-                  <option value="">No Anbardar employees found</option>
+                  <option value="">Anbardar vəzifəsində işçi tapılmadı</option>
                 ) : (
                   <>
-                    <option value="">None</option>
+                    <option value="">Yoxdur</option>
                     {responsibleEmployees.map((e) => (
                       <option key={e.id} value={String(e.id)}>
                         {formatEmployeeName(e)}
@@ -572,7 +572,7 @@ export default function WarehousesPage() {
                   className="mb-2 block text-sm font-medium text-foreground"
                   htmlFor="warehouse-driver"
                 >
-                  Driver
+                  Sürücü
                 </label>
                 <select
                   id="warehouse-driver"
@@ -582,12 +582,12 @@ export default function WarehousesPage() {
                   disabled={employeesLoading}
                 >
                   {employeesLoading ? (
-                    <option value="">Loading...</option>
+                    <option value="">Yüklənir...</option>
                   ) : employeesError ? (
                     <>
                       {driverUserId ? (
                         <option value={driverUserId}>
-                          Driver #{driverUserId} (list unavailable)
+                          Sürücü #{driverUserId} (siyahı əlçatan deyil)
                         </option>
                       ) : null}
                       <option value="">{employeesError}</option>
@@ -595,22 +595,22 @@ export default function WarehousesPage() {
                   ) : driverOptions.length === 0 ? (
                     driverUserId ? (
                       <option value={driverUserId}>
-                        Current driver (user #{driverUserId})
+                        Cari sürücü (istifadəçi #{driverUserId})
                       </option>
                     ) : (
                       <option value="">
-                        No drivers found — employees need a linked app user account
+                        Sürücü tapılmadı — işçinin bağlı istifadəçi hesabı olmalıdır
                       </option>
                     )
                   ) : (
                     <>
-                      <option value="">Select driver</option>
+                      <option value="">Sürücü seçin</option>
                       {driverUserId &&
                         !driverOptions.some(
                           (d) => String(d.userId) === driverUserId,
                         ) && (
                         <option value={driverUserId}>
-                          Current driver (user #{driverUserId})
+                          Cari sürücü (istifadəçi #{driverUserId})
                         </option>
                       )}
                       {driverOptions.map((d) => (
@@ -637,10 +637,10 @@ export default function WarehousesPage() {
               }}
               disabled={isSubmitting}
             >
-              Cancel
+              Ləğv et
             </Button>
             <Button onClick={handleSave} disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : "Save"}
+              {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
             </Button>
           </div>
         </DialogContent>

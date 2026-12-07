@@ -17,10 +17,10 @@ const activityIcons: Record<string, React.ReactNode> = {
 };
 
 const activityLabels: Record<string, string> = {
-  stock_movement: 'Stock Movement',
+  stock_movement: 'Stok hərəkəti',
   transfer: 'Transfer',
-  order_update: 'Order Update',
-  approval: 'Approval',
+  order_update: 'Sifariş yeniləməsi',
+  approval: 'Təsdiq',
 };
 
 const statusBadgeClass: Record<string, string> = {
@@ -38,10 +38,10 @@ export function SystemActivityWidget({ activities }: SystemActivityWidgetProps) 
     const hours = Math.floor(diff / (1000 * 60 * 60));
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
 
-    if (mins < 1) return 'Just now';
-    if (mins < 60) return `${mins}m ago`;
-    if (hours < 24) return `${hours}h ago`;
-    return `${days}d ago`;
+    if (mins < 1) return 'İndicə';
+    if (mins < 60) return `${mins} dəq əvvəl`;
+    if (hours < 24) return `${hours} saat əvvəl`;
+    return `${days} gün əvvəl`;
   };
 
   return (
@@ -49,14 +49,14 @@ export function SystemActivityWidget({ activities }: SystemActivityWidgetProps) 
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2">
           <Activity className="w-5 h-5 text-primary" />
-          Recent Activity
+          Son fəaliyyətlər
         </CardTitle>
-        <CardDescription>Latest system operations</CardDescription>
+        <CardDescription>Sistemdəki son əməliyyatlar</CardDescription>
       </CardHeader>
       <CardContent>
         {activities.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
-            <p>No recent activities</p>
+            <p>Son fəaliyyət yoxdur</p>
           </div>
         ) : (
           <div className="space-y-3 max-h-96 overflow-y-auto">
@@ -80,13 +80,13 @@ export function SystemActivityWidget({ activities }: SystemActivityWidgetProps) 
                         </p>
                       </div>
                       <Badge className={statusBadgeClass[activity.status]} variant="secondary">
-                        {activity.status === 'completed' ? 'Done' : 
-                         activity.status === 'in_progress' ? 'In Progress' : 'Pending'}
+                        {activity.status === 'completed' ? 'Tamamlandı' : 
+                         activity.status === 'in_progress' ? 'İcrada' : 'Gözləyir'}
                       </Badge>
                     </div>
                     <div className="flex items-center gap-2 mt-2">
                       <span className="text-xs text-muted-foreground">
-                        by <span className="font-medium">{activity.user}</span>
+                        İcra edən: <span className="font-medium">{activity.user}</span>
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {formatTime(activity.timestamp)}

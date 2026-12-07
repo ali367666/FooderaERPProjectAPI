@@ -35,7 +35,7 @@ export function StockPurchaseFormPage({ id, mode }: Props) {
         const data = await getStockPurchaseById(id);
         setPurchase(data);
       } catch (e) {
-        toast.error(toApiFormError(e, "Failed to load purchase").message);
+        toast.error(toApiFormError(e, "Alış yüklənmədi").message);
       } finally {
         setLoading(false);
       }
@@ -45,21 +45,21 @@ export function StockPurchaseFormPage({ id, mode }: Props) {
   const companyId = purchase?.companyId ?? selectedCompanyId ?? 0;
   const readOnly = mode === "view";
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (loading) return <p className="text-sm text-muted-foreground">Yüklənir…</p>;
 
   async function handleSave(payload: CreateStockPurchasePayload | UpdateStockPurchasePayload) {
     if (id == null) {
       const newId = await createStockPurchase(payload as CreateStockPurchasePayload);
-      toast.success("Stock purchase created");
+      toast.success("Alış yaradıldı");
       router.push(`/dashboard/stock-purchases/${newId}?mode=view`);
     } else {
       await updateStockPurchase(id, payload as UpdateStockPurchasePayload);
-      toast.success("Stock purchase updated");
+      toast.success("Alış yeniləndi");
       router.push(`/dashboard/stock-purchases/${id}?mode=view`);
     }
   }
 
-  const title = mode === "create" ? "New Stock Purchase" : mode === "edit" ? "Edit Stock Purchase" : `Stock Purchase — ${purchase?.documentNo}`;
+  const title = mode === "create" ? "Yeni alış" : mode === "edit" ? "Alışı redaktə et" : `Alış — ${purchase?.documentNo}`;
 
   return (
     <div className="space-y-6">

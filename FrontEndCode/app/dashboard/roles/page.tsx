@@ -124,7 +124,7 @@ export default function RolesPage() {
             : await getRoles();
       setList(data);
     } catch (e) {
-      setError(friendlyError(e, "Failed to load roles."));
+      setError(friendlyError(e, "Rollar yüklənmədi."));
       setList([]);
     } finally {
       setLoading(false);
@@ -177,7 +177,7 @@ export default function RolesPage() {
       },
       {
         id: "name",
-        label: "Role name",
+        label: "Rol adı",
         ui: "text",
         match: (row, get) => {
           const q = get("name").trim().toLowerCase();
@@ -197,8 +197,8 @@ export default function RolesPage() {
 
   const columns = [
     { key: "roleId" as const, label: "ID" },
-    { key: "name" as const, label: "Role name" },
-    { key: "companyName" as const, label: "Company" },
+    { key: "name" as const, label: "Rol adı" },
+    { key: "companyName" as const, label: "Şirkət" },
   ];
 
   const handleAdd = () => {
@@ -231,25 +231,25 @@ export default function RolesPage() {
   };
 
   const handleDelete = async (row: RoleRow) => {
-    if (!window.confirm(`Delete role "${row.name}"?`)) return;
+    if (!window.confirm(`"${row.name}" rolu silinsin?`)) return;
     try {
       await deleteRoleApi(row.roleId);
-      toast.success("Role deleted.");
+      toast.success("Rol silindi.");
       await loadRoles();
     } catch (e) {
-      toast.error(friendlyError(e, "Could not delete role."));
+      toast.error(friendlyError(e, "Rol silinmədi."));
     }
   };
 
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      toast.error("Role name is required.");
+      toast.error("Rol adı tələb olunur.");
       return;
     }
     const parsedCompanyId = Number(formCompanyId);
     if (editingId == null && (!Number.isFinite(parsedCompanyId) || parsedCompanyId <= 0)) {
-      toast.error("Company selection is required.");
+      toast.error("Şirkət seçilməlidir.");
       return;
     }
     setSaving(true);
@@ -276,7 +276,7 @@ export default function RolesPage() {
   };
 
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading roles…</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Rollar yüklənir…</div>;
   }
 
   return (
@@ -302,11 +302,11 @@ export default function RolesPage() {
         <AdvancedTableFilters defs={filterDefs} data={rows}>
           {(filtered) => (
             <DataTable
-              title="Role list"
+              title="Rol siyahısı"
               columns={columns}
               data={filtered}
               idSortKey="roleId"
-              searchPlaceholder="Search roles…"
+              searchPlaceholder="Rol axtar…"
               searchableFields={["name", "id", "companyName"]}
               onAdd={handleAdd}
               onEdit={handleEdit}
@@ -345,7 +345,7 @@ export default function RolesPage() {
           {companies.length > 0 && !editingGlobalRole && (
             <SuperAdminOnly>
             <div className="mt-4">
-              <Label htmlFor="role-company">Company</Label>
+              <Label htmlFor="role-company">Şirkət</Label>
               {editingId != null ? (
                 <p className="mt-1 text-sm text-muted-foreground">
                   {companyNameById.get(Number(formCompanyId)) || `#${formCompanyId}`}
@@ -357,7 +357,7 @@ export default function RolesPage() {
                   value={formCompanyId}
                   onChange={(e) => setFormCompanyId(e.target.value)}
                 >
-                  <option value="">Select company</option>
+                  <option value="">Şirkət seçin</option>
                   {companies.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}

@@ -16,24 +16,24 @@ export function ERPQuickActionsWidget() {
   const quickActions = [
     {
       id: 'stock_request',
-      label: 'Create Stock Request',
+      label: 'Stok sorğusu yarat',
       icon: Package,
       color: 'bg-blue-50 hover:bg-blue-100 text-blue-700',
-      description: 'Request new stock from suppliers'
+      description: 'Təchizatçılardan yeni stok sifariş edin'
     },
     {
       id: 'transfer',
-      label: 'Create Transfer',
+      label: 'Transfer yarat',
       icon: Truck,
       color: 'bg-purple-50 hover:bg-purple-100 text-purple-700',
-      description: 'Transfer inventory between locations'
+      description: 'Məkanlar arasında mal köçürün'
     },
     {
       id: 'order',
-      label: 'Create Order',
+      label: 'Sifariş yarat',
       icon: ShoppingCart,
       color: 'bg-orange-50 hover:bg-orange-100 text-orange-700',
-      description: 'Create a new purchase order'
+      description: 'Yeni alış sifarişi yaradın'
     },
   ];
 
@@ -42,9 +42,9 @@ export function ERPQuickActionsWidget() {
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2">
           <Plus className="w-5 h-5 text-primary" />
-          Quick Actions
+          Sürətli əməliyyatlar
         </CardTitle>
-        <CardDescription>Frequently used operations</CardDescription>
+        <CardDescription>Tez-tez istifadə olunan əməliyyatlar</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 gap-2">
@@ -66,7 +66,7 @@ export function ERPQuickActionsWidget() {
                 <Icon className="w-4 h-4 mr-3 flex-shrink-0" />
                 <div className="text-left">
                   <p className="font-medium text-sm">
-                    {isSuccess ? '✓ Action queued' : action.label}
+                    {isSuccess ? '✓ Əməliyyat növbəyə alındı' : action.label}
                   </p>
                   {!isSuccess && (
                     <p className="text-xs opacity-70">{action.description}</p>

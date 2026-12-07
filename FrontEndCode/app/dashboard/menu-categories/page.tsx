@@ -75,7 +75,7 @@ export default function MenuCategoriesPage() {
       const data = await getMenuCategories();
       setCategories(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load menu categories.");
+      setError(err instanceof Error ? err.message : "Menyu kateqoriyaları yüklənmədi.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -93,7 +93,7 @@ export default function MenuCategoriesPage() {
         name: c.name,
         description: c.description?.trim() || "-",
         isActive: c.isActive,
-        statusLabel: c.isActive ? "Active" : "Inactive",
+        statusLabel: c.isActive ? "Aktiv" : "Passiv",
         parentCategoryName: c.parentCategoryName || "-",
       })),
     [categories],
@@ -113,7 +113,7 @@ export default function MenuCategoriesPage() {
       },
       {
         id: "name",
-        label: t("Category Name", "Kateqoriya adı"),
+        label: "Kateqoriya adı",
         ui: "text",
         match: (row, get) => {
           const q = get("name").trim().toLowerCase();
@@ -123,7 +123,7 @@ export default function MenuCategoriesPage() {
       },
       {
         id: "description",
-        label: t("Description", "Təsvir"),
+        label: "Təsvir",
         ui: "text",
         match: (row, get) => {
           const q = get("description").trim().toLowerCase();
@@ -133,7 +133,7 @@ export default function MenuCategoriesPage() {
       },
       {
         id: "status",
-        label: t("Status", "Status"),
+        label: "Status",
         ui: "status",
         match: (row, get) => {
           const v = get("status");
@@ -150,9 +150,9 @@ export default function MenuCategoriesPage() {
 
   const columns = [
     { key: "categoryId" as const, label: "ID" },
-    { key: "name" as const, label: t("Category Name", "Kateqoriya adı") },
-    { key: "parentCategoryName" as const, label: t("Parent Category", "Ana kateqoriya") },
-    { key: "description" as const, label: t("Description", "Təsvir") },
+    { key: "name" as const, label: "Kateqoriya adı" },
+    { key: "parentCategoryName" as const, label: "Ana kateqoriya" },
+    { key: "description" as const, label: "Təsvir" },
     {
       key: "statusLabel" as const,
       label: "Status",
@@ -204,20 +204,20 @@ export default function MenuCategoriesPage() {
       setIsEditMode(true);
       setIsDialogOpen(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to load category.";
+      const message = err instanceof Error ? err.message : "Kateqoriya yüklənmədi.";
       setError(message);
       window.alert(message);
     }
   };
 
   const handleDelete = async (row: MenuCategoryRow) => {
-    if (!window.confirm(`Delete category "${row.name}"?`)) return;
+    if (!window.confirm(`"${row.name}" kateqoriyasını silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteMenuCategory(row.categoryId, selectedCompanyId ?? undefined);
       await loadCategories(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : t("Failed to delete category.", "Kateqoriya silinmədi.");
+      const message = err instanceof Error ? err.message : "Kateqoriya silinmədi.";
       setError(message);
       window.alert(message);
     }
@@ -226,7 +226,7 @@ export default function MenuCategoriesPage() {
   const handleSave = async () => {
     const trimmedName = name.trim();
     if (!trimmedName) {
-      const msg = t("Category name is required.", "Kateqoriyanın adı yazılmalıdır.");
+      const msg = "Kateqoriyanın adı yazılmalıdır.";
       setError(msg);
       window.alert(msg);
       return;
@@ -268,7 +268,7 @@ export default function MenuCategoriesPage() {
     } catch (err) {
       if (err instanceof ApiFormError) setFieldErrors(err.fieldErrors);
       const message =
-        err instanceof Error ? err.message : t("Save failed due to an unexpected error.", "Yazılmadı: gözlənilməyən xəta.");
+        err instanceof Error ? err.message : "Gözlənilməz xəta səbəbindən yadda saxlanılmadı.";
       setError(message);
       window.alert(message);
     } finally {
@@ -277,17 +277,17 @@ export default function MenuCategoriesPage() {
   };
 
   if (loading) {
-    return <div className="p-6 text-sm text-muted-foreground">{t("Loading menu categories...", "Kateqoriyalar yüklənir...")}</div>;
+    return <div className="p-6 text-sm text-muted-foreground">{"Kateqoriyalar yüklənir..."}</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-foreground">
-          {isStoreMode ? "Məhsul Kateqoriyaları" : "Menu Categories"}
+          {isStoreMode ? "Məhsul Kateqoriyaları" : "Menyu kateqoriyaları"}
         </h1>
         <p className="text-muted-foreground mt-1">
-          {t("Organize your menu into categories for each company.", "Məhsullarınızı kateqoriyalara bölün.")}
+          {t("Menyunu hər şirkət üçün kateqoriyalara bölün.", "Məhsullarınızı kateqoriyalara bölün.")}
         </p>
       </div>
 
@@ -307,12 +307,12 @@ export default function MenuCategoriesPage() {
         <AdvancedTableFilters defs={filterDefs} data={rows}>
           {(filtered) => (
             <DataTable
-              title={t("Menu Category List", "Məhsul kateqoriyaları")}
+              title={t("Menyu kateqoriyalarının siyahısı", "Məhsul kateqoriyaları")}
               columns={columns}
               data={filtered}
               idSortKey="categoryId"
               searchableFields={["name", "description", "statusLabel", "id"]}
-              searchPlaceholder={t("Search categories...", "Kateqoriya axtar...")}
+              searchPlaceholder={"Kateqoriya axtar..."}
               onAdd={handleAdd}
               onEdit={handleEdit}
               onDelete={handleDelete}
@@ -322,17 +322,17 @@ export default function MenuCategoriesPage() {
 
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{isEditMode ? t("Edit Menu Category", "Kateqoriyanı dəyiş") : t("Add Menu Category", "Yeni kateqoriya")}</DialogTitle>
-            <DialogDescription>{t("Name and describe the category, then save.", "Kateqoriyanın adını və təsvirini yazıb yadda saxlayın.")}</DialogDescription>
+            <DialogTitle>{isEditMode ? t("Menyu kateqoriyasını redaktə et", "Kateqoriyanı dəyiş") : t("Menyu kateqoriyası əlavə et", "Yeni kateqoriya")}</DialogTitle>
+            <DialogDescription>{"Kateqoriyanın adını və təsvirini yazıb yadda saxlayın."}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">{t("Name", "Ad")}</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">{"Ad"}</label>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Category name"
+                placeholder="Kateqoriyanın adı"
               />
               {getFieldErrorMessage(fieldErrors, "name") && (
                 <p className="mt-1 text-xs text-red-600">{getFieldErrorMessage(fieldErrors, "name")}</p>
@@ -340,11 +340,11 @@ export default function MenuCategoriesPage() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">{t("Description", "Təsvir")}</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">{"Təsvir"}</label>
               <Input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder={t("Optional description", "İstəyə bağlı təsvir")}
+                placeholder={"İstəyə bağlı təsvir"}
               />
               {getFieldErrorMessage(fieldErrors, "description") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -390,20 +390,20 @@ export default function MenuCategoriesPage() {
                   onChange={(e) => setIsActive(e.target.value === "true")}
                   className={selectClass}
                 >
-                  <option value="true">{t("Active", "Aktiv")}</option>
-                  <option value="false">{t("Inactive", "Passiv")}</option>
+                  <option value="true">Aktiv</option>
+                  <option value="false">Passiv</option>
                 </select>
               </div>
             )}
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">{t("Parent Category", "Ana kateqoriya")}</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">{"Ana kateqoriya"}</label>
               <select
                 value={parentCategoryId != null ? String(parentCategoryId) : ""}
                 onChange={(e) => setParentCategoryId(e.target.value ? Number(e.target.value) : null)}
                 className={selectClass}
               >
-                <option value="">{t("None (top-level category)", "Yoxdur (əsas kateqoriya)")}</option>
+                <option value="">{"Yoxdur (əsas kateqoriya)"}</option>
                 {categories
                   .filter((c) => c.id !== editingId)
                   .map((c) => (
@@ -457,10 +457,10 @@ export default function MenuCategoriesPage() {
                 }}
                 disabled={isSubmitting}
               >
-                {t("Cancel", "Ləğv et")}
+                Ləğv et
               </Button>
               <Button onClick={handleSave} disabled={isSubmitting}>
-                {isSubmitting ? t("Saving...", "Yazılır...") : t("Save", "Yaz")}
+                {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
               </Button>
             </div>
           </div>

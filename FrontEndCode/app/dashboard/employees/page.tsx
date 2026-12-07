@@ -125,7 +125,7 @@ export default function EmployeesPage() {
       const data = ids.length > 0 ? await getEmployeesForAllCompanies(ids) : await getEmployees();
       setEmployees(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load employees.");
+      setError(err instanceof Error ? err.message : "İşçilər yüklənmədi.");
       throw err;
     } finally {
       if (!silent) setLoading(false);
@@ -193,7 +193,7 @@ export default function EmployeesPage() {
           setRestaurants([]);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load employees.");
+        setError(err instanceof Error ? err.message : "İşçilər yüklənmədi.");
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -366,7 +366,7 @@ export default function EmployeesPage() {
       },
       {
         id: "fullName",
-        label: "Employee Name",
+        label: "İşçinin adı",
         ui: "text",
         match: (row, get) => {
           const q = get("fullName").trim().toLowerCase();
@@ -386,7 +386,7 @@ export default function EmployeesPage() {
       },
       {
         id: "phone",
-        label: "Phone",
+        label: "Telefon",
         ui: "text",
         match: (row, get) => {
           const q = get("phone").trim().toLowerCase();
@@ -396,7 +396,7 @@ export default function EmployeesPage() {
       },
       {
         id: "address",
-        label: "Address",
+        label: "Ünvan",
         ui: "text",
         match: (row, get) => {
           const q = get("address").trim().toLowerCase();
@@ -406,7 +406,7 @@ export default function EmployeesPage() {
       },
       {
         id: "department",
-        label: "Department",
+        label: "Şöbə",
         ui: "select",
         options: sortedDepartmentOptions,
         match: (row, get) => {
@@ -417,7 +417,7 @@ export default function EmployeesPage() {
       },
       {
         id: "position",
-        label: "Position",
+        label: "Vəzifə",
         ui: "select",
         options: sortedPositionOptions,
         match: (row, get) => {
@@ -428,7 +428,7 @@ export default function EmployeesPage() {
       },
       {
         id: "hireDate",
-        label: "Hire Date",
+        label: "İşə qəbul tarixi",
         ui: "dateRange",
         gridClassName: "min-w-[260px] max-w-full flex-[2_1_360px]",
         match: (row, get) => {
@@ -460,13 +460,13 @@ export default function EmployeesPage() {
 
   const columns = [
     { key: "employeeId" as const, label: "ID" },
-    { key: "fullName" as const, label: "Employee" },
+    { key: "fullName" as const, label: "İşçi" },
     { key: "email" as const, label: "Email" },
-    { key: "phone" as const, label: "Phone" },
-    { key: "departmentName" as const, label: "Department" },
-    { key: "positionName" as const, label: "Position" },
-    { key: "restaurantName" as const, label: "Branch" },
-    { key: "hireDate" as const, label: "Hire Date" },
+    { key: "phone" as const, label: "Telefon" },
+    { key: "departmentName" as const, label: "Şöbə" },
+    { key: "positionName" as const, label: "Vəzifə" },
+    { key: "restaurantName" as const, label: "Filial" },
+    { key: "hireDate" as const, label: "İşə qəbul tarixi" },
     {
       key: "isActive" as const,
       label: "Status",
@@ -478,7 +478,7 @@ export default function EmployeesPage() {
               : "bg-amber-100 text-amber-800 hover:bg-amber-100"
           }
         >
-          {row.isActive ? "Active" : "Inactive"}
+          {row.isActive ? "Aktiv" : "Passiv"}
         </Badge>
       ),
     },
@@ -513,7 +513,7 @@ export default function EmployeesPage() {
   };
 
   const handleDelete = async (row: EmployeeRow) => {
-    const confirmed = window.confirm(`Delete "${row.fullName}"?`);
+    const confirmed = window.confirm(`"${row.fullName}" silinsin?`);
     if (!confirmed) return;
 
     try {
@@ -521,7 +521,7 @@ export default function EmployeesPage() {
       await deleteEmployee(row.employeeId);
       await loadEmployees(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to delete employee.";
+      const message = err instanceof Error ? err.message : "İşçi silinmədi.";
       setError(message);
       window.alert(message);
     }
@@ -534,35 +534,35 @@ export default function EmployeesPage() {
     const restaurantId = Number(form.restaurantId);
 
     if (!fullName) {
-      const msg = "Full name is required.";
+      const msg = "Ad Soyad tələb olunur.";
       setError(msg);
       window.alert(msg);
       return;
     }
 
     if (departmentsOn && (!Number.isFinite(departmentId) || departmentId <= 0)) {
-      const msg = "Department selection is required.";
+      const msg = "Şöbə seçilməlidir.";
       setError(msg);
       window.alert(msg);
       return;
     }
 
     if (!Number.isFinite(positionId) || positionId <= 0) {
-      const msg = "Position selection is required.";
+      const msg = "Vəzifə seçilməlidir.";
       setError(msg);
       window.alert(msg);
       return;
     }
 
     if (!Number.isFinite(restaurantId) || restaurantId <= 0) {
-      const msg = "Branch selection is required.";
+      const msg = "Filial seçilməlidir.";
       setError(msg);
       window.alert(msg);
       return;
     }
 
     if (!form.hireDate) {
-      const msg = "Hire date is required.";
+      const msg = "İşə qəbul tarixi tələb olunur.";
       setError(msg);
       window.alert(msg);
       return;
@@ -606,7 +606,7 @@ export default function EmployeesPage() {
       const message =
         err instanceof Error
           ? err.message
-          : "Employee save failed due to an unexpected error.";
+          : "Gözlənilməz xəta: işçi yadda saxlanılmadı.";
       setError(message);
       window.alert(message);
     } finally {
@@ -615,7 +615,7 @@ export default function EmployeesPage() {
   };
 
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading employees...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">İşçilər yüklənir…</div>;
   }
 
   return (
@@ -623,7 +623,7 @@ export default function EmployeesPage() {
       <div>
         <h1 className="text-3xl font-bold text-foreground">İşçilər</h1>
         <p className="text-muted-foreground mt-1">
-          Əməkdaşları, şöbələri və tapşırıqarı idare edin.
+          Əməkdaşları, şöbələri və tapşırıqları idarə edin.
         </p>
       </div>
 
@@ -646,7 +646,7 @@ export default function EmployeesPage() {
         <AdvancedTableFilters defs={employeeFilterDefs} data={rows}>
           {(filtered) => (
             <DataTable
-              title="Employee List"
+              title="İşçi siyahısı"
               columns={columns}
               data={filtered}
               idSortKey="employeeId"
@@ -660,7 +660,7 @@ export default function EmployeesPage() {
                 "hireDate",
                 "address",
               ]}
-              searchPlaceholder="Search employees, email, phone, department, position..."
+              searchPlaceholder="İşçi, email, telefon, şöbə, vəzifə üzrə axtar..."
               onAdd={handleAdd}
               onEdit={handleEdit}
               onDelete={handleDelete}
@@ -670,21 +670,21 @@ export default function EmployeesPage() {
 
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{isEditMode ? "Edit Employee" : "Add Employee"}</DialogTitle>
+            <DialogTitle>{isEditMode ? "İşçini redaktə et" : "İşçi əlavə et"}</DialogTitle>
             <DialogDescription>
-              Enter employee details and save changes.
+              İşçinin məlumatlarını daxil edin və dəyişiklikləri yadda saxlayın.
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Full Name
+                Ad Soyad
               </label>
               <Input
                 value={form.fullName}
                 onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
-                placeholder="Enter full name"
+                placeholder="Ad Soyad daxil edin"
               />
               {(getFieldErrorMessage(fieldErrors, "fullname") || getFieldErrorMessage(fieldErrors, "firstname")) && (
                 <p className="mt-1 text-xs text-red-600">
@@ -695,7 +695,7 @@ export default function EmployeesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Hire Date
+                İşə qəbul tarixi
               </label>
               <Input
                 type="date"
@@ -711,13 +711,13 @@ export default function EmployeesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Email (optional)
+                Email (istəyə bağlı)
               </label>
               <Input
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                placeholder="Enter email"
+                placeholder="Email daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "email") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -728,30 +728,30 @@ export default function EmployeesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Phone (optional)
+                Telefon (istəyə bağlı)
               </label>
               <Input
                 value={form.phoneNumber}
                 onChange={(e) => setForm((f) => ({ ...f, phoneNumber: e.target.value }))}
-                placeholder="Enter phone"
+                placeholder="Telefon daxil edin"
               />
             </div>
 
             <div className="md:col-span-2">
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Address (optional)
+                Ünvan (istəyə bağlı)
               </label>
               <Input
                 value={form.address}
                 onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-                placeholder="Enter address"
+                placeholder="Ünvan daxil edin"
               />
             </div>
 
             {departmentsOn && (
               <div>
                 <label className="mb-2 block text-sm font-medium text-foreground">
-                  Department
+                  Şöbə
                 </label>
                 <select
                   value={form.departmentId}
@@ -765,7 +765,7 @@ export default function EmployeesPage() {
                   }
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
                 >
-                  <option value="">Select department</option>
+                  <option value="">Şöbə seçin</option>
                   {departmentsForForm.map((department) => (
                     <option key={department.id} value={department.id}>
                       {department.name}
@@ -805,14 +805,14 @@ export default function EmployeesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Branch
+                Filial
               </label>
               <select
                 value={form.restaurantId}
                 onChange={(e) => setForm((f) => ({ ...f, restaurantId: e.target.value }))}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
               >
-                <option value="">Select branch</option>
+                <option value="">Filial seçin</option>
                 {restaurantsForForm.map((restaurant) => (
                   <option key={restaurant.id} value={restaurant.id}>
                     {restaurant.name}
@@ -837,10 +837,10 @@ export default function EmployeesPage() {
               }}
               disabled={isSubmitting}
             >
-              Cancel
+              Ləğv et
             </Button>
             <Button onClick={handleSave} disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : "Save"}
+              {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
             </Button>
           </div>
         </DialogContent>

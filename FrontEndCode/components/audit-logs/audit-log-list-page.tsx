@@ -250,7 +250,7 @@ export function AuditLogListPage() {
     () => [
       {
         id: "aid",
-        label: "Log ID",
+        label: "Qeyd ID",
         ui: "text",
         match: (row, get) => {
           const q = (get("aid") ?? "").trim();

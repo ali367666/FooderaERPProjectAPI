@@ -108,9 +108,9 @@ function normalizeDetail(data: unknown): WarehouseStockDocumentDetail | null {
 export function warehouseStockDocumentStatusLabel(s: WarehouseStockDocumentStatusValue): string {
   switch (s) {
     case WarehouseStockDocumentStatus.Draft:
-      return "Draft";
+      return "Qaralama";
     case WarehouseStockDocumentStatus.Approved:
-      return "Approved";
+      return "Təsdiqlənib";
     default:
       return String(s);
   }

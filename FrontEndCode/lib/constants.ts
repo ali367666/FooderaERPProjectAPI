@@ -188,7 +188,7 @@ export const navGroups: NavGroup[] = [
         superAdminOnly: true,
       },
       {
-        title: "Departments",
+        title: "Şöbələr",
         href: "/dashboard/departments",
         icon: Building2,
         permission: "Department.View",
@@ -216,7 +216,7 @@ export const navGroups: NavGroup[] = [
         module: "moduleAnbar",
       },
       {
-        title: "Stock Categories",
+        title: "Stok kateqoriyaları",
         href: "/dashboard/stock-categories",
         foldedUnder: "/dashboard/stock",
         hiddenForStoreMode: true,
@@ -225,7 +225,7 @@ export const navGroups: NavGroup[] = [
         module: "moduleAnbar",
       },
       {
-        title: "Stock Items",
+        title: "Stok məhsulları",
         href: "/dashboard/stock-items",
         foldedUnder: "/dashboard/stock",
         hiddenForStoreMode: true,
@@ -241,7 +241,7 @@ export const navGroups: NavGroup[] = [
         module: "moduleAnbar",
       },
       {
-        title: "Stock entry documents",
+        title: "Anbar mədaxil sənədləri",
         href: "/dashboard/warehouse-stock-documents",
         foldedUnder: "/dashboard/stock",
         hiddenForStoreMode: true,
@@ -249,7 +249,7 @@ export const navGroups: NavGroup[] = [
         module: "moduleAnbar",
       },
       {
-        title: "Warehouse stock balances",
+        title: "Anbar qalıqları",
         href: "/dashboard/warehouse-stocks",
         foldedUnder: "/dashboard/stock",
         hiddenForStoreMode: true,
@@ -258,7 +258,7 @@ export const navGroups: NavGroup[] = [
         module: "moduleAnbar",
       },
       {
-        title: "Stock movements",
+        title: "Stok hərəkətləri",
         href: "/dashboard/stock-movements",
         foldedUnder: "/dashboard/stock",
         hiddenForStoreMode: true,
@@ -420,7 +420,7 @@ export const navGroups: NavGroup[] = [
         permission: "MenuItem.View",
       },
       {
-        title: "Menu Item Recipes",
+        title: "Menyu reseptləri",
         href: "/dashboard/menu-item-recipes",
         hiddenForStoreMode: true,
         icon: FileText,
@@ -506,12 +506,12 @@ export const navGroups: NavGroup[] = [
         hiddenForStoreMode: true,
       },
       {
-        title: "Notifications",
+        title: "Bildirişlər",
         href: "/dashboard/notifications",
         icon: Bell,
       },
       {
-        title: "Audit Logs",
+        title: "Audit jurnalı",
         href: "/dashboard/audit-logs",
         icon: FileText,
         permission: "Permissions.AuditLog.View",

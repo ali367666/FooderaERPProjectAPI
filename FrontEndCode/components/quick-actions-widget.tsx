@@ -20,43 +20,43 @@ interface QuickActionsWidgetProps {
 const actions = [
   {
     icon: Plus,
-    label: "Add Employee",
-    description: "Hire new staff",
+    label: "İşçi əlavə et",
+    description: "Yeni işçi qəbulu",
     color: "hover:bg-emerald-50",
     textColor: "text-emerald-600",
   },
   {
     icon: FileText,
-    label: "Create Request",
-    description: "New approval request",
+    label: "Sorğu yarat",
+    description: "Yeni təsdiq sorğusu",
     color: "hover:bg-blue-50",
     textColor: "text-blue-600",
   },
   {
     icon: Clock,
-    label: "Schedule Meeting",
-    description: "Team meeting",
+    label: "Görüş planla",
+    description: "Komanda görüşü",
     color: "hover:bg-purple-50",
     textColor: "text-purple-600",
   },
   {
     icon: Download,
-    label: "Export Report",
-    description: "Download data",
+    label: "Hesabatı ixrac et",
+    description: "Məlumatları yüklə",
     color: "hover:bg-amber-50",
     textColor: "text-amber-600",
   },
   {
     icon: Mail,
-    label: "Send Announcement",
-    description: "Team message",
+    label: "Elan göndər",
+    description: "Komanda mesajı",
     color: "hover:bg-pink-50",
     textColor: "text-pink-600",
   },
   {
     icon: Settings,
-    label: "Settings",
-    description: "System config",
+    label: "Ayarlar",
+    description: "Sistem tənzimləmələri",
     color: "hover:bg-slate-50",
     textColor: "text-slate-600",
   },
@@ -78,7 +78,7 @@ export function QuickActionsWidget({
 
   return (
     <Card className="p-6 border border-border bg-card">
-      <h2 className="text-lg font-semibold text-foreground mb-4">Quick Actions</h2>
+      <h2 className="text-lg font-semibold text-foreground mb-4">Sürətli əməliyyatlar</h2>
       <div className="grid grid-cols-2 gap-3">
         {actions.map((action, index) => {
           const Icon = action.icon;
