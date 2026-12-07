@@ -161,6 +161,7 @@ export default function StorePosPage() {
   const [moveType, setMoveType] = useState<number>(StoreCashMovementType.In);
   const [moveAmount, setMoveAmount] = useState("");
   const [moveReason, setMoveReason] = useState("");
+  const [moving, setMoving] = useState(false);
 
   const warehouseId = register?.warehouseId ?? null;
 
@@ -562,11 +563,13 @@ export default function StorePosPage() {
   };
 
   const doMovement = async () => {
-    if (!shift) return;
+    // A second press while the first is on its way would take the money out twice.
+    if (!shift || moving) return;
     if (num(moveAmount) <= 0 || !moveReason.trim()) {
       toast.error("Məbləğ və səbəbi yazın.");
       return;
     }
+    setMoving(true);
     try {
       // The cashier without the permission for this kind of movement is asked for a manager's name and password.
       await approval.run((appr) => addStoreCashMovement(shift.id, { type: moveType, amount: num(moveAmount), reason: moveReason.trim(), approval: appr ?? null }));
@@ -576,6 +579,8 @@ export default function StorePosPage() {
       setMoveReason("");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Yazılmadı.");
+    } finally {
+      setMoving(false);
     }
   };
 
@@ -1606,7 +1611,7 @@ export default function StorePosPage() {
             <Button variant="outline" onClick={() => setMoveOpen(false)}>
               Ləğv et
             </Button>
-            <Button onClick={() => void doMovement()}>Yaz</Button>
+            <Button disabled={moving} onClick={() => void doMovement()}>Yaz</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

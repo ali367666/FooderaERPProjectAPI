@@ -68,7 +68,8 @@ export default function PosWarehouseAdjustPage() {
   const handleSave = async () => {
     if (!editing) return;
     const newQuantity = Number(newQuantityInput);
-    if (!Number.isFinite(newQuantity) || newQuantity < 0) {
+    // An emptied field is not a zero: it would wipe the stock.
+    if (newQuantityInput.trim() === "" || !Number.isFinite(newQuantity) || newQuantity < 0) {
       toast.error("Miqdar düzgün deyil.");
       return;
     }

@@ -158,7 +158,8 @@ export default function StoreInventoryPage() {
     if (!current) return;
     setBusy(true);
     try {
-      if (!(await saveCounts())) return;
+      // Counting and confirming are separate permissions: someone who may only confirm has nothing to save.
+      if (canManage && !(await saveCounts())) return;
       const inv = await confirmStoreInventory(current.id);
       setCurrent(inv);
       toast.success("İnventarizasiya təsdiqləndi, fərqlər stok düzəlişi kimi yazıldı");
@@ -365,7 +366,7 @@ export default function StoreInventoryPage() {
                             {l.expectedQuantity} <span className="text-xs text-muted-foreground">{UNIT_LABELS[l.unit]}</span>
                           </td>
                           <td className="px-2 py-1.5 text-right">
-                            {draft ? (
+                            {draft && canManage ? (
                               <Input
                                 className="ml-auto h-8 w-24 text-right"
                                 inputMode="decimal"
@@ -380,7 +381,7 @@ export default function StoreInventoryPage() {
                             {diff == null ? "—" : diff > 0 ? `+${diff}` : diff}
                           </td>
                           <td className="px-2 py-1.5">
-                            {draft ? (
+                            {draft && canManage ? (
                               diff != null && diff !== 0 ? (
                                 <Input
                                   className="h-8"

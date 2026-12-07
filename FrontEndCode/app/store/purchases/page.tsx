@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { useStorePermissions as usePermissionSet } from "@/lib/store/use-store-permissions";
 import { formatCurrency } from "@/lib/format-currency";
 import { PurchaseWaitInfo } from "@/components/purchase-wait-info";
@@ -118,7 +119,9 @@ export default function StorePurchasesPage() {
     getWarehouses().then(setWarehouses).catch(() => setWarehouses([]));
   }, []);
 
+  const startRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
       const res = await searchStorePurchases({
@@ -130,14 +133,15 @@ export default function StorePurchasesPage() {
         page,
         pageSize: PAGE_SIZE,
       });
+      if (!isLatest()) return;
       setItems(res.items);
       setTotal(res.total);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Alışlar yüklənmədi.");
+      if (isLatest()) toast.error(e instanceof Error ? e.message : "Alışlar yüklənmədi.");
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [supplierFilter, statusFilter, from, to, fromTime, toTime, timesOn, q, page]);
+  }, [supplierFilter, statusFilter, from, to, fromTime, toTime, timesOn, q, page, startRequest]);
 
   useEffect(() => {
     const t = setTimeout(() => void load(), 250);

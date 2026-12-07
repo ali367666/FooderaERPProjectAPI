@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import BranchPricesDialog from "@/components/store/branch-prices-dialog";
 import CategoriesDialog from "@/components/store/categories-dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { useStorePermissions as usePermissionSet } from "@/lib/store/use-store-permissions";
 import { formatCurrency } from "@/lib/format-currency";
 import {
@@ -106,7 +107,9 @@ export default function StoreProductsPage() {
     getStoreCategories().then(setCategories).catch(() => setCategories([]));
   }, []);
 
+  const startRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
       const res = await searchStoreProducts({
@@ -115,14 +118,15 @@ export default function StoreProductsPage() {
         page,
         pageSize: PAGE_SIZE,
       });
+      if (!isLatest()) return;
       setItems(res.items);
       setTotal(res.total);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Məhsullar yüklənmədi.");
+      if (isLatest()) toast.error(e instanceof Error ? e.message : "Məhsullar yüklənmədi.");
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [q, categoryFilter, page]);
+  }, [q, categoryFilter, page, startRequest]);
 
   useEffect(() => {
     loadCategories();
@@ -168,6 +172,11 @@ export default function StoreProductsPage() {
     e.preventDefault();
     if (!form.name.trim()) {
       toast.error("Məhsulun adını yazın.");
+      return;
+    }
+    // A forgotten price is not a zero: the product would be sold for nothing.
+    if (form.salePrice.trim() === "") {
+      toast.error("Satış qiymətini yazın.");
       return;
     }
     setSaving(true);

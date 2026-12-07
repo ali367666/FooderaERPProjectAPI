@@ -1579,7 +1579,8 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
 
   const handleSavePrice = async (lineId: number, quantity: number) => {
     const newPrice = Number(priceInput);
-    if (!Number.isFinite(newPrice) || newPrice < 0) {
+    // An emptied field is not a zero: the dish would be given away.
+    if (priceInput.trim() === "" || !Number.isFinite(newPrice) || newPrice < 0) {
       toast.error("Qiymət düzgün deyil");
       return;
     }
