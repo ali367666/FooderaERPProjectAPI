@@ -192,6 +192,11 @@ export default function MenuItemsPage() {
   const [newCategoryParentId, setNewCategoryParentId] = useState("");
   const [isCategorySubmitting, setIsCategorySubmitting] = useState(false);
 
+  // Inline item type creation
+  const [isItemTypeDialogOpen, setIsItemTypeDialogOpen] = useState(false);
+  const [newDialogItemTypeName, setNewDialogItemTypeName] = useState("");
+  const [isItemTypeSubmitting, setIsItemTypeSubmitting] = useState(false);
+
   const loadData = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
@@ -633,6 +638,23 @@ export default function MenuItemsPage() {
     }
   };
 
+  const handleCreateItemType = async () => {
+    const trimmed = newDialogItemTypeName.trim();
+    if (!trimmed) return;
+    try {
+      setIsItemTypeSubmitting(true);
+      const created = await createMenuItemType({ name: trimmed, isActive: true });
+      await loadItemTypes();
+      setItemTypeId(String(created.id));
+      setNewDialogItemTypeName("");
+      setIsItemTypeDialogOpen(false);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Növ əlavə olunmadı.");
+    } finally {
+      setIsItemTypeSubmitting(false);
+    }
+  };
+
   const handleCreateCategory = async () => {
     const trimmed = newCategoryName.trim();
     if (!trimmed) return;
@@ -1001,7 +1023,16 @@ export default function MenuItemsPage() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-foreground">Məhsul növü</label>
+                  <label className="mb-2 flex items-center justify-between text-sm font-medium text-foreground">
+                    Məhsul növü
+                    <button
+                      type="button"
+                      onClick={() => setIsItemTypeDialogOpen(true)}
+                      className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      <Plus className="h-3 w-3" /> Yeni
+                    </button>
+                  </label>
                   <select
                     value={itemTypeId}
                     onChange={(e) => setItemTypeId(e.target.value)}
@@ -1016,7 +1047,7 @@ export default function MenuItemsPage() {
                   </select>
                   {itemTypes.length === 0 && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Əvvəlcə yuxarıdakı "Məhsul növləri" bölümündən bir növ yaradın.
+                      Hələ növ yoxdur — «Yeni» ilə yaradın.
                     </p>
                   )}
                 </div>
@@ -1471,6 +1502,39 @@ export default function MenuItemsPage() {
             </Button>
             <Button onClick={handleCreateCategory} disabled={isCategorySubmitting || !newCategoryName.trim()}>
               {isCategorySubmitting ? "Saxlanılır…" : "Yarat"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={isItemTypeDialogOpen}
+        onOpenChange={(open) => {
+          setIsItemTypeDialogOpen(open);
+          if (!open) setNewDialogItemTypeName("");
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Yeni məhsul növü</DialogTitle>
+            <DialogDescription>Bu formadan çıxmadan tez bir növ yaradın.</DialogDescription>
+          </DialogHeader>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-foreground">Ad</label>
+            <Input
+              value={newDialogItemTypeName}
+              onChange={(e) => setNewDialogItemTypeName(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void handleCreateItemType()}
+              placeholder="Növün adı"
+              autoFocus
+            />
+          </div>
+          <div className="mt-4 flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setIsItemTypeDialogOpen(false)} disabled={isItemTypeSubmitting}>
+              Ləğv et
+            </Button>
+            <Button onClick={handleCreateItemType} disabled={isItemTypeSubmitting || !newDialogItemTypeName.trim()}>
+              {isItemTypeSubmitting ? "Saxlanılır…" : "Yarat"}
             </Button>
           </div>
         </DialogContent>

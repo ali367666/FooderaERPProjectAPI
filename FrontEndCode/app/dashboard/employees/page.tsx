@@ -23,11 +23,13 @@ import {
   type Employee,
 } from "@/lib/services/employee-service";
 import {
+  createDepartment,
   getDepartmentsForAllCompanies,
   type Department,
 } from "@/lib/services/department-service";
 import { getPositionsForAllCompanies, type Position } from "@/lib/services/position-service";
-import { getRolesForAllCompanies, type AppRole } from "@/lib/services/role-service";
+import { createRole, getRolesForAllCompanies, type AppRole } from "@/lib/services/role-service";
+import { Plus } from "lucide-react";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
 import { ApiFormError, getFieldErrorMessage, type FieldErrors } from "@/lib/api-error";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
@@ -128,6 +130,14 @@ export default function EmployeesPage() {
   const canCreateUser = useHasPermission("User.Create");
   const canUpdateUser = useHasPermission("User.Update");
   const storeMode = useCompanyStoreMode() === true;
+  const canCreateDepartment = useHasPermission("Department.Create");
+  const canCreateRole = useHasPermission("Role.Create");
+
+  // Quick add of a department or a job title (role) without leaving the employee form.
+  const [quickAdd, setQuickAdd] = useState<"department" | "role" | null>(null);
+  const [quickAddName, setQuickAddName] = useState("");
+  const [quickAddCompanyId, setQuickAddCompanyId] = useState("");
+  const [quickAddSaving, setQuickAddSaving] = useState(false);
 
   useEffect(() => {
     getWarehouses()
@@ -689,6 +699,54 @@ export default function EmployeesPage() {
     }
   };
 
+  // The company a quick-added department or role goes to: a role follows the picked department;
+  // otherwise the caller's own company, then the company picked in the header. Null: ask in the window.
+  const quickAddDefaultCompanyId = (kind: "department" | "role"): number | null => {
+    if (kind === "role" && departmentsOn) {
+      const cid = departmentCompanyMap.get(Number(form.departmentId));
+      if (cid != null) return cid;
+    }
+    if (!isSuperAdmin && ownCompanyId != null) return ownCompanyId;
+    return scopeCompanyId ?? ownCompanyId ?? (companies.length === 1 ? companies[0].id : null);
+  };
+
+  const openQuickAdd = (kind: "department" | "role") => {
+    const cid = quickAddDefaultCompanyId(kind);
+    setQuickAddName("");
+    setQuickAddCompanyId(cid != null ? String(cid) : "");
+    setQuickAdd(kind);
+  };
+
+  const quickAddNeedsCompany = quickAdd != null && quickAddDefaultCompanyId(quickAdd) == null;
+
+  const handleQuickAdd = async () => {
+    const name = quickAddName.trim();
+    const companyId = Number(quickAddCompanyId);
+    if (!name || !quickAdd) return;
+    if (!Number.isFinite(companyId) || companyId <= 0) {
+      window.alert("Şirkət seçilməlidir.");
+      return;
+    }
+    try {
+      setQuickAddSaving(true);
+      if (quickAdd === "department") {
+        const created = await createDepartment({ name, companyId });
+        setDepartments(await getDepartmentsForAllCompanies(companies.length ? companies.map((c) => c.id) : [companyId]));
+        // A new department has none of the old positions or branches of another company.
+        setForm((f) => ({ ...f, departmentId: String(created.id), positionId: "", restaurantId: "" }));
+      } else {
+        const roleId = await createRole(name, companyId);
+        setRoles(await getRolesForAllCompanies(companies.length ? companies.map((c) => c.id) : [companyId]));
+        setForm((f) => ({ ...f, positionId: String(roleId) }));
+      }
+      setQuickAdd(null);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : quickAdd === "department" ? "Şöbə yaradılmadı." : "Vəzifə yaradılmadı.");
+    } finally {
+      setQuickAddSaving(false);
+    }
+  };
+
   if (companiesLoading || loading) {
     return <div className="p-6 text-sm text-muted-foreground">İşçilər yüklənir…</div>;
   }
@@ -825,8 +883,17 @@ export default function EmployeesPage() {
 
             {departmentsOn && (
               <div>
-                <label className="mb-2 block text-sm font-medium text-foreground">
+                <label className="mb-2 flex items-center justify-between text-sm font-medium text-foreground">
                   Şöbə
+                  {canCreateDepartment && (
+                    <button
+                      type="button"
+                      onClick={() => openQuickAdd("department")}
+                      className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      <Plus className="h-3 w-3" /> Yeni
+                    </button>
+                  )}
                 </label>
                 <select
                   value={form.departmentId}
@@ -856,8 +923,17 @@ export default function EmployeesPage() {
             )}
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">
+              <label className="mb-2 flex items-center justify-between text-sm font-medium text-foreground">
                 Vəzifə (rol)
+                {canCreateRole && (
+                  <button
+                    type="button"
+                    onClick={() => openQuickAdd("role")}
+                    className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                  >
+                    <Plus className="h-3 w-3" /> Yeni
+                  </button>
+                )}
               </label>
               <select
                 value={form.positionId}
@@ -928,6 +1004,56 @@ export default function EmployeesPage() {
             </Button>
             <Button onClick={handleSave} disabled={isSubmitting}>
               {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={quickAdd != null} onOpenChange={(open) => !open && setQuickAdd(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{quickAdd === "department" ? "Yeni şöbə" : "Yeni vəzifə (rol)"}</DialogTitle>
+            <DialogDescription>
+              {quickAdd === "department"
+                ? "Bu formadan çıxmadan tez bir şöbə yaradın."
+                : "Bu formadan çıxmadan tez bir vəzifə yaradın. İcazələrini sonra «Rollar» səhifəsində verə bilərsiniz."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {quickAddNeedsCompany && (
+              <div>
+                <label className="mb-2 block text-sm font-medium text-foreground">Şirkət</label>
+                <select
+                  value={quickAddCompanyId}
+                  onChange={(e) => setQuickAddCompanyId(e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
+                >
+                  <option value="">Şirkət seçin</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div>
+              <label className="mb-2 block text-sm font-medium text-foreground">Ad</label>
+              <Input
+                value={quickAddName}
+                onChange={(e) => setQuickAddName(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && void handleQuickAdd()}
+                placeholder={quickAdd === "department" ? "Şöbənin adı" : "Vəzifənin adı"}
+                autoFocus
+              />
+            </div>
+          </div>
+          <div className="mt-4 flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setQuickAdd(null)} disabled={quickAddSaving}>
+              Ləğv et
+            </Button>
+            <Button onClick={handleQuickAdd} disabled={quickAddSaving || !quickAddName.trim() || !quickAddCompanyId}>
+              {quickAddSaving ? "Saxlanılır…" : "Yarat"}
             </Button>
           </div>
         </DialogContent>
