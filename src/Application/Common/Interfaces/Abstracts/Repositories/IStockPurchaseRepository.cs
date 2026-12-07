@@ -4,7 +4,8 @@ namespace Application.Common.Interfaces.Abstracts.Repositories;
 
 public interface IStockPurchaseRepository
 {
-    Task<List<StockPurchaseEntity>> GetAllAsync(CancellationToken cancellationToken = default);
+    /// <summary>The purchases for reading (not tracked), newest first. A company id narrows it in the database; null means every company (SuperAdmin).</summary>
+    Task<List<StockPurchaseEntity>> GetAllAsync(int? companyId, CancellationToken cancellationToken = default);
     Task<StockPurchaseEntity?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
     Task AddAsync(StockPurchaseEntity purchase, CancellationToken cancellationToken = default);
     void Update(StockPurchaseEntity purchase);

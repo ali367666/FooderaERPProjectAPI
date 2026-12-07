@@ -313,10 +313,10 @@ public class StoreController : ControllerBase
     /// <summary>The result of a period: sales, cost of goods, gross profit, other expenses and net income, with the expenses per item and the days.</summary>
     [Authorize(Policy = AppPermissions.StoreReportFinance)]
     [HttpGet("reports/profit-loss")]
-    public async Task<ActionResult<StoreProfitLossResponse>> GetProfitLoss([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct)
+    public async Task<ActionResult<StoreProfitLossResponse>> GetProfitLoss([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? restaurantId, CancellationToken ct)
     {
         var day = DateTime.UtcNow.Date;
-        return Ok(await _mediator.Send(new GetStoreProfitLossQuery(from ?? new DateTime(day.Year, day.Month, 1), to ?? day), ct));
+        return Ok(await _mediator.Send(new GetStoreProfitLossQuery(from ?? new DateTime(day.Year, day.Month, 1), to ?? day, restaurantId), ct));
     }
 
     // ---- Expenses (digər xərclər) -----------------------------------------------------------
@@ -500,8 +500,8 @@ public class StoreController : ControllerBase
     [Authorize(Policy = AppPermissions.StoreReportView)]
     [HttpGet("cost-layers")]
     public async Task<ActionResult<StoreCostLayersResponse>> GetCostLayers(
-        [FromQuery] int? warehouseId, [FromQuery] int? productId, [FromQuery] bool onlyRemaining = true, CancellationToken ct = default)
-        => Ok(await _mediator.Send(new GetStoreCostLayersQuery(warehouseId, productId, onlyRemaining), ct));
+        [FromQuery] int? warehouseId, [FromQuery] int? productId, [FromQuery] bool onlyRemaining = true, [FromQuery] int? restaurantId = null, CancellationToken ct = default)
+        => Ok(await _mediator.Send(new GetStoreCostLayersQuery(warehouseId, productId, onlyRemaining, restaurantId), ct));
 
     /// <summary>
     /// The goods flow: per warehouse and product the opening stock, what each kind of movement did (purchase, sale, returns, transfers, adjustments,
@@ -510,20 +510,20 @@ public class StoreController : ControllerBase
     [Authorize(Policy = AppPermissions.StoreReportView)]
     [HttpGet("reports/product-flow")]
     public async Task<ActionResult<StoreProductFlowResponse>> GetProductFlow(
-        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? warehouseId, [FromQuery] int? categoryId, [FromQuery] int? productId, CancellationToken ct)
+        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? warehouseId, [FromQuery] int? categoryId, [FromQuery] int? productId, [FromQuery] int? restaurantId, CancellationToken ct)
     {
         var day = DateTime.UtcNow.Date;
-        return Ok(await _mediator.Send(new GetStoreProductFlowQuery(from ?? day.AddDays(-29), to ?? day, warehouseId, categoryId, productId), ct));
+        return Ok(await _mediator.Send(new GetStoreProductFlowQuery(from ?? day.AddDays(-29), to ?? day, warehouseId, categoryId, productId, restaurantId), ct));
     }
 
     /// <summary>The movement lines of one product behind the goods flow.</summary>
     [Authorize(Policy = AppPermissions.StoreReportView)]
     [HttpGet("reports/product-flow/{productId:int}/lines")]
     public async Task<ActionResult<List<StoreProductFlowLineResponse>>> GetProductFlowLines(
-        int productId, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? warehouseId, CancellationToken ct)
+        int productId, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? warehouseId, [FromQuery] int? restaurantId, CancellationToken ct)
     {
         var day = DateTime.UtcNow.Date;
-        return Ok(await _mediator.Send(new GetStoreProductFlowLinesQuery(productId, from ?? day.AddDays(-29), to ?? day, warehouseId), ct));
+        return Ok(await _mediator.Send(new GetStoreProductFlowLinesQuery(productId, from ?? day.AddDays(-29), to ?? day, warehouseId, restaurantId), ct));
     }
 
     /// <summary>Sales, discounts, returns, cost and profit for a period, with breakdowns by day, product, category, cashier, till and payment method.</summary>
@@ -548,40 +548,40 @@ public class StoreController : ControllerBase
     /// <summary>Cash of every till: opening balance, money in, money out and closing balance for the period.</summary>
     [Authorize(Policy = AppPermissions.StoreReportView)]
     [HttpGet("reports/cash-summary")]
-    public async Task<ActionResult<StoreCashSummaryResponse>> GetCashSummary([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct)
+    public async Task<ActionResult<StoreCashSummaryResponse>> GetCashSummary([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? restaurantId, CancellationToken ct)
     {
         var day = DateTime.UtcNow.Date;
-        return Ok(await _mediator.Send(new GetStoreCashSummaryQuery(from ?? day, to ?? from ?? day), ct));
+        return Ok(await _mediator.Send(new GetStoreCashSummaryQuery(from ?? day, to ?? from ?? day, restaurantId), ct));
     }
 
     /// <summary>Rating of the sold products by quantity (most sold first, or least sold first) with code, barcode, price, quantity and amount.</summary>
     [Authorize(Policy = AppPermissions.StoreReportView)]
     [HttpGet("reports/product-rating")]
     public async Task<ActionResult<StoreProductRatingResponse>> GetProductRating(
-        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] bool least = false, [FromQuery] int take = 100, CancellationToken ct = default)
+        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] bool least = false, [FromQuery] int take = 100, [FromQuery] int? restaurantId = null, CancellationToken ct = default)
     {
         var day = DateTime.UtcNow.Date;
-        return Ok(await _mediator.Send(new GetStoreProductRatingQuery(from ?? day, to ?? from ?? day, least, take), ct));
+        return Ok(await _mediator.Send(new GetStoreProductRatingQuery(from ?? day, to ?? from ?? day, least, take, restaurantId), ct));
     }
 
     /// <summary>Stock of every warehouse: per product the opening balance, what came in and went out, and the closing balance, in quantity and value.</summary>
     [Authorize(Policy = AppPermissions.StoreReportView)]
     [HttpGet("reports/stock-summary")]
     public async Task<ActionResult<StoreStockSummaryResponse>> GetStockSummary(
-        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? warehouseId, [FromQuery] int? categoryId, CancellationToken ct)
+        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? warehouseId, [FromQuery] int? categoryId, [FromQuery] int? restaurantId, CancellationToken ct)
     {
         var day = DateTime.UtcNow.Date;
-        return Ok(await _mediator.Send(new GetStoreStockSummaryQuery(from ?? day.AddDays(-29), to ?? day, warehouseId, categoryId), ct));
+        return Ok(await _mediator.Send(new GetStoreStockSummaryQuery(from ?? day.AddDays(-29), to ?? day, warehouseId, categoryId, restaurantId), ct));
     }
 
     /// <summary>Stock and its value, products below minimum, and the period's movements by kind.</summary>
     [Authorize(Policy = AppPermissions.StoreReportView)]
     [HttpGet("reports/stock")]
     public async Task<ActionResult<StoreStockReportResponse>> GetStockReport(
-        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? warehouseId, [FromQuery] int? categoryId, CancellationToken ct)
+        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? warehouseId, [FromQuery] int? categoryId, [FromQuery] int? restaurantId, CancellationToken ct)
     {
         var day = DateTime.UtcNow.Date;
-        return Ok(await _mediator.Send(new GetStoreStockReportQuery(from ?? day.AddDays(-29), to ?? day, warehouseId, categoryId), ct));
+        return Ok(await _mediator.Send(new GetStoreStockReportQuery(from ?? day.AddDays(-29), to ?? day, warehouseId, categoryId, restaurantId), ct));
     }
 
     /// <summary>Cash in/out outside sales and the counted-versus-expected difference of every shift.</summary>
@@ -904,8 +904,8 @@ public class StoreController : ControllerBase
 
     [Authorize(Policy = AppPermissions.StoreSaleView)]
     [HttpGet("returns")]
-    public async Task<ActionResult<List<StoreReturnResponse>>> SearchReturns([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct)
-        => Ok(await _mediator.Send(new SearchStoreReturnsQuery(from, to), ct));
+    public async Task<ActionResult<List<StoreReturnResponse>>> SearchReturns([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? restaurantId, CancellationToken ct)
+        => Ok(await _mediator.Send(new SearchStoreReturnsQuery(from, to, restaurantId), ct));
 
     [Authorize(Policy = AppPermissions.StoreSaleView)]
     [HttpGet("returns/{id:int}")]
@@ -924,8 +924,8 @@ public class StoreController : ControllerBase
     [HttpGet("sales")]
     public async Task<ActionResult<StoreSalePageResponse>> SearchSales(
         [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? shiftId, [FromQuery] StoreSaleStatus? status,
-        [FromQuery] string? documentNo, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default)
-        => Ok(await _mediator.Send(new SearchStoreSalesQuery(from, to, shiftId, status, documentNo, page, pageSize), ct));
+        [FromQuery] string? documentNo, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] int? restaurantId = null, CancellationToken ct = default)
+        => Ok(await _mediator.Send(new SearchStoreSalesQuery(from, to, shiftId, status, documentNo, page, pageSize, restaurantId), ct));
 
     [Authorize(Policy = AppPermissions.StoreSaleView)]
     [HttpGet("sales/{id:int}")]

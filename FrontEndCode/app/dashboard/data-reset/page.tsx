@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -42,13 +43,20 @@ export default function DataResetPage() {
   const [busy, setBusy] = useState(false);
   const [deleted, setDeleted] = useState<CompanyDataCount[] | null>(null);
 
+  const startRequest = useLatestRequest();
+  const pickedRef = useRef(selectedCompanyId);
+  pickedRef.current = selectedCompanyId;
+
   const load = useCallback(async (companyId: number) => {
+    const isLatest = startRequest();
     try {
-      setSummary(await getCompanyDataSummary(companyId));
+      const data = await getCompanyDataSummary(companyId);
+      if (isLatest()) setSummary(data);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Məlumat yüklənmədi.");
     }
-  }, []);
+  }, [startRequest]);
 
   // Another company means starting over: nothing stays ticked or typed.
   useEffect(() => {
@@ -74,11 +82,13 @@ export default function DataResetPage() {
     setBusy(true);
     try {
       const result = await resetCompanyData({ companyId: current.companyId, operations, catalogs, confirmName });
+      toast.success("Data sıfırlandı.");
+      // Switched to another company meanwhile: its screen must not show what was deleted from this one.
+      if (pickedRef.current !== current.companyId) return;
       setDeleted(result);
       setOperations(false);
       setCatalogs(false);
       setConfirmName("");
-      toast.success("Data sıfırlandı.");
       await load(current.companyId);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Data sıfırlanmadı.");

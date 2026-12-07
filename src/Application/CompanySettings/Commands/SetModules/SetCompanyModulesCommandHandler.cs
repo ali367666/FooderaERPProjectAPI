@@ -19,7 +19,7 @@ public class SetCompanyModulesCommandHandler
 
     public async Task<BaseResponse> Handle(SetCompanyModulesCommand request, CancellationToken cancellationToken)
     {
-        var companyExists = await _companyRepository.ExistsAsync(request.CompanyId, cancellationToken);
+        var companyExists = await _companyRepository.TenantExistsAsync(request.CompanyId, cancellationToken);
         if (!companyExists)
             return BaseResponse.Fail("Company tapılmadı.");
 

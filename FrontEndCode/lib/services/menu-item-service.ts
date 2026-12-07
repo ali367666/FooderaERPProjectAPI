@@ -80,6 +80,9 @@ export type MenuItem = {
 
   stockItemId: number | null;
   stockItemName: string | null;
+
+  /** The branches this dish is sold in; empty or missing = every branch. */
+  restaurantIds?: number[];
 };
 
 export type SetGroupOption = {
@@ -153,6 +156,9 @@ export type MenuItemCreateInput = {
   setComponents?: SetComponentInput[];
 
   stockItemId?: number | null;
+
+  /** Empty = sold in every branch; left out on update = unchanged. */
+  restaurantIds?: number[];
 };
 
 export type MenuItemUpdateInput = MenuItemCreateInput & {
@@ -270,6 +276,8 @@ function normalizeMenuItem(item: unknown): MenuItem | null {
     stockItemId: nullableNumber(raw.stockItemId ?? raw.StockItemId),
     stockItemName:
       (raw.stockItemName ?? raw.StockItemName) != null ? String(raw.stockItemName ?? raw.StockItemName) : null,
+
+    restaurantIds: ((raw.restaurantIds ?? raw.RestaurantIds ?? []) as unknown[]).map(Number),
   };
 }
 
@@ -398,6 +406,7 @@ export async function getMenuItemSetComponents(setMenuItemId: number): Promise<S
 
 function buildBasePayload(data: MenuItemCreateInput) {
   return {
+    restaurantIds: data.restaurantIds,
     name: data.name.trim(),
     description: data.description?.trim() || null,
     imageUrl: data.imageUrl?.trim() || null,

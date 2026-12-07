@@ -2,6 +2,7 @@ import axios from "axios";
 import { api } from "@/lib/api";
 import { ApiFormError, toApiFormError } from "@/lib/api-error";
 import { fetchListsPerCompany } from "@/lib/company-scope-utils";
+import { resolveCompanyId as currentCompanyId } from "@/lib/resolve-company-id";
 
 export type Position = {
   id: number | string;
@@ -34,8 +35,6 @@ export type PositionMutationInput = {
   isActive?: boolean;
 };
 
-const TEMP_COMPANY_ID_FALLBACK = 5;
-
 /** Numeric id for PUT/DELETE `/Positions/{id}` */
 export function getPositionNumericId(
   position: Pick<Position, "id" | "positionId">,
@@ -47,20 +46,10 @@ export function getPositionNumericId(
   return Math.trunc(n);
 }
 
+/** The company named by the caller, else the one the user is working in. Never a guessed number: that wrote into another company. */
 function resolveCompanyId(explicitCompanyId?: number): number {
-  if (typeof explicitCompanyId === "number" && explicitCompanyId > 0) {
-    return explicitCompanyId;
-  }
-
-  if (typeof window !== "undefined") {
-    const storedCompanyId = localStorage.getItem("companyId");
-    const parsedCompanyId = storedCompanyId ? Number(storedCompanyId) : NaN;
-    if (Number.isFinite(parsedCompanyId) && parsedCompanyId > 0) {
-      return parsedCompanyId;
-    }
-  }
-
-  return TEMP_COMPANY_ID_FALLBACK;
+  if (typeof explicitCompanyId === "number" && explicitCompanyId > 0) return explicitCompanyId;
+  return currentCompanyId();
 }
 
 function pickFirst<T>(...values: Array<T | undefined | null>): T | undefined {

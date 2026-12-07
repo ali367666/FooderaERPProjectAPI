@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye } from "lucide-react";
-import { AdvancedTableFilters, matchesDateTimeRange, type TableFilterDef } from "@/components/advanced-table-filters";
+import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { DocumentActionToolbar } from "@/components/documents/document-action-toolbar";
 import { ListSelectionSync } from "@/components/documents/list-selection-sync";
 import { Button } from "@/components/ui/button";
@@ -17,18 +17,22 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { getAuditLogById, getAuditLogs, type AuditLogDto } from "@/lib/services/audit-log-service";
+import { getAuditLogById, getAuditLogPage, type AuditLogDto } from "@/lib/services/audit-log-service";
 import { auditLogActorSearchText, getAuditLogActorDisplay } from "@/lib/audit-user-display";
 import { toApiFormError } from "@/lib/api-error";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
-import { filterBySelectedCompany } from "@/lib/company-scope-utils";
 import { useHasPermission } from "@/hooks/use-auth-permissions";
+import { useDebounced } from "@/hooks/use-debounced";
+import { dateRangeToUtc } from "@/lib/date-range-utc";
 import { toast } from "sonner";
 
-const ITEMS_PER_PAGE = 10;
+const ITEMS_PER_PAGE = 25;
 const AUDIT_VIEW = "Permissions.AuditLog.View";
 
+/** The id order is the time order, so the id sorts are the same two orders the server offers. */
 type SortMode = "newest" | "oldest" | "idAsc" | "idDesc";
+
+
 
 type ListRow = {
   id: string;
@@ -138,12 +142,14 @@ function getEntityRoute(entityName: string, entityId: string | number) {
       return `/dashboard/stock-items?selectedId=${entityId}`;
     case "Warehouse":
       return `/dashboard/warehouses?selectedId=${entityId}`;
+    // These have no page of their own, so the link opens their list.
     case "Employee":
-      return `/dashboard/employees/${entityId}`;
+      return "/dashboard/employees";
+    // A position is a role's job title: it is managed with the role.
     case "Position":
-      return `/dashboard/positions/${entityId}`;
+      return "/dashboard/roles";
     case "Department":
-      return `/dashboard/departments/${entityId}`;
+      return "/dashboard/departments";
     case "Order":
       return `/dashboard/orders/${entityId}`;
     case "StockRequest":
@@ -177,9 +183,11 @@ export function AuditLogListPage() {
   const canView = useHasPermission(AUDIT_VIEW);
   const { selectedCompanyId } = useSelectedCompany();
   const [items, setItems] = useState<AuditLogDto[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [filterState, setFilterState] = useState<Record<string, string>>({});
   const [page, setPage] = useState(1);
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
@@ -187,18 +195,48 @@ export function AuditLogListPage() {
   const [detailRecord, setDetailRecord] = useState<AuditLogDto | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
+  // Typing waits a moment so every key does not send a request; the filters and the search all go to the server.
+  const debouncedSearch = useDebounced(search, 350);
+  const debouncedFilters = useDebounced(filterState, 350);
+  const oldestFirst = sortMode === "oldest" || sortMode === "idAsc";
+
+  // A new filter, search, sort or company starts again from the first page.
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, debouncedFilters, oldestFirst, selectedCompanyId]);
+
+  // Only the newest request may fill the table; a slower, older answer is dropped.
+  const requestSeq = useRef(0);
+
   const load = useCallback(async () => {
+    const f = debouncedFilters;
+    const seq = ++requestSeq.current;
     try {
       setLoading(true);
       setError(null);
-      const data = await getAuditLogs();
-      setItems(data);
+      const data = await getAuditLogPage({
+        id: f.aid?.trim(),
+        user: f.auser?.trim(),
+        actionType: f.aaction?.trim(),
+        entityName: f.aentity?.trim(),
+        entityId: f.adoc?.trim(),
+        ...dateRangeToUtc(f, "acreated"),
+        search: debouncedSearch.trim(),
+        companyId: selectedCompanyId,
+        oldestFirst,
+        page,
+        pageSize: ITEMS_PER_PAGE,
+      });
+      if (seq !== requestSeq.current) return;
+      setItems(data.items);
+      setTotalCount(data.totalCount);
     } catch (e) {
+      if (seq !== requestSeq.current) return;
       setError(toApiFormError(e, "Audit jurnalları yüklənmədi").message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  }, []);
+  }, [debouncedFilters, debouncedSearch, selectedCompanyId, oldestFirst, page]);
 
   useEffect(() => {
     if (!canView) return;
@@ -241,70 +279,20 @@ export function AuditLogListPage() {
     [items],
   );
 
-  const scopedRows = useMemo(
-    () => filterBySelectedCompany(baseRows, selectedCompanyId, (r) => r.raw.companyId),
-    [baseRows, selectedCompanyId],
-  );
-
+  // The server filters (see getAuditLogPage), so the definitions only describe the fields.
   const filterDefs = useMemo<TableFilterDef<ListRow>[]>(
     () => [
-      {
-        id: "aid",
-        label: "Qeyd ID",
-        ui: "text",
-        match: (row, get) => {
-          const q = (get("aid") ?? "").trim();
-          if (!q) return true;
-          return String(row.numericId).includes(q);
-        },
-      },
-      {
-        id: "auser",
-        label: "İstifadəçi",
-        ui: "text",
-        match: (row, get) => {
-          const q = (get("auser") ?? "").trim();
-          if (!q) return true;
-          const hay = row.userSearchText.toLowerCase();
-          return hay.includes(q.toLowerCase());
-        },
-      },
-      {
-        id: "aaction",
-        label: "Fəaliyyət",
-        ui: "text",
-        match: (row, get) => {
-          const q = (get("aaction") ?? "").trim().toLowerCase();
-          if (!q) return true;
-          return row.actionType.toLowerCase().includes(q) || row.actionLabel.toLowerCase().includes(q);
-        },
-      },
-      {
-        id: "aentity",
-        label: "Modul / Obyekt",
-        ui: "text",
-        match: (row, get) => {
-          const q = (get("aentity") ?? "").trim().toLowerCase();
-          if (!q) return true;
-          return row.entityName.toLowerCase().includes(q) || row.entityLabel.toLowerCase().includes(q);
-        },
-      },
-      {
-        id: "adoc",
-        label: "Obyekt ID",
-        ui: "text",
-        match: (row, get) => {
-          const q = (get("adoc") ?? "").trim().toLowerCase();
-          if (!q) return true;
-          return row.entityId.toLowerCase().includes(q);
-        },
-      },
+      { id: "aid", label: "Qeyd ID", ui: "text", match: () => true },
+      { id: "auser", label: "İstifadəçi", ui: "text", match: () => true },
+      { id: "aaction", label: "Fəaliyyət", ui: "text", match: () => true },
+      { id: "aentity", label: "Modul / Obyekt", ui: "text", match: () => true },
+      { id: "adoc", label: "Obyekt ID", ui: "text", match: () => true },
       {
         id: "acreated",
         label: "Yaradılma tarixi",
         ui: "dateRange",
         gridClassName: "min-w-[260px] max-w-full flex-[2_1_360px]",
-        match: (row, get) => matchesDateTimeRange(row.createdMs, get, "acreated"),
+        match: () => true,
       },
     ],
     [],
@@ -357,47 +345,18 @@ export function AuditLogListPage() {
         </div>
       ) : null}
 
-      {loading ? (
-        <p className="text-sm text-muted-foreground">Yüklənir…</p>
-      ) : (
-        <AdvancedTableFilters defs={filterDefs} data={scopedRows} title="Filtrlər">
-          {(filtered) => {
-            const searched = filtered.filter((row) => {
-              const q = search.trim().toLowerCase();
-              if (!q) return true;
-              const blob = [
-                row.userSearchText,
-                row.actionType,
-                row.actionLabel,
-                row.entityName,
-                row.entityLabel,
-                row.entityId,
-                row.raw.message,
-                row.raw.oldValues ?? "",
-                row.raw.newValues ?? "",
-              ]
-                .join(" ")
-                .toLowerCase();
-              return blob.includes(q);
-            });
-
-            const sorted = [...searched].sort((a, b) => {
-              switch (sortMode) {
-                case "oldest":
-                  return a.createdMs - b.createdMs;
-                case "idAsc":
-                  return Number(a.numericId) - Number(b.numericId);
-                case "idDesc":
-                  return Number(b.numericId) - Number(a.numericId);
-                case "newest":
-                default:
-                  return b.createdMs - a.createdMs;
-              }
-            });
-
-            const totalPages = Math.max(1, Math.ceil(sorted.length / ITEMS_PER_PAGE));
+      {/* The filter bar stays mounted while a page loads, so typing in it is never interrupted. */}
+      <AdvancedTableFilters
+          defs={filterDefs}
+          data={baseRows}
+          title="Filtrlər"
+          serverSide
+          onStateChange={setFilterState}
+        >
+          {(sorted) => {
+            const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
             const current = Math.min(page, totalPages);
-            const slice = sorted.slice((current - 1) * ITEMS_PER_PAGE, current * ITEMS_PER_PAGE);
+            const slice = sorted;
 
             const selectedRow = selectedRowId
               ? (sorted.find((r) => r.id === selectedRowId) ?? null)
@@ -475,7 +434,7 @@ export function AuditLogListPage() {
                       {slice.length === 0 ? (
                         <tr>
                           <td colSpan={10} className="py-12 text-center text-muted-foreground">
-                            Filtrlərinizə uyğun audit qeydi tapılmadı.
+                            {loading ? "Yüklənir…" : "Filtrlərinizə uyğun audit qeydi tapılmadı."}
                           </td>
                         </tr>
                       ) : (
@@ -552,7 +511,7 @@ export function AuditLogListPage() {
                 {totalPages > 1 ? (
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
                     <span className="tabular-nums">
-                      {(current - 1) * ITEMS_PER_PAGE + 1}–{Math.min(current * ITEMS_PER_PAGE, sorted.length)} / {sorted.length}
+                      {(current - 1) * ITEMS_PER_PAGE + 1}–{Math.min(current * ITEMS_PER_PAGE, totalCount)} / {totalCount}
                     </span>
                     <div className="flex gap-2">
                       <Button
@@ -660,7 +619,6 @@ export function AuditLogListPage() {
             );
           }}
         </AdvancedTableFilters>
-      )}
     </div>
   );
 }

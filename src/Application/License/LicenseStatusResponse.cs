@@ -27,4 +27,9 @@ public class LicenseStatusResponse
     public bool IsLocalInstallation { get; set; }
     public DateTime? LicenseKeyExpiresAtUtc { get; set; }
     public bool LicenseKeyValid { get; set; }
+
+    /// <summary>The base subscription of a cloud company: paid until (null = not metered), expired, days left.</summary>
+    public DateTime? BaseExpiresAtUtc { get; set; }
+    public bool BaseExpired { get; set; }
+    public int? BaseDaysLeft { get; set; }
 }

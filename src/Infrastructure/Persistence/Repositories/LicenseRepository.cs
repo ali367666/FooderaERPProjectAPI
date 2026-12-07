@@ -23,7 +23,7 @@ public class LicenseRepository : ILicenseRepository
         if (license is not null)
             return license;
 
-        if (!await _context.Companies.AnyAsync(x => x.Id == companyId, cancellationToken))
+        if (!await _context.Companies.AnyAsync(x => x.Id == companyId && x.CompanyCode != Domain.Constants.PlatformCompany.Code, cancellationToken))
             throw new Application.Common.Exceptions.NotFoundException("Şirkət tapılmadı.");
 
         license = new CompanyLicense { CompanyId = companyId, CreatedAtUtc = DateTime.UtcNow };

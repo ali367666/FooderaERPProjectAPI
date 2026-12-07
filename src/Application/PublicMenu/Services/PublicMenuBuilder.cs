@@ -26,12 +26,13 @@ public sealed class PublicMenuBuilder : IPublicMenuBuilder
         _warehouseStockRepository = warehouseStockRepository;
     }
 
-    public async Task<List<PublicMenuCategoryResponse>> BuildCategoriesAsync(int companyId, CancellationToken cancellationToken)
+    public async Task<List<PublicMenuCategoryResponse>> BuildCategoriesAsync(int companyId, CancellationToken cancellationToken, int? restaurantId = null)
     {
         var menuItems = await _menuItemRepository.GetAllAsync(companyId, cancellationToken);
 
         return menuItems
-            .Where(x => x.IsActive && !x.HideFromPosSearch && x.MenuCategory.IsActive)
+            .Where(x => x.IsActive && !x.HideFromPosSearch && x.MenuCategory.IsActive
+                && (restaurantId == null || x.IsSoldIn(restaurantId.Value)))
             .GroupBy(x => x.MenuCategory)
             .OrderBy(g => g.Key.Name)
             .Select(g => new PublicMenuCategoryResponse

@@ -16,6 +16,9 @@ public interface IRestaurantTableRepository
     Task<Domain.Entities.RestaurantTable?> GetVirtualAsync(
         int companyId, int restaurantId, Domain.Enums.RestaurantTableType type, string name, CancellationToken cancellationToken);
 
+    /// <summary>The company a branch belongs to, or null when there is no such branch. Lets the SuperAdmin act on a branch without a company picked.</summary>
+    Task<int?> GetRestaurantCompanyIdAsync(int restaurantId, CancellationToken cancellationToken);
+
     Task<bool> RestaurantExistsAsync(int companyId, int restaurantId, CancellationToken cancellationToken);
 
     /// <summary>

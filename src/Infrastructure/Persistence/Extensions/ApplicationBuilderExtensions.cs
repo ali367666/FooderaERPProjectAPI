@@ -38,7 +38,10 @@ public static class ApplicationBuilderExtensions
         // Every existing company must have its own role set (no-ops once already provisioned) —
         // covers companies created before per-tenant roles existed, and any created outside the
         // normal CreateCompany flow.
-        var allCompanyIds = await context.Companies.Select(c => c.Id).ToListAsync();
+        // The platform's own company is no tenant: it gets no roles, defaults or positions.
+        var allCompanyIds = await context.Companies
+            .Where(c => c.CompanyCode != Domain.Constants.PlatformCompany.Code)
+            .Select(c => c.Id).ToListAsync();
         foreach (var id in allCompanyIds)
         {
             await identityAdminService.CloneDefaultRolesForCompanyAsync(id);

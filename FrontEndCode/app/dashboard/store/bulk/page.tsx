@@ -143,7 +143,8 @@ export default function StoreBulkPage() {
       const failed = done.filter((r) => !r.success).length;
       if (failed > 0) toast.warning(`${done.length - failed} yerinə yetirildi, ${failed} alınmadı — səbəblər aşağıdadır.`);
       else toast.success(`${done.length} obyekt üzrə yerinə yetirildi.`);
-      await load();
+      // The work is done by now: a failed refresh is not a failed operation.
+      await load().catch(() => toast.warning("Siyahı yenilənmədi — yenidən axtarın."));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Əməliyyat alınmadı.");
     } finally {

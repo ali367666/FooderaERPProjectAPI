@@ -24,6 +24,8 @@ import {
   Cell,
 } from 'recharts';
 import { Calendar, TrendingUp, Package, AlertTriangle } from 'lucide-react';
+import { toast } from 'sonner';
+import { toDateInputValue } from '@/lib/report-period';
 import { useSelectedCompany } from '@/contexts/selected-company-context';
 import { resolveCompanyId } from '@/lib/resolve-company-id';
 import { getWarehouses } from '@/lib/services/warehouse-service';
@@ -153,6 +155,11 @@ export default function DashboardPage() {
           return;
         }
 
+        const movementsFrom = new Date();
+        movementsFrom.setHours(0, 0, 0, 0);
+        movementsFrom.setDate(movementsFrom.getDate() - (days - 1));
+        const movementsFromUtc = movementsFrom.toISOString();
+
         const [
           warehouses,
           warehouseStocks,
@@ -166,9 +173,11 @@ export default function DashboardPage() {
           searchWarehouseStockBalancesForAllCompanies(companyIds),
           getStockItemsForAllCompanies(companyIds),
           getAllStockCategoriesForAllCompanies(companyIds),
-          searchStockMovementsForAllCompanies(companyIds),
+          // Only the days the dashboard shows; the whole movement history is not needed here.
+          searchStockMovementsForAllCompanies(companyIds, undefined, movementsFromUtc),
           getStockRequests(),
-          getOrders(),
+          // The orders of the shown days; the dashboard does not need the whole history.
+          getOrders({ openedFromUtc: movementsFromUtc }),
         ]);
 
         const filtered = buildDashboardData({
@@ -204,6 +213,18 @@ export default function DashboardPage() {
       cancelled = true;
     };
   }, [days, reloadToken, selectedCompanyId, companies]);
+
+  const decide = async (approval: DashboardPendingApproval, action: (id: number) => Promise<unknown>) => {
+    const id = Number(approval.id.split('-').pop());
+    if (approval.type !== 'stock_request' || !Number.isFinite(id)) return;
+    try {
+      await action(id);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Sorğu yerinə yetirilmədi.');
+    }
+    // Also after a failure: somebody else may have decided it already.
+    setReloadToken((value) => value + 1);
+  };
 
   const stockMovementData = useMemo(() =>
       dashboardData.stockMovementsByDay.map((item) => ({
@@ -353,20 +374,8 @@ export default function DashboardPage() {
             <div className="lg:col-span-2">
               <PendingApprovalsWidget
                 approvals={dashboardData.pendingApprovals}
-                onApprove={async (approval) => {
-                  if (approval.type === 'stock_request') {
-                    const id = Number(approval.id.split('-').pop());
-                    if (Number.isFinite(id)) await approveStockRequest(id);
-                  }
-                  setReloadToken((value) => value + 1);
-                }}
-                onReject={async (approval) => {
-                  if (approval.type === 'stock_request') {
-                    const id = Number(approval.id.split('-').pop());
-                    if (Number.isFinite(id)) await rejectStockRequest(id);
-                  }
-                  setReloadToken((value) => value + 1);
-                }}
+                onApprove={(approval) => decide(approval, approveStockRequest)}
+                onReject={(approval) => decide(approval, rejectStockRequest)}
               />
             </div>
 
@@ -713,9 +722,10 @@ function buildDashboardData(input: {
   const stockMovementsByDay = Array.from({ length: days }, (_, index) => {
     const date = new Date(rangeStart);
     date.setDate(rangeStart.getDate() + index);
-    const dateKey = date.toISOString().split('T')[0];
+    // The user's own calendar day on both sides: the UTC date of a local midnight is the day before east of Greenwich.
+    const dateKey = toDateInputValue(date);
     const dayRows = visibleStockMovements.filter(
-      (movement) => movement.movementDate.split('T')[0] === dateKey,
+      (movement) => toDateInputValue(new Date(movement.movementDate)) === dateKey,
     );
     return {
       date: date.toISOString(),

@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Abstracts.Repositories;
+using Application.Common.Interfaces;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
 using Application.Common.Models;
 using Application.Common.Responce;
@@ -14,12 +15,15 @@ public class DeleteStockRequestCommandHandler
     private readonly IStockRequestRepository _stockRequestRepository;
     private readonly IAuditLogService _auditLogService;
     private readonly ILogger<DeleteStockRequestCommandHandler> _logger;
+    private readonly ICurrentUserService _currentUserService;
 
     public DeleteStockRequestCommandHandler(
         IStockRequestRepository stockRequestRepository,
         IAuditLogService auditLogService,
-        ILogger<DeleteStockRequestCommandHandler> logger)
+        ILogger<DeleteStockRequestCommandHandler> logger,
+        ICurrentUserService currentUserService)
     {
+        _currentUserService = currentUserService;
         _stockRequestRepository = stockRequestRepository;
         _auditLogService = auditLogService;
         _logger = logger;
@@ -36,7 +40,7 @@ public class DeleteStockRequestCommandHandler
         var stockRequest = await _stockRequestRepository
             .GetByIdWithLinesAsync(request.Id, cancellationToken);
 
-        if (stockRequest is null)
+        if (stockRequest is null || !_currentUserService.CanAccessCompany(stockRequest.CompanyId))
         {
             _logger.LogWarning(
                 "Stock request silinmədi. StockRequest tapılmadı. StockRequestId: {StockRequestId}",

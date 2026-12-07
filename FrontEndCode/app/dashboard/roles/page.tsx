@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
@@ -69,6 +70,9 @@ export default function RolesPage() {
   const [permissions, setPermissions] = useState<PermissionDto[]>([]);
   const [selectedPermissionIds, setSelectedPermissionIds] = useState<Set<number>>(new Set());
   const [permissionsLoading, setPermissionsLoading] = useState(false);
+  // Without the role's own list on screen, saving would write somebody else's ticks (or none) over it.
+  const [permissionsFailed, setPermissionsFailed] = useState(false);
+  const startPermissionsRequest = useLatestRequest();
 
   useEffect(() => {
     getPermissions()
@@ -143,6 +147,9 @@ export default function RolesPage() {
     setRequiresRotatingPin(false);
     setFieldErrors({});
     setSelectedPermissionIds(new Set());
+    startPermissionsRequest();
+    setPermissionsLoading(false);
+    setPermissionsFailed(false);
   };
 
   const companyNameById = useMemo(
@@ -219,14 +226,19 @@ export default function RolesPage() {
     setRequiresRotatingPin(r.requiresRotatingPin);
     setFieldErrors({});
     setDialogOpen(true);
+    setSelectedPermissionIds(new Set());
+    setPermissionsFailed(false);
     setPermissionsLoading(true);
+    const isLatest = startPermissionsRequest();
     try {
       const ids = await getRolePermissionIds(r.id);
-      setSelectedPermissionIds(new Set(ids));
-    } catch {
-      setSelectedPermissionIds(new Set());
+      if (isLatest()) setSelectedPermissionIds(new Set(ids));
+    } catch (e) {
+      if (!isLatest()) return;
+      setPermissionsFailed(true);
+      toast.error(friendlyError(e, "Rolun icazələri yüklənmədi. Pəncərəni bağlayıb yenidən açın."));
     } finally {
-      setPermissionsLoading(false);
+      if (isLatest()) setPermissionsLoading(false);
     }
   };
 
@@ -405,7 +417,7 @@ export default function RolesPage() {
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
               Ləğv et
             </Button>
-            <Button onClick={() => void handleSave()} disabled={saving || permissionsLoading}>
+            <Button onClick={() => void handleSave()} disabled={saving || permissionsLoading || permissionsFailed}>
               {saving ? "Saxlanılır…" : "Saxla"}
             </Button>
           </div>

@@ -8,11 +8,16 @@ namespace Application.RestaurantTable.Commands.UpdateSection;
 public class UpdateTableSectionCommandHandler : IRequestHandler<UpdateTableSectionCommand, RestaurantTableResponse>
 {
     private readonly IRestaurantTableRepository _tableRepository;
+    private readonly IRestaurantSectionRepository _sectionRepository;
     private readonly ICurrentUserService _currentUserService;
 
-    public UpdateTableSectionCommandHandler(IRestaurantTableRepository tableRepository, ICurrentUserService currentUserService)
+    public UpdateTableSectionCommandHandler(
+        IRestaurantTableRepository tableRepository,
+        IRestaurantSectionRepository sectionRepository,
+        ICurrentUserService currentUserService)
     {
         _tableRepository = tableRepository;
+        _sectionRepository = sectionRepository;
         _currentUserService = currentUserService;
     }
 
@@ -23,7 +28,15 @@ public class UpdateTableSectionCommandHandler : IRequestHandler<UpdateTableSecti
         if (table is null)
             throw new Exception("Masa tapılmadı.");
 
-        table.SectionId = request.SectionId;
+        var sectionId = request.SectionId is > 0 ? request.SectionId : null;
+        if (sectionId is not null)
+        {
+            var section = await _sectionRepository.GetByIdAsync(sectionId.Value, companyId, cancellationToken);
+            if (section is null || section.RestaurantId != table.RestaurantId)
+                throw new Exception("Zal tapılmadı və ya bu filiala aid deyil.");
+        }
+
+        table.SectionId = sectionId;
         _tableRepository.Update(table);
         await _tableRepository.SaveChangesAsync(cancellationToken);
 

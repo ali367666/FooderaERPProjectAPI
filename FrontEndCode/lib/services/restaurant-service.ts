@@ -21,6 +21,7 @@ export type Restaurant = {
   moduleCount?: number;
   /** How many times its QR menu was opened. */
   menuViewCount?: number;
+  isHeadOffice?: boolean;
 };
 
 export type RestaurantMutationInput = {
@@ -50,13 +51,26 @@ function normalizeRestaurant(item: unknown): Restaurant | null {
     isActive: (raw.isActive ?? raw.IsActive ?? true) !== false,
     moduleCount: Number(raw.moduleCount ?? raw.ModuleCount ?? 0) || 0,
     menuViewCount: Number(raw.menuViewCount ?? raw.MenuViewCount ?? 0) || 0,
+    isHeadOffice: Boolean(raw.isHeadOffice ?? raw.IsHeadOffice),
   };
+}
+
+/** The company picked in the dashboard filter, so a branch list never shows another company's branches. */
+function pickedDashboardCompany(): number | undefined {
+  if (typeof window === "undefined" || !window.location.pathname.startsWith("/dashboard")) return undefined;
+  try {
+    const picked = Number(localStorage.getItem("dashboardSelectedCompanyId"));
+    return Number.isFinite(picked) && picked > 0 ? picked : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function getRestaurants(companyId?: number): Promise<Restaurant[]> {
   try {
+    const scope = companyId ?? pickedDashboardCompany();
     const response = await api.get<ApiResponse<Restaurant[]>>("/Restaurant", {
-      params: companyId ? { companyId } : undefined,
+      params: scope ? { companyId: scope } : undefined,
     });
     const payload = response.data;
     if (payload?.success === false) {
@@ -122,5 +136,17 @@ export async function getBranchCards(): Promise<BranchCards> {
     return { total: n("total", "Total"), active: n("active", "Active"), menuViews: n("menuViews", "MenuViews"), activeModules: n("activeModules", "ActiveModules") };
   } catch (error) {
     throw toApiFormError(error, "Filial xülasəsi yüklənmədi.");
+  }
+}
+
+/** Makes this seat the company's head office (the previous one stops being it). */
+export async function setHeadOffice(id: number): Promise<void> {
+  try {
+    const response = await api.put<ApiResponse<unknown>>(`/Restaurant/${id}/head-office`);
+    if ((response.data as { success?: boolean })?.success === false) {
+      throw new ApiFormError((response.data as { message?: string }).message || "Failed to set the head office");
+    }
+  } catch (error) {
+    throw toApiFormError(error, "Failed to set the head office");
   }
 }

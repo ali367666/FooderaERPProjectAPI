@@ -9,11 +9,16 @@ namespace Application.RestaurantSection.Commands;
 public class CreateRestaurantSectionCommandHandler : IRequestHandler<CreateRestaurantSectionCommand, RestaurantSectionResponse>
 {
     private readonly IRestaurantSectionRepository _repository;
+    private readonly IRestaurantRepository _restaurantRepository;
     private readonly ICurrentUserService _currentUserService;
 
-    public CreateRestaurantSectionCommandHandler(IRestaurantSectionRepository repository, ICurrentUserService currentUserService)
+    public CreateRestaurantSectionCommandHandler(
+        IRestaurantSectionRepository repository,
+        IRestaurantRepository restaurantRepository,
+        ICurrentUserService currentUserService)
     {
         _repository = repository;
+        _restaurantRepository = restaurantRepository;
         _currentUserService = currentUserService;
     }
 
@@ -21,6 +26,13 @@ public class CreateRestaurantSectionCommandHandler : IRequestHandler<CreateResta
     {
         var companyId = _currentUserService.CompanyId;
         var dto = request.Request;
+
+        var restaurant = await _restaurantRepository.GetByIdAsync(dto.RestaurantId, cancellationToken);
+        if (restaurant is null || !_currentUserService.CanAccessCompany(restaurant.CompanyId))
+            throw new NotFoundException("Filial tapılmadı.");
+
+        // the SuperAdmin in the all-companies view has no company of their own: the branch decides it
+        companyId = restaurant.CompanyId;
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(dto.RestaurantId, name, null, cancellationToken))

@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Reservations.Dtos;
@@ -30,6 +31,13 @@ public class ChangeReservationStatusCommandHandler
 
         var r = await _repo.GetByIdAsync(request.Id, _currentUser.CompanyId, cancellationToken)
             ?? throw new Exception("Rezervasiya tapılmadı.");
+
+        // A finished reservation stays finished: Completed is final; a Cancelled or NoShow one can only be
+        // brought back by confirming it again (the guest called, or "cancel" was pressed by mistake).
+        if (r.Status == ReservationStatus.Completed)
+            throw new BadRequestException("Bitmiş rezervasiyanın statusunu dəyişmək olmaz.");
+        if (r.Status is ReservationStatus.Cancelled or ReservationStatus.NoShow && action != "confirm")
+            throw new BadRequestException("Ləğv olunmuş və ya gəlməyən rezervasiyanı yalnız yenidən təsdiq etmək olar.");
 
         r.Status = action switch
         {

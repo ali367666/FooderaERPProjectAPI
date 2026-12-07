@@ -48,7 +48,7 @@ public class UpdateWorkstationCommandHandler
 
         if (dto.RestaurantId.HasValue
             && !await _restaurantRepository.ExistsAsync(
-                r => r.Id == dto.RestaurantId.Value && r.CompanyId == companyId, cancellationToken))
+                r => r.Id == dto.RestaurantId.Value && r.CompanyId == workstation.CompanyId, cancellationToken))
             return BaseResponse<WorkstationResponse>.Fail("Filial tapılmadı.");
 
         workstation.Name = name;

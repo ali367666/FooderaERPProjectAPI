@@ -5,12 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CheckCircle, XCircle, Eye, Clock } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 interface PendingApprovalsWidgetProps {
   approvals: DashboardPendingApproval[];
-  onApprove?: (approval: DashboardPendingApproval) => void;
-  onReject?: (approval: DashboardPendingApproval) => void;
+  onApprove?: (approval: DashboardPendingApproval) => void | Promise<unknown>;
+  onReject?: (approval: DashboardPendingApproval) => void | Promise<unknown>;
   actionsDisabled?: boolean;
 }
 
@@ -34,9 +34,21 @@ export function PendingApprovalsWidget({
 }: PendingApprovalsWidgetProps) {
   const [actions, setActions] = useState<{ [key: string]: string }>({});
 
+  // One decision at a time per row: a second click while the first is being saved is ignored.
+  const sending = useRef(new Set<string>());
+  const send = async (approval: DashboardPendingApproval, action: (a: DashboardPendingApproval) => void | Promise<unknown>) => {
+    if (sending.current.has(approval.id)) return;
+    sending.current.add(approval.id);
+    try {
+      await action(approval);
+    } finally {
+      sending.current.delete(approval.id);
+    }
+  };
+
   const handleApprove = (approval: DashboardPendingApproval) => {
     if (onApprove && approval.actionable !== false) {
-      onApprove(approval);
+      void send(approval, onApprove);
       return;
     }
     const id = approval.id;
@@ -45,7 +57,7 @@ export function PendingApprovalsWidget({
 
   const handleReject = (approval: DashboardPendingApproval) => {
     if (onReject && approval.actionable !== false) {
-      onReject(approval);
+      void send(approval, onReject);
       return;
     }
     const id = approval.id;

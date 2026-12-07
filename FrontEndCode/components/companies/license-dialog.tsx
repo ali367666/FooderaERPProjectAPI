@@ -25,7 +25,8 @@ import {
   type CompanyLicenseDetail,
 } from "@/lib/services/license-service";
 
-const selectClass = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
+const fieldClass = "border-slate-400 bg-white shadow-sm";
+const selectClass = "flex h-10 w-full rounded-md border border-slate-400 bg-white px-3 shadow-sm py-2 text-sm";
 
 function toDateInput(utc: string | null): string {
   return utc ? utc.slice(0, 10) : "";
@@ -40,12 +41,28 @@ function fmtDate(utc: string | null): string {
   return utc ? new Date(utc).toLocaleDateString("az-AZ") : "—";
 }
 
+/** The day the next payment would end on if it were recorded now (same day of the following month). */
+function endAfter(currentUtc: string | null, months: number): string {
+  const now = new Date();
+  const start = currentUtc && new Date(currentUtc) > now ? new Date(currentUtc) : now;
+  // As the server counts (AddMonths, in UTC): 31 January + 1 month is the last day of February, not 3 March.
+  const end = new Date(start);
+  end.setUTCDate(1);
+  end.setUTCMonth(end.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+  end.setUTCDate(Math.min(start.getUTCDate(), lastDay));
+  return end.toLocaleDateString("az-AZ");
+}
+
 type LicenseDialogProps = {
   company: { id: number; name: string } | null;
   onOpenChange: (open: boolean) => void;
 };
 
-/** Platform admin: Online licence, payments and registered devices of one company. */
+type ExtendState = { months: string; amount: string; note: string };
+const emptyExtend = (price: number | null): ExtendState => ({ months: "1", amount: price == null ? "" : String(price), note: "" });
+
+/** Platform admin: the base subscription, the Online add-on, payments and registered devices of one company. */
 export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
   const [detail, setDetail] = useState<CompanyLicenseDetail | null>(null);
   const [loading, setLoading] = useState(false);
@@ -54,12 +71,12 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
   const [deploymentType, setDeploymentType] = useState<"Cloud" | "Local">("Cloud");
   const [remoteEnabled, setRemoteEnabled] = useState(false);
   const [expiresAt, setExpiresAt] = useState("");
-  const [monthlyPrice, setMonthlyPrice] = useState("");
+  const [onlinePrice, setOnlinePrice] = useState("");
+  const [basePrice, setBasePrice] = useState("");
   const [offlineMode, setOfflineMode] = useState(false);
 
-  const [extendMonths, setExtendMonths] = useState("1");
-  const [extendAmount, setExtendAmount] = useState("");
-  const [extendNote, setExtendNote] = useState("");
+  const [baseExtend, setBaseExtend] = useState<ExtendState>(emptyExtend(null));
+  const [onlineExtend, setOnlineExtend] = useState<ExtendState>(emptyExtend(null));
   const [newCode, setNewCode] = useState<{ code: string; expiresAtUtc: string } | null>(null);
   const [newKey, setNewKey] = useState<{ licenseKey: string; expiresAtUtc: string } | null>(null);
 
@@ -68,17 +85,19 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
     setDeploymentType(d.deploymentType);
     setRemoteEnabled(d.remoteAccessEnabled);
     setExpiresAt(toDateInput(d.remoteAccessExpiresAtUtc));
-    setMonthlyPrice(d.monthlyPrice == null ? "" : String(d.monthlyPrice));
+    setOnlinePrice(d.monthlyPrice == null ? "" : String(d.monthlyPrice));
+    setBasePrice(d.baseMonthlyPrice == null ? "" : String(d.baseMonthlyPrice));
     setOfflineMode(d.offlineModeEnabled);
-    setExtendAmount(d.monthlyPrice == null ? "" : String(d.monthlyPrice));
+    setBaseExtend((s) => ({ ...s, amount: d.baseMonthlyPrice == null ? s.amount : String(d.baseMonthlyPrice) }));
+    setOnlineExtend((s) => ({ ...s, amount: d.monthlyPrice == null ? s.amount : String(d.monthlyPrice) }));
   };
 
   useEffect(() => {
     if (!company) return;
     setNewCode(null);
     setNewKey(null);
-    setExtendMonths("1");
-    setExtendNote("");
+    setBaseExtend(emptyExtend(null));
+    setOnlineExtend(emptyExtend(null));
     setLoading(true);
     getCompanyLicense(company.id)
       .then(apply)
@@ -104,27 +123,31 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
         await updateCompanyLicense(company.id, {
           deploymentType,
           remoteAccessEnabled: remoteEnabled,
-          remoteAccessExpiresAtUtc: fromDateInput(expiresAt),
+          // Only a Local installation has a date field here; in the cloud the dates come from recorded payments.
+          remoteAccessExpiresAtUtc: deploymentType === "Local" ? fromDateInput(expiresAt) : null,
           offlineModeEnabled: offlineMode,
-          monthlyPrice: monthlyPrice.trim() ? Number(monthlyPrice) : null,
+          monthlyPrice: onlinePrice.trim() ? Number(onlinePrice) : null,
+          baseMonthlyPrice: basePrice.trim() ? Number(basePrice) : null,
         }),
       );
       toast.success("Lisenziya yadda saxlanıldı");
     });
 
-  const handleExtend = () =>
+  const handleExtend = (kind: "Base" | "Online", state: ExtendState) =>
     run(async () => {
       if (!company) return;
-      const months = Number(extendMonths);
+      const months = Number(state.months);
       apply(
         await extendCompanyLicense(company.id, {
           months,
-          amount: Number(extendAmount) || 0,
-          note: extendNote.trim() || null,
+          amount: Number(state.amount) || 0,
+          note: state.note.trim() || null,
+          kind,
         }),
       );
-      setExtendNote("");
-      toast.success(`Online ${months} ay uzadıldı`);
+      if (kind === "Base") setBaseExtend((s) => ({ ...s, note: "" }));
+      else setOnlineExtend((s) => ({ ...s, note: "" }));
+      toast.success(kind === "Base" ? `Abunəlik ${months} ay uzadıldı` : `Online ${months} ay uzadıldı`);
     });
 
   const handleCode = () =>
@@ -148,17 +171,61 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
       toast.success("Cihaz ləğv edildi");
     });
 
+  const isCloud = deploymentType === "Cloud";
+
+  /** Duration, amount, note and the "paid" button of one subscription. */
+  const extendForm = (kind: "Base" | "Online", state: ExtendState, set: (s: ExtendState) => void, currentUtc: string | null) => (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div>
+          <Label>Müddət</Label>
+          <select className={`mt-1 ${selectClass}`} value={state.months} onChange={(e) => set({ ...state, months: e.target.value })}>
+            {[1, 3, 6, 12].map((m) => (
+              <option key={m} value={m}>
+                {m} ay
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <Label>Ödənilən məbləğ (₼)</Label>
+          <Input
+            className={`mt-1 ${fieldClass}`}
+            type="number"
+            min={0}
+            step="0.01"
+            value={state.amount}
+            onChange={(e) => set({ ...state, amount: e.target.value })}
+          />
+        </div>
+        <div>
+          <Label>Qeyd</Label>
+          <Input className={`mt-1 ${fieldClass}`} value={state.note} onChange={(e) => set({ ...state, note: e.target.value })} placeholder="məs. nağd, köçürmə" />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          Bitəcək tarix: <span className="font-medium text-foreground">{endAfter(currentUtc, Number(state.months))}</span>
+        </p>
+        <Button onClick={() => void handleExtend(kind, state)} disabled={saving}>
+          {kind === "Base" ? "Ödənildi, uzat" : remoteEnabled && currentUtc ? "Ödənildi, uzat" : "Online aç"}
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
     <Dialog open={company !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound className="h-5 w-5" />
             Lisenziya — {company?.name}
           </DialogTitle>
           <DialogDescription>
-            Online açıq olanda şirkətin istifadəçiləri istənilən cihazdan daxil ola bilər. Bağlı və ya vaxtı
-            bitmiş olanda yalnız qeydiyyatlı cihazlardan.
+            {isCloud
+              ? "Əsas abunə şirkətin sistemdən istifadə etməsidir; bitəndə şirkət bloklanır. Online isə ayrı əlavədir: açıq olanda istifadəçilər istənilən cihazdan daxil ola bilər, yoxsa yalnız qeydiyyatlı cihazlardan."
+              : "Yerli quraşdırma lisenziya açarı ilə işləyir; açar ödənilmiş tarixə qədər keçərlidir."}
           </DialogDescription>
         </DialogHeader>
 
@@ -168,17 +235,24 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
           <div className="space-y-6">
             {/* Status */}
             <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+              {isCloud &&
+                (detail.baseExpiresAtUtc == null ? (
+                  <Badge className="bg-slate-100 text-slate-700 hover:bg-slate-100">Abunə: müddət təyin olunmayıb</Badge>
+                ) : detail.baseExpired ? (
+                  <Badge className="bg-red-100 text-red-800 hover:bg-red-100">Abunə bitib · {fmtDate(detail.baseExpiresAtUtc)}</Badge>
+                ) : (
+                  <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
+                    Abunə · {detail.baseDaysLeft} gün qalıb ({fmtDate(detail.baseExpiresAtUtc)})
+                  </Badge>
+                ))}
               {detail.remoteAccessActive ? (
                 <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
-                  Online · {detail.daysLeft} gün qalıb
+                  Online · {detail.daysLeft} gün qalıb ({fmtDate(detail.remoteAccessExpiresAtUtc)})
                 </Badge>
               ) : (
-                <Badge className="bg-slate-100 text-slate-700 hover:bg-slate-100">Offline</Badge>
+                <Badge className="bg-slate-100 text-slate-700 hover:bg-slate-100">Online bağlıdır</Badge>
               )}
-              <span className="text-muted-foreground">
-                Bitmə tarixi: {fmtDate(detail.remoteAccessExpiresAtUtc)} · Qeydiyyatlı cihaz:{" "}
-                {detail.devices.filter((d) => d.isActive).length}
-              </span>
+              <span className="text-muted-foreground">Qeydiyyatlı cihaz: {detail.devices.filter((d) => d.isActive).length}</span>
             </div>
 
             {/* Settings */}
@@ -196,32 +270,25 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
                     <option value="Local">Yerli (restoranın kompüteri)</option>
                   </select>
                 </div>
-                <div>
-                  <Label>Aylıq qiymət (₼)</Label>
-                  <Input
-                    className="mt-1"
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={monthlyPrice}
-                    onChange={(e) => setMonthlyPrice(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <Label>{deploymentType === "Local" ? "Ödənilmiş tarix (açar bu tarixə qədər)" : "Online bitmə tarixi"}</Label>
-                  <Input className="mt-1" type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
-                </div>
                 <div className="flex flex-col justify-end gap-2 pb-1">
                   <label className="flex items-center gap-2 text-sm">
-                    <Checkbox checked={remoteEnabled} onCheckedChange={(v) => setRemoteEnabled(v === true)} />
-                    Online (uzaqdan giriş) açıq
-                  </label>
-                  <label className="flex items-center gap-2 text-sm">
-                    <Checkbox checked={offlineMode} onCheckedChange={(v) => setOfflineMode(v === true)} />
+                    <Checkbox className="border-slate-500 bg-white data-[state=checked]:bg-primary" checked={offlineMode} onCheckedChange={(v) => setOfflineMode(v === true)} />
                     İnternetsiz işləmə
                     <span className="text-xs text-muted-foreground">(növbəti mərhələ)</span>
                   </label>
                 </div>
+                {!isCloud && (
+                  <>
+                    <div>
+                      <Label>Aylıq qiymət (₼)</Label>
+                      <Input className={`mt-1 ${fieldClass}`} type="number" min={0} step="0.01" value={onlinePrice} onChange={(e) => setOnlinePrice(e.target.value)} />
+                    </div>
+                    <div>
+                      <Label>Ödənilmiş tarix (açar bu tarixə qədər)</Label>
+                      <Input className={`mt-1 ${fieldClass}`} type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+                    </div>
+                  </>
+                )}
               </div>
               <div className="flex justify-end">
                 <Button onClick={() => void handleSave()} disabled={saving}>
@@ -230,68 +297,75 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
               </div>
             </section>
 
-            {/* Extend */}
+            {/* One subscription: the Online checkbox decides which plan (and price) the payment goes to */}
             <section className="space-y-3 rounded-lg border p-3">
-              <h3 className="text-sm font-semibold">Ödəniş qeyd et və uzat</h3>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
-                  <Label>Müddət</Label>
-                  <select className={`mt-1 ${selectClass}`} value={extendMonths} onChange={(e) => setExtendMonths(e.target.value)}>
-                    {[1, 3, 6, 12].map((m) => (
-                      <option key={m} value={m}>
-                        {m} ay
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <Label>Ödənilən məbləğ (₼)</Label>
-                  <Input
-                    className="mt-1"
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={extendAmount}
-                    onChange={(e) => setExtendAmount(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <Label>Qeyd</Label>
-                  <Input className="mt-1" value={extendNote} onChange={(e) => setExtendNote(e.target.value)} placeholder="məs. nağd, köçürmə" />
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold">{isCloud ? (remoteEnabled ? "Online abunəlik" : "Əsas abunəlik") : "Ödəniş qeyd et və uzat"}</h3>
+                {isCloud && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox className="border-slate-500 bg-white data-[state=checked]:bg-primary" checked={remoteEnabled} onCheckedChange={(v) => setRemoteEnabled(v === true)} />
+                    Online (uzaqdan giriş)
+                  </label>
+                )}
               </div>
-              <div className="flex justify-end">
-                <Button onClick={() => void handleExtend()} disabled={saving}>
-                  Ödənildi, uzat
-                </Button>
-              </div>
-              {detail.payments.length > 0 && (
-                <div className="max-h-40 overflow-auto rounded-md border text-sm">
-                  <table className="w-full">
-                    <thead className="bg-muted text-left">
-                      <tr>
-                        <th className="px-2 py-1 font-medium">Tarix</th>
-                        <th className="px-2 py-1 font-medium">Müddət</th>
-                        <th className="px-2 py-1 text-right font-medium">Məbləğ</th>
-                        <th className="px-2 py-1 font-medium">Qeyd</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {detail.payments.map((p) => (
-                        <tr key={p.id} className="border-t">
-                          <td className="px-2 py-1">{fmtDate(p.createdAtUtc)}</td>
-                          <td className="px-2 py-1">
-                            {p.months} ay ({fmtDate(p.periodFromUtc)} – {fmtDate(p.periodToUtc)})
-                          </td>
-                          <td className="px-2 py-1 text-right tabular-nums">{p.amount.toFixed(2)} ₼</td>
-                          <td className="px-2 py-1 text-muted-foreground">{p.note ?? ""}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {isCloud && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label>Aylıq qiymət (₼)</Label>
+                    <Input
+                      className={`mt-1 ${fieldClass}`}
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={remoteEnabled ? onlinePrice : basePrice}
+                      onChange={(e) => (remoteEnabled ? setOnlinePrice(e.target.value) : setBasePrice(e.target.value))}
+                    />
+                  </div>
+                  <p className="self-end pb-2 text-xs text-muted-foreground">
+                    {remoteEnabled
+                      ? "Online açıqdır: şirkət istənilən cihazdan daxil ola bilər. Ödəniş Online abunəliyə yazılır."
+                      : "Online bağlıdır: yalnız qeydiyyatlı cihazlardan giriş. Ödəniş əsas abunəliyə yazılır."}{" "}
+                    Qutunu və qiyməti dəyişəndə «Yadda saxla» düyməsini bas.
+                  </p>
                 </div>
               )}
+              {extendForm(
+                remoteEnabled || !isCloud ? "Online" : "Base",
+                remoteEnabled || !isCloud ? onlineExtend : baseExtend,
+                remoteEnabled || !isCloud ? setOnlineExtend : setBaseExtend,
+                remoteEnabled || !isCloud ? detail.remoteAccessExpiresAtUtc : detail.baseExpiresAtUtc,
+              )}
             </section>
+
+            {/* Payments */}
+            {detail.payments.length > 0 && (
+              <div className="max-h-40 overflow-auto rounded-md border text-sm">
+                <table className="w-full">
+                  <thead className="bg-muted text-left">
+                    <tr>
+                      <th className="px-2 py-1 font-medium">Tarix</th>
+                      <th className="px-2 py-1 font-medium">Növ</th>
+                      <th className="px-2 py-1 font-medium">Müddət</th>
+                      <th className="px-2 py-1 text-right font-medium">Məbləğ</th>
+                      <th className="px-2 py-1 font-medium">Qeyd</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detail.payments.map((p) => (
+                      <tr key={p.id} className="border-t">
+                        <td className="px-2 py-1">{fmtDate(p.createdAtUtc)}</td>
+                        <td className="px-2 py-1">{p.kind === "Base" ? "Abunə" : "Online"}</td>
+                        <td className="px-2 py-1">
+                          {p.months} ay ({fmtDate(p.periodFromUtc)} – {fmtDate(p.periodToUtc)})
+                        </td>
+                        <td className="px-2 py-1 text-right tabular-nums">{p.amount.toFixed(2)} ₼</td>
+                        <td className="px-2 py-1 text-muted-foreground">{p.note ?? ""}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
             {/* Licence key — Local installations verify it without internet */}
             {deploymentType === "Local" && (
@@ -333,7 +407,8 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
               </section>
             )}
 
-            {/* Devices */}
+            {/* Devices — not needed while Online (any device) is on */}
+            {!(isCloud && remoteEnabled) && (
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Qeydiyyatlı cihazlar</h3>
@@ -390,6 +465,7 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
                 </div>
               )}
             </section>
+            )}
           </div>
         )}
       </DialogContent>

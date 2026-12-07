@@ -27,6 +27,8 @@ export function usePaymentBanks(open: boolean) {
   useEffect(() => {
     if (!open || banks !== null) return;
     let cancelled = false;
+    // A new try: the message of an earlier failure must not hide what loads now.
+    setError(null);
     getPaymentBanks()
       .then((list) => !cancelled && setBanks(list))
       .catch((err) => !cancelled && setError(err instanceof Error ? err.message : "Banklar yüklənmədi"));

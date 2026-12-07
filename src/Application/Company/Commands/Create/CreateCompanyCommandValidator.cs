@@ -6,20 +6,10 @@ public class CreateCompanyCommandValidator : AbstractValidator<CreateCompanyComm
 {
     public CreateCompanyCommandValidator()
     {
-        RuleFor(x => x.Request.OwnerFullName)
-            .NotEmpty().WithMessage("Şirkət SuperAdmin-inin adı boş ola bilməz.")
-            .MaximumLength(100).WithMessage("Ad ən çox 100 simvol ola bilər.");
-
-        RuleFor(x => x.Request.OwnerUserName)
-            .NotEmpty().WithMessage("Şirkət SuperAdmin-inin istifadəçi adı boş ola bilməz.")
-            .MaximumLength(64).WithMessage("İstifadəçi adı ən çox 64 simvol ola bilər.");
-
-        RuleFor(x => x.Request.OwnerEmail)
-            .NotEmpty().WithMessage("Şirkət SuperAdmin-inin email-i boş ola bilməz.")
-            .EmailAddress().WithMessage("Email formatı düzgün deyil.");
-
-        RuleFor(x => x.Request.OwnerPassword)
-            .NotEmpty().WithMessage("Şirkət SuperAdmin-inin şifrəsi boş ola bilməz.");
+        // The company code is easy to guess and this account can do everything, so the code may not be short.
+        RuleFor(x => x.Request.OwnerCode)
+            .NotEmpty().WithMessage("Şirkət SuperAdmin-inin kodu boş ola bilməz.")
+            .Matches("^[0-9]{6,20}$").WithMessage("Şirkət SuperAdmin-inin kodu 6-20 rəqəm olmalıdır.");
 
         RuleFor(x => x.Request.CompanyCode)
             .NotEmpty().WithMessage("CompanyCode boş ola bilməz.")
@@ -50,10 +40,10 @@ public class CreateCompanyCommandValidator : AbstractValidator<CreateCompanyComm
             .MaximumLength(50).WithMessage("CountryName ən çox 50 simvol ola bilər.");
 
         RuleFor(x => x.Request.PrimaryPhoneNumber)
-            .MaximumLength(12).WithMessage("PrimaryPhoneNumber ən çox 12 simvol ola bilər.");
+            .MaximumLength(30).WithMessage("PrimaryPhoneNumber ən çox 30 simvol ola bilər.");
 
         RuleFor(x => x.Request.SecondaryPhoneNumber)
-            .MaximumLength(12).WithMessage("SecondaryPhoneNumber ən çox 12 simvol ola bilər.");
+            .MaximumLength(30).WithMessage("SecondaryPhoneNumber ən çox 30 simvol ola bilər.");
 
         RuleFor(x => x.Request.Email)
             .MaximumLength(128).WithMessage("Email ən çox 128 simvol ola bilər.");

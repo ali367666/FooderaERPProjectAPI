@@ -10,7 +10,6 @@ using Application.OrderLines.Commands.Add;
 using Application.Orders.Commands.Pay;
 using Application.Orders.Dtos.Request;
 using Application.Orders.Commands.Cancel;
-using Application.Orders.Commands.Complete;
 using Application.OrderLines.Commands.Delete;
 using Application.OrderLines.Commands.SetHold;
 using Application.OrderLines.Commands.TimeBased;
@@ -213,6 +212,20 @@ public class OrdersController : ControllerBase
         var result = await _mediator.Send(new StopTableRentalCommand(id));
         return Ok(result);
     }
+    [Authorize(Policy = AppPermissions.PosEditProductInSale)]
+    [HttpPut("{id:int}/pause-rental")]
+    public async Task<ActionResult<OrderResponse>> PauseTableRental(int id)
+    {
+        var result = await _mediator.Send(new PauseTableRentalCommand(id));
+        return Ok(result);
+    }
+    [Authorize(Policy = AppPermissions.PosEditProductInSale)]
+    [HttpPut("{id:int}/resume-rental")]
+    public async Task<ActionResult<OrderResponse>> ResumeTableRental(int id)
+    {
+        var result = await _mediator.Send(new ResumeTableRentalCommand(id));
+        return Ok(result);
+    }
     [Authorize(Policy = AppPermissions.OrdersView)]
     [HttpGet("{id:int}")]
     public async Task<ActionResult<OrderResponse>> GetById(int id)
@@ -228,13 +241,37 @@ public class OrdersController : ControllerBase
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to,
         [FromQuery] TimeSpan? fromTime,
-        [FromQuery] TimeSpan? toTime)
+        [FromQuery] TimeSpan? toTime,
+        [FromQuery] int? restaurantId,
+        [FromQuery] bool activeOnly = false,
+        [FromQuery] DateTime? openedFromUtc = null,
+        [FromQuery] DateTime? openedToUtc = null,
+        [FromQuery] DateTime? paidFromUtc = null,
+        [FromQuery] DateTime? paidToUtc = null)
     {
-
-        var result = await _mediator.Send(new GetAllOrdersQuery(new OrderListFilter(Statuses: status, Period: period, From: from, To: to, FromTime: fromTime, ToTime: toTime)));
+        // The screens that only need the live orders (POS, table map) ask for activeOnly + their branch, so the history stays in the database.
+        var result = await _mediator.Send(new GetAllOrdersQuery(new OrderListFilter(
+            Statuses: status, RestaurantId: restaurantId, ExcludeFinished: activeOnly,
+            Period: period, From: from, To: to, FromTime: fromTime, ToTime: toTime,
+            PaidFromUtc: paidFromUtc, PaidToUtc: paidToUtc, OpenedFromUtc: openedFromUtc, OpenedToUtc: openedToUtc)));
         return Ok(result);
     }
 
+
+    /// <summary>One page of the order list, newest first. <c>fromUtc</c> / <c>toUtc</c> keep the orders opened inside that range.</summary>
+    [Authorize(Policy = AppPermissions.OrdersView)]
+    [HttpGet("paged")]
+    public async Task<ActionResult<Application.Common.Responce.PagedResponse<OrderResponse>>> GetPage(
+        [FromQuery] Domain.Enums.OrderStatus[]? status,
+        [FromQuery] int? restaurantId,
+        [FromQuery] DateTime? fromUtc,
+        [FromQuery] DateTime? toUtc,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = Application.Common.Responce.PageRequest.DefaultPageSize)
+    {
+        var filter = new OrderListFilter(Statuses: status, RestaurantId: restaurantId);
+        return Ok(await _mediator.Send(new Application.Order.Queries.GetOrdersPage.GetOrdersPageQuery(filter, fromUtc, toUtc, page, pageSize)));
+    }
 
     [Authorize(Policy = AppPermissions.ReceiptView)]
     [HttpGet("receipts")]
@@ -327,14 +364,6 @@ public class OrdersController : ControllerBase
     public async Task<ActionResult<OrderResponse>> Start(int id)
     {
         var result = await _mediator.Send(new StartOrderCommand(id));
-        return Ok(result);
-    }
-
-    [Authorize(Policy = AppPermissions.OrdersUpdate)]
-    [HttpPost("{id:int}/complete")]
-    public async Task<ActionResult<OrderResponse>> Complete(int id)
-    {
-        var result = await _mediator.Send(new CompleteOrderCommand(id));
         return Ok(result);
     }
 

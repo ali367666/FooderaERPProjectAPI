@@ -128,7 +128,7 @@ public class IdentityAdminService : IIdentityAdminService
         if (effectiveCompanyId is > 0)
             q = q.Where(u => u.CompanyId == effectiveCompanyId);
         if (!IsSuperAdmin)
-            q = q.Where(u => !PlatformSuperAdminUserIds.Contains(u.Id));
+            q = q.Where(u => !ProtectedUserIds.Contains(u.Id));
 
         var users = await q.OrderBy(u => u.Id).ToListAsync(cancellationToken);
         var result = new List<UserListItemDto>();
@@ -250,7 +250,7 @@ public class IdentityAdminService : IIdentityAdminService
             }
 
             var codeTaken = await _db.Users.AsNoTracking()
-                .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code == code, cancellationToken);
+                .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code.ToLower() == code.ToLower(), cancellationToken);
             if (codeTaken)
                 return (false, null, "This code is already in use in this company.",
                     new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Code"] = new[] { "This code is already in use." } });
@@ -405,7 +405,7 @@ public class IdentityAdminService : IIdentityAdminService
             }
 
             var codeTaken = await _db.Users.AsNoTracking()
-                .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code == code && x.Id != id, cancellationToken);
+                .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code.ToLower() == code.ToLower() && x.Id != id, cancellationToken);
             if (codeTaken)
                 return (false, "This code is already in use in this company.",
                     new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Code"] = new[] { "This code is already in use." } });
@@ -947,7 +947,7 @@ public class IdentityAdminService : IIdentityAdminService
                      select new { u, role };
 
         if (!IsSuperAdmin)
-            query = query.Where(x => x.u.CompanyId == companyId && !PlatformSuperAdminUserIds.Contains(x.u.Id));
+            query = query.Where(x => x.u.CompanyId == companyId && !ProtectedUserIds.Contains(x.u.Id));
 
         return await query
             .OrderBy(x => x.u.Id).ThenBy(x => x.role.Name)
@@ -1031,13 +1031,10 @@ public class IdentityAdminService : IIdentityAdminService
         if (await _userManager.FindByNameAsync(userName.Trim()) is not null)
             return "Bu istifadəçi adı artıq mövcuddur.";
 
-        var probe = new User { UserName = userName.Trim(), Email = email.Trim() };
-        foreach (var validator in _userManager.PasswordValidators)
-        {
-            var result = await validator.ValidateAsync(_userManager, probe, password);
-            if (!result.Succeeded)
-                return string.Join(" ", result.Errors.Select(x => x.Description));
-        }
+        // The owner signs in with a code, like every staff member: the same code opens the admin panel and the POS.
+        // A company just created has no store mode yet, so the code is digits only.
+        if (!StaffCodeRules.IsValid(password.Trim(), allowLetters: false))
+            return StaffCodeLengthMessage;
 
         return null;
     }
@@ -1130,11 +1127,12 @@ public class IdentityAdminService : IIdentityAdminService
             IsActive = true,
             CompanyId = companyId,
             WorkplaceType = EmployeeWorkplaceType.HeadOffice,
+            Code = password.Trim(),
             CanAccessAdminPanel = true,
-            CanAccessFrontOffice = false
+            CanAccessFrontOffice = true
         };
 
-        var res = await _userManager.CreateAsync(user, password);
+        var res = await _userManager.CreateAsync(user);
         if (!res.Succeeded)
             return (false, string.Join(" ", res.Errors.Select(x => x.Description)));
 

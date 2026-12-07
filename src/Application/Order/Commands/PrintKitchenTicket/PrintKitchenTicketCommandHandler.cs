@@ -4,6 +4,7 @@ using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.İnterfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
+using Application.Orders.Services;
 using Domain.Enums;
 using MediatR;
 
@@ -17,6 +18,8 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
     private readonly ICompanySettingsRepository _companySettingsRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUserRepository _userRepository;
+    private readonly IOrderLineRepository _orderLineRepository;
+    private readonly IOrderPaymentRepository _paymentRepository;
 
     public PrintKitchenTicketCommandHandler(
         IOrderRepository orderRepository,
@@ -24,8 +27,12 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
         INetworkPrinterService networkPrinterService,
         ICompanySettingsRepository companySettingsRepository,
         ICurrentUserService currentUserService,
-        IUserRepository userRepository)
+        IUserRepository userRepository,
+        IOrderLineRepository orderLineRepository,
+        IOrderPaymentRepository paymentRepository)
     {
+        _orderLineRepository = orderLineRepository;
+        _paymentRepository = paymentRepository;
         _orderRepository = orderRepository;
         _printerRepository = printerRepository;
         _networkPrinterService = networkPrinterService;
@@ -126,7 +133,16 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
         foreach (var line in linesToPrint)
             line.KitchenPrintedAt = now; // already stored by the claim; keeps the tracked copy in step
 
+        // Now the kitchen has them, repeats join the line they repeat.
+        var paidLineIds = (await _paymentRepository.GetByOrderIdAsync(order.Id, cancellationToken))
+            .SelectMany(x => x.Lines)
+            .Select(x => x.OrderLineId)
+            .ToHashSet();
+        var merged = SentLineMerger.Merge(order, paidLineIds);
+
         _orderRepository.Update(order);
+        foreach (var line in merged)
+            _orderLineRepository.Delete(line);
         await _orderRepository.SaveChangesAsync(cancellationToken);
 
         return linesToPrint.Count;

@@ -11,6 +11,7 @@ namespace Application.License;
 public class CompanyLicenseDetailResponse : LicenseStatusResponse
 {
     public decimal? MonthlyPrice { get; set; }
+    public decimal? BaseMonthlyPrice { get; set; }
     public List<LicensePaymentResponse> Payments { get; set; } = new();
     public List<TrustedDeviceResponse> Devices { get; set; } = new();
 }

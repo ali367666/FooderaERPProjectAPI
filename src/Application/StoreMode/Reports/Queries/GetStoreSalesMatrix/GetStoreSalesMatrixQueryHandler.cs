@@ -34,7 +34,7 @@ public class GetStoreSalesMatrixQueryHandler : StoreReportsHandlerBase, IRequest
             throw new Application.Common.Exceptions.BadRequestException("Sıralama sahəsi yanlışdır.");
 
         var (fromUtc, toUtc) = Bounds(q.From, q.To);
-        var branches = await _access.AllowedBranchesAsync(ct);
+        var branches = await _access.BranchScopeAsync(q.RestaurantId, ct);
         var rows = await _reports.GetSaleDetailLinesAsync(_currentUser.CompanyId, fromUtc, toUtc, branches, NullIfEmpty(q.CustomerIds), NullIfEmpty(q.RegisterIds), NullIfEmpty(q.ProductIds), ct);
         if (NullIfEmpty(q.SupplierIds) is { } suppliers)
             rows = rows.Where(r => r.SupplierId != null && suppliers.Contains(r.SupplierId.Value)).ToList();

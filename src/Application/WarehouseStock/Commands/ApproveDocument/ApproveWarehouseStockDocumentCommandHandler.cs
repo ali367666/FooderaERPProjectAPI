@@ -51,7 +51,7 @@ public class ApproveWarehouseStockDocumentCommandHandler
         CancellationToken cancellationToken)
     {
         var document = await _documentRepository.GetByIdWithLinesAsync(request.Id, cancellationToken);
-        if (document is null)
+        if (document is null || !_currentUserService.CanAccessCompany(document.CompanyId))
         {
             return BaseResponse.Fail("Warehouse stock document not found.");
         }

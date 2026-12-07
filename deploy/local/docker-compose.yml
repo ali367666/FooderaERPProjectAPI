@@ -51,7 +51,7 @@ services:
       Licensing__PublicKeyPem: ${LICENSE_PUBLIC_KEY}
       Jwt__Secret: ${JWT_SECRET}
       Minio__Endpoint: minio:9000
-      Minio__PublicEndpoint: ${SERVER_IP}:9000
+      Minio__PublicEndpoint: "{host}:9000"
       Minio__AccessKey: ${MINIO_USER}
       Minio__SecretKey: ${MINIO_PASSWORD}
       Minio__Bucket: foodera-files

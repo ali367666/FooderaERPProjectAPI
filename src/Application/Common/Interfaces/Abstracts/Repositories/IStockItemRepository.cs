@@ -13,6 +13,9 @@ public interface IStockItemRepository
     void Delete(Domain.Entities.WarehouseAndStock.StockItem stockItem);
     Task<bool> ExistsAsync(int id, CancellationToken cancellationToken);
     Task<bool> BarcodeExistsAsync(string barcode, int companyId, CancellationToken cancellationToken);
+
+    /// <summary>True when anything refers to the item: stock movements, stock on hand, recipes, purchases, requests, write-offs or a menu product.</summary>
+    Task<bool> IsInUseAsync(int stockItemId, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 
     Task<StockItemCards> GetCardsAsync(int companyId, CancellationToken ct);

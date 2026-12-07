@@ -100,6 +100,10 @@ public class CreateMenuItemCommandHandler
             throw new NotFoundException("Məhsul növü tapılmadı.");
         }
 
+        var branchIds = request.Request.RestaurantIds.Distinct().ToList();
+        if (branchIds.Count > 0 && !await _menuItemRepository.AreCompanyBranchesAsync(companyId, branchIds, cancellationToken))
+            throw new BadRequestException("Filial tapılmadı.");
+
         var entity = new MenuItem
         {
             Name = normalizedName,
@@ -142,6 +146,9 @@ public class CreateMenuItemCommandHandler
             IsSet = request.Request.IsSet,
             StockItemId = request.Request.StockItemId
         };
+
+        foreach (var restaurantId in branchIds)
+            entity.Branches.Add(new MenuItemBranch { CompanyId = companyId, RestaurantId = restaurantId });
 
         if (entity.IsSet)
         {

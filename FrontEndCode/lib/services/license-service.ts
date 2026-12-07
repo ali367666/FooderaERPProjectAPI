@@ -14,6 +14,9 @@ export type LicenseStatus = {
   isLocalInstallation: boolean;
   licenseKeyExpiresAtUtc: string | null;
   licenseKeyValid: boolean;
+  baseExpiresAtUtc: string | null;
+  baseExpired: boolean;
+  baseDaysLeft: number | null;
 };
 
 export type LicensePayment = {
@@ -23,6 +26,7 @@ export type LicensePayment = {
   periodFromUtc: string;
   periodToUtc: string;
   note: string | null;
+  kind: "Online" | "Base";
   createdByUserName: string | null;
   createdAtUtc: string;
 };
@@ -37,6 +41,7 @@ export type TrustedDevice = {
 
 export type CompanyLicenseDetail = LicenseStatus & {
   monthlyPrice: number | null;
+  baseMonthlyPrice: number | null;
   payments: LicensePayment[];
   devices: TrustedDevice[];
 };
@@ -47,6 +52,7 @@ export type UpdateLicenseInput = {
   remoteAccessExpiresAtUtc: string | null;
   offlineModeEnabled: boolean;
   monthlyPrice: number | null;
+  baseMonthlyPrice: number | null;
 };
 
 type Raw = Record<string, unknown>;
@@ -66,6 +72,9 @@ function normalizeStatus(raw: Raw): LicenseStatus {
     isLocalInstallation: Boolean(pick(raw, "isLocalInstallation", "IsLocalInstallation")),
     licenseKeyExpiresAtUtc: (pick(raw, "licenseKeyExpiresAtUtc", "LicenseKeyExpiresAtUtc") as string | null) ?? null,
     licenseKeyValid: Boolean(pick(raw, "licenseKeyValid", "LicenseKeyValid")),
+    baseExpiresAtUtc: (pick(raw, "baseExpiresAtUtc", "BaseExpiresAtUtc") as string | null) ?? null,
+    baseExpired: Boolean(pick(raw, "baseExpired", "BaseExpired")),
+    baseDaysLeft: pick(raw, "baseDaysLeft", "BaseDaysLeft") == null ? null : Number(pick(raw, "baseDaysLeft", "BaseDaysLeft")),
   };
 }
 
@@ -76,6 +85,7 @@ function normalizeDetail(raw: Raw): CompanyLicenseDetail {
   return {
     ...normalizeStatus(raw),
     monthlyPrice: price == null ? null : Number(price),
+    baseMonthlyPrice: pick(raw, "baseMonthlyPrice", "BaseMonthlyPrice") == null ? null : Number(pick(raw, "baseMonthlyPrice", "BaseMonthlyPrice")),
     payments: payments.map((p) => ({
       id: Number(pick(p, "id", "Id")),
       months: Number(pick(p, "months", "Months")),
@@ -83,6 +93,7 @@ function normalizeDetail(raw: Raw): CompanyLicenseDetail {
       periodFromUtc: String(pick(p, "periodFromUtc", "PeriodFromUtc")),
       periodToUtc: String(pick(p, "periodToUtc", "PeriodToUtc")),
       note: (pick(p, "note", "Note") as string | null) ?? null,
+      kind: pick(p, "kind", "Kind") === "Base" ? "Base" : "Online",
       createdByUserName: (pick(p, "createdByUserName", "CreatedByUserName") as string | null) ?? null,
       createdAtUtc: String(pick(p, "createdAtUtc", "CreatedAtUtc")),
     })),
@@ -125,7 +136,7 @@ export async function updateCompanyLicense(companyId: number, input: UpdateLicen
 
 export async function extendCompanyLicense(
   companyId: number,
-  input: { months: number; amount: number; note: string | null },
+  input: { months: number; amount: number; note: string | null; kind: "Online" | "Base" },
 ): Promise<CompanyLicenseDetail> {
   try {
     const res = await api.post<Raw>(`/Licenses/${companyId}/extend`, input);

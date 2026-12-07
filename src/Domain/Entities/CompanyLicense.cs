@@ -21,7 +21,20 @@ public class CompanyLicense : CompanyEntity<int>
     /// <summary>Keep selling while the internet is down (separate feature, phase 2).</summary>
     public bool OfflineModeEnabled { get; set; }
 
+    /// <summary>Monthly price of the Online (remote access) add-on.</summary>
     public decimal? MonthlyPrice { get; set; }
+
+    /// <summary>Monthly price of the base subscription (using the system at all).</summary>
+    public decimal? BaseMonthlyPrice { get; set; }
+
+    /// <summary>
+    /// Paid until for the base subscription of a cloud company. Null = not metered (nothing is blocked); once set,
+    /// the company is blocked from using the system after this moment until the next payment.
+    /// </summary>
+    public DateTime? BaseExpiresAtUtc { get; set; }
+
+    /// <summary>Last base-subscription reminder sent (10, 5, 3, 2, 1 or 0 days left) — reset whenever it is extended.</summary>
+    public int? LastBaseNoticeDays { get; set; }
 
     /// <summary>Last expiry reminder sent (3, 1 or 0 days left) — reset whenever the licence is extended.</summary>
     public int? LastExpiryNoticeDays { get; set; }
@@ -34,6 +47,9 @@ public class CompanyLicense : CompanyEntity<int>
 
     public bool IsRemoteAccessActive(DateTime utcNow) =>
         RemoteAccessEnabled && RemoteAccessExpiresAtUtc is { } until && until > utcNow;
+
+    public bool IsBaseExpired(DateTime utcNow) =>
+        DeploymentType != DeploymentType.Local && BaseExpiresAtUtc is { } until && until <= utcNow;
 
     public bool IsLicenseKeyValid(DateTime utcNow) =>
         LicenseKeyExpiresAtUtc is { } until && until > utcNow;

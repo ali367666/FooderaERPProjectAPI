@@ -62,6 +62,28 @@ public sealed class StoreAccessService
             throw new BadRequestException("Bu anbarlara icazəniz yoxdur.");
     }
 
+    /// <summary>The branches a report covers: the one picked, otherwise everything the user may see (null).</summary>
+    public async Task<IReadOnlyCollection<int>?> BranchScopeAsync(int? branchId, CancellationToken ct)
+    {
+        if (branchId is not { } id) return await AllowedBranchesAsync(ct);
+        await EnsureBranchAsync(id, ct);
+        return new[] { id };
+    }
+
+    /// <summary>
+    /// The warehouses a report covers. With a branch picked these are its own warehouses and the ones shared by all branches
+    /// (still within what the user may see); otherwise the same as <see cref="AllowedWarehousesAsync"/>.
+    /// </summary>
+    public async Task<HashSet<int>?> WarehouseScopeAsync(int? branchId, CancellationToken ct)
+    {
+        var allowed = await AllowedWarehousesAsync(ct);
+        if (branchId is not { } id) return allowed;
+        await EnsureBranchAsync(id, ct);
+        var picked = (await _repository.GetWarehouseIdsForBranchAsync(_currentUser.CompanyId, id, ct)).ToHashSet();
+        if (allowed is not null) picked.IntersectWith(allowed);
+        return picked;
+    }
+
     /// <summary>The warehouses of the allowed branches, or null when not limited.</summary>
     public async Task<HashSet<int>?> AllowedWarehousesAsync(CancellationToken ct)
         => await AllowedBranchesAsync(ct) is { } allowed

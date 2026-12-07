@@ -139,7 +139,7 @@ export function PosDayReportModal({ onClose }: { onClose: () => void }) {
   const showCloseShift = worksWithShifts && canCloseShift && shift?.isOpen === true;
 
   const handleCloseShift = async () => {
-    if (!shift) return;
+    if (!shift || closingShift) return;
     const amount = Number(closingCash.replace(",", "."));
     if (closingCash.trim() === "" || !Number.isFinite(amount) || amount < 0) {
       toast.error("Kassadakı nağd məbləği düzgün daxil edin.");

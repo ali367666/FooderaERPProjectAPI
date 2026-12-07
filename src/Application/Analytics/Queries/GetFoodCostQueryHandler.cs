@@ -17,5 +17,5 @@ public class GetFoodCostQueryHandler : IRequestHandler<GetFoodCostQuery, List<Fo
     }
 
     public Task<List<FoodCostResponse>> Handle(GetFoodCostQuery request, CancellationToken cancellationToken)
-        => _analyticsRepository.GetFoodCostAsync(_currentUserService.CompanyId, cancellationToken);
+        => _analyticsRepository.GetFoodCostAsync(_currentUserService.CompanyId, cancellationToken, request.RestaurantId);
 }

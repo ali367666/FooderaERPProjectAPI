@@ -8,11 +8,13 @@ namespace Infrastructure.Services;
 public class MinioFileStorageService : IFileStorageService
 {
     private readonly IConfiguration _configuration;
+    private readonly FileAddress _address;
     private bool _bucketEnsured;
 
-    public MinioFileStorageService(IConfiguration configuration)
+    public MinioFileStorageService(IConfiguration configuration, FileAddress address)
     {
         _configuration = configuration;
+        _address = address;
     }
 
     private IMinioClient CreateClient()
@@ -84,14 +86,7 @@ public class MinioFileStorageService : IFileStorageService
                 .WithContentType(contentType),
             cancellationToken);
 
-        // Inside Docker the API talks to "minio:9000", but browsers need an address they can reach
-        // (e.g. the restaurant server's LAN IP) — Minio:PublicEndpoint, when set.
-        var endpoint = _configuration["Minio:PublicEndpoint"] is { Length: > 0 } publicEndpoint
-            ? publicEndpoint
-            : _configuration["Minio:Endpoint"]!;
-        var useSsl = bool.TryParse(_configuration["Minio:UseSSL"], out var ssl) && ssl;
-        var scheme = useSsl ? "https" : "http";
-
-        return $"{scheme}://{endpoint}/{bucket}/{objectName}";
+        // Inside Docker the API talks to "minio:9000", but browsers need an address they can reach.
+        return _address.For(objectName);
     }
 }

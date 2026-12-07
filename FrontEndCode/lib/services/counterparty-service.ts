@@ -159,3 +159,12 @@ export async function adjustCounterpartyDebt(id: number, newDebtAmount: number, 
     throw toApiFormError(error, "Failed to adjust debt");
   }
 }
+
+/** A debt paid at the cash desk: the server lowers the debt and puts the money into the branch's till together. */
+export async function payCounterpartyDebt(id: number, restaurantId: number, amount: number): Promise<void> {
+  try {
+    await api.post<unknown>(`/Counterparties/${id}/pay-debt`, { restaurantId, amount });
+  } catch (error) {
+    throw toApiFormError(error, "Ödəniş qeydə alınmadı.");
+  }
+}

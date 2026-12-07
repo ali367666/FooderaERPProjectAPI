@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+const nav = vi.hoisted(() => ({ query: new URLSearchParams(), params: { restaurantId: "5" }, replace: vi.fn() }));
+vi.mock("next/navigation", () => {
+  const router = { replace: nav.replace };
+  return { useRouter: () => router, useSearchParams: () => nav.query, useParams: () => nav.params };
+});
+vi.mock("@/lib/api", () => ({ resolveApiBaseUrl: () => "http://localhost/api", api: {} }));
+vi.mock("@/lib/services/license-service", () => ({ importLicenseKey: vi.fn(), registerDevice: vi.fn() }));
+vi.mock("@/lib/services/public-menu-service", () => ({ getPublicMenu: vi.fn() }));
+
+import LoginPage from "@/app/login/page";
+import LicensePage from "@/app/license/page";
+import DeviceRegisterPage from "@/app/device-register/page";
+import SubscriptionExpiredPage from "@/app/subscription-expired/page";
+import PublicMenuPage from "@/app/menu/[restaurantId]/page";
+import { importLicenseKey, registerDevice } from "@/lib/services/license-service";
+import { getPublicMenu } from "@/lib/services/public-menu-service";
+
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+
+const show = async (node: React.ReactElement) => act(async () => { render(node); });
+const press = async (name: string) => act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
+const type = async (label: string, value: string) =>
+  act(async () => { fireEvent.change(screen.getByLabelText(label, { selector: "input,textarea" }), { target: { value } }); });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  nav.query = new URLSearchParams();
+  nav.params = { restaurantId: "5" };
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe("login", () => {
+  const answer = (body: unknown, ok = true) => {
+    const fetch = vi.fn(async () => ({ ok, text: async () => JSON.stringify(body) }));
+    vi.stubGlobal("fetch", fetch);
+    return fetch;
+  };
+  const signIn = async () => {
+    await show(<LoginPage />);
+    await type("Email, username or company code", "  kassir  ");
+    await type("Password", "test-parol");
+    await press("Login");
+  };
+  beforeEach(() => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+  });
+
+  it("stores the new session and drops the previous user's company and branch", async () => {
+    localStorage.setItem("dashboardSelectedCompanyId", "3");
+    localStorage.setItem("dashboardSelectedRestaurantId", "7");
+    localStorage.setItem("refreshToken", "old");
+    const fetch = answer({ success: true, data: { accessToken: "test-token", permissions: [], roles: [] } });
+    await signIn();
+    expect(JSON.parse((fetch.mock.calls[0] as unknown as [string, { body: string }])[1].body).emailOrUserName).toBe("kassir");
+    expect(localStorage.getItem("token")).toBe("test-token");
+    expect(localStorage.getItem("refreshToken")).toBeNull();
+    expect(localStorage.getItem("dashboardSelectedCompanyId")).toBeNull();
+    expect(localStorage.getItem("dashboardSelectedRestaurantId")).toBeNull();
+    expect(nav.replace).toHaveBeenCalledWith("/dashboard");
+  });
+  it.each([
+    ["a refused request", { message: "no" }, false],
+    ["success: false", { success: false }, true],
+    ["an answer without a token", { success: true, data: {} }, true],
+  ])("stays signed out on %s", async (_, body, ok) => {
+    answer(body, ok);
+    await signIn();
+    expect(localStorage.getItem("token")).toBeNull();
+    expect(nav.replace).not.toHaveBeenCalled();
+  });
+  it("never keeps a password, and removes one an older version saved", async () => {
+    localStorage.setItem("foodera_login_password", "test-parol");
+    await show(<LoginPage />);
+    expect(localStorage.getItem("foodera_login_password")).toBeNull();
+  });
+});
+
+describe("license key", () => {
+  it("asks for a key before checking it", async () => {
+    await show(<LicensePage />);
+    await press("Aktivləşdir");
+    expect(importLicenseKey).not.toHaveBeenCalled();
+    expect(screen.queryByText("Lisenziya açarını daxil edin.")).not.toBeNull();
+  });
+  it("only follows an address inside the app afterwards", async () => {
+    vi.useFakeTimers();
+    nav.query = new URLSearchParams("next=https://evil.example");
+    vi.mocked(importLicenseKey).mockResolvedValue({ licenseKeyExpiresAtUtc: "2027-01-01T00:00:00Z" } as never);
+    await show(<LicensePage />);
+    await type("Açar", " FOODERA-TEST ");
+    await press("Aktivləşdir");
+    await act(async () => { vi.runAllTimers(); });
+    expect(importLicenseKey).toHaveBeenCalledWith("FOODERA-TEST");
+    expect(nav.replace).toHaveBeenCalledWith("/dashboard");
+  });
+});
+
+describe("device registration", () => {
+  it("remembers the key the server gives the device", async () => {
+    vi.mocked(registerDevice).mockResolvedValue({ deviceKey: "test-key", deviceName: "Kassa 1" } as never);
+    await show(<DeviceRegisterPage />);
+    await type("Qeydiyyat kodu", "abcd-1234");
+    await type("Cihazın adı", " Kassa 1 ");
+    await press("Qeydiyyatdan keçir");
+    expect(registerDevice).toHaveBeenCalledWith("ABCD-1234", "Kassa 1");
+    expect(localStorage.getItem("fooderaDeviceKey")).toBe("test-key");
+  });
+  it("shows why a code was refused", async () => {
+    vi.mocked(registerDevice).mockRejectedValue(new Error("Kodun vaxtı bitib"));
+    await show(<DeviceRegisterPage />);
+    await type("Qeydiyyat kodu", "abcd");
+    await type("Cihazın adı", "Kassa");
+    await press("Qeydiyyatdan keçir");
+    expect(screen.queryByText("Kodun vaxtı bitib")).not.toBeNull();
+    expect(localStorage.getItem("fooderaDeviceKey")).toBeNull();
+  });
+});
+
+describe("expired subscription", () => {
+  it("signs out without forgetting that the till is registered", async () => {
+    localStorage.setItem("token", "test-token");
+    localStorage.setItem("fooderaDeviceKey", "test-key");
+    localStorage.setItem("posTerminalContext", "{}");
+    await show(<SubscriptionExpiredPage />);
+    await press("Çıxış");
+    expect(localStorage.getItem("token")).toBeNull();
+    expect(localStorage.getItem("fooderaDeviceKey")).toBe("test-key");
+    expect(localStorage.getItem("posTerminalContext")).toBe("{}");
+  });
+});
+
+describe("customer QR menu", () => {
+  const menu = (categories: unknown[]) => ({ restaurantId: 5, restaurantName: "Dəniz", categories, socialLinks: "instagram, tiktok\n" });
+
+  it("shows the dishes with prices and what has run out", async () => {
+    window.history.replaceState(null, "", "/menu/5?t=abc");
+    vi.mocked(getPublicMenu).mockResolvedValue(menu([
+      { id: 1, name: "İsti", items: [{ id: 2, name: "Plov", price: 7, isAvailable: false }] },
+    ]) as never);
+    await show(<PublicMenuPage />);
+    expect(getPublicMenu).toHaveBeenCalledWith(5, "abc");
+    expect(screen.queryByText("7.00 ₼")).not.toBeNull();
+    expect(screen.queryByText("Bitib")).not.toBeNull();
+    expect(screen.queryByText("tiktok")).not.toBeNull();
+    window.history.replaceState(null, "", "/");
+  });
+  it("says so when the menu is empty, missing or the link is wrong", async () => {
+    vi.mocked(getPublicMenu).mockResolvedValue(menu([]) as never);
+    await show(<PublicMenuPage />);
+    expect(screen.queryByText("Menyuda hələ məhsul yoxdur.")).not.toBeNull();
+    cleanup();
+
+    vi.mocked(getPublicMenu).mockRejectedValue(new Error("404"));
+    await show(<PublicMenuPage />);
+    expect(screen.queryByText("Menyu tapılmadı və ya yüklənə bilmədi.")).not.toBeNull();
+    cleanup();
+
+    vi.mocked(getPublicMenu).mockClear();
+    nav.params = { restaurantId: "abc" };
+    await show(<PublicMenuPage />);
+    expect(screen.queryByText("Yanlış menyu linki.")).not.toBeNull();
+    expect(getPublicMenu).not.toHaveBeenCalled();
+  });
+});

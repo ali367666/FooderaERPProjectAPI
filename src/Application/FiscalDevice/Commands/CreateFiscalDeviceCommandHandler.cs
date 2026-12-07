@@ -9,11 +9,16 @@ namespace Application.FiscalDevice.Commands;
 public class CreateFiscalDeviceCommandHandler : IRequestHandler<CreateFiscalDeviceCommand, FiscalDeviceResponse>
 {
     private readonly IFiscalDeviceRepository _repository;
+    private readonly IRestaurantRepository _restaurantRepository;
     private readonly ICurrentUserService _currentUserService;
 
-    public CreateFiscalDeviceCommandHandler(IFiscalDeviceRepository repository, ICurrentUserService currentUserService)
+    public CreateFiscalDeviceCommandHandler(
+        IFiscalDeviceRepository repository,
+        IRestaurantRepository restaurantRepository,
+        ICurrentUserService currentUserService)
     {
         _repository = repository;
+        _restaurantRepository = restaurantRepository;
         _currentUserService = currentUserService;
     }
 
@@ -21,6 +26,13 @@ public class CreateFiscalDeviceCommandHandler : IRequestHandler<CreateFiscalDevi
     {
         var companyId = _currentUserService.CompanyId;
         var dto = request.Request;
+
+        var restaurant = await _restaurantRepository.GetByIdAsync(dto.RestaurantId, cancellationToken);
+        if (restaurant is null || !_currentUserService.CanAccessCompany(restaurant.CompanyId))
+            throw new NotFoundException("Filial tapılmadı.");
+
+        // the SuperAdmin in the all-companies view has no company of their own: the branch decides it
+        companyId = restaurant.CompanyId;
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(dto.RestaurantId, name, null, cancellationToken))

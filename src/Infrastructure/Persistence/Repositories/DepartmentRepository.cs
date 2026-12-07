@@ -43,13 +43,13 @@ public class DepartmentRepository : IDepartmentRepository
     public async Task<bool> ExistsByNameAsync(int companyId, string name, CancellationToken cancellationToken)
     {
         return await _context.Departments
-            .AnyAsync(x => x.CompanyId == companyId && x.Name == name, cancellationToken);
+            .AnyAsync(x => x.CompanyId == companyId && x.Name.ToLower() == name.ToLower(), cancellationToken);
     }
 
     public async Task<Department> GetOrCreateByNameAsync(int companyId, string name, CancellationToken cancellationToken)
     {
         var existing = await _context.Departments
-            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Name == name, cancellationToken);
+            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Name.ToLower() == name.ToLower(), cancellationToken);
         if (existing is not null)
             return existing;
 

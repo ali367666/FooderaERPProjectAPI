@@ -63,6 +63,7 @@ public class ReservationsController : ControllerBase
     }
 
     /// <summary>Holds the table longer: adds <paramref name="minutes"/> to the reservation's duration.</summary>
+    [Authorize(Policy = AppPermissions.ReservationUpdate)]
     [HttpPost("{id}/extend")]
     public async Task<ActionResult<ReservationResponse>> Extend(
         int id, [FromQuery] int minutes, CancellationToken ct)
@@ -82,6 +83,7 @@ public class ReservationsController : ControllerBase
     }
 
     /// <summary>Moves the reservation to another table of the same branch.</summary>
+    [Authorize(Policy = AppPermissions.ReservationUpdate)]
     [HttpPost("{id}/move")]
     public async Task<ActionResult<ReservationResponse>> Move(
         int id, [FromQuery] int tableId, CancellationToken ct)

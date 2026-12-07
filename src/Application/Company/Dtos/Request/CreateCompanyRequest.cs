@@ -22,8 +22,6 @@ public class CreateCompanyRequest
     public string? OpeningDepositNote { get; set; }
 
     // The company's own SuperAdmin account, created together with the company.
-    public string OwnerFullName { get; set; } = default!;
-    public string OwnerUserName { get; set; } = default!;
-    public string OwnerEmail { get; set; } = default!;
-    public string OwnerPassword { get; set; } = default!;
+    /// <summary>Digits the platform team signs in to this company with: company code + this code.</summary>
+    public string OwnerCode { get; set; } = default!;
 }

@@ -26,18 +26,17 @@ public class StockMovementRepository : IStockMovementRepository
         await _context.StockMovements.AddRangeAsync(stockMovements, cancellationToken);
     }
 
-    public async Task<List<StockMovement>> SearchByCompanyAsync(
-        int companyId,
-        string? search,
-        CancellationToken cancellationToken)
+    private IQueryable<StockMovement> Filtered(int? companyId, string? search, DateTime? fromUtc, DateTime? toUtc = null)
     {
         var query = _context.StockMovements
             .AsNoTracking()
-            .Include(x => x.StockItem)
-            .Include(x => x.Warehouse)
-            .Include(x => x.FromWarehouse)
-            .Include(x => x.ToWarehouse)
-            .Where(x => x.CompanyId == companyId);
+            .Where(x => companyId == null || x.CompanyId == companyId);
+
+        if (fromUtc is { } from)
+            query = query.Where(x => x.MovementDate >= from);
+
+        if (toUtc is { } to)
+            query = query.Where(x => x.MovementDate <= to);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -51,10 +50,32 @@ public class StockMovementRepository : IStockMovementRepository
                 (x.Note != null && x.Note.ToLower().Contains(s)));
         }
 
-        return await query
+        return query;
+    }
+
+    private static IQueryable<StockMovement> WithNames(IQueryable<StockMovement> query)
+        => query
+            .Include(x => x.StockItem)
+            .Include(x => x.Warehouse)
+            .Include(x => x.FromWarehouse)
+            .Include(x => x.ToWarehouse)
             .OrderByDescending(x => x.MovementDate)
-            .ThenByDescending(x => x.Id)
-            .ToListAsync(cancellationToken);
+            .ThenByDescending(x => x.Id);
+
+    public async Task<List<StockMovement>> SearchByCompanyAsync(
+        int companyId,
+        string? search,
+        DateTime? fromUtc,
+        CancellationToken cancellationToken)
+        => await WithNames(Filtered(companyId, search, fromUtc)).ToListAsync(cancellationToken);
+
+    public async Task<(List<StockMovement> Items, int Total)> SearchPageAsync(
+        int? companyId, string? search, DateTime? fromUtc, DateTime? toUtc, int skip, int take, CancellationToken cancellationToken)
+    {
+        var filtered = Filtered(companyId, search, fromUtc, toUtc);
+        var total = await filtered.CountAsync(cancellationToken);
+        var items = await WithNames(filtered).Skip(skip).Take(take).ToListAsync(cancellationToken);
+        return (items, total);
     }
 
     public async Task<decimal> GetStockBalanceAsync(int warehouseId, int stockItemId, CancellationToken cancellationToken)

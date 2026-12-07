@@ -55,7 +55,7 @@ public class StoreRepository : IStoreRepository
             .Include(x => x.Barcodes)
             .Include(x => x.Category)
             .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.IsActive
-                && ((byBarcode != 0 && x.Id == byBarcode) || x.Sku == code), ct);
+                && ((byBarcode != 0 && x.Id == byBarcode) || x.Sku!.ToLower() == code.ToLower()), ct);
     }
 
     public async Task<(List<StoreProduct> Items, int Total)> SearchProductsAsync(
@@ -71,13 +71,13 @@ public class StoreRepository : IStoreRepository
         if (categoryId is { } category)
             query = query.Where(x => x.CategoryId == category);
 
-        // The name matches anywhere in it; the SQL collation ignores case.
+        // The text matches anywhere in the name, SKU or a barcode, whatever the case (not left to the database collation).
         if (!string.IsNullOrWhiteSpace(term))
         {
-            var t = term.Trim();
-            query = query.Where(x => x.Name.Contains(t)
-                || (x.Sku != null && x.Sku.Contains(t))
-                || x.Barcodes.Any(b => b.Barcode.Contains(t)));
+            var t = term.Trim().ToLower();
+            query = query.Where(x => x.Name.ToLower().Contains(t)
+                || (x.Sku != null && x.Sku.ToLower().Contains(t))
+                || x.Barcodes.Any(b => b.Barcode.ToLower().Contains(t)));
         }
 
         var total = await query.CountAsync(ct);
@@ -91,7 +91,7 @@ public class StoreRepository : IStoreRepository
 
     public Task<bool> SkuTakenAsync(int companyId, string sku, int? exceptProductId, CancellationToken ct)
         => _context.StoreProducts.AnyAsync(
-            x => x.CompanyId == companyId && x.Sku == sku && x.Id != exceptProductId, ct);
+            x => x.CompanyId == companyId && x.Sku!.ToLower() == sku.ToLower() && x.Id != exceptProductId, ct);
 
     public async Task AddProductAsync(StoreProduct product, CancellationToken ct)
         => await _context.StoreProducts.AddAsync(product, ct);
@@ -152,10 +152,10 @@ public class StoreRepository : IStoreRepository
             query = query.Where(x => x.WarehouseId == w);
         if (!string.IsNullOrWhiteSpace(term))
         {
-            var t = term.Trim();
-            query = query.Where(x => x.StoreProduct.Name.Contains(t)
-                || (x.StoreProduct.Sku != null && x.StoreProduct.Sku.Contains(t))
-                || x.StoreProduct.Barcodes.Any(b => b.Barcode.Contains(t)));
+            var t = term.Trim().ToLower();
+            query = query.Where(x => x.StoreProduct.Name.ToLower().Contains(t)
+                || (x.StoreProduct.Sku != null && x.StoreProduct.Sku.ToLower().Contains(t))
+                || x.StoreProduct.Barcodes.Any(b => b.Barcode.ToLower().Contains(t)));
         }
         if (lowOnly)
             query = query.Where(x => x.Quantity <= x.StoreProduct.MinimumStock);
@@ -396,8 +396,8 @@ public class StoreRepository : IStoreRepository
                 && (status == null || x.Status == status));
         if (!string.IsNullOrWhiteSpace(term))
         {
-            var t = term.Trim();
-            query = query.Where(x => x.SerialNumber.Contains(t));
+            var t = term.Trim().ToLower();
+            query = query.Where(x => x.SerialNumber.ToLower().Contains(t));
         }
 
         return query.OrderBy(x => x.SerialNumber).Take(take).ToListAsync(ct);
@@ -455,14 +455,15 @@ public class StoreRepository : IStoreRepository
             .ToListAsync(ct);
 
     public Task<List<StoreSaleReturn>> SearchReturnsAsync(
-        int companyId, DateTime? fromUtc, DateTime? toUtcExclusive, int take, CancellationToken ct)
+        int companyId, DateTime? fromUtc, DateTime? toUtcExclusive, int take, CancellationToken ct, IReadOnlyCollection<int>? branchIds = null)
         => _context.StoreSaleReturns.AsNoTracking()
             .Include(x => x.StoreSale)
             .Include(x => x.StoreCashRegister)
             .Include(x => x.Lines)
             .Where(x => x.CompanyId == companyId
                 && (fromUtc == null || x.CreatedAtUtc >= fromUtc)
-                && (toUtcExclusive == null || x.CreatedAtUtc < toUtcExclusive))
+                && (toUtcExclusive == null || x.CreatedAtUtc < toUtcExclusive)
+                && (branchIds == null || branchIds.Contains(x.RestaurantId)))
             .OrderByDescending(x => x.CreatedAtUtc)
             .Take(take)
             .ToListAsync(ct);

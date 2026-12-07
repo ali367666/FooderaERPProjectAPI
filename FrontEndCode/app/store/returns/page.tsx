@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useStoreApproval } from "@/components/store/approval";
@@ -51,6 +51,7 @@ export default function StoreReturnsPage() {
   const [reason, setReason] = useState("");
   const [refundMethod, setRefundMethod] = useState<number>(StorePaymentMethod.Cash);
   const [saving, setSaving] = useState(false);
+  const operation = useRef<{ returnId: string; saleId: string; signature: string } | null>(null);
 
   // Exchange
   const [exchange, setExchange] = useState(false);
@@ -163,6 +164,17 @@ export default function StoreReturnsPage() {
       return;
     }
 
+    // The same ids are resent only for the same return, so a retry after a lost answer cannot refund twice.
+    const signature = JSON.stringify({
+      ...buildReturn(""),
+      newLines: exchange ? newLines.map((l) => [l.product.id, l.quantity, l.serialText]) : null,
+      payments: exchange ? [cash, card] : null,
+    });
+    if (!operation.current || operation.current.signature !== signature) {
+      operation.current = { returnId: crypto.randomUUID(), saleId: crypto.randomUUID(), signature };
+    }
+    const { returnId, saleId } = operation.current;
+
     setSaving(true);
     try {
       if (exchange) {
@@ -172,9 +184,9 @@ export default function StoreReturnsPage() {
         ];
         const res = await approval.run((appr) =>
           createStoreExchange({
-            return: { ...buildReturn(crypto.randomUUID()), approval: appr ?? null },
+            return: { ...buildReturn(returnId), approval: appr ?? null },
             newSale: {
-              operationId: crypto.randomUUID(),
+              operationId: saleId,
               storeCashRegisterId: shift.storeCashRegisterId,
               lines: newLines.map((l) => ({
                 productId: l.product.id,
@@ -189,11 +201,11 @@ export default function StoreReturnsPage() {
         toast.success(`Dəyişdirmə yazıldı: ${res.return.documentNo} → ${res.sale.documentNo}`);
         warnFiscalReturn(res.return);
       } else {
-        const operationId = crypto.randomUUID();
-        const res = await approval.run((appr) => createStoreReturn({ ...buildReturn(operationId), approval: appr ?? null }));
+        const res = await approval.run((appr) => createStoreReturn({ ...buildReturn(returnId), approval: appr ?? null }));
         toast.success(`Qaytarma yazıldı: ${res.documentNo} — ${formatCurrency(res.refundAmount)} geri verilir`);
         warnFiscalReturn(res);
       }
+      operation.current = null;
       setFound(null);
       setDocumentNo("");
       setPicks({});

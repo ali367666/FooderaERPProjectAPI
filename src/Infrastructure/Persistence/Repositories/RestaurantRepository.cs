@@ -16,6 +16,27 @@ public class RestaurantRepository : IRestaurantRepository
         _context = context;
     }
 
+    public async Task SetHeadOfficeAsync(int companyId, int restaurantId, CancellationToken cancellationToken)
+    {
+        await _context.Restaurants.IgnoreQueryFilters().Where(x => x.CompanyId == companyId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsHeadOffice, x => x.Id == restaurantId), cancellationToken);
+    }
+
+    public async Task<bool> IsInUseAsync(int restaurantId, CancellationToken cancellationToken)
+    {
+        return await _context.Orders.IgnoreQueryFilters().AnyAsync(x => x.RestaurantId == restaurantId, cancellationToken)
+            || await _context.Employees.IgnoreQueryFilters().AnyAsync(x => x.RestaurantId == restaurantId, cancellationToken)
+            || await _context.Users.IgnoreQueryFilters().AnyAsync(x => x.RestaurantId == restaurantId, cancellationToken)
+            || await _context.Reservations.IgnoreQueryFilters().AnyAsync(x => x.RestaurantId == restaurantId, cancellationToken)
+            || await _context.RestaurantTables.IgnoreQueryFilters().AnyAsync(x => x.RestaurantId == restaurantId, cancellationToken)
+            || await _context.Warehouses.IgnoreQueryFilters().AnyAsync(x => x.RestaurantId == restaurantId, cancellationToken)
+            || await _context.Shifts.IgnoreQueryFilters().AnyAsync(x => x.RestaurantId == restaurantId, cancellationToken)
+            || await _context.CashMovements.IgnoreQueryFilters().AnyAsync(x => x.RestaurantId == restaurantId, cancellationToken)
+            || await _context.FinanceEntries.IgnoreQueryFilters().AnyAsync(x => x.RestaurantId == restaurantId, cancellationToken)
+            || await _context.SaleReturns.IgnoreQueryFilters().AnyAsync(x => x.RestaurantId == restaurantId, cancellationToken)
+            || await _context.StoreSales.IgnoreQueryFilters().AnyAsync(x => x.RestaurantId == restaurantId, cancellationToken);
+    }
+
     public async Task AddAsync(Restaurant restaurant, CancellationToken cancellationToken)
     {
         await _context.Restaurants.AddAsync(restaurant, cancellationToken);

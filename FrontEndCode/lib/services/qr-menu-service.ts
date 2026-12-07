@@ -61,12 +61,12 @@ export async function publishQrMenu(restaurantId: number): Promise<QrMenuStatus>
   }
 }
 
-/** The cards of the QR menu page (GET /QrMenu/summary). */
+/** The cards of the QR menu page (GET /qr-menu/summary). */
 export type QrMenuCards = { activeMenus: number; viewsThisMonth: number; tableCodes: number };
 
 export async function getQrMenuCards(): Promise<QrMenuCards> {
   try {
-    const res = await api.get<Record<string, unknown>>("/QrMenu/summary");
+    const res = await api.get<Record<string, unknown>>("/qr-menu/summary");
     const d = (res.data ?? {}) as Record<string, unknown>;
     const n = (c: string, p: string) => Number(d[c] ?? d[p] ?? 0) || 0;
     return {

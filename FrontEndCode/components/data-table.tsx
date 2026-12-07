@@ -21,6 +21,19 @@ function sortKeyNumericValue(val: unknown): number {
   return 0;
 }
 
+/**
+ * A list the server pages: `data` is already the current page, so the table does not search, sort or slice it itself.
+ * The parent loads the page for `page` / `search` and passes the total so the page buttons are right.
+ */
+export type DataTableServerPaging = {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  onPageChange: (page: number) => void;
+  search: string;
+  onSearchChange: (search: string) => void;
+};
+
 interface DataTableProps<T> {
   columns: Column<T>[];
   data: T[];
@@ -39,6 +52,8 @@ interface DataTableProps<T> {
   addLabel?: string;
   /** Shown when there is no row (default "Məlumat tapılmadı."). */
   emptyText?: string;
+  /** Turns on server-side paging and search (see `DataTableServerPaging`). */
+  serverPaging?: DataTableServerPaging;
 }
 
 export function DataTable<T extends { id: string }>({
@@ -55,6 +70,7 @@ export function DataTable<T extends { id: string }>({
   selectedId,
   addLabel = "Yeni əlavə et",
   emptyText = "Məlumat tapılmadı.",
+  serverPaging,
 }: DataTableProps<T>) {
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -62,7 +78,7 @@ export function DataTable<T extends { id: string }>({
   const itemsPerPage = 10;
 
   const filteredData = useMemo(() => {
-    if (!searchTerm) return data;
+    if (serverPaging || !searchTerm) return data;
 
     return data.filter((item) => {
       return searchableFields.some((field) => {
@@ -76,10 +92,10 @@ export function DataTable<T extends { id: string }>({
         );
       });
     });
-  }, [data, searchTerm, searchableFields]);
+  }, [data, searchTerm, searchableFields, serverPaging]);
 
   const sortedData = useMemo(() => {
-    if (!idSortKey || idSortDirection === "none") return filteredData;
+    if (serverPaging || !idSortKey || idSortDirection === "none") return filteredData;
     const copy = [...filteredData];
     copy.sort((a, b) => {
       const av = sortKeyNumericValue(a[idSortKey]);
@@ -87,25 +103,41 @@ export function DataTable<T extends { id: string }>({
       return idSortDirection === "asc" ? av - bv : bv - av;
     });
     return copy;
-  }, [filteredData, idSortKey, idSortDirection]);
+  }, [filteredData, idSortKey, idSortDirection, serverPaging]);
+
+  // The database id ("2043") means nothing to the user: the "ID" column shows 1, 2, 3… in creation order instead.
+  const ordinals = useMemo(() => {
+    if (!idSortKey || serverPaging) return null;
+    const byId = [...data].sort((a, b) => sortKeyNumericValue(a[idSortKey]) - sortKeyNumericValue(b[idSortKey]));
+    return new Map(byId.map((item, index) => [item.id, index + 1]));
+  }, [data, idSortKey, serverPaging]);
+
+  const isNumberColumn = (column: Column<T>) => column.key === idSortKey && column.label === "ID" && !column.render;
 
   const totalPages = Math.ceil(sortedData.length / itemsPerPage) || 1;
 
   useEffect(() => {
+    if (serverPaging) return;
     setCurrentPage((prev) => {
       if (prev > totalPages) return totalPages;
       if (prev < 1) return 1;
       return prev;
     });
-  }, [totalPages]);
+  }, [totalPages, serverPaging]);
 
   const paginatedData = useMemo(() => {
+    if (serverPaging) return sortedData;
     const startIndex = (currentPage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
     return sortedData.slice(startIndex, endIndex);
-  }, [sortedData, currentPage]);
+  }, [sortedData, currentPage, serverPaging]);
 
-  const displayTotalPages = Math.ceil(sortedData.length / itemsPerPage);
+  // The numbers the footer shows: the server's when it pages the list, the table's own otherwise.
+  const shownPage = serverPaging?.page ?? currentPage;
+  const shownPageSize = serverPaging?.pageSize ?? itemsPerPage;
+  const shownTotal = serverPaging?.totalCount ?? sortedData.length;
+  const displayTotalPages = Math.ceil(shownTotal / shownPageSize);
+  const goToPage = (page: number) => (serverPaging ? serverPaging.onPageChange(page) : setCurrentPage(page));
 
   const cycleIdSort = () => {
     setIdSortDirection((d) => {
@@ -130,13 +162,17 @@ export function DataTable<T extends { id: string }>({
       </div>
 
       {/* Search */}
-      {searchableFields.length > 0 && (
+      {(searchableFields.length > 0 || serverPaging) && (
         <div className="mb-6 relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
           <Input
             placeholder={searchPlaceholder}
-            value={searchTerm}
+            value={serverPaging ? serverPaging.search : searchTerm}
             onChange={(e) => {
+              if (serverPaging) {
+                serverPaging.onSearchChange(e.target.value);
+                return;
+              }
               setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
@@ -164,7 +200,7 @@ export function DataTable<T extends { id: string }>({
                         className="inline-flex items-center gap-1.5 rounded-md py-0.5 -mx-1 px-1 text-left hover:bg-muted/80 hover:text-foreground transition-colors"
                         title="ID üzrə sırala"
                       >
-                        <span>{column.label}</span>
+                        <span>{isNumberColumn(column) ? "№" : column.label}</span>
                         {idSortDirection === "asc" ? (
                           <ArrowUp className="h-4 w-4 shrink-0 text-primary" aria-hidden />
                         ) : idSortDirection === "desc" ? (
@@ -197,7 +233,7 @@ export function DataTable<T extends { id: string }>({
                 </td>
               </tr>
             ) : (
-              paginatedData.map((item) => (
+              paginatedData.map((item, rowIndex) => (
                 <tr
                   key={item.id}
                   onClick={onRowClick ? () => onRowClick(item) : undefined}
@@ -210,9 +246,11 @@ export function DataTable<T extends { id: string }>({
                       key={String(column.key)}
                       className="px-4 py-4 text-foreground"
                     >
-                      {column.render
-                        ? column.render(item[column.key], item)
-                        : String(item[column.key])}
+                      {isNumberColumn(column)
+                        ? (ordinals?.get(item.id) ?? (shownPage - 1) * shownPageSize + rowIndex + 1)
+                        : column.render
+                          ? column.render(item[column.key], item)
+                          : String(item[column.key])}
                     </td>
                   ))}
                   {(onEdit || onDelete) && (
@@ -258,27 +296,27 @@ export function DataTable<T extends { id: string }>({
       {displayTotalPages > 1 && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm tabular-nums text-muted-foreground">
-            {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, sortedData.length)} /{" "}
-            {sortedData.length}
+            {(shownPage - 1) * shownPageSize + 1}–{Math.min(shownPage * shownPageSize, shownTotal)} /{" "}
+            {shownTotal}
           </p>
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-              disabled={currentPage === 1}
+              onClick={() => goToPage(Math.max(1, shownPage - 1))}
+              disabled={shownPage === 1}
             >
               <ChevronLeft className="mr-1 h-4 w-4" />
               Əvvəlki
             </Button>
             <span className="text-sm tabular-nums text-muted-foreground">
-              {currentPage} / {displayTotalPages}
+              {shownPage} / {displayTotalPages}
             </span>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setCurrentPage(Math.min(displayTotalPages, currentPage + 1))}
-              disabled={currentPage === displayTotalPages}
+              onClick={() => goToPage(Math.min(displayTotalPages, shownPage + 1))}
+              disabled={shownPage === displayTotalPages}
             >
               Növbəti
               <ChevronRight className="ml-1 h-4 w-4" />

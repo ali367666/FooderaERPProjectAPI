@@ -12,6 +12,8 @@ export type WorkstationItem = {
 };
 
 export type WorkstationInput = {
+  /** Only the SuperAdmin's choice counts; the server ignores it for everyone else. */
+  companyId?: number | null;
   restaurantId: number | null;
   name: string;
   isActive: boolean;

@@ -29,10 +29,13 @@ public class SalesDocumentRepository : ISalesDocumentRepository
             orders = orders.Where(o => (o.PaidAt ?? o.ClosedAt ?? o.OpenedAt) < to);
         if (filter.RestaurantId is { } restaurantId)
             orders = orders.Where(o => o.RestaurantId == restaurantId);
-        if (filter.Search is { } search)
-            orders = orders.Where(o => o.OrderNumber.Contains(search)
-                || (o.ReceiptNumber != null && o.ReceiptNumber.Contains(search))
-                || o.Table.Name.Contains(search));
+        if (filter.Search is { } rawSearch)
+        {
+            var search = rawSearch.ToLower();
+            orders = orders.Where(o => o.OrderNumber.ToLower().Contains(search)
+                || (o.ReceiptNumber != null && o.ReceiptNumber.ToLower().Contains(search))
+                || o.Table.Name.ToLower().Contains(search));
+        }
 
         return orders;
     }

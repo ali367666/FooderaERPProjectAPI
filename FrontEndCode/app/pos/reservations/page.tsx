@@ -80,6 +80,7 @@ export default function PosReservationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const canCancel = useHasPermission("Reservation.Cancel");
+  const canConfirm = useHasPermission("Reservation.Confirm");
   const canCreate = useHasPermission("Reservation.Create");
   const [newOpen, setNewOpen] = useState(false);
   const [range, setRange] = useState<PosDateRange>(todayRange);
@@ -221,6 +222,11 @@ export default function PosReservationsPage() {
                       </Button>
                     )}
                   </>
+                )}
+                {(r.status === "Cancelled" || r.status === "NoShow") && canConfirm && (
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void handleAction(r.id, "confirm")}>
+                    Yenidən təsdiqlə
+                  </Button>
                 )}
                 {r.status === "Confirmed" && (
                   <>

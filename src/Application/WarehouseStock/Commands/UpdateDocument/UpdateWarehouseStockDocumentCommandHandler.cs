@@ -1,3 +1,4 @@
+using Application.Common.Interfaces;
 using Application.Common.Helpers;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
@@ -18,14 +19,17 @@ public class UpdateWarehouseStockDocumentCommandHandler
     private readonly IStockItemRepository _stockItemRepository;
     private readonly IAuditLogService _auditLogService;
     private readonly ILogger<UpdateWarehouseStockDocumentCommandHandler> _logger;
+    private readonly ICurrentUserService _currentUserService;
 
     public UpdateWarehouseStockDocumentCommandHandler(
         IWarehouseStockDocumentRepository documentRepository,
         IWarehouseRepository warehouseRepository,
         IStockItemRepository stockItemRepository,
         IAuditLogService auditLogService,
-        ILogger<UpdateWarehouseStockDocumentCommandHandler> logger)
+        ILogger<UpdateWarehouseStockDocumentCommandHandler> logger,
+        ICurrentUserService currentUserService)
     {
+        _currentUserService = currentUserService;
         _documentRepository = documentRepository;
         _warehouseRepository = warehouseRepository;
         _stockItemRepository = stockItemRepository;
@@ -40,7 +44,7 @@ public class UpdateWarehouseStockDocumentCommandHandler
         var req = request.Request;
 
         var document = await _documentRepository.GetByIdWithLinesAsync(request.Id, cancellationToken);
-        if (document is null)
+        if (document is null || !_currentUserService.CanAccessCompany(document.CompanyId))
         {
             return BaseResponse.Fail("Warehouse stock document not found.");
         }

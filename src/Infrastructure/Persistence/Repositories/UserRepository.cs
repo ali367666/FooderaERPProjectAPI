@@ -30,7 +30,7 @@ public class UserRepository : IUserRepository
     public async Task<User?> GetByCompanyAndCodeAsync(int companyId, string code, CancellationToken cancellationToken)
     {
         return await _context.Users
-            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Code == code, cancellationToken);
+            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Code.ToLower() == code.ToLower(), cancellationToken);
     }
 
     public async Task<User?> GetByRfidCardIdAsync(string rfidCardId, CancellationToken cancellationToken)
@@ -77,6 +77,20 @@ public class UserRepository : IUserRepository
         return await _context.RolePermissions.AnyAsync(
             rp => rp.Role.CompanyId == null && rp.Role.NormalizedName == templateNormalized && rp.Permission.Name == permission,
             cancellationToken);
+    }
+
+    public Task<List<User>> GetCompanySuperAdminsByCompanyCodeAsync(string companyCode, CancellationToken cancellationToken)
+    {
+        var roleName = Domain.Constants.AppRoles.CompanySuperAdmin.ToUpperInvariant();
+        return (
+            from company in _context.Companies
+            where company.CompanyCode == companyCode
+            join user in _context.Users on company.Id equals user.CompanyId
+            join userRole in _context.UserRoles on user.Id equals userRole.UserId
+            join role in _context.Roles on userRole.RoleId equals role.Id
+            where role.CompanyId == null && role.NormalizedName == roleName
+            select user)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<List<User>> GetAllByWarehouseIdAsync(int warehouseId, CancellationToken cancellationToken)

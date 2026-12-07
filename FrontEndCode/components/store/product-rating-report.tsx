@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -19,16 +21,25 @@ export function ProductRatingReport({ from, to }: { from: string; to: string }) 
   const [report, setReport] = useState<StoreProductRating | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const startRequest = useLatestRequest();
+
+  const { branchId } = useHeaderBranch();
+
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setReport(await getStoreProductRating({ from, to, least, take }));
+      const answer = await getStoreProductRating({ from, to, least, take, restaurantId: branchId ?? undefined });
+      if (!isLatest()) return;
+      setReport(answer);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Reytinq yüklənmədi");
+      setReport(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [from, to, least, take]);
+  }, [from, to, least, take, branchId, startRequest]);
 
   useEffect(() => {
     void load();

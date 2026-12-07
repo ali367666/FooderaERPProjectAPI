@@ -14,10 +14,12 @@ public class CompanyRepository : ICompanyRepository
         _context = context;
     }
 
-    public async Task<List<Company>> GetAllAsync(CancellationToken cancellationToken)
+    public async Task<List<Company>> GetAllAsync(bool includeArchived, CancellationToken cancellationToken)
     {
         return await _context.Companies
             .AsNoTracking()
+            .Where(x => x.CompanyCode != Domain.Constants.PlatformCompany.Code)
+            .Where(x => includeArchived || !x.IsArchived)
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
     }
@@ -109,6 +111,12 @@ public class CompanyRepository : ICompanyRepository
     }
 
     
+    public async Task<bool> TenantExistsAsync(int id, CancellationToken cancellationToken)
+    {
+        return await _context.Companies
+            .AnyAsync(x => x.Id == id && x.CompanyCode != Domain.Constants.PlatformCompany.Code, cancellationToken);
+    }
+
     public async Task<bool> ExistsAsync(int id, CancellationToken cancellationToken)
     {
         return await _context.Companies

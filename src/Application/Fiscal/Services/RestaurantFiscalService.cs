@@ -91,11 +91,10 @@ public class RestaurantFiscalService : IRestaurantFiscalService
     private static FiscalReceipt FromPayments(Domain.Entities.Order order, List<Domain.Entities.OrderPayment> payments)
     {
         var total = payments.Sum(p => p.Amount + (p.ServiceChargeAmount ?? 0));
-        var lines = payments
+        var lines = JoinAlike(payments
             .SelectMany(p => p.Lines)
             .Select(l => new FiscalReceiptLine(
-                l.OrderLine.MenuItem.Name, l.Quantity, l.OrderLine.UnitPrice, l.Amount, l.OrderLine.MenuItem.VatPercent))
-            .ToList();
+                l.OrderLine.MenuItem.Name, l.Quantity, l.OrderLine.UnitPrice, l.Amount, l.OrderLine.MenuItem.VatPercent)));
         AddRest(lines, total);
 
         return new FiscalReceipt(
@@ -107,11 +106,10 @@ public class RestaurantFiscalService : IRestaurantFiscalService
 
     private static FiscalReceipt FromOrder(Domain.Entities.Order order)
     {
-        var lines = order.Lines
+        var lines = JoinAlike(order.Lines
             .Where(l => l.Status != OrderLineStatus.Cancelled && l.LineTotal > 0)
             .Select(l => new FiscalReceiptLine(
-                l.MenuItem.Name, l.Quantity, l.UnitPrice, l.LineTotal, l.MenuItem.VatPercent))
-            .ToList();
+                l.MenuItem.Name, l.Quantity, l.UnitPrice, l.LineTotal, l.MenuItem.VatPercent)));
         AddRest(lines, order.TotalAmount);
 
         return new FiscalReceipt(
@@ -120,6 +118,12 @@ public class RestaurantFiscalService : IRestaurantFiscalService
             lines,
             new[] { new FiscalReceiptPayment(order.PaymentMethod?.ToString() ?? "Cash", order.TotalAmount) });
     }
+
+    /// <summary>The same product at the same price is one row with the total, as on the printed bill.</summary>
+    private static List<FiscalReceiptLine> JoinAlike(IEnumerable<FiscalReceiptLine> lines) => lines
+        .GroupBy(l => (l.Name, l.UnitPrice, l.VatPercent))
+        .Select(g => g.First() with { Quantity = g.Sum(l => l.Quantity), Total = g.Sum(l => l.Total) })
+        .ToList();
 
     /// <summary>Discounts, service charge and table rental make the lines differ from what was paid.</summary>
     private static void AddRest(List<FiscalReceiptLine> lines, decimal total)

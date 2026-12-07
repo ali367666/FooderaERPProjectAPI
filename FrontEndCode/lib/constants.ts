@@ -424,7 +424,7 @@ export const navGroups: NavGroup[] = [
         href: "/dashboard/menu-item-recipes",
         hiddenForStoreMode: true,
         icon: FileText,
-        permission: "Permissions.MenuItemRecipe.View",
+        permission: "MenuItem.View",
       },
     ],
   },
@@ -448,6 +448,8 @@ export const navGroups: NavGroup[] = [
         href: "/dashboard/users",
         icon: Users,
         permission: "User.View",
+        // Staff accounts are managed on the employees page; this list stays reachable by search and address.
+        foldedUnder: "/dashboard/employees",
       },
       {
         title: "Rollar",

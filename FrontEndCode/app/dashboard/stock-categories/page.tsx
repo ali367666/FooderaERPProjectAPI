@@ -363,7 +363,15 @@ export default function StockCategoriesPage() {
             <SuperAdminOnly>
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">Şirkət</label>
-              <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={selectClass}>
+              <select
+                value={companyId}
+                onChange={(e) => {
+                  setCompanyId(e.target.value);
+                  // The parent category belongs to the company that was chosen before.
+                  setParentId("");
+                }}
+                className={selectClass}
+              >
                 <option value="">Şirkət seçin</option>
                 {companiesForForm.map((c) => (
                   <option key={c.id} value={String(c.id)}>

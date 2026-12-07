@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -45,17 +47,26 @@ export function StockSummaryReport({
   const [loading, setLoading] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
 
+  const startRequest = useLatestRequest();
+
+  const { branchId } = useHeaderBranch();
+
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setReport(await getStoreStockSummary({ from, to, warehouseId: warehouseId || null, categoryId: categoryId || null }));
+      const answer = await getStoreStockSummary({ from, to, warehouseId: warehouseId || null, categoryId: categoryId || null, restaurantId: branchId ?? undefined });
+      if (!isLatest()) return;
+      setReport(answer);
       setCollapsed(new Set());
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Hesabat yüklənmədi");
+      setReport(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [from, to, warehouseId, categoryId]);
+  }, [from, to, warehouseId, categoryId, branchId, startRequest]);
 
   useEffect(() => {
     void load();

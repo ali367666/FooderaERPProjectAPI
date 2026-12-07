@@ -12,4 +12,6 @@ public class StoreHeldSaleResponse
     public int CashierUserId { get; set; }
     public string? CashierName { get; set; }
     public List<HeldCartLine> Lines { get; set; } = new();
+    public decimal GeneralDiscount { get; set; }
+    public bool GeneralDiscountIsPercent { get; set; }
 }

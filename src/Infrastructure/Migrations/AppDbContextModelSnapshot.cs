@@ -134,6 +134,8 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("CompanyId", "CreatedAtUtc");
+
                     b.ToTable("AuditLogs", (string)null);
                 });
 
@@ -284,6 +286,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<DateTime?>("ArchivedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("CompanyCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -311,6 +316,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("datetime2");
@@ -443,6 +451,12 @@ namespace Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("BaseExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("BaseMonthlyPrice")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
@@ -453,6 +467,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("DeploymentType")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("LastBaseNoticeDays")
                         .HasColumnType("int");
 
                     b.Property<int?>("LastExpiryNoticeDays")
@@ -853,6 +870,7 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("CurrentDebtAmount")
+                        .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("decimal(18,2)")
                         .HasDefaultValue(0m);
@@ -1482,6 +1500,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<int?>("CreatedByUserId")
                         .HasColumnType("int");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -1717,6 +1738,45 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("MenuItems", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Entities.MenuItemBranch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LastModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("LastModifiedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MenuItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RestaurantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("MenuItemId", "RestaurantId")
+                        .IsUnique();
+
+                    b.ToTable("MenuItemBranches", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Entities.MenuItemSetComponent", b =>
                 {
                     b.Property<int>("Id")
@@ -1860,7 +1920,7 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CompanyId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "IsRead", "CompanyId");
 
                     b.ToTable("Notifications", (string)null);
                 });
@@ -2007,6 +2067,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("TableRentalAmount")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<DateTime?>("TableRentalPausedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("TableRentalStartedAt")
                         .HasColumnType("datetime2");
 
@@ -2039,8 +2102,14 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("WaiterId");
 
+                    b.HasIndex("CompanyId", "OpenedAt");
+
                     b.HasIndex("CompanyId", "OrderNumber")
                         .IsUnique();
+
+                    b.HasIndex("CompanyId", "PaidAt");
+
+                    b.HasIndex("CompanyId", "RestaurantId", "Status");
 
                     b.ToTable("Orders", (string)null);
                 });
@@ -2928,6 +2997,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
+
+                    b.Property<bool>("IsHeadOffice")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("datetime2");
@@ -7624,6 +7696,25 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("StockItem");
                 });
 
+            modelBuilder.Entity("Domain.Entities.MenuItemBranch", b =>
+                {
+                    b.HasOne("Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.MenuItem", "MenuItem")
+                        .WithMany("Branches")
+                        .HasForeignKey("MenuItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("MenuItem");
+                });
+
             modelBuilder.Entity("Domain.Entities.MenuItemSetComponent", b =>
                 {
                     b.HasOne("Domain.Entities.MenuItem", "ComponentMenuItem")
@@ -9597,6 +9688,8 @@ namespace Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Domain.Entities.MenuItem", b =>
                 {
+                    b.Navigation("Branches");
+
                     b.Navigation("OrderLines");
 
                     b.Navigation("RecipeLines");

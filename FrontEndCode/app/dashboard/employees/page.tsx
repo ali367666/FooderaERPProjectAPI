@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,11 +32,17 @@ import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-servi
 import { ApiFormError, getFieldErrorMessage, type FieldErrors } from "@/lib/api-error";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { useCompanyModule } from "@/hooks/use-company-module";
+import { useCompanyStoreMode } from "@/hooks/use-company-store-mode";
 import { filterBySelectedCompany } from "@/lib/company-scope-utils";
 import { resolveCompanyId } from "@/lib/resolve-company-id";
-import { useIsSuperAdmin } from "@/hooks/use-auth-permissions";
+import { useHasPermission, useIsSuperAdmin } from "@/hooks/use-auth-permissions";
+import { EmployeeAccessFields } from "@/components/employees/employee-access-fields";
+import { accessFromUser, buildUserInput, emptyAccess, validateAccess, type EmployeeAccess } from "@/lib/employee-access";
+import { createUser, getUserById, updateUser, type AppUser } from "@/lib/services/user-admin-service";
+import { getWarehouses, type Warehouse } from "@/lib/services/warehouse-service";
 
 type EmployeeRow = {
+  accountLabel: string;
   id: string;
   employeeId: number;
   fullName: string;
@@ -114,6 +121,19 @@ export default function EmployeesPage() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [form, setForm] = useState<EmployeeFormState>(emptyEmployeeForm);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  // The user account that goes with the employee: what it may sign in to, and the account already linked (when editing).
+  const [access, setAccess] = useState<EmployeeAccess>(emptyAccess);
+  const [linkedUser, setLinkedUser] = useState<AppUser | null>(null);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const canCreateUser = useHasPermission("User.Create");
+  const canUpdateUser = useHasPermission("User.Update");
+  const storeMode = useCompanyStoreMode() === true;
+
+  useEffect(() => {
+    getWarehouses()
+      .then(setWarehouses)
+      .catch(() => setWarehouses([]));
+  }, []);
 
   const loadEmployees = async (silent = false) => {
     try {
@@ -326,9 +346,11 @@ export default function EmployeesPage() {
     [positionsForFilters],
   );
 
+  const { branchId } = useHeaderBranch();
+
   const rows: EmployeeRow[] = useMemo(
     () =>
-      scopedEmployees.map((employee) => ({
+      scopedEmployees.filter((e) => branchId == null || e.restaurantId === branchId).map((employee) => ({
         id: String(employee.id),
         employeeId: employee.id,
         fullName:
@@ -341,6 +363,7 @@ export default function EmployeesPage() {
         hireDate: formatDate(employee.hireDate),
         hireDateIso: toFormDate(employee.hireDate),
         isActive: employee.isActive,
+        accountLabel: employee.userId ? "Var" : "—",
         firstName: employee.firstName || "",
         lastName: employee.lastName || "",
         fatherName: employee.fatherName || "",
@@ -349,7 +372,7 @@ export default function EmployeesPage() {
         positionId: employee.positionId,
         restaurantId: employee.restaurantId,
       })),
-    [scopedEmployees],
+    [scopedEmployees, branchId],
   );
 
   const employeeFilterDefs = useMemo<TableFilterDef<EmployeeRow>[]>(
@@ -466,6 +489,7 @@ export default function EmployeesPage() {
     { key: "departmentName" as const, label: "Şöbə" },
     { key: "positionName" as const, label: "Vəzifə" },
     { key: "restaurantName" as const, label: "Filial" },
+    { key: "accountLabel" as const, label: "Giriş hesabı" },
     { key: "hireDate" as const, label: "İşə qəbul tarixi" },
     {
       key: "isActive" as const,
@@ -486,14 +510,23 @@ export default function EmployeesPage() {
 
   const handleAdd = () => {
     setForm(emptyEmployeeForm());
+    setAccess(emptyAccess());
+    setLinkedUser(null);
     setFieldErrors({});
     setIsEditMode(false);
     setIsDialogOpen(true);
   };
 
-  const handleEdit = (row: EmployeeRow) => {
+  const handleEdit = async (row: EmployeeRow) => {
     const employee = employees.find((item) => item.id === row.employeeId);
     if (!employee) return;
+
+    let user: AppUser | null = null;
+    if (employee.userId) {
+      user = await getUserById(employee.userId).catch(() => null);
+    }
+    setLinkedUser(user);
+    setAccess(user ? accessFromUser(user) : emptyAccess());
 
     setForm({
       id: employee.id,
@@ -568,6 +601,25 @@ export default function EmployeesPage() {
       return;
     }
 
+    // An account that could not be read (no permission) is left alone.
+    const unreadable = isEditMode && Boolean(employees.find((e) => e.id === form.id)?.userId) && !linkedUser;
+    const manageAccess = !unreadable && (linkedUser ? canUpdateUser : canCreateUser && access.mode !== "none");
+    const accessProblem = manageAccess ? validateAccess(access, storeMode) : null;
+    if (accessProblem) {
+      setError(accessProblem);
+      window.alert(accessProblem);
+      return;
+    }
+
+    const companyId = restaurants.find((r) => r.id === restaurantId)?.companyId ?? ownCompanyId ?? scopeCompanyId ?? 0;
+    // Without the company's role list the account's other roles cannot be kept, and saving would take them away.
+    if (manageAccess && linkedUser && linkedUser.roles.length > 0 && !roles.some((r) => r.companyId === companyId)) {
+      const msg = "Rol siyahısı yüklənməyib. Səhifəni yeniləyib yenidən cəhd edin.";
+      setError(msg);
+      window.alert(msg);
+      return;
+    }
+
     const payload = {
       fullName,
       phoneNumber: form.phoneNumber.trim() || undefined,
@@ -588,17 +640,40 @@ export default function EmployeesPage() {
       setError(null);
       setFieldErrors({});
 
+      let employeeId = form.id ?? 0;
       if (isEditMode && form.id) {
         await updateEmployee(form.id, payload);
       } else {
-        await createEmployee(payload);
+        employeeId = await createEmployee(payload);
       }
 
-      await loadEmployees(true);
-      await loadReferenceData();
+      if (manageAccess) {
+        const roleIds = linkedUser
+          ? roles.filter((r) => r.companyId === companyId && linkedUser.roles.includes(r.name)).map((r) => r.id)
+          : [];
+        // The job title's role always goes with the account.
+        if (!roleIds.includes(positionId)) roleIds.push(positionId);
+        const input = buildUserInput(access, { companyId, employeeId, restaurantId, existing: linkedUser, roleIds });
+        try {
+          if (linkedUser) await updateUser(linkedUser.id, input);
+          else await createUser(input);
+        } catch (err) {
+          // The employee is saved: keep the form on it, so saving again only retries the account.
+          setForm((f) => ({ ...f, id: employeeId }));
+          setIsEditMode(true);
+          await loadEmployees(true).catch(() => undefined);
+          const reason = err instanceof Error ? err.message : "Naməlum xəta.";
+          throw new Error(`İşçi saxlanıldı, amma giriş hesabı saxlanılmadı: ${reason}`);
+        }
+      }
+
       setIsDialogOpen(false);
       setIsEditMode(false);
       setForm(emptyEmployeeForm());
+      // It is saved: a list that fails to refresh must not leave the form open to save a second copy.
+      await Promise.all([loadEmployees(true), loadReferenceData()]).catch(() =>
+        setError("Yadda saxlanıldı, amma siyahı yenilənmədi. Səhifəni yeniləyin."),
+      );
     } catch (err) {
       if (err instanceof ApiFormError) {
         setFieldErrors(err.fieldErrors);
@@ -668,7 +743,7 @@ export default function EmployeesPage() {
           )}
         </AdvancedTableFilters>
 
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{isEditMode ? "İşçini redaktə et" : "İşçi əlavə et"}</DialogTitle>
             <DialogDescription>
@@ -825,6 +900,18 @@ export default function EmployeesPage() {
                 </p>
               )}
             </div>
+
+            {(linkedUser ? canUpdateUser : canCreateUser) && (
+              <EmployeeAccessFields
+                value={access}
+                onChange={setAccess}
+                storeMode={storeMode}
+                warehouses={warehouses.filter((w) => {
+                  const companyId = restaurants.find((r) => r.id === Number(form.restaurantId))?.companyId ?? ownCompanyId;
+                  return companyId == null || w.companyId === companyId;
+                })}
+              />
+            )}
           </div>
 
           <div className="flex justify-end gap-3">

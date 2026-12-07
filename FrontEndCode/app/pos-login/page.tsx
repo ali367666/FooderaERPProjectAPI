@@ -559,6 +559,7 @@ function PosLoginView({
       const result = await posLogin({
         companyId: terminal.companyId,
         restaurantId: terminal.restaurantId,
+        workstationId: terminal.workstationId,
         rfidCardId,
       });
       finishLogin(result);

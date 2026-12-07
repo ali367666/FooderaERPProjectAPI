@@ -72,6 +72,7 @@ public class GetAllMenuItemsQueryHandler
         SetPrinterName = entity.SetPrinter?.Name,
         IsSet = entity.IsSet,
         StockItemId = entity.StockItemId,
-        StockItemName = entity.StockItem?.Name
+        StockItemName = entity.StockItem?.Name,
+        RestaurantIds = entity.Branches.Select(b => b.RestaurantId).ToList()
     };
 }

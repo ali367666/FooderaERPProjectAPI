@@ -14,6 +14,7 @@ public class PatchWarehouseCommandHandler
 {
     private readonly IWarehouseRepository _warehouseRepository;
     private readonly IRestaurantRepository _restaurantRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IAuditLogService _auditLogService;
     private readonly ILogger<PatchWarehouseCommandHandler> _logger;
     private readonly ICurrentUserService _currentUserService;
@@ -21,6 +22,7 @@ public class PatchWarehouseCommandHandler
     public PatchWarehouseCommandHandler(
         IWarehouseRepository warehouseRepository,
         IRestaurantRepository restaurantRepository,
+        IUserRepository userRepository,
         IAuditLogService auditLogService,
         ILogger<PatchWarehouseCommandHandler> logger,
         ICurrentUserService currentUserService)
@@ -28,6 +30,7 @@ public class PatchWarehouseCommandHandler
         _currentUserService = currentUserService;
         _warehouseRepository = warehouseRepository;
         _restaurantRepository = restaurantRepository;
+        _userRepository = userRepository;
         _auditLogService = auditLogService;
         _logger = logger;
     }
@@ -56,11 +59,12 @@ public class PatchWarehouseCommandHandler
         var oldRestaurantId = warehouse.RestaurantId;
         var oldDriverUserId = warehouse.DriverUserId;
 
-        if (!string.IsNullOrWhiteSpace(request.Request.Name))
-            warehouse.Name = request.Request.Name.Trim();
-
-        if (request.Request.Type.HasValue)
-            warehouse.Type = request.Request.Type.Value;
+        // Name and type are set only once every check below has passed, so a refused patch leaves the warehouse as it was.
+        var newName = string.IsNullOrWhiteSpace(request.Request.Name) ? null : request.Request.Name.Trim();
+        if (newName is not null
+            && !string.Equals(warehouse.Name, newName, StringComparison.OrdinalIgnoreCase)
+            && await _warehouseRepository.ExistsByNameAsync(newName, warehouse.CompanyId, cancellationToken))
+            return BaseResponse.Fail("Warehouse with this name already exists for the company.");
 
         if (request.Request.RestaurantId.HasValue)
         {
@@ -105,9 +109,19 @@ public class PatchWarehouseCommandHandler
             }
             else
             {
+                var driver = await _userRepository.GetByIdAsync(request.Request.DriverUserId.Value, cancellationToken);
+                if (driver is null || driver.CompanyId != warehouse.CompanyId)
+                    return BaseResponse.Fail("Driver user not found.");
+
                 warehouse.DriverUserId = request.Request.DriverUserId.Value;
             }
         }
+
+        if (newName is not null)
+            warehouse.Name = newName;
+
+        if (request.Request.Type.HasValue)
+            warehouse.Type = request.Request.Type.Value;
 
         await _warehouseRepository.UpdateAsync(warehouse, cancellationToken);
         warehouse.IsActive = request.Request.IsActive ?? warehouse.IsActive;

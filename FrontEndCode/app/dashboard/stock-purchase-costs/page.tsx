@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -126,24 +127,27 @@ export default function StockPurchaseCostsPage() {
       .catch(() => setSuppliers([]));
   }, []);
 
+  // Only the answer for the supplier and dates now chosen is shown.
+  const startReportRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const isLatest = startReportRequest();
     setLoading(true);
     try {
-      setReport(
-        await getStockPurchaseDebtReport({
-          from,
-          to,
-          counterpartyId: counterpartyId === "" ? null : counterpartyId,
-          onlyOpen,
-        }),
-      );
+      const result = await getStockPurchaseDebtReport({
+        from,
+        to,
+        counterpartyId: counterpartyId === "" ? null : counterpartyId,
+        onlyOpen,
+      });
+      if (isLatest()) setReport(result);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Hesabat yüklənmədi.");
       setReport(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [from, to, counterpartyId, onlyOpen]);
+  }, [from, to, counterpartyId, onlyOpen, startReportRequest]);
 
   useEffect(() => {
     void load();

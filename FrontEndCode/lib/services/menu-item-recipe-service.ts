@@ -122,7 +122,7 @@ export async function updateRecipe(
   input: CreateOrUpdateMenuItemRecipeInput,
 ): Promise<MenuItemRecipe | null> {
   try {
-    const res = await api.put<unknown>(`/MenuItemRecipes/${input.menuItemId}`, {
+    const res = await api.put<unknown>(`/MenuItemRecipes/menu-items/${input.menuItemId}`, {
       lines: input.lines.map((x) => ({
         stockItemId: x.stockItemId,
         quantity: x.quantity,

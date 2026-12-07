@@ -50,6 +50,8 @@ export function useStoreApproval() {
         if (!isApprovalError(first)) throw first;
 
         let message = first instanceof Error ? first.message : "Menecer təsdiqi lazımdır.";
+        // The previous step's reason must not be recorded for this one; a wrong code keeps what was typed.
+        setReason("");
         // A wrong password asks again instead of dropping the whole step.
         for (let attempt = 0; attempt < 5; attempt++) {
           const approval = await ask(message);

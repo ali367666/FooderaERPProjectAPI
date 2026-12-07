@@ -36,6 +36,7 @@ public class StartTableRentalCommandHandler : IRequestHandler<StartTableRentalCo
 
         order.TableRentalStartedAt = DateTime.UtcNow;
         order.TableRentalStoppedAt = null;
+        order.TableRentalPausedAt = null;
         order.TableRentalAmount = null;
 
         _orderRepository.Update(order);
@@ -72,6 +73,7 @@ public class StartTableRentalCommandHandler : IRequestHandler<StartTableRentalCo
             TableHourlyRate = updatedOrder.Table?.HourlyRate,
             TableRentalStartedAt = updatedOrder.TableRentalStartedAt,
             TableRentalStoppedAt = updatedOrder.TableRentalStoppedAt,
+            TableRentalPausedAt = updatedOrder.TableRentalPausedAt,
             TableRentalAmount = updatedOrder.TableRentalAmount,
             HoldUntilUtc = updatedOrder.HoldUntilUtc,
             BillPrintedAt = updatedOrder.BillPrintedAt,

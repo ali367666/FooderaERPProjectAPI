@@ -1,10 +1,12 @@
 "use client";
 
-import { KeyRound } from "lucide-react";
+import { Archive, ArchiveRestore, KeyRound } from "lucide-react";
 import { LicenseDialog } from "@/components/companies/license-dialog";
 import { useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { DataTable } from "@/components/data-table";
@@ -21,6 +23,7 @@ import {
   deleteCompany,
   getCompanyById,
   getCompanies,
+  setCompanyArchived,
   setCompanyModules,
   updateCompany,
   type Company,
@@ -63,6 +66,7 @@ function emptyCompanyModules(): CompanyModules {
 
 type CompanyRow = {
   id: string;
+  no: number;
   companyId: number;
   name: string;
   companyCode: string;
@@ -70,6 +74,7 @@ type CompanyRow = {
   phone: string;
   address: string;
   description: string;
+  isArchived: boolean;
 };
 
 type CompanyFormState = {
@@ -84,10 +89,7 @@ type CompanyFormState = {
   taxNumber: string;
   taxOfficeCode: string;
   country: string;
-  ownerFullName: string;
-  ownerUserName: string;
-  ownerEmail: string;
-  ownerPassword: string;
+  ownerCode: string;
   openingDeposit: string;
 };
 
@@ -124,10 +126,7 @@ function emptyCompanyForm(): CompanyFormState {
     taxNumber: "",
     taxOfficeCode: "",
     country: "",
-    ownerFullName: "",
-    ownerUserName: "",
-    ownerEmail: "",
-    ownerPassword: "",
+    ownerCode: "",
     openingDeposit: "",
   };
 }
@@ -143,13 +142,19 @@ export default function CompaniesPage() {
   const [form, setForm] = useState<CompanyFormState>(emptyCompanyForm);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [modules, setModules] = useState<CompanyModules>(emptyCompanyModules);
+  // The module ticks are written only when they are this company's own: not while loading, not after a failed load.
+  const [modulesState, setModulesState] = useState<"ready" | "loading" | "failed">("ready");
+  const startModulesRequest = useLatestRequest();
   const [licenseCompany, setLicenseCompany] = useState<{ id: number; name: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CompanyRow | null>(null);
+  const [deleteText, setDeleteText] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   const loadCompanies = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
       setError(null);
-      const data = await getCompanies();
+      const data = await getCompanies(true);
       setCompanies(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Şirkətlər yüklənmədi.");
@@ -165,7 +170,7 @@ export default function CompaniesPage() {
       try {
         setLoading(true);
         setError(null);
-        const data = await getCompanies();
+        const data = await getCompanies(true);
         if (isMounted) setCompanies(data);
       } catch (err) {
         if (isMounted) {
@@ -183,7 +188,8 @@ export default function CompaniesPage() {
 
   const rows: CompanyRow[] = useMemo(
     () =>
-      companies.map((company) => ({
+      [...companies].sort((a, b) => a.id - b.id).map((company, index) => ({
+        no: index + 1,
         id: String(company.id),
         companyId: company.id,
         name: company.name,
@@ -192,6 +198,7 @@ export default function CompaniesPage() {
         phone: company.primaryPhoneNumber || company.secondaryPhoneNumber || "-",
         address: company.address || "-",
         description: (company.description || "").trim(),
+        isArchived: company.isArchived === true,
       })),
     [companies],
   );
@@ -199,13 +206,13 @@ export default function CompaniesPage() {
   const companyFilterDefs = useMemo<TableFilterDef<CompanyRow>[]>(
     () => [
       {
-        id: "companyId",
-        label: "ID",
+        id: "no",
+        label: "№",
         ui: "number",
         match: (row, get) => {
-          const q = get("companyId").trim().toLowerCase();
+          const q = get("no").trim().toLowerCase();
           if (!q) return true;
-          return String(row.companyId).toLowerCase().includes(q);
+          return String(row.no).toLowerCase().includes(q);
         },
       },
       {
@@ -268,17 +275,37 @@ export default function CompaniesPage() {
           return row.description.toLowerCase().includes(q);
         },
       },
+      {
+        id: "status",
+        label: "Status",
+        ui: "status",
+        match: (row, get) => {
+          const v = get("status");
+          if (v === "all") return true;
+          return v === "active" ? !row.isArchived : row.isArchived;
+        },
+      },
     ],
     [],
   );
 
   const columns = [
-    { key: "companyId" as const, label: "ID" },
+    { key: "no" as const, label: "№" },
     { key: "name" as const, label: "Şirkət adı", render: (v: string) => <span className="font-medium">{v}</span> },
     { key: "companyCode" as const, label: "Kod" },
     { key: "email" as const, label: "Email" },
     { key: "phone" as const, label: "Telefon" },
     { key: "address" as const, label: "Ünvan" },
+    {
+      key: "id" as const,
+      label: "Status",
+      render: (_: unknown, row: CompanyRow) =>
+        row.isArchived ? (
+          <Badge className="bg-slate-200 text-slate-700 hover:bg-slate-200">Dayandırılıb</Badge>
+        ) : (
+          <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Aktiv</Badge>
+        ),
+    },
     {
       key: "description" as const,
       label: "Lisenziya",
@@ -297,11 +324,56 @@ export default function CompaniesPage() {
         </Button>
       ),
     },
+    {
+      key: "isArchived" as const,
+      label: "Fəaliyyət",
+      render: (_: boolean, row: CompanyRow) => (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={(e) => {
+            e.stopPropagation();
+            void handleArchive(row);
+          }}
+        >
+          {row.isArchived ? (
+            <>
+              <ArchiveRestore className="mr-1 h-3.5 w-3.5" />
+              Bərpa et
+            </>
+          ) : (
+            <>
+              <Archive className="mr-1 h-3.5 w-3.5" />
+              Dayandır
+            </>
+          )}
+        </Button>
+      ),
+    },
   ];
+
+  const handleArchive = async (row: CompanyRow) => {
+    const text = row.isArchived
+      ? `"${row.name}" şirkəti bərpa olunsun? İşçiləri yenidən daxil ola biləcək.`
+      : `"${row.name}" şirkəti dayandırılsın? Heç kim (işçilər, POS) daxil ola bilməyəcək, data saxlanılacaq. İstədiyiniz vaxt bərpa edə bilərsiniz.`;
+    if (!window.confirm(text)) return;
+    try {
+      setError(null);
+      await setCompanyArchived(row.companyId, !row.isArchived);
+      await loadCompanies(true);
+      await reloadCompanies();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to change the company's state.";
+      setError(message);
+      window.alert(message);
+    }
+  };
 
   const handleAdd = () => {
     setForm(emptyCompanyForm());
     setModules(emptyCompanyModules());
+    startModulesRequest();
+    setModulesState("ready");
     setFieldErrors({});
     setIsEditMode(false);
     setIsDialogOpen(true);
@@ -328,10 +400,15 @@ export default function CompaniesPage() {
       });
       setFieldErrors({});
       setIsEditMode(true);
+      setModules(emptyCompanyModules());
+      setModulesState("loading");
       setIsDialogOpen(true);
 
+      const isLatest = startModulesRequest();
       try {
         const branding = await getCompanySettingsBranding(company.id);
+        if (!isLatest()) return;
+        setModulesState("ready");
         setModules({
           moduleFilial: branding.moduleFilial,
           moduleAnbar: branding.moduleAnbar,
@@ -346,7 +423,7 @@ export default function CompaniesPage() {
           moduleDepartment: branding.moduleDepartment,
         });
       } catch {
-        setModules(emptyCompanyModules());
+        if (isLatest()) setModulesState("failed");
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Şirkət məlumatları yüklənmədi.";
@@ -356,18 +433,30 @@ export default function CompaniesPage() {
   };
 
   const handleDelete = async (row: CompanyRow) => {
-    const confirmed = window.confirm(`"${row.name}" silinsin?`);
-    if (!confirmed) return;
+    if (!row.isArchived) {
+      window.alert("Şirkəti silmək üçün əvvəlcə onu «Dayandır» edin. Dayandırılmış şirkət silinə bilər.");
+      return;
+    }
+    setDeleteText("");
+    setDeleteTarget(row);
+  };
 
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
+      setDeleting(true);
       setError(null);
-      await deleteCompany(row.companyId);
+      await deleteCompany(deleteTarget.companyId, deleteText);
+      setDeleteTarget(null);
       await loadCompanies(true);
       await reloadCompanies();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Şirkət silinmədi.";
       setError(message);
+      // The message on the page is hidden behind the delete window.
       window.alert(message);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -393,26 +482,26 @@ export default function CompaniesPage() {
       return;
     }
 
-    if (
-      !isEditMode &&
-      (!form.ownerFullName.trim() || !form.ownerUserName.trim() || !form.ownerEmail.trim() || !form.ownerPassword)
-    ) {
-      const msg = "Şirkət SuperAdmin-inin ad, istifadəçi adı, email və şifrəsi tələb olunur.";
+    if (!isEditMode && !/^\d{6,20}$/.test(form.ownerCode.trim())) {
+      const msg = "Şirkət SuperAdmin-inin kodu 6-20 rəqəm olmalıdır.";
       setError(msg);
       window.alert(msg);
       return;
     }
 
+    // While editing, an emptied field is sent as "" so it is cleared; left out, the server would keep the old text.
+    const optional = (value: string) => value.trim() || (isEditMode ? "" : undefined);
+
     const payload: CompanyMutationInput = {
       companyCode: code,
       name,
-      description: form.description.trim() || undefined,
-      address: form.address.trim() || undefined,
+      description: optional(form.description),
+      address: optional(form.address),
       taxNumber: form.taxNumber.trim() || undefined,
       taxOfficeCode: form.taxOfficeCode.trim() || undefined,
-      email: form.email.trim() || undefined,
-      primaryPhoneNumber: form.primaryPhoneNumber.trim() || undefined,
-      secondaryPhoneNumber: form.secondaryPhoneNumber.trim() || undefined,
+      email: optional(form.email),
+      primaryPhoneNumber: optional(form.primaryPhoneNumber),
+      secondaryPhoneNumber: optional(form.secondaryPhoneNumber),
       country: selectedCountry,
     };
 
@@ -428,16 +517,20 @@ export default function CompaniesPage() {
       } else {
         companyId = await createCompany({
           ...payload,
-          ownerFullName: form.ownerFullName.trim(),
-          ownerUserName: form.ownerUserName.trim(),
-          ownerEmail: form.ownerEmail.trim(),
-          ownerPassword: form.ownerPassword,
+          ownerCode: form.ownerCode.trim(),
           openingDepositAmount: openingDepositAmount > 0 ? openingDepositAmount : null,
         });
+        // The company exists now: if the modules fail, saving again must not create a second one.
+        if (companyId) {
+          setForm((f) => ({ ...f, id: companyId ?? null }));
+          setIsEditMode(true);
+        }
       }
 
-      if (companyId) {
+      if (companyId && modulesState === "ready") {
         await setCompanyModules(companyId, modules);
+      } else if (modulesState === "failed") {
+        window.alert("Şirkətin modulları yüklənmədiyi üçün onlar dəyişdirilmədi.");
       }
 
       setIsDialogOpen(false);
@@ -684,31 +777,21 @@ export default function CompaniesPage() {
               <div>
                 <Label className="block">Şirkət SuperAdmin-i</Label>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Şirkətin baş hesabı — şirkətlə birlikdə yaradılır. İcazələrini yalnız siz idarə edirsiniz.
+                  Platforma komandasının hesabı: giriş ekranında şirkət kodu və bu kodla daxil olunur. Şirkətin işçiləri onu görmür.
                 </p>
               </div>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {(
-                  [
-                    { key: "ownerFullName", label: "Ad Soyad", type: "text", field: "ownerfullname" },
-                    { key: "ownerUserName", label: "İstifadəçi adı", type: "text", field: "ownerusername" },
-                    { key: "ownerEmail", label: "Email", type: "email", field: "owneremail" },
-                    { key: "ownerPassword", label: "Şifrə", type: "password", field: "ownerpassword" },
-                  ] as const
-                ).map((f) => (
-                  <div key={f.key}>
-                    <label className="mb-2 block text-sm font-medium text-foreground">{f.label}</label>
-                    <Input
-                      type={f.type}
-                      value={form[f.key]}
-                      onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                      autoComplete={f.type === "password" ? "new-password" : "off"}
-                    />
-                    {getFieldErrorMessage(fieldErrors, f.field) && (
-                      <p className="mt-1 text-xs text-red-600">{getFieldErrorMessage(fieldErrors, f.field)}</p>
-                    )}
-                  </div>
-                ))}
+              <div>
+                <label className="mb-2 block text-sm font-medium text-foreground">Kod (6-20 rəqəm)</label>
+                <Input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  value={form.ownerCode}
+                  onChange={(e) => setForm((prev) => ({ ...prev, ownerCode: e.target.value }))}
+                />
+                {getFieldErrorMessage(fieldErrors, "ownercode") && (
+                  <p className="mt-1 text-xs text-red-600">{getFieldErrorMessage(fieldErrors, "ownercode")}</p>
+                )}
               </div>
               <div>
                 <label className="mb-2 block text-sm font-medium text-foreground">Başlanğıc depozit (AZN)</label>
@@ -778,13 +861,52 @@ export default function CompaniesPage() {
             >
               Ləğv et
             </Button>
-            <Button onClick={handleSave} disabled={isSubmitting}>
+            <Button onClick={handleSave} disabled={isSubmitting || modulesState === "loading"}>
               {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
             </Button>
           </div>
         </DialogContent>
       </Dialog>
       <LicenseDialog company={licenseCompany} onOpenChange={(o) => !o && setLicenseCompany(null)} />
+
+      <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Şirkəti həmişəlik sil</DialogTitle>
+            <DialogDescription>
+              Bu şirkət və ona aid bütün məlumat (filiallar, istifadəçilər, sənədlər, tənzimləmələr) silinəcək. Geri
+              qaytarmaq olmaz.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2">
+            <p className="text-sm text-foreground">
+              Silinəcək şirkət: <span className="font-semibold">{deleteTarget?.name}</span>
+            </p>
+            <Label htmlFor="delete-company-name">Təsdiq üçün bu şirkətin adını yazın</Label>
+            <Input
+              id="delete-company-name"
+              value={deleteText}
+              onChange={(e) => setDeleteText(e.target.value)}
+              placeholder={deleteTarget?.name}
+              autoComplete="off"
+            />
+          </div>
+
+          <div className="mt-2 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>
+              Ləğv et
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => void confirmDelete()}
+              disabled={deleting || deleteText.trim() !== (deleteTarget?.name ?? "").trim()}
+            >
+              {deleting ? "Silinir..." : "Həmişəlik sil"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

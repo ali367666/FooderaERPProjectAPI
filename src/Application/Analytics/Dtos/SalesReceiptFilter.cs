@@ -8,6 +8,9 @@ public class SalesReceiptFilter
     public DateTime From { get; set; }
     public DateTime To { get; set; }
 
+    /// <summary>One branch of the company; all of them when empty.</summary>
+    public int? RestaurantId { get; set; }
+
     /// <summary>Part of the receipt number, order number, table name or waiter name.</summary>
     public string? Search { get; set; }
     public int? TableId { get; set; }

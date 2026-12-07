@@ -16,6 +16,8 @@ public class UpdateStockRequestCommandHandler
     private readonly IStockRequestRepository _stockRequestRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditLogService _auditLogService;
+    private readonly IWarehouseRepository _warehouseRepository;
+    private readonly IStockItemRepository _stockItemRepository;
     private readonly ILogger<UpdateStockRequestCommandHandler> _logger;
     private readonly ICurrentUserService _currentUserService;
 
@@ -23,6 +25,8 @@ public class UpdateStockRequestCommandHandler
         IStockRequestRepository stockRequestRepository,
         IUnitOfWork unitOfWork,
         IAuditLogService auditLogService,
+        IWarehouseRepository warehouseRepository,
+        IStockItemRepository stockItemRepository,
         ILogger<UpdateStockRequestCommandHandler> logger,
         ICurrentUserService currentUserService)
     {
@@ -30,6 +34,8 @@ public class UpdateStockRequestCommandHandler
         _stockRequestRepository = stockRequestRepository;
         _unitOfWork = unitOfWork;
         _auditLogService = auditLogService;
+        _warehouseRepository = warehouseRepository;
+        _stockItemRepository = stockItemRepository;
         _logger = logger;
     }
 
@@ -63,6 +69,27 @@ public class UpdateStockRequestCommandHandler
 
             return BaseResponse.Fail("Only draft requests can be updated.");
         }
+
+        if (request.Request.RequestingWarehouseId == request.Request.SupplyingWarehouseId)
+            return BaseResponse.Fail("Requesting warehouse and supplying warehouse cannot be the same.");
+
+        if (request.Request.Lines is null || !request.Request.Lines.Any())
+            return BaseResponse.Fail("Stock request must contain at least one line.");
+
+        var problem = await StockRequestReferenceCheck.FindProblemAsync(
+            _warehouseRepository, _stockItemRepository, entity.CompanyId,
+            request.Request.RequestingWarehouseId, request.Request.SupplyingWarehouseId,
+            request.Request.Lines.Select(x => x.StockItemId), cancellationToken);
+        if (problem is not null)
+            return BaseResponse.Fail(problem);
+
+        // Refuse an unknown line before touching anything, so a failed update leaves the request as it was.
+        var unknownLine = request.Request.Lines
+            .Where(x => x.Id.HasValue && entity.Lines.All(l => l.Id != x.Id.Value))
+            .Select(x => x.Id!.Value)
+            .FirstOrDefault();
+        if (unknownLine != 0)
+            return BaseResponse.Fail($"Stock request line with id {unknownLine} not found.");
 
         var oldRequestingWarehouseId = entity.RequestingWarehouseId;
         var oldSupplyingWarehouseId = entity.SupplyingWarehouseId;

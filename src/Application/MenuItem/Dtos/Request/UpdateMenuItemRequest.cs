@@ -44,4 +44,7 @@ public class UpdateMenuItemRequest
     public List<SetComponentInput> SetComponents { get; set; } = new();
 
     public int? StockItemId { get; set; }
+
+    /// <summary>The branches whose menu has the product; empty = every branch, not sent = unchanged.</summary>
+    public List<int>? RestaurantIds { get; set; }
 }

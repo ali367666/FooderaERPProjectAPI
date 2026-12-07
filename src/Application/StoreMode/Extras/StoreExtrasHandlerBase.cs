@@ -57,17 +57,28 @@ public abstract class StoreExtrasHandlerBase
         }).ToList();
     }
 
-    protected static StoreHeldSaleResponse MapHeld(StoreHeldSale h, IReadOnlyDictionary<int, string> names) => new()
+    private static HeldCart ReadCart(string json) =>
+        json.TrimStart().StartsWith('[')
+            ? new HeldCart { Lines = JsonSerializer.Deserialize<List<HeldCartLine>>(json) ?? new() }
+            : JsonSerializer.Deserialize<HeldCart>(json) ?? new();
+
+    protected static StoreHeldSaleResponse MapHeld(StoreHeldSale h, IReadOnlyDictionary<int, string> names)
     {
-        Id = h.Id,
-        Title = h.Title,
-        CreatedAtUtc = h.CreatedAtUtc,
-        ItemCount = h.ItemCount,
-        Total = h.Total,
-        CashierUserId = h.CashierUserId,
-        CashierName = names.TryGetValue(h.CashierUserId, out var n) ? n : null,
-        Lines = JsonSerializer.Deserialize<List<HeldCartLine>>(h.CartJson) ?? new(),
-    };
+        var cart = ReadCart(h.CartJson);
+        return new()
+        {
+            Id = h.Id,
+            Title = h.Title,
+            CreatedAtUtc = h.CreatedAtUtc,
+            ItemCount = h.ItemCount,
+            Total = h.Total,
+            CashierUserId = h.CashierUserId,
+            CashierName = names.TryGetValue(h.CashierUserId, out var n) ? n : null,
+            Lines = cart.Lines,
+            GeneralDiscount = cart.GeneralDiscount,
+            GeneralDiscountIsPercent = cart.GeneralDiscountIsPercent,
+        };
+    }
 
     protected static StoreSerialUnitResponse MapSerial(StoreSerialUnit u, bool withHistory) => new()
     {

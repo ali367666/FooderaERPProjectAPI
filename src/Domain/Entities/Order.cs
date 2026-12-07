@@ -89,6 +89,8 @@ public class Order : CompanyEntity<int>
 
     public DateTime? TableRentalStartedAt { get; set; }
     public DateTime? TableRentalStoppedAt { get; set; }
+    /// <summary>When the timer was paused (null = running or never started). While paused the time is not counted; resuming moves <see cref="TableRentalStartedAt"/> forward by the pause.</summary>
+    public DateTime? TableRentalPausedAt { get; set; }
     public decimal? TableRentalAmount { get; set; }
 
     public ICollection<OrderLine> Lines { get; set; } = new List<OrderLine>();

@@ -77,7 +77,8 @@ export function CategoryPanel({
   const startEdit = (c: StockCategory) => setForm({ id: c.id, name: c.name, parentId: c.parentId ?? "", isActive: c.isActive, description: c.description ?? "" });
 
   const save = async () => {
-    if (!form) return;
+    // Enter can be pressed again while the first request is still on its way.
+    if (!form || saving) return;
     if (!form.name.trim()) return void toast.error("Kateqoriyanın adını yazın.");
     setSaving(true);
     try {

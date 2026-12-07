@@ -3,6 +3,7 @@ import { assertApiSuccess, readBaseResponseData, readBaseResponseList } from "@/
 import { ApiFormError, toApiFormError } from "@/lib/api-error";
 import { resolveCompanyId } from "@/lib/resolve-company-id";
 import { fetchListsPerCompany } from "@/lib/company-scope-utils";
+import { readPagedResult, type PagedResult } from "@/lib/paged-result";
 
 /** Domain.Enums.WarehouseStockDocumentStatus */
 export const WarehouseStockDocumentStatus = {
@@ -130,6 +131,40 @@ export async function searchWarehouseStockDocuments(
     return list
       .map((row) => normalizeSummary(row))
       .filter((row): row is WarehouseStockDocumentSummary => row !== null);
+  } catch (error) {
+    throw toApiFormError(error, "Failed to fetch warehouse stock documents");
+  }
+}
+
+export type WarehouseStockDocumentPageQuery = {
+  /** A company id; with null the SuperAdmin gets every company. */
+  companyId: number | null;
+  search?: string;
+  warehouseId?: number;
+  fromUtc?: string;
+  toUtc?: string;
+  page: number;
+  pageSize: number;
+};
+
+/** One page of the documents, newest first; the server searches, filters and counts. */
+export async function getWarehouseStockDocumentPage(
+  query: WarehouseStockDocumentPageQuery,
+): Promise<PagedResult<WarehouseStockDocumentSummary>> {
+  try {
+    const response = await api.get<unknown>("/WarehouseStock/search/paged", {
+      params: {
+        companyId: query.companyId ?? 0,
+        search: query.search?.trim() || undefined,
+        warehouseId: query.warehouseId || undefined,
+        fromUtc: query.fromUtc || undefined,
+        toUtc: query.toUtc || undefined,
+        page: query.page,
+        pageSize: query.pageSize,
+      },
+    });
+    assertApiSuccess(response.data);
+    return readPagedResult(readBaseResponseData<unknown>(response.data), normalizeSummary, query.page, query.pageSize);
   } catch (error) {
     throw toApiFormError(error, "Failed to fetch warehouse stock documents");
   }

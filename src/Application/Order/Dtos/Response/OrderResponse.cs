@@ -36,6 +36,7 @@ public class OrderResponse
     public decimal? TableHourlyRate { get; set; }
     public DateTime? TableRentalStartedAt { get; set; }
     public DateTime? TableRentalStoppedAt { get; set; }
+    public DateTime? TableRentalPausedAt { get; set; }
     public decimal? TableRentalAmount { get; set; }
 
     public DateTime? HoldUntilUtc { get; set; }

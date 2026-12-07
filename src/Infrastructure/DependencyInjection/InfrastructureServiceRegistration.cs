@@ -107,6 +107,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IAuthTokenIssuer, AuthTokenIssuer>();
         services.AddScoped<IOrderPaymentRepository, OrderPaymentRepository>();
         services.AddScoped<IMailActionTokenService, MailActionTokenService>();
+        services.AddSingleton<FileAddress>();
         services.AddScoped<IFileStorageService, MinioFileStorageService>();
         services.AddScoped<IRestaurantSectionRepository, RestaurantSectionRepository>();
         services.AddScoped<IQrMenuRepository, QrMenuRepository>();
@@ -149,6 +150,7 @@ public static class InfrastructureServiceRegistration
         services.Configure<Infrastructure.Options.DeploymentOptions>(configuration.GetSection("Deployment"));
         services.AddSingleton<ILicenseKeyService, LicenseKeyService>();
         services.AddSingleton<IDeploymentInfo, DeploymentInfo>();
+        services.AddScoped<IPublicUrlProvider, PublicUrlProvider>();
         services.AddMemoryCache();
         services.AddHostedService<LicenseExpiryNotifier>();
         services.AddHostedService<StoreBonusExpiryWorker>();
@@ -171,6 +173,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.ICompanyEmailSettingsRepository, CompanyEmailSettingsRepository>();
         services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.IPlatformContactRepository, global::Persistence.Repositories.PlatformContactRepository>();
         services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.ICompanyDataResetRepository, global::Persistence.Repositories.CompanyDataResetRepository>();
+        services.AddScoped<Application.Common.Interfaces.Abstracts.Repositories.ICompanyPurgeRepository, global::Persistence.Repositories.CompanyPurgeRepository>();
 
 
         return services;

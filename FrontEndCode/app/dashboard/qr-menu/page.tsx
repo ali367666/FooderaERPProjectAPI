@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { ChevronDown, Copy, Download, ExternalLink, Printer, QrCode, RefreshCw, Eye } from "lucide-react";
 import { toast } from "sonner";
+import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -164,7 +166,12 @@ function TableQr({ restaurant, table, origin }: { restaurant: Restaurant; table:
 export default function QrMenuPage() {
   const { selectedCompanyId } = useSelectedCompany();
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
-  const [restaurantId, setRestaurantId] = useState<string>("");
+  const { selectedRestaurantId: headerBranch } = useSelectedRestaurant();
+  const [restaurantId, setRestaurantId] = useState<string>(headerBranch ? String(headerBranch) : "");
+  // The branch picked at the top is the one shown here.
+  useEffect(() => {
+    if (headerBranch != null) setRestaurantId(String(headerBranch));
+  }, [headerBranch]);
   const [status, setStatus] = useState<QrMenuStatus | null>(null);
   const [cards, setCards] = useState<QrMenuCards | null>(null);
   const [loading, setLoading] = useState(true);
@@ -173,19 +180,27 @@ export default function QrMenuPage() {
   const qrRef = useRef<HTMLDivElement>(null);
   const tablesRef = useRef<HTMLDivElement>(null);
 
+  const startRequest = useLatestRequest();
+  const shownBranchRef = useRef(restaurantId);
+  shownBranchRef.current = restaurantId;
+
+  // The server answers for the company picked at the top, so the list is read again when that changes.
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
       const [list, totals] = await Promise.all([getRestaurants(), getQrMenuCards().catch(() => null)]);
+      if (!isLatest()) return;
       setRestaurants(list);
       setCards(totals);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Filiallar yüklənmədi.");
       setRestaurants([]);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, []);
+  }, [selectedCompanyId, startRequest]);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -228,7 +243,9 @@ export default function QrMenuPage() {
     if (!restaurant) return;
     setPublishing(true);
     try {
-      setStatus(await publishQrMenu(restaurant.id));
+      const published = await publishQrMenu(restaurant.id);
+      // Its table codes must not appear under a branch picked in the meantime.
+      if (shownBranchRef.current === String(restaurant.id)) setStatus(published);
       toast.success("QR menyu yeniləndi.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "QR menyu yenilənmədi.");

@@ -197,6 +197,8 @@ export default function FinancePage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  // The branch an edited entry belongs to; saving must not move it to the branch the page happens to show.
+  const [editingBranch, setEditingBranch] = useState<number | null>(null);
   const [type, setType] = useState<FinanceEntryTypeValue>(FinanceEntryType.Expense);
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
@@ -243,6 +245,7 @@ export default function FinancePage() {
         return;
       }
       setEditingId(entry.id);
+      setEditingBranch(entry.restaurantId ?? null);
       setType(entry.type);
       setName(entry.name);
       setAmount(String(entry.amount));
@@ -271,7 +274,7 @@ export default function FinancePage() {
     if (!name.trim()) return toast.error("Ad vacibdir.");
     if (!Number.isFinite(value) || value <= 0) return toast.error("Məbləğ 0-dan böyük olmalıdır.");
     const payload = {
-      restaurantId: selectedRestaurantId ?? null,
+      restaurantId: editingId == null ? selectedRestaurantId ?? null : editingBranch,
       type,
       name: name.trim(),
       amount: value,

@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { useStorePermissions as usePermissionSet } from "@/lib/store/use-store-permissions";
 import { formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
@@ -78,16 +79,19 @@ export default function StoreTransfersPage() {
     getWarehouses().then(setWarehouses).catch(() => setWarehouses([]));
   }, []);
 
+  const startRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setList(await getStoreTransfers({ status: statusFilter === "" ? null : statusFilter }));
+      const rows = await getStoreTransfers({ status: statusFilter === "" ? null : statusFilter });
+      if (isLatest()) setList(rows);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Yüklənmədi.");
+      if (isLatest()) toast.error(e instanceof Error ? e.message : "Yüklənmədi.");
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, startRequest]);
 
   useEffect(() => {
     void load();

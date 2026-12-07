@@ -251,7 +251,9 @@ export default function PosTablesPage() {
     setLoading(true);
     setError(null);
     try {
-      const [allTables, allOrders] = await Promise.all([getRestaurantTables(), getOrders()]);
+      const [allTables, allOrders] = await Promise.all([getRestaurantTables(),
+        getOrders({ activeOnly: true, restaurantId: terminal.restaurantId }),
+      ]);
       const restaurantTables = allTables.filter(
         (t) => !terminal.restaurantId || t.restaurantId === terminal.restaurantId,
       );
@@ -442,6 +444,12 @@ export default function PosTablesPage() {
     const canOverrideOwnership = branding?.singleWaiterMode === true ? false : canViewAllTables;
     if (!canOverrideOwnership && currentEmployeeId != null && order.waiterId !== currentEmployeeId) {
       toast.error("Bu masa başqa ofisiantə aiddir.");
+      return;
+    }
+    // The room's time is only added up when the clock stops: the cashier has to see that sum before taking it.
+    if (order.tableRentalStartedAt != null && order.tableRentalStoppedAt == null) {
+      toast.info(`${table.name}: vaxt hesabı açıqdır — ödənişi sifariş ekranından edin.`);
+      router.push(`/pos/order/${order.id}`);
       return;
     }
     if (order.lines.length === 0) {

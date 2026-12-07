@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -47,18 +49,24 @@ export default function CompanyDepositPage() {
   const [saving, setSaving] = useState(false);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const { selectedCompanyId } = useSelectedCompany();
+  const startRequest = useLatestRequest();
 
+  // The server answers (and records a new deposit) for the company picked at the top.
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setSummary(await getCompanyDeposits());
+      const data = await getCompanyDeposits();
+      if (isLatest()) setSummary(data);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Depozit məlumatı yüklənmədi.");
       setSummary(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, []);
+  }, [selectedCompanyId, startRequest]);
 
   useEffect(() => {
     void load();

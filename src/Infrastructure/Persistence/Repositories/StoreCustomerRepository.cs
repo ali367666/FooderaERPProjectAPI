@@ -20,8 +20,8 @@ public class StoreCustomerRepository : IStoreCustomerRepository
             .Where(x => x.CompanyId == companyId && (includeInactive || x.IsActive));
         if (!string.IsNullOrWhiteSpace(term))
         {
-            var t = term.Trim();
-            query = query.Where(x => x.Name.Contains(t) || x.Code.Contains(t) || (x.Phone != null && x.Phone.Contains(t)));
+            var t = term.Trim().ToLower();
+            query = query.Where(x => x.Name.ToLower().Contains(t) || x.Code.ToLower().Contains(t) || (x.Phone != null && x.Phone.Contains(t)));
         }
 
         return query.OrderBy(x => x.Name).Take(take).ToListAsync(ct);
@@ -34,19 +34,19 @@ public class StoreCustomerRepository : IStoreCustomerRepository
     {
         var t = term.Trim();
         var exact = await _context.StoreCustomers.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.IsActive && (x.Code == t || x.Phone == t), ct);
+            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.IsActive && (x.Code.ToLower() == t.ToLower() || x.Phone == t), ct);
         if (exact is not null)
             return exact;
 
         var partial = await _context.StoreCustomers.AsNoTracking()
-            .Where(x => x.CompanyId == companyId && x.IsActive && (x.Name.Contains(t) || (x.Phone != null && x.Phone.Contains(t))))
+            .Where(x => x.CompanyId == companyId && x.IsActive && (x.Name.ToLower().Contains(t.ToLower()) || (x.Phone != null && x.Phone.Contains(t))))
             .Take(2)
             .ToListAsync(ct);
         return partial.Count == 1 ? partial[0] : null;
     }
 
     public Task<bool> CodeExistsAsync(int companyId, string code, int? exceptId, CancellationToken ct)
-        => _context.StoreCustomers.AnyAsync(x => x.CompanyId == companyId && x.Code == code && x.Id != exceptId, ct);
+        => _context.StoreCustomers.AnyAsync(x => x.CompanyId == companyId && x.Code.ToLower() == code.ToLower() && x.Id != exceptId, ct);
 
     public async Task AddCustomerAsync(StoreCustomer customer, CancellationToken ct)
         => await _context.StoreCustomers.AddAsync(customer, ct);

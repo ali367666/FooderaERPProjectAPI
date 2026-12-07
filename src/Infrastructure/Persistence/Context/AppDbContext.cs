@@ -122,6 +122,7 @@ public class AppDbContext : IdentityDbContext<User, AppRole, int>
     public DbSet<Domain.Entities.StoreMode.StoreDeletionMark> StoreDeletionMarks { get; set; } = null!;
     public DbSet<Domain.Entities.PlatformContact> PlatformContacts { get; set; } = null!;
     public DbSet<StoreUserBranch> StoreUserBranches { get; set; } = null!;
+    public DbSet<MenuItemBranch> MenuItemBranches { get; set; } = null!;
     public DbSet<StoreBranchPrice> StoreBranchPrices { get; set; } = null!;
     public DbSet<StoreCustomerPayment> StoreCustomerPayments { get; set; } = null!;
 

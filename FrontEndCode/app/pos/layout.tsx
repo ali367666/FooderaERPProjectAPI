@@ -121,14 +121,17 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
   const hasReservationView = useHasPermission("Reservation.View");
   const hasKitchenView = useHasPermission("Kitchen.View");
   const hasPrintOldReceipt = useHasPermission("Pos.PrintOldReceipt");
+  const hasReturnSale = useHasPermission("Pos.ReturnSale");
   const hasWarehouseAmountChange = useHasPermission("Pos.WarehouseAmountChange");
   const canAccessSettings = useHasPermission("Pos.AccessSettings");
   const canZReport = useHasPermission("Pos.ZReport");
+  const canOpenShift = useHasPermission("Pos.OpenShift");
   const permissionMap: Record<string, boolean> = {
     "Orders.View": hasOrdersView,
     "Reservation.View": hasReservationView,
     "Kitchen.View": hasKitchenView,
     "Pos.PrintOldReceipt": hasPrintOldReceipt,
+    "Pos.ReturnSale": hasReturnSale,
     "Pos.WarehouseAmountChange": hasWarehouseAmountChange,
   };
 
@@ -192,9 +195,14 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
 
   const handleCloseShift = async () => {
     if (!shift) return;
+    // An emptied field is not a count of zero: closing the shift cannot be taken back.
+    const amount = Number(closingCashInput);
+    if (closingCashInput.trim() === "" || !Number.isFinite(amount) || amount < 0) {
+      toast.error("Kassadakı bağlanış məbləğini yazın.");
+      return;
+    }
     setShiftBusy(true);
     try {
-      const amount = Number(closingCashInput) || 0;
       const report = await closeShift(shift.id, amount);
       setZReportResult(report);
       setShift(null);
@@ -374,7 +382,10 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
                 : "Kassadakı başlanğıc nağd məbləği daxil edin."}
             </DialogDescription>
           </DialogHeader>
-          {!shift && (
+          {!shift && !canOpenShift && (
+            <p className="text-sm text-muted-foreground">Növbə açmaq üçün icazəniz yoxdur.</p>
+          )}
+          {!shift && canOpenShift && (
             <div className="space-y-2">
               <Label htmlFor="opening-cash">Başlanğıc nağd</Label>
               <Input id="opening-cash" type="number" step="0.01" value={openingCashInput} onChange={(e) => setOpeningCashInput(e.target.value)} />
@@ -393,7 +404,7 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
             <Button variant="outline" onClick={() => setShiftDialogOpen(false)}>
               Bağla
             </Button>
-            {!shift && (
+            {!shift && canOpenShift && (
               <Button disabled={shiftBusy} onClick={() => void handleOpenShift()}>
                 {shiftBusy ? "Açılır…" : "Növbəni aç"}
               </Button>

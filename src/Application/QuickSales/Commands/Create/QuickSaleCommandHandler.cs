@@ -64,6 +64,9 @@ public class QuickSaleCommandHandler : IRequestHandler<QuickSaleCommand, QuickSa
     {
         var request = command.Request;
         var companyId = _currentUserService.CompanyId;
+        // the SuperAdmin acts in the branch's company even when no company is picked in the dashboard filter
+        if (_currentUserService.IsSuperAdmin)
+            companyId = await _tableRepository.GetRestaurantCompanyIdAsync(request.RestaurantId, cancellationToken) ?? companyId;
 
         if (!Enum.TryParse<PaymentMethod>(request.PaymentMethod, true, out var method)
             || method is not (PaymentMethod.Cash or PaymentMethod.Card))
@@ -90,6 +93,8 @@ public class QuickSaleCommandHandler : IRequestHandler<QuickSaleCommand, QuickSa
                 throw new BadRequestException("MenuItem tapılmadı.");
             if (!menuItem.IsActive)
                 throw new BadRequestException($"\"{menuItem.Name}\" satışda deyil.");
+            if (!menuItem.IsSoldIn(request.RestaurantId))
+                throw new BadRequestException($"\"{menuItem.Name}\" bu filialın menyusunda yoxdur.");
             if (menuItem.IsTimeBased)
                 throw new BadRequestException($"\"{menuItem.Name}\" dəqiqəyə görə hesablanır — onu masa sifarişində satın.");
         }
@@ -148,7 +153,7 @@ public class QuickSaleCommandHandler : IRequestHandler<QuickSaleCommand, QuickSa
 
             if (menuItem.IsSet)
             {
-                foreach (var component in menuItem.SetComponents)
+                foreach (var component in menuItem.SetComponents.Where(c => c.ComponentMenuItem.IsSoldIn(request.RestaurantId)))
                 {
                     var child = new OrderLine
                     {

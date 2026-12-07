@@ -22,26 +22,28 @@ public class AnalyticsController : ControllerBase
     [Authorize(Policy = AppPermissions.AnalyticsView)]
     [HttpGet("dashboard")]
     public async Task<ActionResult<DashboardAnalyticsResponse>> GetDashboard(
+        [FromQuery] int? restaurantId,
         CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new GetDashboardAnalyticsQuery(), cancellationToken);
+        var result = await _mediator.Send(new GetDashboardAnalyticsQuery { RestaurantId = restaurantId }, cancellationToken);
         return Ok(result);
     }
 
     [Authorize(Policy = AppPermissions.AnalyticsView)]
     [HttpGet("food-cost")]
     public async Task<ActionResult<List<FoodCostResponse>>> GetFoodCost(
+        [FromQuery] int? restaurantId,
         CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new GetFoodCostQuery(), cancellationToken);
+        var result = await _mediator.Send(new GetFoodCostQuery { RestaurantId = restaurantId }, cancellationToken);
         return Ok(result);
     }
 
     [Authorize(Policy = AppPermissions.AnalyticsView)]
     [HttpGet("food-cost/summary")]
-    public async Task<ActionResult<FoodCostSummaryResponse>> GetFoodCostSummary(CancellationToken cancellationToken)
+    public async Task<ActionResult<FoodCostSummaryResponse>> GetFoodCostSummary([FromQuery] int? restaurantId, CancellationToken cancellationToken)
     {
-        var items = await _mediator.Send(new GetFoodCostQuery(), cancellationToken);
+        var items = await _mediator.Send(new GetFoodCostQuery { RestaurantId = restaurantId }, cancellationToken);
         var costed = items.Where(x => x.HasRecipe).ToList();
         return Ok(new FoodCostSummaryResponse
         {
@@ -69,9 +71,10 @@ public class AnalyticsController : ControllerBase
     public async Task<ActionResult<SalesReportResponse>> GetZReport(
         [FromQuery] DateTime from,
         [FromQuery] DateTime to,
+        [FromQuery] int? restaurantId,
         CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new GetSalesReportQuery(from, to), cancellationToken);
+        var result = await _mediator.Send(new GetSalesReportQuery(from, to, restaurantId), cancellationToken);
         return Ok(result);
     }
 }

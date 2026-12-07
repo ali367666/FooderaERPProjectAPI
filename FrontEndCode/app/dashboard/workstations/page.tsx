@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { ofBranchOrShared } from "@/lib/of-branch-or-shared";
 import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +17,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useSelectedCompany } from "@/contexts/selected-company-context";
+import { useIsSuperAdmin } from "@/hooks/use-auth-permissions";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
 import {
   createWorkstation,
@@ -43,7 +48,16 @@ function formatLastSeen(iso: string | null): string {
 }
 
 export default function WorkstationsPage() {
-  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const { companies, selectedCompanyId } = useSelectedCompany();
+  const isSuperAdmin = useIsSuperAdmin();
+  const [allRestaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [formCompanyId, setFormCompanyId] = useState("");
+  // The company a terminal belongs to: the SuperAdmin picks it in the form, everyone else works in their own company.
+  const targetCompanyId = isSuperAdmin ? Number(formCompanyId) || null : selectedCompanyId;
+  const restaurants = useMemo(
+    () => (targetCompanyId ? allRestaurants.filter((r) => r.companyId === targetCompanyId) : allRestaurants),
+    [allRestaurants, targetCompanyId],
+  );
   const [terminals, setTerminals] = useState<WorkstationItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -54,29 +68,40 @@ export default function WorkstationsPage() {
   const [restaurantId, setRestaurantId] = useState("");
   const [isActive, setIsActive] = useState(true);
 
+  const startRequest = useLatestRequest();
+
   const load = async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setTerminals(await getWorkstations());
+      const data = await getWorkstations();
+      if (isLatest()) setTerminals(data);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Terminallar yüklənmədi.");
       setTerminals([]);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
 
+  // Both lists are the company's picked at the top, so they are read again when it changes.
   useEffect(() => {
+    let gone = false;
     void load();
     getRestaurants()
-      .then(setRestaurants)
-      .catch(() => setRestaurants([]));
-  }, []);
+      .then((list) => !gone && setRestaurants(list))
+      .catch(() => !gone && setRestaurants([]));
+    return () => {
+      gone = true;
+    };
+  }, [selectedCompanyId]);
 
   const resetForm = () => {
     setEditingId(null);
     setName("");
     setRestaurantId("");
+    setFormCompanyId(selectedCompanyId ? String(selectedCompanyId) : "");
     setIsActive(true);
   };
 
@@ -86,6 +111,7 @@ export default function WorkstationsPage() {
     setEditingId(target.id);
     setName(target.name);
     setRestaurantId(target.restaurantId ? String(target.restaurantId) : "");
+    setFormCompanyId(selectedCompanyId ? String(selectedCompanyId) : "");
     setIsActive(target.isActive);
     setDialogOpen(true);
   };
@@ -106,9 +132,14 @@ export default function WorkstationsPage() {
       toast.error("Terminalın adı vacibdir.");
       return;
     }
+    if (editingId == null && isSuperAdmin && !targetCompanyId) {
+      toast.error("Şirkəti seçin.");
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
+        companyId: editingId == null && isSuperAdmin ? targetCompanyId : undefined,
         name: name.trim(),
         restaurantId: restaurantId ? Number(restaurantId) : null,
         isActive,
@@ -130,9 +161,11 @@ export default function WorkstationsPage() {
     }
   };
 
+  const { branchId } = useHeaderBranch();
+
   const rows: TerminalRow[] = useMemo(
     () =>
-      terminals.map((t) => ({
+      ofBranchOrShared(terminals, branchId).map((t) => ({
         id: String(t.id),
         terminalId: t.id,
         name: t.name,
@@ -140,7 +173,7 @@ export default function WorkstationsPage() {
         lastSeen: formatLastSeen(t.lastSeenAtUtc),
         isActive: t.isActive,
       })),
-    [terminals],
+    [terminals, branchId],
   );
 
   const columns = [
@@ -203,6 +236,27 @@ export default function WorkstationsPage() {
             </DialogHeader>
 
             <div className="space-y-3">
+              {isSuperAdmin && editingId == null && (
+                <div>
+                  <Label htmlFor="pt-company">Şirkət</Label>
+                  <select
+                    id="pt-company"
+                    className={selectClass + " mt-1"}
+                    value={formCompanyId}
+                    onChange={(e) => {
+                      setFormCompanyId(e.target.value);
+                      setRestaurantId("");
+                    }}
+                  >
+                    <option value="">Şirkət seçin</option>
+                    {companies.map((c) => (
+                      <option key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div>
                 <Label htmlFor="pt-name">Ad</Label>
                 <Input id="pt-name" className="mt-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="Kassa 1" />

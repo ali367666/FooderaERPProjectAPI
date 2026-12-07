@@ -40,7 +40,9 @@ public class DeletePositionCommandHandler
             companyId,
             _currentUserService.UserId);
 
-        if (companyId <= 0)
+        // As when editing: the SuperAdmin works on any company's position, everyone else only on their own.
+        var isSuperAdmin = _currentUserService.IsSuperAdmin;
+        if (!isSuperAdmin && companyId <= 0)
         {
             _logger.LogWarning(
                 "Delete Position rejected: invalid or missing company context (CompanyId={CompanyId}).",
@@ -49,10 +51,9 @@ public class DeletePositionCommandHandler
             return BaseResponse.Fail("Company context is required.");
         }
 
-        var position = await _positionRepository.GetByIdAsync(
-            request.Id,
-            companyId,
-            cancellationToken);
+        var position = isSuperAdmin
+            ? await _positionRepository.GetByIdAsync(request.Id, cancellationToken)
+            : await _positionRepository.GetByIdAsync(request.Id, companyId, cancellationToken);
 
         _logger.LogInformation(
             "DEBUG Delete -> RequestId={RequestId}, UserCompanyId={UserCompanyId}, FoundPositionId={FoundPositionId}",

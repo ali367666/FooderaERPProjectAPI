@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
 import {
   getRestaurantTables,
@@ -13,6 +14,7 @@ import { getOrders, type OrderDto } from "@/lib/services/order-service";
 import { cn } from "@/lib/utils";
 import { LayoutGrid, Map as MapIcon, Minus, Plus, RefreshCw, RotateCcw, ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useWheelZoom } from "@/hooks/use-wheel-zoom";
 import { toApiFormError } from "@/lib/api-error";
 import type { TableStatus } from "@/components/floor-plan/table-furniture";
 import { MAP_STATUS, MAP_TABLE_VARS, MapTable } from "@/components/orders/map-table";
@@ -129,10 +131,8 @@ function PlanView({
     };
   }, []);
 
-  function handleWheel(e: React.WheelEvent) {
-    e.preventDefault();
-    setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z - e.deltaY * 0.001)));
-  }
+  const zoomByWheel = useCallback((deltaY: number) => setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z - deltaY * 0.001))), []);
+  useWheelZoom(canvasRef, zoomByWheel);
 
   const toolBtn = "h-9 w-9 bg-card shadow-sm";
 
@@ -174,7 +174,6 @@ function PlanView({
         ref={canvasRef}
         className={cn("relative min-h-[420px] flex-1 overflow-hidden rounded-2xl border bg-card shadow-sm", MAP_TABLE_VARS)}
         onMouseDown={handleCanvasMouseDown}
-        onWheel={handleWheel}
         onContextMenu={(e) => e.preventDefault()}
       >
         {/* Dotted grid */}
@@ -250,7 +249,11 @@ export function TableMapPage() {
   const [tables, setTables] = useState<RestaurantTable[]>([]);
   const [orders, setOrders] = useState<OrderDto[]>([]);
   const [cards, setCards] = useState<TableCards | null>(null);
-  const [selectedRestaurantId, setSelectedRestaurantId] = useState<number | null>(null);
+  const { selectedRestaurantId: headerBranch } = useSelectedRestaurant();
+  const [selectedRestaurantId, setSelectedRestaurantId] = useState<number | null>(headerBranch);
+  useEffect(() => {
+    if (headerBranch != null) setSelectedRestaurantId(headerBranch);
+  }, [headerBranch]);
   const [viewMode, setViewMode] = useState<ViewMode>("plan");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -260,7 +263,7 @@ export function TableMapPage() {
     try {
       setRefreshing(true);
       setError(null);
-      const [r, t, o] = await Promise.all([getRestaurants(), getRestaurantTables(), getOrders()]);
+      const [r, t, o] = await Promise.all([getRestaurants(), getRestaurantTables(), getOrders({ activeOnly: true })]);
       setRestaurants(r);
       setTables(t);
       setOrders(o);
@@ -274,11 +277,15 @@ export function TableMapPage() {
   }, []);
 
   // The cards are the branch's own totals, counted on the server.
+  // A slower answer for the previously chosen branch is dropped.
+  const cardsSeq = useRef(0);
   const loadCards = useCallback(async (restaurantId: number | null) => {
+    const seq = ++cardsSeq.current;
     try {
-      setCards(await getTableCards(restaurantId));
+      const totals = await getTableCards(restaurantId);
+      if (seq === cardsSeq.current) setCards(totals);
     } catch {
-      setCards(null);
+      if (seq === cardsSeq.current) setCards(null);
     }
   }, []);
 

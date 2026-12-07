@@ -25,7 +25,7 @@ public class GetStoreProductFlowLinesQueryHandler : StoreProductFlowHandlerBase,
         var fromUtc = ReportPeriodResolver.StoreFromUtc(q.From);
         var toUtc = ReportPeriodResolver.StoreToUtc(q.To);
         if (q.WarehouseId is { } wid) await _access.EnsureWarehouseAsync(wid, ct);
-        var allowed = await _access.AllowedWarehousesAsync(ct);
+        var allowed = await _access.WarehouseScopeAsync(q.RestaurantId, ct);
 
         var lines = await _reports.GetProductMovementLinesAsync(_currentUser.CompanyId, q.ProductId, fromUtc, toUtc, q.WarehouseId, allowed?.ToList(), ct);
         return lines.Select(l => new StoreProductFlowLineResponse

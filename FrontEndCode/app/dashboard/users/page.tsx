@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { ofBranchOrShared } from "@/lib/of-branch-or-shared";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
@@ -243,7 +245,8 @@ export default function UsersPage() {
   const employeesForCompany = useMemo(() => employees, [employees]);
 
   const restaurantsForCompany = useMemo(
-    () => restaurants.filter((r) => String(r.companyId) === companyId),
+    // The head office is the company's own seat, not a branch to pick for a staff member.
+    () => restaurants.filter((r) => String(r.companyId) === companyId && !r.isHeadOffice),
     [restaurants, companyId],
   );
 
@@ -301,6 +304,9 @@ export default function UsersPage() {
       setWorkplaceType(String(u.workplaceType || 1));
       setRestaurantId(u.restaurantId != null ? String(u.restaurantId) : "");
       setWarehouseId(u.warehouseId != null ? String(u.warehouseId) : "");
+      // Nothing of the user opened before may be matched against this one: not their ticks, not their company's roles.
+      setSelectedRoleIds([]);
+      setRoles([]);
       setPendingRoleNames(u.roles);
       setDialogOpen(true);
     } catch (e) {
@@ -341,8 +347,13 @@ export default function UsersPage() {
       toast.error("POS və ya admin panel girişi üçün kod tələb olunur.");
       return;
     }
-    if (workplaceType === "2" && !restaurantId) {
+    if (!canAccessAdminPanel && workplaceType === "2" && !restaurantId) {
       toast.error("Filiala bağlı istifadəçi üçün filial seçilməlidir.");
+      return;
+    }
+    // The user's roles are matched once the company's list arrives; saving before that would take them away.
+    if (pendingRoleNames && pendingRoleNames.length > 0) {
+      toast.error("Rollar hələ yüklənməyib. Bir az gözləyin və ya pəncərəni yenidən açın.");
       return;
     }
     setSaving(true);
@@ -362,8 +373,8 @@ export default function UsersPage() {
         rfidCardId: rfidCardId.trim() || null,
         canAccessAdminPanel,
         canAccessFrontOffice,
-        workplaceType: Number(workplaceType),
-        restaurantId: workplaceType === "2" && restaurantId ? Number(restaurantId) : null,
+        workplaceType: canAccessAdminPanel ? 1 : Number(workplaceType),
+        restaurantId: !canAccessAdminPanel && workplaceType === "2" && restaurantId ? Number(restaurantId) : null,
         warehouseId: warehouseId ? Number(warehouseId) : null,
         roleIds: selectedRoleIds,
       };
@@ -391,9 +402,27 @@ export default function UsersPage() {
 
   const employeeById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
 
+  // The department and position columns come from the linked employee, so the list needs them from the start.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const loaded = await getEmployees();
+        if (!cancelled) setEmployees(loaded ?? []);
+      } catch {
+        // Without the right to see employees the two columns stay empty.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [list]);
+
+  const { branchId } = useHeaderBranch();
+
   const rows: UserRow[] = useMemo(
     () =>
-      list.map((u) => {
+      ofBranchOrShared(list, branchId).map((u) => {
         const emp = u.linkedEmployeeId != null ? employeeById.get(u.linkedEmployeeId) : undefined;
         return {
           id: String(u.id),
@@ -413,7 +442,7 @@ export default function UsersPage() {
           positionName: emp?.positionName || "—",
         };
       }),
-    [list, companyNameById, employeeById],
+    [list, companyNameById, employeeById, branchId],
   );
 
   const departmentOptions = useMemo(
@@ -644,6 +673,9 @@ export default function UsersPage() {
                     // Roles are company-specific — a role checked for the previous company is
                     // meaningless (and silently dropped) once the target company changes.
                     setSelectedRoleIds([]);
+                    setPendingRoleNames(null);
+                    setRestaurantId("");
+                    setWarehouseId("");
                   }}
                 >
                   <option value="">Şirkət seçin</option>
@@ -655,6 +687,9 @@ export default function UsersPage() {
                 </select>
               </div>
             </SuperAdminOnly>
+            {/* An admin-panel account (the company's admin included) is company-wide — a workplace is only for POS staff. */}
+            {!canAccessAdminPanel && (
+            <>
             <div>
               <Label htmlFor="u-workplace">İş yeri</Label>
               <select
@@ -680,7 +715,7 @@ export default function UsersPage() {
                   onChange={(e) => setRestaurantId(e.target.value)}
                   disabled={restLoading}
                 >
-                  <option value="">{restLoading ? "Yüklənir…" : "Filial seçin"}</option>
+                  <option value="">{restLoading ? "Yüklənir…" : restaurantsForCompany.length === 0 ? "Bu şirkətdə filial yoxdur" : "Filial seçin"}</option>
                   {restaurantsForCompany.map((r) => (
                     <option key={r.id} value={String(r.id)}>
                       {r.name}
@@ -688,6 +723,8 @@ export default function UsersPage() {
                   ))}
                 </select>
               </div>
+            )}
+            </>
             )}
             <div className="sm:col-span-2 flex items-center gap-2 pt-1">
               <Checkbox
@@ -811,7 +848,10 @@ export default function UsersPage() {
                 disabled={rolesLoading}
               >
                 <option value="">{rolesLoading ? "Yüklənir…" : roles.length === 0 ? "Rol tapılmadı" : "Rol seçin"}</option>
-                {roles.map((r) => (
+                {roles
+                  // The company's own SuperAdmin role is given when the company is created, never picked here (it stays visible only on an account that already has it).
+                  .filter((r) => r.companyId !== null || selectedRoleIds.includes(r.id))
+                  .map((r) => (
                   <option key={r.id} value={String(r.id)}>
                     {roleDisplayName(r.name)}
                   </option>

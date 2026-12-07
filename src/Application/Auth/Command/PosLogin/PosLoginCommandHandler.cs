@@ -60,13 +60,17 @@ public sealed class PosLoginCommandHandler
             return BaseResponse<LoginResponse>.Fail("Invalid code or card");
         }
 
-        if (dto.RestaurantId.HasValue && user.RestaurantId != dto.RestaurantId)
+        // A user with no branch of their own (head office / company-wide) may sign in at any branch's terminal; a branch user only at their own.
+        if (dto.RestaurantId.HasValue && user.RestaurantId.HasValue && user.RestaurantId != dto.RestaurantId)
         {
             _logger.LogWarning("POS login failed. Restaurant mismatch for user {UserId}", user.Id);
             return BaseResponse<LoginResponse>.Fail("Invalid code or card");
         }
 
-        if (!user.IsActive || !user.CanAccessFrontOffice)
+        // The company SuperAdmin (the platform team's account) may use the POS even if it was created without front office access.
+        var mayUsePos = user.CanAccessFrontOffice
+            || (await _userManager.GetRolesAsync(user)).Contains(Domain.Constants.AppRoles.CompanySuperAdmin);
+        if (!user.IsActive || !mayUsePos)
         {
             _logger.LogWarning("POS login failed. User {UserId} inactive or lacks front office access", user.Id);
             return BaseResponse<LoginResponse>.Fail("Invalid code or card");

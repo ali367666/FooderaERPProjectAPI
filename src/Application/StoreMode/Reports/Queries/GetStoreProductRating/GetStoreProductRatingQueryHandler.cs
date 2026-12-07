@@ -23,7 +23,7 @@ public class GetStoreProductRatingQueryHandler : StoreReportsHandlerBase, IReque
     {
         var companyId = _currentUser.CompanyId;
         var (fromUtc, toUtc) = Bounds(q.From, q.To);
-        var branches = await _access.AllowedBranchesAsync(ct);
+        var branches = await _access.BranchScopeAsync(q.RestaurantId, ct);
         var lines = await _reports.GetSaleDetailLinesAsync(companyId, fromUtc, toUtc, branches, null, null, null, ct);
 
         var grouped = lines.GroupBy(l => l.ProductId).Select(g => new

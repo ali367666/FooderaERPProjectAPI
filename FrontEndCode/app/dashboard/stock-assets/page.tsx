@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -86,16 +87,22 @@ export default function StockAssetsPage() {
     }
   }, []);
 
+  // Only the answer for the dates and item now chosen is shown.
+  const startHistoryRequest = useLatestRequest();
   const loadHistory = useCallback(async () => {
+    const isLatest = startHistoryRequest();
     setHistoryLoading(true);
     try {
-      setHistory(await getStockAssetHistory({ from: withTime(from, fromTime), to: withTime(to, toTime), stockItemId: itemFilter === "" ? null : itemFilter }));
+      const rows = await getStockAssetHistory({ from: withTime(from, fromTime), to: withTime(to, toTime), stockItemId: itemFilter === "" ? null : itemFilter });
+      if (isLatest()) setHistory(rows);
     } catch (e) {
+      if (!isLatest()) return;
+      setHistory([]);
       toast.error(toApiFormError(e, "Əməliyyatlar yüklənmədi").message);
     } finally {
-      setHistoryLoading(false);
+      if (isLatest()) setHistoryLoading(false);
     }
-  }, [from, to, fromTime, toTime, itemFilter]);
+  }, [from, to, fromTime, toTime, itemFilter, startHistoryRequest]);
 
   useEffect(() => {
     getWarehouses().then(setWarehouses).catch(() => setWarehouses([]));

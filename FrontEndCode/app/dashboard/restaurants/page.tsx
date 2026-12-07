@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { QRCodeSVG } from "qrcode.react";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,7 @@ import {
   deleteRestaurant,
   getBranchCards,
   getRestaurants,
+  setHeadOffice,
   updateRestaurant,
   type BranchCards,
   type Restaurant,
@@ -71,6 +73,7 @@ type RestaurantRow = {
   isActive: boolean;
   moduleCount: number;
   menuViewCount: number;
+  isHeadOffice: boolean;
 };
 
 function StatCard({ label, value, dot }: { label: string; value: string; dot?: boolean }) {
@@ -103,6 +106,7 @@ export default function RestaurantsPage() {
   const [moduleForm, setModuleForm] = useState<RestaurantModules | null>(null);
   const [moduleFormLoading, setModuleFormLoading] = useState(false);
   const [moduleFormSaving, setModuleFormSaving] = useState(false);
+  const startModulesRequest = useLatestRequest();
 
   const loadData = async (silent = false) => {
     try {
@@ -147,6 +151,7 @@ export default function RestaurantsPage() {
         isActive: restaurant.isActive ?? true,
         moduleCount: restaurant.moduleCount ?? 0,
         menuViewCount: restaurant.menuViewCount ?? 0,
+        isHeadOffice: restaurant.isHeadOffice === true,
       })),
     [restaurants, companies],
   );
@@ -299,6 +304,25 @@ export default function RestaurantsPage() {
         ),
     },
     {
+      key: "isHeadOffice" as const,
+      label: "Baş ofis",
+      render: (_v: boolean, row: RestaurantRow) =>
+        row.isHeadOffice ? (
+          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">Baş ofis</Badge>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              void handleSetHeadOffice(row);
+            }}
+          >
+            Baş ofis et
+          </Button>
+        ),
+    },
+    {
       key: "companyId" as const,
       label: "QR Menyu",
       render: (_v: number, row: RestaurantRow) =>
@@ -338,15 +362,17 @@ export default function RestaurantsPage() {
 
   const handleOpenModules = async (row: RestaurantRow) => {
     setModuleTarget(row);
+    setModuleForm(null);
     setModuleFormLoading(true);
+    // A slow answer for a branch opened before must not become this branch's ticks.
+    const isLatest = startModulesRequest();
     try {
       const modules = await getRestaurantModules(row.restaurantId);
-      setModuleForm(modules);
+      if (isLatest()) setModuleForm(modules);
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Filialın modulları yüklənmədi.");
-      setModuleForm(null);
+      if (isLatest()) window.alert(err instanceof Error ? err.message : "Filialın modulları yüklənmədi.");
     } finally {
-      setModuleFormLoading(false);
+      if (isLatest()) setModuleFormLoading(false);
     }
   };
 
@@ -389,6 +415,19 @@ export default function RestaurantsPage() {
     setIsDialogOpen(true);
   };
 
+  const handleSetHeadOffice = async (row: RestaurantRow) => {
+    if (!window.confirm(`"${row.name}" şirkətin baş ofisi olsun? Əvvəlki baş ofis adi filial olacaq.`)) return;
+    try {
+      setError(null);
+      await setHeadOffice(row.restaurantId);
+      await loadData(true);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to set the head office.";
+      setError(message);
+      window.alert(message);
+    }
+  };
+
   const handleDelete = async (row: RestaurantRow) => {
     if (!window.confirm(`"${row.name}" filialını silmək istəyirsiniz?`)) return;
     try {
@@ -407,11 +446,13 @@ export default function RestaurantsPage() {
     if (!form.name.trim()) {
       const msg = "Filialın adı tələb olunur.";
       setError(msg);
+      window.alert(msg);
       return;
     }
     if (!Number.isFinite(companyId) || companyId <= 0) {
       const msg = "Şirkət seçilməlidir.";
       setError(msg);
+      window.alert(msg);
       return;
     }
 

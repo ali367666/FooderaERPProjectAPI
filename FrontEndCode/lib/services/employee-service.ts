@@ -122,7 +122,6 @@ export async function getEmployeesByPosition(
         companyId,
       },
     });
-    console.log("waiter api raw response", response);
     const payload = response.data as unknown;
 
     if (

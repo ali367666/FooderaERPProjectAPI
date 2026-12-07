@@ -27,8 +27,10 @@ public class MenuItemRepository : IMenuItemRepository
             .Include(x => x.StockItem)
             .Include(x => x.Printer)
             .Include(x => x.SetPrinter)
+            .Include(x => x.Branches)
             .Include(x => x.SetComponents)
                 .ThenInclude(x => x.ComponentMenuItem)
+                    .ThenInclude(m => m.Branches)
             .FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId, cancellationToken);
     }
 
@@ -36,8 +38,10 @@ public class MenuItemRepository : IMenuItemRepository
     {
         return await _context.MenuItems
             .Include(x => x.StockItem)
+            .Include(x => x.Branches)
             .Include(x => x.SetComponents)
                 .ThenInclude(x => x.ComponentMenuItem)
+                    .ThenInclude(m => m.Branches)
             .Where(x => x.CompanyId == companyId && ids.Contains(x.Id))
             .ToListAsync(cancellationToken);
     }
@@ -51,10 +55,14 @@ public class MenuItemRepository : IMenuItemRepository
             .Include(x => x.StockItem)
             .Include(x => x.Printer)
             .Include(x => x.SetPrinter)
+            .Include(x => x.Branches)
             .Where(x => x.CompanyId == companyId)
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<bool> AreCompanyBranchesAsync(int companyId, IReadOnlyCollection<int> restaurantIds, CancellationToken cancellationToken)
+        => await _context.Restaurants.CountAsync(r => r.CompanyId == companyId && restaurantIds.Contains(r.Id), cancellationToken) == restaurantIds.Count;
 
     public async Task<bool> ExistsByNameAsync(int companyId, int categoryId, string name, CancellationToken cancellationToken)
     {

@@ -14,15 +14,18 @@ public sealed class DeleteCompanyCommandHandler
     : IRequestHandler<DeleteCompanyCommand, BaseResponse<DeleteCompanyResponce>>
 {
     private readonly ICompanyRepository _repository;
+    private readonly ICompanyPurgeRepository _purge;
     private readonly IAuditLogService _auditLogService;
     private readonly ILogger<DeleteCompanyCommandHandler> _logger;
 
     public DeleteCompanyCommandHandler(
         ICompanyRepository repository,
+        ICompanyPurgeRepository purge,
         IAuditLogService auditLogService,
         ILogger<DeleteCompanyCommandHandler> logger)
     {
         _repository = repository;
+        _purge = purge;
         _auditLogService = auditLogService;
         _logger = logger;
     }
@@ -37,6 +40,9 @@ public sealed class DeleteCompanyCommandHandler
 
         var company = await _repository.GetByIdAsync(request.Id, cancellationToken);
 
+        if (company is not null && company.CompanyCode == Domain.Constants.PlatformCompany.Code)
+            return BaseResponse<DeleteCompanyResponce>.Fail(Domain.Constants.PlatformCompany.Message);
+
         if (company is null)
         {
             _logger.LogWarning(
@@ -45,6 +51,11 @@ public sealed class DeleteCompanyCommandHandler
 
             return BaseResponse<DeleteCompanyResponce>.Fail("Şirkət tapılmadı.");
         }
+
+        if (!company.IsArchived)
+            return BaseResponse<DeleteCompanyResponce>.Fail("Şirkəti silmək üçün əvvəlcə onu dayandırın.");
+        if (!string.Equals((request.ConfirmName ?? "").Trim(), company.Name.Trim(), StringComparison.Ordinal))
+            return BaseResponse<DeleteCompanyResponce>.Fail("Yazdığınız ad şirkətin adı ilə eyni deyil.");
 
         var oldValues = JsonSerializer.Serialize(new
         {
@@ -55,20 +66,19 @@ public sealed class DeleteCompanyCommandHandler
 
         try
         {
-            _repository.Delete(company);
-            await _repository.SaveChangesAsync(cancellationToken);
+            await _purge.PurgeAsync(company.Id, cancellationToken);
         }
-        catch (DbUpdateException ex)
+        catch (Exception ex) when (ex is DbUpdateException || ex is Microsoft.Data.SqlClient.SqlException)
         {
             _logger.LogError(
                 ex,
                 "Şirkət silinərkən DB xətası baş verdi. CompanyId: {CompanyId}",
                 company.Id);
 
-            if (ex.InnerException?.Message.Contains("REFERENCE constraint", StringComparison.OrdinalIgnoreCase) == true)
+            if ((ex.InnerException?.Message ?? ex.Message).Contains("REFERENCE constraint", StringComparison.OrdinalIgnoreCase))
             {
                 return BaseResponse<DeleteCompanyResponce>.Fail(
-                    "Bu şirkət silinə bilməz, çünki ona bağlı məlumatlar var."
+                    "Şirkət silinmədi (heç nə dəyişmədi): ona bağlı məlumatlar silinə bilmədi."
                 );
             }
 

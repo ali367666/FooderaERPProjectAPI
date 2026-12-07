@@ -17,6 +17,8 @@ public class CreateStockRequestCommandHandler
     private readonly IStockRequestRepository _stockRequestRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditLogService _auditLogService;
+    private readonly IWarehouseRepository _warehouseRepository;
+    private readonly IStockItemRepository _stockItemRepository;
     private readonly IAuthenticatedUserAccessor _authenticatedUserAccessor;
     private readonly INotificationService _notificationService;
     private readonly ILogger<CreateStockRequestCommandHandler> _logger;
@@ -26,6 +28,8 @@ public class CreateStockRequestCommandHandler
         IStockRequestRepository stockRequestRepository,
         IUnitOfWork unitOfWork,
         IAuditLogService auditLogService,
+        IWarehouseRepository warehouseRepository,
+        IStockItemRepository stockItemRepository,
         IAuthenticatedUserAccessor authenticatedUserAccessor,
         INotificationService notificationService,
         ILogger<CreateStockRequestCommandHandler> logger,
@@ -35,6 +39,8 @@ public class CreateStockRequestCommandHandler
         _stockRequestRepository = stockRequestRepository;
         _unitOfWork = unitOfWork;
         _auditLogService = auditLogService;
+        _warehouseRepository = warehouseRepository;
+        _stockItemRepository = stockItemRepository;
         _authenticatedUserAccessor = authenticatedUserAccessor;
         _notificationService = notificationService;
         _logger = logger;
@@ -70,6 +76,13 @@ public class CreateStockRequestCommandHandler
 
             return BaseResponse<int>.Fail("Stock request must contain at least one line.");
         }
+
+        var problem = await StockRequestReferenceCheck.FindProblemAsync(
+            _warehouseRepository, _stockItemRepository, request.Request.CompanyId,
+            request.Request.RequestingWarehouseId, request.Request.SupplyingWarehouseId,
+            request.Request.Lines.Select(x => x.StockItemId), cancellationToken);
+        if (problem is not null)
+            return BaseResponse<int>.Fail(problem);
 
         var actingUserId = await _authenticatedUserAccessor.ResolveUserIdAsync(cancellationToken);
         var entity = new Domain.Entities.WarehouseAndStock.StockRequest

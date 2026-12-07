@@ -38,6 +38,9 @@ public class CreateRestaurantTableCommandHandler
     {
         var dto = request.Request;
         var companyId = _currentUserService.CompanyId;
+        // the SuperAdmin acts in the branch's company even when no company is picked in the dashboard filter
+        if (_currentUserService.IsSuperAdmin)
+            companyId = await _restaurantTableRepository.GetRestaurantCompanyIdAsync(dto.RestaurantId, cancellationToken) ?? companyId;
         var trimmedName = dto.Name.Trim();
 
         _logger.LogInformation(

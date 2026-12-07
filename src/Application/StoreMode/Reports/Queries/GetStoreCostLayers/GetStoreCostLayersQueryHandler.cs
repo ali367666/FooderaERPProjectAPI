@@ -25,7 +25,7 @@ public class GetStoreCostLayersQueryHandler : IRequestHandler<GetStoreCostLayers
         if (query.WarehouseId is { } wid) await _access.EnsureWarehouseAsync(wid, ct);
 
         var rows = await _costing.GetLayersAsync(companyId, query.WarehouseId, query.ProductId, query.OnlyRemaining, ct);
-        if (await _access.AllowedWarehousesAsync(ct) is { } allowed)
+        if (await _access.WarehouseScopeAsync(query.RestaurantId, ct) is { } allowed)
             rows = rows.Where(r => allowed.Contains(r.WarehouseId)).ToList();
 
         var layers = rows.Select(r => new StoreCostLayerResponse

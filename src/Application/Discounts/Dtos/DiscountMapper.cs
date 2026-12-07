@@ -6,7 +6,8 @@ public static class DiscountMapper
 {
     public static DiscountResponse ToResponse(Discount d)
     {
-        var now = DateTime.UtcNow;
+        // The dates and the happy-hour window are set on the clock of the business location, like when the discount is applied.
+        var now = Application.Common.Helpers.BusinessTime.Now;
         var withinDate = now.Date >= d.StartDate.Date && now.Date <= d.EndDate.Date;
         var withinTime = true;
         if (d.StartTime.HasValue && d.EndTime.HasValue)

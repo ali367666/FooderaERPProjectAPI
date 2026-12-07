@@ -157,11 +157,16 @@ export default function PosReturnsPage() {
         });
       }
       setConfirmOpen(false);
-      const refreshed = await findReturnableOrder(String(order.orderId));
-      setOrder(refreshed);
       setQuantities({});
       setReason("");
       setLastReturn(result);
+      try {
+        setOrder(await findReturnableOrder(String(order.orderId)));
+      } catch {
+        // The return is recorded; what is on screen is out of date, so it goes rather than invite a second one.
+        setOrder(null);
+        toast.warning("Qaytarma qeydə alındı, amma satış yenidən oxunmadı. Qəbzi təkrar axtarın.");
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Qaytarma qeydə alınmadı");
     } finally {

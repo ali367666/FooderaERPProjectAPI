@@ -34,7 +34,7 @@ public class GetCompaniesQueryHandler : IRequestHandler<GetCompaniesQuery, List<
         // Company.View is grantable to a tenant's own role (e.g. to power the "Company filter"
         // toolbar for them) but that must never expose OTHER tenants' company records — only the
         // platform SuperAdmin gets the full cross-tenant list.
-        var companies = await _repository.GetAllAsync(cancellationToken);
+        var companies = await _repository.GetAllAsync(request.IncludeArchived, cancellationToken);
         if (!_currentUserService.IsSuperAdmin)
         {
             companies = companies.Where(c => c.Id == _currentUserService.CompanyId).ToList();

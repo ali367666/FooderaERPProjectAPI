@@ -71,4 +71,9 @@ public class MenuItem : CompanyEntity<int>
 
     public ICollection<OrderLine> OrderLines { get; set; } = new List<OrderLine>();
     public ICollection<MenuItemRecipeLine> RecipeLines { get; set; } = new List<MenuItemRecipeLine>();
+
+    /// <summary>The branches whose menu has it; empty = every branch.</summary>
+    public ICollection<MenuItemBranch> Branches { get; set; } = new List<MenuItemBranch>();
+
+    public bool IsSoldIn(int restaurantId) => Branches.Count == 0 || Branches.Any(b => b.RestaurantId == restaurantId);
 }

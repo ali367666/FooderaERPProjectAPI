@@ -50,8 +50,5 @@ export function useIsSuperAdmin(): boolean {
 export function hasPermission(permission: string, permissionSet: ReadonlySet<string>): boolean {
   const raw = permission.trim();
   if (!raw) return false;
-  const permissions = Array.from(permissionSet);
-  console.log("Checking permission:", raw);
-  console.log("Available permissions:", permissions);
   return permissionSet.has(raw);
 }

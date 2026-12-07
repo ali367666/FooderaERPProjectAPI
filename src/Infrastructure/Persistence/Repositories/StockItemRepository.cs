@@ -82,6 +82,19 @@ public class StockItemRepository : IStockItemRepository
         return await _context.StockItems.AnyAsync(x => x.Id == id, cancellationToken);
     }
 
+    public async Task<bool> IsInUseAsync(int stockItemId, CancellationToken cancellationToken)
+    {
+        return await _context.StockMovements.AnyAsync(x => x.StockItemId == stockItemId, cancellationToken)
+            || await _context.WarehouseStocks.AnyAsync(x => x.StockItemId == stockItemId, cancellationToken)
+            || await _context.WarehouseStockLines.AnyAsync(x => x.StockItemId == stockItemId, cancellationToken)
+            || await _context.MenuItemRecipeLines.AnyAsync(x => x.StockItemId == stockItemId, cancellationToken)
+            || await _context.StockPurchaseLines.AnyAsync(x => x.StockItemId == stockItemId, cancellationToken)
+            || await _context.StockPurchaseReturnLines.AnyAsync(x => x.StockItemId == stockItemId, cancellationToken)
+            || await _context.StockRequestLines.AnyAsync(x => x.StockItemId == stockItemId, cancellationToken)
+            || await _context.StockWriteOffs.AnyAsync(x => x.StockItemId == stockItemId, cancellationToken)
+            || await _context.MenuItems.AnyAsync(x => x.StockItemId == stockItemId, cancellationToken);
+    }
+
     public async Task<bool> BarcodeExistsAsync(string barcode, int companyId, CancellationToken cancellationToken)
     {
         return await _context.StockItems.AnyAsync(

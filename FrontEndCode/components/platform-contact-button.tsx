@@ -47,6 +47,7 @@ export function PlatformContactButton() {
   const isSuperAdmin = useIsSuperAdmin();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [contact, setContact] = useState<PlatformContact | null>(null);
   const [form, setForm] = useState<PlatformContact | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,10 +55,12 @@ export function PlatformContactButton() {
   const show = async () => {
     setOpen(true);
     setForm(null);
+    setFailed(false);
     setLoading(true);
     try {
       setContact(await getPlatformContact());
     } catch (e) {
+      setFailed(true);
       toast.error(e instanceof Error ? e.message : "Əlaqə məlumatları yüklənmədi.");
     } finally {
       setLoading(false);
@@ -154,7 +157,8 @@ export function PlatformContactButton() {
             </div>
           ) : (
             <div className="space-y-2">
-              {!contact && <p className="py-4 text-center text-sm text-muted-foreground">Əlaqə məlumatları hələ əlavə edilməyib.</p>}
+              {failed && <p className="py-4 text-center text-sm text-red-600">Əlaqə məlumatları yüklənmədi. Pəncərəni yenidən açın.</p>}
+              {!contact && !failed && <p className="py-4 text-center text-sm text-muted-foreground">Əlaqə məlumatları hələ əlavə edilməyib.</p>}
               {contact && (
                 <>
                   <div className="flex flex-col items-center gap-2 pb-2">
@@ -204,7 +208,8 @@ export function PlatformContactButton() {
                   )}
                 </>
               )}
-              {isSuperAdmin && (
+              {/* Without the saved details an edit would overwrite them with an empty form. */}
+              {isSuperAdmin && !failed && (
                 <Button variant="outline" className="w-full" onClick={() => setForm({ ...EMPTY, ...contact })}>
                   {contact ? "Redaktə et" : "Əlaqə əlavə et"}
                 </Button>

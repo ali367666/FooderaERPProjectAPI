@@ -27,15 +27,20 @@ public class NotificationRepository : INotificationRepository
         return await _context.Notifications
             .Where(x => x.UserId == userId && x.CompanyId == companyId)
             .OrderByDescending(x => x.Id)
+            .Take(FeedLimit)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
     }
+
+    /// <summary>The list is a feed of the newest notifications; the whole history of a busy user would grow without bound.</summary>
+    private const int FeedLimit = 200;
 
     public async Task<List<Notification>> GetAllForUserAsync(int userId, CancellationToken cancellationToken)
     {
         return await _context.Notifications
             .Where(x => x.UserId == userId)
             .OrderByDescending(x => x.Id)
+            .Take(FeedLimit)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
     }

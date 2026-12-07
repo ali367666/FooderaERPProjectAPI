@@ -17,4 +17,7 @@ public class Restaurant : CompanyEntity<int>
     public Company Company { get; set; } = default!;
 
     public bool IsActive { get; set; } = true;
+
+    /// <summary>The company's head-office seat, opened with the company so the POS, tables and store sales have a place to work. It is not a branch: branch pickers leave it out. One per company.</summary>
+    public bool IsHeadOffice { get; set; }
 }

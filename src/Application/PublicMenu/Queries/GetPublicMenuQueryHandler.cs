@@ -43,7 +43,7 @@ public class GetPublicMenuQueryHandler : IRequestHandler<GetPublicMenuQuery, Pub
         // next publish); a branch that never published still shows its live menu.
         var snapshot = await _qrMenuRepository.GetSnapshotAsync(request.RestaurantId, cancellationToken);
         var categories = snapshot is null
-            ? await _menuBuilder.BuildCategoriesAsync(companyId, cancellationToken)
+            ? await _menuBuilder.BuildCategoriesAsync(companyId, cancellationToken, request.RestaurantId)
             : JsonSerializer.Deserialize<List<PublicMenuCategoryResponse>>(snapshot.MenuJson) ?? new();
 
         // Stock changes by the minute, so availability is always read live.
