@@ -85,6 +85,10 @@ public class UpdatePositionCommandHandler
             ? request.Request.CompanyId.Value
             : (isSuperAdmin ? position.CompanyId : callerCompanyId);
 
+        // Its employees stay in their company, so a position they hold cannot leave it.
+        if (companyId != position.CompanyId && await _positionRepository.HasAnyEmployeeAsync(position.Id, cancellationToken))
+            return BaseResponse.Fail("This position cannot be moved to another company because it is assigned to one or more employees.");
+
         // Without the Departments module the position keeps the department it has.
         var departmentId = await _departmentResolver.ForPositionUpdateAsync(
             companyId, request.Request.DepartmentId, position.DepartmentId, cancellationToken);

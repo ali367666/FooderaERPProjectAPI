@@ -296,6 +296,21 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
       }));
   };
 
+  /** What is on screen differs from the saved document. */
+  const hasUnsavedChanges = () => {
+    if (!loaded || effectiveReadOnly) return false;
+    const onScreen = lines
+      .filter((l) => l.stockItemId != null || l.quantity !== "")
+      .map((l) => [l.stockItemId, Number(l.quantity)]);
+    const saved = loaded.lines.map((l) => [l.stockItemId, Number(l.quantity)]);
+    return (
+      requestingWarehouseId !== String(loaded.requestingWarehouseId) ||
+      supplyingWarehouseId !== String(loaded.supplyingWarehouseId) ||
+      note.trim() !== (loaded.note ?? "").trim() ||
+      JSON.stringify(onScreen) !== JSON.stringify(saved)
+    );
+  };
+
   const handleSave = async (closeAfter: boolean) => {
     if (effectiveReadOnly) return;
     if (!validate()) return;
@@ -363,6 +378,11 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
           disabled: saving,
           onClick: async () => {
             if (!loaded) return;
+            // Submitting sends the saved document, not what was typed since.
+            if (hasUnsavedChanges()) {
+              toast.error("Save your changes before submitting.");
+              return;
+            }
             try {
               await submitStockRequest(loaded.id);
               toast.success("Submitted");

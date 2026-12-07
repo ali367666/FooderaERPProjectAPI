@@ -128,6 +128,24 @@ public class QuickSaleTests
     }
 
     [Fact]
+    public async Task A_set_sold_quickly_leaves_out_what_the_branch_does_not_sell()
+    {
+        var fish = new MenuItem { Id = 201, Name = "Fish", PreparationType = PreparationType.None };
+        fish.Branches.Add(new MenuItemBranch { MenuItemId = 201, RestaurantId = 999 });
+        AddItem(103, 10m, m =>
+        {
+            m.IsSet = true;
+            m.SetComponents.Add(new MenuItemSetComponent { ComponentMenuItemId = 201, ComponentMenuItem = fish, Quantity = 1 });
+        });
+        Order? saved = null;
+        await _orders.AddAsync(Arg.Do<Order>(o => saved = o), Arg.Any<CancellationToken>());
+
+        await Sell(items: [(103, 1)]);
+
+        Assert.Single(saved!.Lines);
+    }
+
+    [Fact]
     public async Task The_shared_take_away_table_is_created_once_and_then_reused()
     {
         await Sell();

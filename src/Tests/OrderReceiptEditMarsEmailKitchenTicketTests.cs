@@ -425,7 +425,8 @@ public class OrderReceiptEditMarsEmailKitchenTicketTests
         _orders.ClaimKitchenLinesAsync(Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(ci => ci.Arg<IReadOnlyCollection<int>>().ToList());
         _orders.When(x => x.Update(Arg.Any<Order>())).Do(ci => real.Update(ci.Arg<Order>()));
         _orders.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(ci => real.SaveChangesAsync(ci.Arg<CancellationToken>()));
-        return new(_orders, new PrinterRepository(_db), _network, new CompanySettingsRepository(_db), _user, _users);
+        return new(_orders, new PrinterRepository(_db), _network, new CompanySettingsRepository(_db), _user, _users,
+            new OrderLineRepository(_db), new OrderPaymentRepository(_db));
     }
 
     private void Settings(Action<CompanySettings> tweak)
@@ -448,6 +449,51 @@ public class OrderReceiptEditMarsEmailKitchenTicketTests
         Assert.NotNull(Fresh().Lines.Single(l => l.Id == 10).KitchenPrintedAt);
         Assert.Null(Fresh().Lines.Single(l => l.Id == 11).KitchenPrintedAt);
         Assert.Equal(0, await Ticket().Handle(new PrintKitchenTicketCommand(1, 1), default));                // sent once only
+    }
+
+    [Fact]
+    public async Task Once_sent_a_second_portion_joins_the_line_the_kitchen_already_has()
+    {
+        AddOrder(lines: new[] { (10, 1, 1, 10m, OrderLineStatus.Pending) });
+        await Ticket().Handle(new PrintKitchenTicketCommand(1, 1), default);
+        _db.OrderLines.Add(new OrderLine { Id = 20, CompanyId = 1, OrderId = 1, MenuItemId = 1, Quantity = 1, UnitPrice = 10m, LineTotal = 10m });
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+
+        var n = await Ticket().Handle(new PrintKitchenTicketCommand(1, 1), default);
+
+        Assert.Equal(1, n);
+        await _network.Received(2).PrintAsync("10.0.0.1", 9100, Arg.Is<string>(c => c.Contains("1 x Plov")), Arg.Any<CancellationToken>(), Arg.Any<PrinterLanguage>());
+        await _network.DidNotReceive().PrintAsync("10.0.0.1", 9100, Arg.Is<string>(c => c.Contains("2 x Plov")), Arg.Any<CancellationToken>(), Arg.Any<PrinterLanguage>());
+        var line = Assert.Single(Fresh().Lines);
+        Assert.Equal((10, 2, 20m), (line.Id, line.Quantity, line.LineTotal));
+        Assert.NotNull(line.KitchenPrintedAt);
+    }
+
+    [Theory]
+    [InlineData("note")]
+    [InlineData("price")]
+    [InlineData("cooking")]
+    [InlineData("paid")]
+    public async Task Lines_that_are_not_alike_stay_apart(string difference)
+    {
+        AddOrder(lines: new[] { (10, 1, 1, 10m, OrderLineStatus.Pending), (20, 1, 1, 10m, OrderLineStatus.Pending) });
+        var second = _db.OrderLines.Single(l => l.Id == 20);
+        if (difference == "note") second.Note = "az duz";
+        if (difference == "price") second.UnitPrice = 12m;
+        if (difference == "cooking") _db.OrderLines.Single(l => l.Id == 10).Status = OrderLineStatus.InPreparation;
+        if (difference == "paid")
+        {
+            var payment = new OrderPayment { Id = 1, CompanyId = 1, OrderId = 1, Method = PaymentMethod.Cash, Amount = 10m };
+            payment.Lines.Add(new OrderPaymentLine { OrderLineId = 20, Quantity = 1, Amount = 10m });
+            _db.OrderPayments.Add(payment);
+        }
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+
+        await Ticket().Handle(new PrintKitchenTicketCommand(1, 1), default);
+
+        Assert.Equal(2, Fresh().Lines.Count);
     }
 
     [Fact]

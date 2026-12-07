@@ -446,6 +446,12 @@ export default function PosTablesPage() {
       toast.error("Bu masa başqa ofisiantə aiddir.");
       return;
     }
+    // The room's time is only added up when the clock stops: the cashier has to see that sum before taking it.
+    if (order.tableRentalStartedAt != null && order.tableRentalStoppedAt == null) {
+      toast.info(`${table.name}: vaxt hesabı açıqdır — ödənişi sifariş ekranından edin.`);
+      router.push(`/pos/order/${order.id}`);
+      return;
+    }
     if (order.lines.length === 0) {
       toast.error("Bu masanın sifarişi boşdur.");
       return;

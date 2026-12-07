@@ -86,6 +86,13 @@ describe("SET selection", () => {
     press("Əlavə et");
     expect(sent(onConfirm)).toEqual([[1, 1], [2, 1]]);
   });
+  it("offers only what the order's branch sells", async () => {
+    const inBranches = [1, 2].map((id) => ({ id, menuCategoryId: 1, preparationType: 1, price: 0, restaurantIds: id === 2 ? [4] : [] }));
+    const onConfirm = await show([component(1), component(2)], { items: inBranches, branchId: 3 });
+    expect(screen.queryByText("M2")).toBeNull();
+    press("Əlavə et");
+    expect(sent(onConfirm)).toEqual([[1, 1]]);
+  });
   it("lets a fixed product be left out with permission", async () => {
     const onConfirm = await show([component(1), component(2)], { canLeaveOut: true });
     press(/M2/);

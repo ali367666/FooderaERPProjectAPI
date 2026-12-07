@@ -246,7 +246,14 @@ export type StoreQuickSlot = {
   color: string | null;
 };
 
-export type HeldCartLine = { productId: number; quantity: number; discountAmount: number; serialNumbers?: string[] | null };
+export type HeldCartLine = {
+  productId: number;
+  quantity: number;
+  discountAmount: number;
+  overridePrice?: number | null;
+  priceChangeReason?: string | null;
+  serialNumbers?: string[] | null;
+};
 
 export type StoreHeldSale = {
   id: number;
@@ -257,6 +264,8 @@ export type StoreHeldSale = {
   cashierUserId: number;
   cashierName: string | null;
   lines: HeldCartLine[];
+  generalDiscount?: number;
+  generalDiscountIsPercent?: boolean;
 };
 
 export type StoreSerialUnit = {
@@ -695,7 +704,13 @@ export const saveStoreQuickSlot = (
 export const getStoreHeldSales = (registerId: number) =>
   call(() => api.get<StoreHeldSale[]>(`/store/registers/${registerId}/held-sales`), "Saxlanılan satışlar yüklənmədi");
 
-export const holdStoreSale = (body: { storeCashRegisterId: number; title?: string | null; lines: HeldCartLine[] }) =>
+export const holdStoreSale = (body: {
+  storeCashRegisterId: number;
+  title?: string | null;
+  lines: HeldCartLine[];
+  generalDiscount?: number;
+  generalDiscountIsPercent?: boolean;
+}) =>
   call(() => api.post<StoreHeldSale>("/store/held-sales", body), "Satış saxlanmadı");
 
 export const resumeStoreHeldSale = (id: number) =>

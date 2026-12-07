@@ -184,6 +184,25 @@ public class AddOrderLineTests
         await f.Stock.Received(2).DeductForOrderLineAsync(Arg.Any<OrderLine>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task A_set_leaves_out_what_the_orders_branch_does_not_sell()
+    {
+        var order = Open();
+        var here = new MenuItem { Id = 6, Name = "Fries", PreparationType = PreparationType.Kitchen };
+        here.Branches.Add(new MenuItemBranch { MenuItemId = 6, RestaurantId = order.RestaurantId });
+        var elsewhere = new MenuItem { Id = 7, Name = "Fish", PreparationType = PreparationType.Kitchen };
+        elsewhere.Branches.Add(new MenuItemBranch { MenuItemId = 7, RestaurantId = order.RestaurantId + 1 });
+        var set = Item(20m);
+        set.IsSet = true;
+        set.SetComponents.Add(new MenuItemSetComponent { ComponentMenuItemId = 6, ComponentMenuItem = here, Quantity = 1 });
+        set.SetComponents.Add(new MenuItemSetComponent { ComponentMenuItemId = 7, ComponentMenuItem = elsewhere, Quantity = 1 });
+
+        await new Fixture(order, set).Handler().Handle(Cmd(1), default);
+
+        Assert.Contains(order.Lines, l => l.MenuItemId == 6);
+        Assert.DoesNotContain(order.Lines, l => l.MenuItemId == 7);
+    }
+
     [Theory]
     [InlineData(OrderStatus.Paid)]
     [InlineData(OrderStatus.Cancelled)]

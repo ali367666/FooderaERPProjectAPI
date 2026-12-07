@@ -64,6 +64,67 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
         return Math.Min(standard, line.UnitPrice);
     }
 
+    private static bool IsAtKitchen(OrderLine line) =>
+        line.Status != OrderLineStatus.Cancelled
+        && (line.KitchenPrintedAt is not null
+            || line.Status is OrderLineStatus.InPreparation or OrderLineStatus.Served
+            || (line.Status == OrderLineStatus.Ready && line.PreparationType != PreparationType.None));
+
+    private static OrderLineStatus NewStatus(PreparationType preparation) =>
+        preparation == PreparationType.None ? OrderLineStatus.Ready : OrderLineStatus.Pending;
+
+    /// <summary>A set's pick for another number of sets; a pick never rounds away to nothing.</summary>
+    private static int Scale(int quantity, int sets, int previousSets) =>
+        Math.Max(1, (int)Math.Round(quantity * (decimal)sets / previousSets, MidpointRounding.AwayFromZero));
+
+    /// <summary>A second, unsent line like <paramref name="source"/> (a set with the same picks) for the added quantity.</summary>
+    private async Task AddExtraAsync(Domain.Entities.Order order, OrderLine source, int quantity, CancellationToken cancellationToken)
+    {
+        var extra = new OrderLine
+        {
+            OrderId = source.OrderId,
+            MenuItemId = source.MenuItemId,
+            MenuItem = source.MenuItem,
+            Quantity = quantity,
+            UnitPrice = source.UnitPrice,
+            Note = source.Note,
+            IsGift = source.IsGift,
+            GiftedByUserId = source.GiftedByUserId,
+            GiftedAtUtc = source.GiftedAtUtc,
+            PreparationType = source.PreparationType,
+            Status = NewStatus(source.PreparationType),
+            CompanyId = source.CompanyId
+        };
+        extra.LineTotal = OrderLinePricing.ComputeLineTotal(extra);
+
+        var picks = order.Lines
+            .Where(x => x.ParentLineId == source.Id && x.Status != OrderLineStatus.Cancelled)
+            .Distinct()
+            .ToList();
+
+        await _orderLineRepository.AddAsync(extra, cancellationToken);
+        order.Lines.Add(extra);
+        await _recipeStockDeductionService.DeductForOrderLineAsync(extra, cancellationToken);
+
+        foreach (var pick in picks)
+        {
+            var child = new OrderLine
+            {
+                OrderId = pick.OrderId,
+                MenuItemId = pick.MenuItemId,
+                MenuItem = pick.MenuItem,
+                Quantity = Scale(pick.Quantity, quantity, source.Quantity),
+                PreparationType = pick.PreparationType,
+                Status = NewStatus(pick.PreparationType),
+                CompanyId = pick.CompanyId,
+                ParentLine = extra
+            };
+            await _orderLineRepository.AddAsync(child, cancellationToken);
+            order.Lines.Add(child);
+            await _recipeStockDeductionService.DeductForOrderLineAsync(child, cancellationToken);
+        }
+    }
+
     public async Task<OrderResponse> Handle(UpdateOrderLineCommand request, CancellationToken cancellationToken)
     {
         var companyId = _currentUserService.CompanyId;
@@ -159,6 +220,16 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
                 && SetSelectionRules.FindCapViolation(parentLine, order.Lines, components, line.Id, newQuantity) is { } capViolation)
                 throw new Application.Common.Exceptions.BadRequestException(capViolation);
         }
+        // What the kitchen already has stays as it was sent; more of it goes on a new line, so only the extra is printed.
+        // A weighed or timed line is not "more portions", it is corrected where it is.
+        var extraQuantity = 0;
+        if (parentLine is null && newQuantity > previousQuantity
+            && !line.MenuItem.IsTimeBased && !OrderLinePricing.IsWeightBased(line.MenuItem.UnitId)
+            && (IsAtKitchen(line) || order.Lines.Any(x => x.ParentLineId == line.Id && IsAtKitchen(x))))
+        {
+            extraQuantity = newQuantity - previousQuantity;
+            newQuantity = previousQuantity;
+        }
         var quantityChanged = newQuantity != previousQuantity;
 
         if (quantityChanged && line.IsStockDeducted)
@@ -167,9 +238,9 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
         }
 
         line.Quantity = newQuantity;
-        line.Note = string.IsNullOrWhiteSpace(request.Request.Note)
-            ? null
-            : request.Request.Note.Trim();
+        // No note in the request leaves it as it is (a quantity or price change sends none); an empty one clears it.
+        if (request.Request.Note is { } note)
+            line.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
 
         if (!string.IsNullOrWhiteSpace(request.Request.Status))
         {
@@ -258,40 +329,27 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
             await _recipeStockDeductionService.DeductForOrderLineAsync(line, cancellationToken);
         }
 
-        if (line.MenuItem.IsSet && line.MenuItem.SetComponents.Count > 0)
+        // A set's lines hold what the waiter picked, so they are never rebuilt from the set's recipe: only a new
+        // number of sets moves them, and each pick moves with it.
+        if (quantityChanged)
         {
-            var oldChildren = order.Lines.Where(x => x.ParentLineId == line.Id).ToList();
-            foreach (var oldChild in oldChildren)
+            foreach (var child in order.Lines.Where(x => x.ParentLineId == line.Id && x.Status != OrderLineStatus.Cancelled).ToList())
             {
-                await _recipeStockDeductionService.RestoreForOrderLineAsync(oldChild, cancellationToken);
-                _orderLineRepository.Delete(oldChild);
-                order.Lines.Remove(oldChild);
-            }
-
-            foreach (var component in line.MenuItem.SetComponents)
-            {
-                var childLine = new OrderLine
-                {
-                    OrderId = order.Id,
-                    MenuItemId = component.ComponentMenuItemId,
-                    Quantity = component.Quantity * line.Quantity,
-                    UnitPrice = 0,
-                    LineTotal = 0,
-                    PreparationType = component.ComponentMenuItem.PreparationType,
-                    Status = component.ComponentMenuItem.PreparationType == PreparationType.None
-                        ? OrderLineStatus.Ready
-                        : OrderLineStatus.Pending,
-                    CompanyId = companyId,
-                    ParentLine = line
-                };
-                await _orderLineRepository.AddAsync(childLine, cancellationToken);
-                order.Lines.Add(childLine);
-                await _recipeStockDeductionService.DeductForOrderLineAsync(childLine, cancellationToken);
+                await _recipeStockDeductionService.RestoreForOrderLineAsync(child, cancellationToken);
+                child.Quantity = Scale(child.Quantity, newQuantity, previousQuantity);
+                // The kitchen has to hear of the new number.
+                child.Status = NewStatus(child.PreparationType);
+                child.KitchenPrintedAt = null;
+                await _recipeStockDeductionService.DeductForOrderLineAsync(child, cancellationToken);
             }
         }
 
+        if (extraQuantity > 0)
+            await AddExtraAsync(order, line, extraQuantity, cancellationToken);
+
+        // Distinct, not by id: lines added just now have none yet.
         var subtotal = order.Lines
-            .DistinctBy(x => x.Id)
+            .Distinct()
             .Where(x => x.Status != OrderLineStatus.Cancelled)
             .Sum(x => x.Id == line.Id ? line.LineTotal : x.LineTotal);
         order.TotalAmount = Math.Max(0, subtotal - order.DiscountAmount);

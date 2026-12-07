@@ -30,6 +30,7 @@ public class MenuItemRepository : IMenuItemRepository
             .Include(x => x.Branches)
             .Include(x => x.SetComponents)
                 .ThenInclude(x => x.ComponentMenuItem)
+                    .ThenInclude(m => m.Branches)
             .FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId, cancellationToken);
     }
 
@@ -40,6 +41,7 @@ public class MenuItemRepository : IMenuItemRepository
             .Include(x => x.Branches)
             .Include(x => x.SetComponents)
                 .ThenInclude(x => x.ComponentMenuItem)
+                    .ThenInclude(m => m.Branches)
             .Where(x => x.CompanyId == companyId && ids.Contains(x.Id))
             .ToListAsync(cancellationToken);
     }

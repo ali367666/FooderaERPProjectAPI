@@ -417,8 +417,11 @@ export function FloorPlanDesigner({ tables, restaurantId, onSaved }: Props) {
       return;
     }
     const p = PRESETS[kind];
-    const same = nodes.filter((n) => n.name.startsWith(p.prefix)).length;
-    setNewName(`${p.prefix} ${same + 1}`);
+    // Counting the tables would repeat a name once one in the middle has been deleted.
+    const taken = new Set(nodes.map((n) => n.name));
+    let number = nodes.filter((n) => n.name.startsWith(p.prefix)).length + 1;
+    while (taken.has(`${p.prefix} ${number}`)) number++;
+    setNewName(`${p.prefix} ${number}`);
     setNewCapacity(String(p.capacity));
     setAddKind(kind);
   }

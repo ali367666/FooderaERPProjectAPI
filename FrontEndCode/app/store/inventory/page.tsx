@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { useStorePermissions as usePermissionSet } from "@/lib/store/use-store-permissions";
 import { formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
@@ -64,16 +65,19 @@ export default function StoreInventoryPage() {
     getStoreCategories().then(setCategories).catch(() => setCategories([]));
   }, []);
 
+  const startRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setList(await getStoreInventories({ warehouseId: warehouseFilter === "" ? null : warehouseFilter }));
+      const rows = await getStoreInventories({ warehouseId: warehouseFilter === "" ? null : warehouseFilter });
+      if (isLatest()) setList(rows);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Yüklənmədi.");
+      if (isLatest()) toast.error(e instanceof Error ? e.message : "Yüklənmədi.");
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [warehouseFilter]);
+  }, [warehouseFilter, startRequest]);
 
   useEffect(() => {
     void load();

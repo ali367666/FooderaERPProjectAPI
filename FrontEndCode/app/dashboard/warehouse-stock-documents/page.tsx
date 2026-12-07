@@ -57,6 +57,14 @@ export default function WarehouseStockDocumentsPage() {
       .catch(() => setWarehouses([]));
   }, [companiesLoading]);
 
+  // A warehouse picked under another company is no filter here: the list would only come back empty.
+  const pickedWarehouseId = Number(debouncedFilters.warehouse) || undefined;
+  const warehouseId = warehouses.some(
+    (w) => w.id === pickedWarehouseId && (scopeCompanyId == null || w.companyId === scopeCompanyId),
+  )
+    ? pickedWarehouseId
+    : undefined;
+
   // Only the newest request may fill the table; a slower, older answer is dropped.
   const requestSeq = useRef(0);
 
@@ -68,7 +76,7 @@ export default function WarehouseStockDocumentsPage() {
       const result = await getWarehouseStockDocumentPage({
         companyId: scopeCompanyId,
         search: debouncedSearch,
-        warehouseId: Number(debouncedFilters.warehouse) || undefined,
+        warehouseId,
         ...dateRangeToUtc(debouncedFilters, "date"),
         page,
         pageSize: PAGE_SIZE,
@@ -82,7 +90,7 @@ export default function WarehouseStockDocumentsPage() {
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
-  }, [scopeCompanyId, debouncedSearch, debouncedFilters, page]);
+  }, [scopeCompanyId, debouncedSearch, debouncedFilters, warehouseId, page]);
 
   useEffect(() => {
     if (companiesLoading) return;

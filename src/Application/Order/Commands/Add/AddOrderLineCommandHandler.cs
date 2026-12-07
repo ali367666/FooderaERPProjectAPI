@@ -140,7 +140,8 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
 
         if (menuItem.IsSet && menuItem.SetComponents.Count > 0)
         {
-            foreach (var component in menuItem.SetComponents)
+            // What this branch does not sell is not part of the set here.
+            foreach (var component in menuItem.SetComponents.Where(c => c.ComponentMenuItem.IsSoldIn(order.RestaurantId)))
             {
                 var childQuantity = component.Quantity * request.Request.Quantity;
                 var childLine = new OrderLine

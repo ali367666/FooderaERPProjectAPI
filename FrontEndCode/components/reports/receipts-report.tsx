@@ -162,7 +162,8 @@ function ReceiptSheet({
   };
 
   const send = async () => {
-    if (!row) return;
+    // Enter reaches this even while the button is disabled, so the guard is here too.
+    if (!row || sending) return;
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
       toast.error("Düzgün e-poçt ünvanı yazın.");
       return;

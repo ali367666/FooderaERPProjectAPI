@@ -115,6 +115,17 @@ describe("tables", () => {
 });
 
 describe("paying from the tables screen", () => {
+  it("sends a table whose clock is still counting to the order screen, where the time is added up", async () => {
+    vi.mocked(orders.getOrders).mockResolvedValue([
+      order({ tableRentalAmount: null, tableRentalStartedAt: new Date().toISOString(), tableRentalStoppedAt: null, lines: [] }),
+    ] as never);
+    await show();
+    await press(/^Ödəniş/);
+    await tapTable("Masa 1");
+    expect(orders.payOrder).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledWith("/pos/order/90");
+  });
+
   const pay = async () => {
     await show();
     await press(/^Ödəniş/);

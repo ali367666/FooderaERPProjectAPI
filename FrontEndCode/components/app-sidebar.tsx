@@ -49,7 +49,8 @@ export function AppSidebar({ collapsed: foldedSetting, onCollapsedChange }: AppS
   useEffect(() => () => window.clearTimeout(peekTimer.current), []);
   const pathname = usePathname();
   const router = useRouter();
-  const [isOpen, setIsOpen] = useState(true);
+  // Only the phone layout reads this: there the menu covers the page, so it waits to be asked for.
+  const [isOpen, setIsOpen] = useState(false);
   // The menu stays where the user scrolled it when a page opens (see useKeepScroll).
   const navRef = useRef<HTMLElement>(null);
   useKeepScroll(navRef, pathname, "sidebar:scroll");

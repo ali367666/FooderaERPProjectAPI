@@ -224,3 +224,13 @@ describe("labels", () => {
     expect(screen.queryByText("Mal 1")).toBeNull();
   });
 });
+
+describe("the menu on a phone", () => {
+  it("starts closed and opens on its button", async () => {
+    await show(<AppSidebar collapsed={false} onCollapsedChange={() => undefined} />);
+    const menu = () => document.querySelector("aside")!.className;
+    expect(menu()).toContain("-translate-x-full");
+    await act(async () => { fireEvent.click(document.querySelector("button.lg\\:hidden")!); });
+    expect(menu()).not.toContain("-translate-x-full");
+  });
+});

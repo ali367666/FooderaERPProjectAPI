@@ -967,7 +967,8 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
   };
 
   const handleConfirmWeight = async () => {
-    if (!order || !weightDialogItem) return;
+    // Enter reaches this even while the button is disabled, so the guard is here too.
+    if (!order || !weightDialogItem || weightBusy) return;
     const kg = Number(weightKgInput);
     if (!Number.isFinite(kg) || kg <= 0) {
       toast.error("Çəki düzgün deyil");
@@ -1192,7 +1193,8 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
       const updated = await updateOrderLine({
         id: lineNoteLine.id,
         quantity: lineNoteLine.quantity,
-        note: lineNoteInput.trim() || null,
+        // Empty clears the note; the server keeps it when none is sent.
+        note: lineNoteInput.trim(),
       });
       setOrder(updated);
       setLineNoteLine(null);
@@ -3304,6 +3306,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
         price={setDialogItem ? displayPrice(setDialogItem) : undefined}
         items={items}
         categories={categories}
+        branchId={order.restaurantId}
         busy={busy}
         canChangeCount={canEditProduct}
         canLeaveOut={canDeleteProduct}

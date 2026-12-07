@@ -97,12 +97,13 @@ public class UpdateOrderLineTests
     public async Task Once_the_kitchen_started_the_quantity_can_still_be_raised_or_kept(OrderLineStatus status)
     {
         _line.Status = status;
+        _line.PreparationType = PreparationType.Kitchen;
 
         await Run(x => x.Quantity = 2);
-        await Run(x => { x.Quantity = 4; x.Status = null; });
+        var r = await Run(x => { x.Quantity = 4; x.Status = null; });
 
-        Assert.Equal(4, _line.Quantity);
-        Assert.Equal(40, _line.LineTotal);
+        Assert.Equal(4, _order.Lines.Where(l => l.MenuItemId == 100).Sum(l => l.Quantity));
+        Assert.Equal(45, r.TotalAmount);
     }
 
     [Fact]
@@ -266,6 +267,138 @@ public class UpdateOrderLineTests
         Assert.Equal(4, _line.Quantity);
         Assert.Equal(0, _line.UnitPrice);
         Assert.Equal(0, _line.LineTotal);
+    }
+
+    /// <summary>Two sets on the order, the waiter kept the cola (one per set) and took the Fanta out.</summary>
+    private OrderLine SetWithPickedCola()
+    {
+        _menu.IsSet = true;
+        foreach (var (id, name) in new[] { (201, "Cola"), (202, "Fanta") })
+            _menu.SetComponents.Add(new MenuItemSetComponent { ComponentMenuItemId = id, ComponentMenuItem = new MenuItem { Id = id, Name = name }, Quantity = 1 });
+        var cola = new OrderLine { Id = 3, OrderId = 10, MenuItemId = 201, MenuItem = new MenuItem { Id = 201, Name = "Cola" }, ParentLineId = 1, Quantity = 2, PreparationType = PreparationType.None, Status = OrderLineStatus.Served, KitchenPrintedAt = DateTime.UtcNow, IsStockDeducted = true };
+        _order.Lines.Add(cola);
+        return cola;
+    }
+
+    [Fact]
+    public async Task A_note_or_price_on_a_set_leaves_its_picks_alone()
+    {
+        var cola = SetWithPickedCola();
+        Allow(AppPermissions.PosChangePrice);
+
+        await Run(x => { x.Note = "az buzlu"; x.UnitPrice = 12; });
+
+        Assert.Same(cola, Assert.Single(_order.Lines, l => l.ParentLineId == 1));
+        Assert.Equal(2, cola.Quantity);
+        Assert.Equal(OrderLineStatus.Served, cola.Status);
+        Assert.NotNull(cola.KitchenPrintedAt);
+        await _stock.DidNotReceive().RestoreForOrderLineAsync(cola, Arg.Any<CancellationToken>());
+        _lines.DidNotReceive().Delete(Arg.Any<OrderLine>());
+    }
+
+    [Fact]
+    public async Task More_sets_that_were_not_sent_yet_keep_the_picks()
+    {
+        var cola = SetWithPickedCola();
+        cola.KitchenPrintedAt = null;
+        cola.Status = OrderLineStatus.Ready;
+
+        await Run(x => x.Quantity = 3);
+
+        Assert.Same(cola, Assert.Single(_order.Lines, l => l.ParentLineId == 1));
+        Assert.Equal(3, cola.Quantity);
+        Assert.Equal(OrderLineStatus.Ready, cola.Status);
+        Assert.Null(cola.KitchenPrintedAt);
+        await _stock.Received(1).RestoreForOrderLineAsync(cola, Arg.Any<CancellationToken>());
+        await _stock.Received(1).DeductForOrderLineAsync(cola, Arg.Any<CancellationToken>());
+        await _lines.DidNotReceive().AddAsync(Arg.Any<OrderLine>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Fewer_sets_never_drop_a_pick_to_nothing()
+    {
+        var cola = SetWithPickedCola();
+        cola.Quantity = 1;
+
+        await Run(x => x.Quantity = 1);
+
+        Assert.Equal(1, cola.Quantity);
+    }
+
+    [Fact]
+    public async Task Raising_a_sent_line_puts_only_the_extra_on_a_new_unsent_line()
+    {
+        var sentAt = DateTime.UtcNow;
+        _line.PreparationType = PreparationType.Kitchen;
+        _line.KitchenPrintedAt = sentAt;
+        _line.Note = "az duz";
+        _line.UnitPrice = 12;
+        _line.DiscountAmount = 3;
+        OrderLine? added = null;
+        await _lines.AddAsync(Arg.Do<OrderLine>(l => added = l), Arg.Any<CancellationToken>());
+
+        var r = await Run(x => { x.Quantity = 5; x.Note = null; });
+
+        Assert.Equal(2, _line.Quantity);
+        Assert.Equal(sentAt, _line.KitchenPrintedAt);
+        Assert.Equal(21, _line.LineTotal);
+        Assert.Equal(3, added!.Quantity);
+        Assert.Equal(12, added.UnitPrice);
+        Assert.Equal(36, added.LineTotal);            // the discount stays where it was given
+        Assert.Equal("az duz", added.Note);
+        Assert.Null(added.KitchenPrintedAt);
+        Assert.Equal(OrderLineStatus.Pending, added.Status);
+        Assert.Equal(62, r.TotalAmount);
+        await _stock.Received(1).DeductForOrderLineAsync(added, Arg.Any<CancellationToken>());
+        await _stock.DidNotReceive().RestoreForOrderLineAsync(_line, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Raising_a_sent_set_adds_another_with_the_same_picks()
+    {
+        var cola = SetWithPickedCola();
+        var added = new List<OrderLine>();
+        await _lines.AddAsync(Arg.Do<OrderLine>(added.Add), Arg.Any<CancellationToken>());
+
+        var r = await Run(x => x.Quantity = 3);
+
+        Assert.Equal(2, _line.Quantity);
+        Assert.Equal(2, cola.Quantity);
+        Assert.NotNull(cola.KitchenPrintedAt);
+        Assert.Equal(2, added.Count);
+        Assert.Equal(1, added[0].Quantity);
+        Assert.Equal(201, added[1].MenuItemId);
+        Assert.Equal(1, added[1].Quantity);
+        Assert.Same(added[0], added[1].ParentLine);
+        Assert.Null(added[1].KitchenPrintedAt);
+        Assert.Equal(35, r.TotalAmount);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task A_weighed_or_timed_line_is_corrected_where_it_is(bool weighed, bool timed)
+    {
+        if (weighed) _menu.UnitId = (int)UnitOfMeasure.Kg;
+        _menu.IsTimeBased = timed;
+        _line.KitchenPrintedAt = DateTime.UtcNow;
+
+        await Run(x => x.Quantity = 3);
+
+        Assert.Equal(3, _line.Quantity);
+        await _lines.DidNotReceive().AddAsync(Arg.Any<OrderLine>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_note_stays_unless_it_is_cleared_on_purpose()
+    {
+        _line.Note = "az duz";
+
+        await Run(x => x.Note = null);
+        Assert.Equal("az duz", _line.Note);
+
+        await Run(x => x.Note = "");
+        Assert.Null(_line.Note);
     }
 
     [Fact]

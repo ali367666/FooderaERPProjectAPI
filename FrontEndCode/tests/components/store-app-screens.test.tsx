@@ -180,3 +180,33 @@ describe("transfers", () => {
     expect(store.receiveStoreTransfer).toHaveBeenCalledWith(6, { lines: [{ lineId: 61, quantity: 1.5, serialNumbers: null }], closeWithShortage: false });
   });
 });
+
+describe("a list filtered while it is still loading", () => {
+  const row = (id: number, documentNo: string) => ({
+    id, documentNo, registerName: documentNo, status: 1, openedAtUtc: "2026-12-07T08:00:00Z", createdAtUtc: "2026-12-07T08:00:00Z",
+    warehouseName: "Əsas", fromWarehouseName: "Əsas", toWarehouseName: "Filial anbarı", countedCount: 0, lineCount: 0,
+    differenceCount: 0, surplusValue: 0, shortageValue: 0, inTransitValue: 0, totalValue: 0, lines: [],
+  });
+  const overtaken = async (page: React.ReactElement, load: unknown, choose: string) => {
+    let answerFirst: (rows: unknown) => void = () => undefined;
+    vi.mocked(load as () => Promise<unknown>)
+      .mockImplementationOnce(() => new Promise((resolve) => { answerFirst = resolve; }))
+      .mockResolvedValue([row(2, "NEW-2")]);
+    await show(page);
+    await fill(screen.getAllByRole("combobox")[0], choose);
+    await act(async () => { answerFirst([row(1, "OLD-1")]); });
+    expect(screen.queryByText("OLD-1")).toBeNull();
+    expect(screen.getByText("NEW-2")).toBeTruthy();
+  };
+
+  it("shows the newest shifts", async () => {
+    vi.mocked(store.getStoreRegisters).mockResolvedValueOnce([{ id: 2, name: "Kassa 2" }] as never);
+    await overtaken(<ShiftsPage />, store.getStoreShifts, "2");
+  });
+  it("shows the newest stock counts", async () => {
+    await overtaken(<InventoryPage />, store.getStoreInventories, "2");
+  });
+  it("shows the newest transfers", async () => {
+    await overtaken(<TransfersPage />, store.getStoreTransfers, String(store.StoreTransferStatus.Shipped));
+  });
+});

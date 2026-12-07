@@ -275,6 +275,10 @@ export default function StorePosPage() {
     return r2(Math.min(generalPercent ? (linesTotal * Math.min(v, 100)) / 100 : v, linesTotal));
   }, [generalInput, generalPercent, linesTotal]);
   const total = r2(linesTotal - generalDiscount);
+  // Emptied line by line, the basket must not hand its discount on to the next customer.
+  useEffect(() => {
+    if (cart.length === 0) setGeneralInput("");
+  }, [cart.length]);
   const discountTotal = useMemo(() => r2(cart.reduce((s, l) => s + l.discount, 0) + generalDiscount), [cart, generalDiscount]);
 
   const addToCart = useCallback((product: StoreProduct, quantity: number, serials: string[] = []) => {
@@ -424,7 +428,16 @@ export default function StorePosPage() {
     try {
       await holdStoreSale({
         storeCashRegisterId: register.id,
-        lines: cart.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountAmount: l.discount, serialNumbers: l.serials })),
+        lines: cart.map((l) => ({
+          productId: l.product.id,
+          quantity: l.quantity,
+          discountAmount: l.discount,
+          overridePrice: l.price !== l.product.effectivePrice ? l.price : null,
+          priceChangeReason: l.price !== l.product.effectivePrice ? l.priceReason.trim() : null,
+          serialNumbers: l.serials,
+        })),
+        generalDiscount: Math.max(num(generalInput), 0),
+        generalDiscountIsPercent: generalPercent,
       });
       clearCart();
       toast.success("Satış saxlanıldı");
@@ -466,21 +479,26 @@ export default function StorePosPage() {
 
   const loadHeldIntoCart = async (h: StoreHeldSale) => {
     try {
+      // Opening takes the sale off the waiting list, so the products are read first: a failure then loses nothing.
+      const products = new Map<number, StoreProduct>();
+      for (const line of h.lines) products.set(line.productId, await getStoreProduct(line.productId, warehouseId));
       const taken = await resumeStoreHeldSale(h.id);
       const loaded: CartLine[] = [];
       for (const line of taken.lines) {
-        const product = await getStoreProduct(line.productId, warehouseId);
+        const product = products.get(line.productId) ?? (await getStoreProduct(line.productId, warehouseId));
         const serials = line.serialNumbers ?? [];
         loaded.push({
           product,
           quantity: product.tracksSerial ? serials.length : line.quantity,
           discount: line.discountAmount,
-          price: product.effectivePrice,
-          priceReason: "",
+          price: line.overridePrice ?? product.effectivePrice,
+          priceReason: line.priceChangeReason ?? "",
           serials,
         });
       }
       setCart(loaded);
+      setGeneralInput(taken.generalDiscount ? String(taken.generalDiscount) : "");
+      setGeneralPercent(taken.generalDiscountIsPercent ?? false);
       setHeldOpen(false);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Saxlanılan satış açılmadı.");

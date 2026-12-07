@@ -36,6 +36,9 @@ vi.mock("@/lib/store/store-service", async (original) => ({
   getStoreShiftReport: vi.fn(async () => ({})),
   addStoreCashMovement: vi.fn(),
   checkStoreApproval: vi.fn(),
+  holdStoreSale: vi.fn(),
+  resumeStoreHeldSale: vi.fn(),
+  getStoreProduct: vi.fn(),
 }));
 
 import StorePosPage from "@/app/store/page";
@@ -141,5 +144,47 @@ describe("sale", () => {
     await finish();
     expect(enqueueSale).toHaveBeenCalledWith(expect.objectContaining({ operationId: sent()[0].operationId }), 20);
     expect(toast.warning).toHaveBeenCalled();
+  });
+});
+
+describe("a sale put aside", () => {
+  const waiting = {
+    id: 3, createdAtUtc: "2026-12-07T08:00:00Z", itemCount: 1, total: 13.5, cashierName: "Test",
+    lines: [{ productId: 7, quantity: 1, discountAmount: 0, overridePrice: 15, priceChangeReason: "ləkəli" }],
+    generalDiscount: 10, generalDiscountIsPercent: true,
+  };
+  const reopen = async () => {
+    vi.mocked(store.getStoreHeldSales).mockResolvedValue([waiting] as never);
+    vi.mocked(store.resumeStoreHeldSale).mockResolvedValue(waiting as never);
+    await show();
+    await press(/Saxlanılanlar|Gözləyən/);
+    await press(/^(Aç|Davam)/);
+  };
+
+  it("keeps the discount on the whole receipt", async () => {
+    await show();
+    await press(/Köynək/);
+    await act(async () => { fireEvent.change(screen.getByText("Ümumi endirim:").parentElement!.querySelector("input")!, { target: { value: "2" } }); });
+    await press("Saxla");
+    expect(store.holdStoreSale).toHaveBeenCalledWith(expect.objectContaining({
+      generalDiscount: 2, generalDiscountIsPercent: false,
+      lines: [expect.objectContaining({ productId: 7, overridePrice: null })],
+    }));
+  });
+  it("comes back with its changed price and discount", async () => {
+    vi.mocked(store.getStoreProduct).mockResolvedValue(shirt as never);
+    await reopen();
+    await press(/Ödəniş|Ödə/);
+    await finish();
+    expect(sent()[0]).toEqual(expect.objectContaining({
+      generalDiscountAmount: 1.5,
+      lines: [expect.objectContaining({ overridePrice: 15, priceChangeReason: "ləkəli" })],
+    }));
+  });
+  it("stays on the waiting list when its products cannot be read", async () => {
+    vi.mocked(store.getStoreProduct).mockRejectedValue(new Error("Network Error"));
+    await reopen();
+    expect(store.resumeStoreHeldSale).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
   });
 });

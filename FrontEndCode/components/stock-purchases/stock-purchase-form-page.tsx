@@ -14,6 +14,7 @@ import {
 import { StockPurchaseMasterForm } from "./stock-purchase-master-form";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { toApiFormError } from "@/lib/api-error";
+import { Button } from "@/components/ui/button";
 import { PurchaseWaitInfo } from "@/components/purchase-wait-info";
 import { StockPurchaseStatus } from "@/lib/services/stock-purchase-service";
 
@@ -46,6 +47,18 @@ export function StockPurchaseFormPage({ id, mode }: Props) {
   const readOnly = mode === "view";
 
   if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
+
+  // Without the document an empty form would be shown, and saving it would write over what is there.
+  if (id != null && !purchase) {
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-destructive">Sənəd yüklənmədi.</p>
+        <Button type="button" variant="outline" onClick={() => router.push("/dashboard/stock-purchases")}>
+          Siyahıya qayıt
+        </Button>
+      </div>
+    );
+  }
 
   async function handleSave(payload: CreateStockPurchasePayload | UpdateStockPurchasePayload) {
     if (id == null) {

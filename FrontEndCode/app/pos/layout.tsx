@@ -121,6 +121,7 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
   const hasReservationView = useHasPermission("Reservation.View");
   const hasKitchenView = useHasPermission("Kitchen.View");
   const hasPrintOldReceipt = useHasPermission("Pos.PrintOldReceipt");
+  const hasReturnSale = useHasPermission("Pos.ReturnSale");
   const hasWarehouseAmountChange = useHasPermission("Pos.WarehouseAmountChange");
   const canAccessSettings = useHasPermission("Pos.AccessSettings");
   const canZReport = useHasPermission("Pos.ZReport");
@@ -130,6 +131,7 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
     "Reservation.View": hasReservationView,
     "Kitchen.View": hasKitchenView,
     "Pos.PrintOldReceipt": hasPrintOldReceipt,
+    "Pos.ReturnSale": hasReturnSale,
     "Pos.WarehouseAmountChange": hasWarehouseAmountChange,
   };
 
@@ -193,9 +195,14 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
 
   const handleCloseShift = async () => {
     if (!shift) return;
+    // An emptied field is not a count of zero: closing the shift cannot be taken back.
+    const amount = Number(closingCashInput);
+    if (closingCashInput.trim() === "" || !Number.isFinite(amount) || amount < 0) {
+      toast.error("Kassadakı bağlanış məbləğini yazın.");
+      return;
+    }
     setShiftBusy(true);
     try {
-      const amount = Number(closingCashInput) || 0;
       const report = await closeShift(shift.id, amount);
       setZReportResult(report);
       setShift(null);

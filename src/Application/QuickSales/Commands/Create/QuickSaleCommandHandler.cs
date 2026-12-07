@@ -153,7 +153,7 @@ public class QuickSaleCommandHandler : IRequestHandler<QuickSaleCommand, QuickSa
 
             if (menuItem.IsSet)
             {
-                foreach (var component in menuItem.SetComponents)
+                foreach (var component in menuItem.SetComponents.Where(c => c.ComponentMenuItem.IsSoldIn(request.RestaurantId)))
                 {
                     var child = new OrderLine
                     {

@@ -170,7 +170,30 @@ public class PositionTests
         Assert.Equal(2, _existing.CompanyId);
     }
 
+    [Fact]
+    public async Task A_position_that_employees_hold_stays_in_its_company()
+    {
+        _user.IsSuperAdmin.Returns(true);
+        _positions.DepartmentExistsAsync(3, 2, Arg.Any<CancellationToken>()).Returns(true);
+        _positions.HasAnyEmployeeAsync(5, Arg.Any<CancellationToken>()).Returns(true);
+
+        Assert.False((await Update(tweak: x => x.CompanyId = 2)).Success);
+        Assert.Equal(1, _existing.CompanyId);
+        Assert.True((await Update()).Success);                 // renaming it where it is stays possible
+    }
+
     // ---- delete ----
+
+    [Fact]
+    public async Task A_super_admin_may_delete_a_position_of_another_company()
+    {
+        _user.IsSuperAdmin.Returns(true);
+        _user.CompanyId.Returns(9);
+
+        Assert.True((await Delete()).Success);
+
+        _positions.Received(1).Delete(_existing);
+    }
 
     [Fact]
     public async Task An_unused_position_is_deleted()

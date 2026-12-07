@@ -24,6 +24,7 @@ import { getStockItemsForAllCompanies } from "@/lib/services/stock-item-service"
 import { NewStockItemButton } from "@/components/stock/new-stock-item-button";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { toApiFormError } from "@/lib/api-error";
+import { localIsoDate } from "@/lib/reservation-rules";
 
 type LineState = {
   key: string;
@@ -48,7 +49,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
   const [currency, setCurrency] = useState<PurchaseCurrencyValue>(initial?.currency ?? PurchaseCurrency.AZN);
   const [exchangeRate, setExchangeRate] = useState(String(initial?.exchangeRate ?? 1));
   const [purchaseDate, setPurchaseDate] = useState(
-    initial?.purchaseDate ? initial.purchaseDate.slice(0, 10) : new Date().toISOString().slice(0, 10)
+    initial?.purchaseDate ? initial.purchaseDate.slice(0, 10) : localIsoDate()
   );
   const [warehouseId, setWarehouseId] = useState<number | "">(initial?.warehouseId ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
@@ -171,9 +172,12 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
     for (const l of lines) {
       if (!l.stockItemId) errs.push("Bütün sətirlərdə məhsul seçilməlidir.");
       if (!(parseFloat(l.quantity) > 0)) errs.push("Miqdar 0-dan böyük olmalıdır.");
+      // A free item is typed as 0; an empty field is a price that was forgotten.
+      if (l.unitPriceForeign.trim() === "") errs.push("Qiymət yazılmalıdır.");
       if (parseFloat(l.unitPriceForeign) < 0) errs.push("Qiymət mənfi ola bilməz.");
     }
-    if (errs.length) { setErrors(errs); return; }
+    if (!(parseFloat(exchangeRate) > 0)) errs.push("Məzənnə 0-dan böyük olmalıdır.");
+    if (errs.length) { setErrors([...new Set(errs)]); return; }
     setErrors([]);
     setSaving(true);
     try {

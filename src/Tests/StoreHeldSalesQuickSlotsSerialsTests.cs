@@ -68,6 +68,39 @@ public class StoreHeldSalesQuickSlotsSerialsTests
     // ---- held sales ----
 
     [Fact]
+    public async Task A_changed_price_and_the_receipt_discount_come_back_with_the_cart()
+    {
+        var cart = Cart(Register, (1, 3m, 0m));
+        cart.Lines[0].OverridePrice = 1.5m;
+        cart.Lines[0].PriceChangeReason = "əzik qutu";
+        cart.GeneralDiscount = 10m;
+        cart.GeneralDiscountIsPercent = true;
+
+        var held = await Hold().Handle(new HoldStoreSaleCommand(cart), default);
+        var taken = await Resume().Handle(new ResumeStoreHeldSaleCommand(held.Id), default);
+
+        Assert.Equal(4.05m, held.Total);                        // 3×1.5 − 10%
+        Assert.Equal(1.5m, taken.Lines[0].OverridePrice);
+        Assert.Equal("əzik qutu", taken.Lines[0].PriceChangeReason);
+        Assert.Equal(10m, taken.GeneralDiscount);
+        Assert.True(taken.GeneralDiscountIsPercent);
+    }
+
+    [Fact]
+    public async Task A_cart_saved_before_discounts_were_kept_still_opens()
+    {
+        var held = await Hold().Handle(new HoldStoreSaleCommand(Cart(Register, (1, 3m, 0m))), default);
+        var row = await _db.StoreHeldSales.SingleAsync();
+        row.CartJson = "[{\"ProductId\":1,\"Quantity\":3,\"DiscountAmount\":0}]";
+        await _db.SaveChangesAsync();
+
+        var taken = await Resume().Handle(new ResumeStoreHeldSaleCommand(held.Id), default);
+
+        Assert.Equal(3m, Assert.Single(taken.Lines).Quantity);
+        Assert.Equal(0m, taken.GeneralDiscount);
+    }
+
+    [Fact]
     public async Task A_cart_put_aside_keeps_its_lines_a_trimmed_title_and_the_total_after_discounts()
     {
         var held = await Hold().Handle(new HoldStoreSaleCommand(Cart(Register, (1, 3m, 0.5m), (2, 2m, 0m))), default);

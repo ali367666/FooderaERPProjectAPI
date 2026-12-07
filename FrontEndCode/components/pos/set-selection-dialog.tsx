@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { soldInBranch } from "@/lib/sold-in-branch";
 import {
   getMenuItemSetComponents,
   PreparationType,
@@ -42,6 +43,8 @@ type Props = {
   /** Menu products and categories — used for each component's picture and its category heading. */
   items: MenuItem[];
   categories: MenuCategory[];
+  /** The order's branch: what it does not sell is not offered. */
+  branchId?: number | null;
   busy: boolean;
   /** "Pos.EditProductInSale": the count of a component may differ from the set's own count. */
   canChangeCount: boolean;
@@ -85,6 +88,7 @@ export function SetSelectionDialog({
   price: priceOverride,
   items,
   categories,
+  branchId,
   busy,
   canChangeCount,
   canLeaveOut,
@@ -160,7 +164,13 @@ export function SetSelectionDialog({
     let cancelled = false;
     getMenuItemSetComponents(item.id)
       .then((list) => {
-        if (!cancelled) setComponents(list);
+        if (cancelled) return;
+        setComponents(
+          list.filter((c) => {
+            const product = items.find((i) => i.id === c.componentMenuItemId);
+            return !product || soldInBranch(product, branchId);
+          }),
+        );
       })
       .catch((e) => {
         if (!cancelled) setLoadError(e instanceof Error ? e.message : "Setin tərkibi yüklənmədi.");
