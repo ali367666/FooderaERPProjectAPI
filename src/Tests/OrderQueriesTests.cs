@@ -427,6 +427,23 @@ public class OrderQueriesTests
     }
 
     [Fact]
+    public async Task A_payments_receipt_shows_the_same_dish_from_two_lines_as_one_row()
+    {
+        AddOrder(1, lines: new[] { L(1, 1, 10m), L(1, 1, 10m) });
+        var ids = _db.OrderLines.Select(l => l.Id).OrderBy(id => id).ToList();
+        var payment = new OrderPayment { Id = 1, CompanyId = 1, OrderId = 1, Method = PaymentMethod.Cash, Amount = 20m, PaidAtUtc = NoonUtc };
+        foreach (var id in ids)
+            payment.Lines.Add(new OrderPaymentLine { OrderLineId = id, Quantity = 1, Amount = 10m });
+        _db.OrderPayments.Add(payment);
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+
+        var row = Assert.Single((await Receipt().Handle(new GetOrderReceiptQuery(1, PaymentId: 1), default)).Lines);
+
+        Assert.Equal(("Plov", 2, 20m), (row.MenuItemName, row.Quantity, row.LineTotal));
+    }
+
+    [Fact]
     public async Task A_payment_made_by_amount_shows_as_one_line_and_a_foreign_payment_or_order_is_not_found()
     {
         AddOrder(1, lines: new[] { L(1, 2, 10m) });

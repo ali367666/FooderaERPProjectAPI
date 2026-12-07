@@ -1,7 +1,10 @@
 using API.Authorization;
 using API.Extensions;
+using API.Serialization;
 using Application.StoreMode.Notifications;
+using Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace API.DependencyInjection;
 
@@ -13,6 +16,8 @@ public static class ApiServiceRegistration
         IWebHostEnvironment environment)
     {
         services.AddControllers();
+        services.AddOptions<JsonOptions>()
+            .Configure<FileAddress>((options, address) => options.JsonSerializerOptions.Converters.Add(new FileUrlJsonConverter(address)));
         services.AddMailDataProtection(configuration);
 
         services.AddEndpointsApiExplorer();
