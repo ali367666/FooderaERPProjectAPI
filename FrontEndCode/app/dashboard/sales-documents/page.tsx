@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
+import { useReportBranch } from "@/hooks/use-report-branch";
 import { DateRangePicker, EMPTY_RANGE } from "@/components/date-range-picker";
 import {
   ArrowDown,
@@ -68,7 +69,11 @@ export default function SalesDocumentsPage() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
-  const [restaurantId, setRestaurantId] = useState<number | null>(null);
+  const { branchId: headerBranch } = useReportBranch();
+  const [restaurantId, setRestaurantId] = useState<number | null>(headerBranch);
+  useEffect(() => {
+    setRestaurantId(headerBranch);
+  }, [headerBranch]);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [page, setPage] = useState(1);
 
@@ -223,9 +228,9 @@ export default function SalesDocumentsPage() {
     setSearchInput("");
     setSearch("");
     setStatus("all");
-    setRestaurantId(null);
+    setRestaurantId(headerBranch);
   };
-  const anyFilter = period.active || searchInput !== "" || status !== "all" || restaurantId != null;
+  const anyFilter = period.active || searchInput !== "" || status !== "all" || restaurantId !== headerBranch;
 
   const th = "px-4 py-3 font-medium text-muted-foreground whitespace-nowrap";
   const trend = summary?.salesChangePercent ?? null;

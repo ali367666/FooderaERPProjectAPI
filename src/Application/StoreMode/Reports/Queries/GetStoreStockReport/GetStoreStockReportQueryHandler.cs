@@ -29,7 +29,8 @@ public class GetStoreStockReportQueryHandler : StoreReportsHandlerBase, IRequest
 
         if (q.WarehouseId is { } wid) await _access.EnsureWarehouseAsync(wid, ct);
         var balances = await _store.SearchBalancesAsync(companyId, q.WarehouseId, null, false, ct);
-        if (await _access.AllowedWarehousesAsync(ct) is { } allowedWarehouses)
+        var allowedWarehouses = await _access.WarehouseScopeAsync(q.RestaurantId, ct);
+        if (allowedWarehouses is not null)
             balances = balances.Where(b => allowedWarehouses.Contains(b.WarehouseId)).ToList();
         if (q.CategoryId is { } categoryId)
             balances = balances.Where(b => b.StoreProduct.CategoryId == categoryId).ToList();
@@ -56,7 +57,7 @@ public class GetStoreStockReportQueryHandler : StoreReportsHandlerBase, IRequest
         };
 
         var rows = balances.Select(Map).ToList();
-        var movements = await _reports.GetMovementsAsync(companyId, fromUtc, toUtc, q.WarehouseId, ct);
+        var movements = await _reports.GetMovementsAsync(companyId, fromUtc, toUtc, q.WarehouseId, ct, allowedWarehouses);
 
         return new StoreStockReportResponse
         {

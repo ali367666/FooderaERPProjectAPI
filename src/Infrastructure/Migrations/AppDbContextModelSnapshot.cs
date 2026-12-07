@@ -870,6 +870,7 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("CurrentDebtAmount")
+                        .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("decimal(18,2)")
                         .HasDefaultValue(0m);
@@ -1735,6 +1736,45 @@ namespace Infrastructure.Persistence.Migrations
                         .HasFilter("[WeightCode] IS NOT NULL");
 
                     b.ToTable("MenuItems", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Entities.MenuItemBranch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LastModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("LastModifiedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MenuItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RestaurantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("MenuItemId", "RestaurantId")
+                        .IsUnique();
+
+                    b.ToTable("MenuItemBranches", (string)null);
                 });
 
             modelBuilder.Entity("Domain.Entities.MenuItemSetComponent", b =>
@@ -7656,6 +7696,25 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("StockItem");
                 });
 
+            modelBuilder.Entity("Domain.Entities.MenuItemBranch", b =>
+                {
+                    b.HasOne("Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.MenuItem", "MenuItem")
+                        .WithMany("Branches")
+                        .HasForeignKey("MenuItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("MenuItem");
+                });
+
             modelBuilder.Entity("Domain.Entities.MenuItemSetComponent", b =>
                 {
                     b.HasOne("Domain.Entities.MenuItem", "ComponentMenuItem")
@@ -9629,6 +9688,8 @@ namespace Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Domain.Entities.MenuItem", b =>
                 {
+                    b.Navigation("Branches");
+
                     b.Navigation("OrderLines");
 
                     b.Navigation("RecipeLines");

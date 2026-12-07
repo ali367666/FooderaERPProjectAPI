@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -85,16 +86,20 @@ export default function RestaurantSectionsPage() {
     })();
   }, [selectedRestaurantId]);
 
+  // One branch's late answer must not be listed (and then saved) under another.
+  const startListRequest = useLatestRequest();
   const loadSections = async (rid: number) => {
+    const isLatest = startListRequest();
     setLoading(true);
     try {
       const data = await getRestaurantSections(rid);
-      setSections(data);
+      if (isLatest()) setSections(data);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Bölmələr yüklənmədi.");
       setSections([]);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
 
@@ -131,6 +136,10 @@ export default function RestaurantSectionsPage() {
     setIsActive(target.isActive);
     setIsBanquet(target.isBanquet);
     setType(target.type);
+    // The ticks of a section opened before must never be applied to this one.
+    setTables([]);
+    setSelectedTableIds([]);
+    setInitialTableIds([]);
     try {
       const rid = Number(restaurantId);
       const allTables = await getRestaurantTables();

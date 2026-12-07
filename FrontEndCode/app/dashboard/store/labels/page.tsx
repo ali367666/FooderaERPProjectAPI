@@ -66,17 +66,24 @@ export default function LabelsPage() {
         : [...prev, toRow(p, copies)],
     );
 
+  const [loadingPurchase, setLoadingPurchase] = useState(false);
+
   const loadPurchase = async () => {
     if (purchaseId === "") return;
+    setLoadingPurchase(true);
     try {
       const purchase = await getStorePurchase(purchaseId);
+      // All lines or none: a half-added purchase, tried again, would count its first lines twice.
+      const found: [StoreProduct, number][] = [];
       for (const line of purchase.lines) {
-        const product = await getStoreProduct(line.productId);
-        add(product, Math.max(1, Math.round(line.quantity)));
+        found.push([await getStoreProduct(line.productId), Math.max(1, Math.round(line.quantity))]);
       }
+      for (const [product, copies] of found) add(product, copies);
       toast.success(`${purchase.documentNo}: sətirlər əlavə olundu.`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Alış yüklənmədi.");
+    } finally {
+      setLoadingPurchase(false);
     }
   };
 
@@ -132,7 +139,7 @@ export default function LabelsPage() {
                 </option>
               ))}
             </select>
-            <Button variant="outline" disabled={purchaseId === ""} onClick={() => void loadPurchase()}>
+            <Button variant="outline" disabled={purchaseId === "" || loadingPurchase} onClick={() => void loadPurchase()}>
               Yüklə
             </Button>
           </div>

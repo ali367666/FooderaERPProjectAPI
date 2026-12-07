@@ -25,6 +25,7 @@ public class GetDashboardAnalyticsQueryHandler
     {
         return _analyticsRepository.GetDashboardAsync(
             _currentUserService.CompanyId,
-            cancellationToken);
+            cancellationToken,
+            request.RestaurantId);
     }
 }

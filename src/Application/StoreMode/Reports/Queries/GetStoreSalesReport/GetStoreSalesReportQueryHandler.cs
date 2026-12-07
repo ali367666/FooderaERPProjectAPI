@@ -106,8 +106,12 @@ public class GetStoreSalesReportQueryHandler : StoreReportsHandlerBase, IRequest
         };
 
         if (q.IncludeUnsold)
-            response.Unsold = (await _reports.GetUnsoldProductsAsync(companyId, fromUtc, toUtc, q.WarehouseId, 100, ct))
+        {
+            // With a branch picked, "unsold" means unsold there, and the stock shown is what that branch's warehouses hold.
+            var warehouseIds = q.RestaurantId is null ? null : await _access.WarehouseScopeAsync(q.RestaurantId, ct);
+            response.Unsold = (await _reports.GetUnsoldProductsAsync(companyId, fromUtc, toUtc, q.WarehouseId, 100, ct, q.RestaurantId, warehouseIds))
                 .Select(u => new StoreUnsoldProduct { ProductId = u.ProductId, ProductName = u.ProductName, CategoryName = u.CategoryName, Stock = u.Stock }).ToList();
+        }
 
         return response;
     }

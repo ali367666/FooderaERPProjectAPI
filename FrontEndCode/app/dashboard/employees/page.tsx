@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -345,9 +346,11 @@ export default function EmployeesPage() {
     [positionsForFilters],
   );
 
+  const { branchId } = useHeaderBranch();
+
   const rows: EmployeeRow[] = useMemo(
     () =>
-      scopedEmployees.map((employee) => ({
+      scopedEmployees.filter((e) => branchId == null || e.restaurantId === branchId).map((employee) => ({
         id: String(employee.id),
         employeeId: employee.id,
         fullName:
@@ -369,7 +372,7 @@ export default function EmployeesPage() {
         positionId: employee.positionId,
         restaurantId: employee.restaurantId,
       })),
-    [scopedEmployees],
+    [scopedEmployees, branchId],
   );
 
   const employeeFilterDefs = useMemo<TableFilterDef<EmployeeRow>[]>(
@@ -608,6 +611,15 @@ export default function EmployeesPage() {
       return;
     }
 
+    const companyId = restaurants.find((r) => r.id === restaurantId)?.companyId ?? ownCompanyId ?? scopeCompanyId ?? 0;
+    // Without the company's role list the account's other roles cannot be kept, and saving would take them away.
+    if (manageAccess && linkedUser && linkedUser.roles.length > 0 && !roles.some((r) => r.companyId === companyId)) {
+      const msg = "Rol siyahısı yüklənməyib. Səhifəni yeniləyib yenidən cəhd edin.";
+      setError(msg);
+      window.alert(msg);
+      return;
+    }
+
     const payload = {
       fullName,
       phoneNumber: form.phoneNumber.trim() || undefined,
@@ -636,7 +648,6 @@ export default function EmployeesPage() {
       }
 
       if (manageAccess) {
-        const companyId = restaurants.find((r) => r.id === restaurantId)?.companyId ?? ownCompanyId ?? scopeCompanyId ?? 0;
         const roleIds = linkedUser
           ? roles.filter((r) => r.companyId === companyId && linkedUser.roles.includes(r.name)).map((r) => r.id)
           : [];
@@ -650,17 +661,19 @@ export default function EmployeesPage() {
           // The employee is saved: keep the form on it, so saving again only retries the account.
           setForm((f) => ({ ...f, id: employeeId }));
           setIsEditMode(true);
-          await loadEmployees(true);
+          await loadEmployees(true).catch(() => undefined);
           const reason = err instanceof Error ? err.message : "Naməlum xəta.";
           throw new Error(`İşçi saxlanıldı, amma giriş hesabı saxlanılmadı: ${reason}`);
         }
       }
 
-      await loadEmployees(true);
-      await loadReferenceData();
       setIsDialogOpen(false);
       setIsEditMode(false);
       setForm(emptyEmployeeForm());
+      // It is saved: a list that fails to refresh must not leave the form open to save a second copy.
+      await Promise.all([loadEmployees(true), loadReferenceData()]).catch(() =>
+        setError("Yadda saxlanıldı, amma siyahı yenilənmədi. Səhifəni yeniləyin."),
+      );
     } catch (err) {
       if (err instanceof ApiFormError) {
         setFieldErrors(err.fieldErrors);

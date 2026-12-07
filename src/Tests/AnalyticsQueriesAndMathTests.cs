@@ -41,13 +41,13 @@ public class AnalyticsQueriesAndMathTests
         var from = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
         var to = from.AddDays(7);
         var report = new SalesReportResponse { From = from, To = to };
-        _analytics.GetSalesReportAsync(7, from, to, Arg.Any<CancellationToken>()).Returns(report);
+        _analytics.GetSalesReportAsync(7, from, to, null, Arg.Any<CancellationToken>()).Returns(report);
         _settings.GetByCompanyIdAsync(7, Arg.Any<CancellationToken>()).Returns(new CompanySettings { OpeningTime = TimeSpan.FromHours(6) });
 
         var r = await new GetSalesReportQueryHandler(_analytics, _settings, _user).Handle(new GetSalesReportQuery(from, to), default);
 
         Assert.Same(report, r);
-        await _analytics.Received(1).AddSalesInsightsAsync(7, report, ReportPeriodResolver.DayStartFor(new CompanySettings { OpeningTime = TimeSpan.FromHours(6) }), Arg.Any<CancellationToken>());
+        await _analytics.Received(1).AddSalesInsightsAsync(7, report, ReportPeriodResolver.DayStartFor(new CompanySettings { OpeningTime = TimeSpan.FromHours(6) }), null, Arg.Any<CancellationToken>());
     }
 
     private SearchSalesReceiptsQueryHandler Search() => new(_analytics, _user);

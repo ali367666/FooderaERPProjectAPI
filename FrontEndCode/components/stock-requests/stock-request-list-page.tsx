@@ -199,7 +199,8 @@ export function StockRequestListPage() {
         </div>
       ) : null}
 
-      {loading ? (
+      {/* Only the first load hides the table: a reload after an action must not throw the chosen filters away. */}
+      {loading && items.length === 0 ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : (
         <AdvancedTableFilters defs={filterDefs} data={scopedRows} title="Filters">

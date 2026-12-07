@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, Pencil, Plus, Printer, RefreshCw } from "lucide-react";
+import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toApiFormError } from "@/lib/api-error";
@@ -78,11 +79,12 @@ export function OrderListPage() {
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
 
   const period = useDateTimeRange();
+  const { selectedRestaurantId: headerBranch } = useSelectedRestaurant();
 
-  // A new date range starts again from the first page.
+  // A new date range or branch starts again from the first page.
   useEffect(() => {
     setPage(1);
-  }, [period.range]);
+  }, [period.range, headerBranch]);
 
   // Only the newest request may fill the table; a slower, older answer is dropped.
   const requestSeq = useRef(0);
@@ -102,8 +104,8 @@ export function OrderListPage() {
       setLoading(true);
       setError(null);
       const [result, totals] = await Promise.all([
-        getOrderPage({ fromUtc, toUtc, page, pageSize: PAGE_SIZE }),
-        getOrderCards().catch(() => null),
+        getOrderPage({ fromUtc, toUtc, page, pageSize: PAGE_SIZE, restaurantId: headerBranch }),
+        getOrderCards(headerBranch).catch(() => null),
       ]);
       if (seq !== requestSeq.current) return;
       setOrders(result.items);
@@ -115,7 +117,7 @@ export function OrderListPage() {
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
-  }, [period.range, page]);
+  }, [period.range, page, headerBranch]);
 
   useEffect(() => {
     void loadOrders();

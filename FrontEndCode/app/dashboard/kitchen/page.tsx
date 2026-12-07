@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
@@ -193,7 +194,8 @@ export default function KitchenPage() {
   const [orders, setOrders] = useState<KitchenOrderGroupDto[]>([]);
   const [cards, setCards] = useState<KitchenCards | null>(null);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
-  const [restaurantId, setRestaurantId] = useState<string>("");
+  const { selectedRestaurantId: headerBranch } = useSelectedRestaurant();
+  const [restaurantId, setRestaurantId] = useState<string>(headerBranch ? String(headerBranch) : "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyOrderId, setBusyOrderId] = useState<number | null>(null);
@@ -204,21 +206,31 @@ export default function KitchenPage() {
 
   useEffect(() => {
     if (!canView) return;
+    let gone = false;
     getRestaurants()
-      .then(setRestaurants)
-      .catch((e) => setError(toApiFormError(e, "Filiallar yüklənmədi.").message));
-  }, [canView]);
+      .then((list) => !gone && setRestaurants(list))
+      .catch((e) => !gone && setError(toApiFormError(e, "Filiallar yüklənmədi.").message));
+    return () => {
+      gone = true;
+    };
+  }, [canView, selectedCompanyId]);
 
-  // The first branch is picked by itself, so the screen shows orders straight away.
+  // The first branch is picked by itself, so the screen shows orders straight away — also after the company is switched.
   useEffect(() => {
-    if (!restaurantId && restaurantOptions.length > 0) setRestaurantId(String(restaurantOptions[0].id));
+    if (restaurantOptions.length === 0 || restaurantOptions.some((r) => String(r.id) === restaurantId)) return;
+    setRestaurantId(String(restaurantOptions[0].id));
   }, [restaurantId, restaurantOptions]);
+
+  // The branch picked at the top is the one shown here.
+  useEffect(() => {
+    if (headerBranch != null) setRestaurantId(String(headerBranch));
+  }, [headerBranch]);
 
   const requestSeq = useRef(0);
   const load = useCallback(async () => {
     const rid = Number(restaurantId);
-    if (!Number.isFinite(rid) || rid <= 0) return;
     const seq = ++requestSeq.current;
+    if (!Number.isFinite(rid) || rid <= 0) return;
     try {
       setLoading(true);
       setError(null);
@@ -236,6 +248,9 @@ export default function KitchenPage() {
   // A kitchen screen keeps itself up to date; the minute badges tick every half minute.
   useEffect(() => {
     if (!canView) return;
+    // Another branch's orders must not stay on screen while this one is loading (or fails to).
+    setOrders([]);
+    setCards(null);
     void load();
     const refresh = setInterval(() => void load(), REFRESH_MS);
     const tick = setInterval(() => setNow(Date.now()), 30_000);
@@ -244,6 +259,10 @@ export default function KitchenPage() {
       clearInterval(tick);
     };
   }, [canView, load]);
+
+  // The reload after an action is for the branch on screen by then, not the one the button was pressed on.
+  const loadRef = useRef(load);
+  loadRef.current = load;
 
   /** Runs the start / ready call for each line, one after the other, then reloads once. */
   const runLines = useCallback(
@@ -261,10 +280,10 @@ export default function KitchenPage() {
         toast.error(toApiFormError(e, "Status dəyişmədi.").message);
       } finally {
         setBusyOrderId(null);
-        await load();
+        await loadRef.current();
       }
     },
-    [load],
+    [],
   );
 
   if (!canView) {

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { ofBranchOrShared } from "@/lib/of-branch-or-shared";
 import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
@@ -87,6 +89,8 @@ export default function StockItemsPage() {
   const [barcode, setBarcode] = useState("");
   // The last barcode looked up, so a scanner's Enter followed by a blur asks once.
   const lastLookedUp = useRef("");
+  // Goes up each time the form is cleared, so a late answer is not put into another record's form.
+  const formRef = useRef(0);
   const [salePrice, setSalePrice] = useState("");
   const [type, setType] = useState<string>(String(StockItemType.RawMaterial));
   const [unit, setUnit] = useState<string>(String(UnitOfMeasure.Piece));
@@ -100,14 +104,17 @@ export default function StockItemsPage() {
     const code = barcode.trim();
     if (isEditMode || code.length < 6 || lastLookedUp.current === code) return;
     lastLookedUp.current = code;
+    const form = formRef.current;
     try {
       const found = await lookupStockItemBarcode(code, Number(companyId) || null);
-      if (!found.found) return;
+      if (form !== formRef.current || !found.found) return;
       if (found.existsInCompany) {
         toast.warning(`Bu barkodla məhsul artıq var: ${found.name}`);
         return;
       }
-      if (found.name && !name.trim()) setName(found.name);
+      // A name typed while the answer was on its way stays.
+      const knownName = found.name;
+      if (knownName) setName((typed) => (typed.trim() ? typed : knownName));
       if (found.type != null) setType(String(found.type));
       if (found.unit != null) setUnit(String(found.unit));
       toast.success("Məhsul məlumatı sistem bazasından gətirildi — yoxlayın.");
@@ -170,6 +177,12 @@ export default function StockItemsPage() {
     return restaurants;
   }, [restaurants, companyId, scopeCompanyId]);
 
+  // The form offers the categories of the company it will save to.
+  const categoriesForForm = useMemo(() => {
+    const cid = Number(companyId);
+    return cid > 0 ? categories.filter((c) => c.companyId === cid) : categoriesScoped;
+  }, [categories, categoriesScoped, companyId]);
+
   const sortedCategoryOptions = useMemo(
     () =>
       [...categoriesScoped]
@@ -186,9 +199,11 @@ export default function StockItemsPage() {
   const selectedId = Number(searchParams.get("selectedId") ?? "");
   const hasSelectedId = Number.isFinite(selectedId) && selectedId > 0;
 
+  const { branchId } = useHeaderBranch();
+
   const rows: StockItemRow[] = useMemo(
     () =>
-      items.map((item) => ({
+      ofBranchOrShared(items, branchId).map((item) => ({
         id: String(item.id),
         stockItemId: item.id,
         name: item.name,
@@ -200,7 +215,7 @@ export default function StockItemsPage() {
         isActive: true,
         statusLabel: "Active",
       })),
-    [items],
+    [items, branchId],
   );
 
   const scopedRows = useMemo(() => {
@@ -294,6 +309,7 @@ export default function StockItemsPage() {
   ];
 
   const resetForm = () => {
+    formRef.current += 1;
     setName("");
     setBarcode("");
     setSalePrice("");
@@ -512,7 +528,7 @@ export default function StockItemsPage() {
               <label className="mb-2 block text-sm font-medium text-foreground">Category</label>
               <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={selectClass}>
                 <option value="">Select category</option>
-                {categoriesScoped.map((c) => (
+                {categoriesForForm.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
                     {!c.isActive ? " (inactive)" : ""}
@@ -526,7 +542,16 @@ export default function StockItemsPage() {
             <SuperAdminOnly>
             <div className="sm:col-span-2">
               <label className="mb-2 block text-sm font-medium text-foreground">Company</label>
-              <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={selectClass}>
+              <select
+                value={companyId}
+                onChange={(e) => {
+                  setCompanyId(e.target.value);
+                  // The category and branch belong to the company that was chosen before.
+                  setCategoryId("");
+                  setRestaurantId("");
+                }}
+                className={selectClass}
+              >
                 <option value="">Select company</option>
                 {companiesForForm.map((c) => (
                   <option key={c.id} value={String(c.id)}>

@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
+import { soldInBranch } from "@/lib/sold-in-branch";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -74,10 +76,11 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
   const [tables, setTables] = useState<Array<{ id: number; restaurantId: number; name: string }>>([]);
   const [waiters, setWaiters] = useState<Employee[]>([]);
   const [menuItems, setMenuItems] = useState<
-    Array<{ id: number; name: string; price: number; preparationType: number; isActive: boolean }>
+    Array<{ id: number; name: string; price: number; preparationType: number; isActive: boolean; restaurantIds?: number[] }>
   >([]);
 
   const [restaurantId, setRestaurantId] = useState("");
+  const { selectedRestaurantId: headerBranch } = useSelectedRestaurant();
   const [tableId, setTableId] = useState("");
   const [waiterId, setWaiterId] = useState("");
   const [note, setNote] = useState("");
@@ -102,7 +105,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
     ]);
     setRestaurants(restaurantRows.map((x) => ({ id: x.id, name: x.name, companyId: x.companyId })));
     setTables(tableRows.map((x) => ({ id: x.id, restaurantId: x.restaurantId, name: x.name })));
-    setMenuItems(menuRows.map((x) => ({ id: x.id, name: x.name, price: x.price, preparationType: x.preparationType, isActive: x.isActive })));
+    setMenuItems(menuRows.map((x) => ({ id: x.id, name: x.name, price: x.price, preparationType: x.preparationType, isActive: x.isActive, restaurantIds: x.restaurantIds })));
   }, []);
 
   const loadOrder = useCallback(async () => {
@@ -136,13 +139,12 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
     })();
   }, [variant, loadDependencies, loadOrder]);
 
+  // A new order starts in the branch picked at the top, unless it was opened from a table.
   useEffect(() => {
-    const onRefresh = () => {
-      if (variant === "edit") void loadOrder();
-    };
-    window.addEventListener("orders:refresh", onRefresh);
-    return () => window.removeEventListener("orders:refresh", onRefresh);
-  }, [variant, loadOrder]);
+    if (variant === "edit" || headerBranch == null || order != null || searchParams.get("restaurantId")) return;
+    setRestaurantId(String(headerBranch));
+    setTableId("");
+  }, [headerBranch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const visibleTables = useMemo(() => {
     const rid = Number(restaurantId);
@@ -162,13 +164,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
       return;
     }
 
-    console.log("selectedCompanyId", effectiveSelectedCompanyId);
-    console.log("waiter api url params", {
-      positionName: "Waiter",
-      companyId: effectiveSelectedCompanyId,
-    });
     const data = await getEmployeesByPosition("Waiter", effectiveSelectedCompanyId);
-    console.log("waiters result:", data);
     setWaiters(data);
   }, [effectiveSelectedCompanyId]);
 
@@ -183,7 +179,6 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
     if (variant === "edit") {
       const fresh = await getOrderById(orderId);
       setOrder(fresh);
-      window.dispatchEvent(new Event("orders:refresh"));
     }
   }, [variant, orderId]);
 
@@ -253,8 +248,11 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
     }
   }, [readOnly, restaurantId, tableId, waiterId, variant, note, router, order, refresh]);
 
+  // A second click while the first request is on its way must not add the line or take the payment twice.
+  const sending = useRef(false);
+
   const addLine = useCallback(async () => {
-    if (!order || readOnly) return;
+    if (!order || readOnly || sending.current) return;
     try {
       const menuItemId = Number(newLineMenuItemId);
       const quantity = Number(newLineQty);
@@ -262,6 +260,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
         toast.error("Select menu item and quantity.");
         return;
       }
+      sending.current = true;
       await addOrderLine({ orderId: order.id, menuItemId, quantity, note: newLineNote.trim() || null });
       toast.success("Order line added");
       setNewLineMenuItemId("");
@@ -270,6 +269,8 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
       await refresh();
     } catch (e) {
       toast.error(toApiFormError(e, "Failed to add order line").message);
+    } finally {
+      sending.current = false;
     }
   }, [order, readOnly, newLineMenuItemId, newLineQty, newLineNote, refresh]);
 
@@ -327,13 +328,8 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
     !isPaid &&
     (statusValue === 3 || statusValue === 4);
 
-  useEffect(() => {
-    if (!order) return;
-    console.log("Order detail data", order);
-  }, [order]);
-
   const confirmPayment = useCallback(async () => {
-    if (!order) return;
+    if (!order || sending.current) return;
     try {
       const paid = Number(paidAmount);
       if (!Number.isFinite(paid) || paid <= 0) {
@@ -344,6 +340,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
         toast.error("Bankı seçin.");
         return;
       }
+      sending.current = true;
       const updated = await payOrder(order.id, {
         paymentMethod,
         paidAmount: paid,
@@ -353,9 +350,10 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
       setPaymentModalOpen(false);
       toast.success("Order paid successfully.");
       await refresh();
-      window.dispatchEvent(new Event("orders:refresh"));
     } catch (e) {
       toast.error(toApiFormError(e, "Failed to process payment").message);
+    } finally {
+      sending.current = false;
     }
   }, [order, paidAmount, paymentMethod, bankId]);
 
@@ -450,7 +448,10 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
             <select
               className="h-10 w-full rounded-md border px-3"
               value={restaurantId}
-              onChange={(e) => setRestaurantId(e.target.value)}
+              onChange={(e) => {
+                setRestaurantId(e.target.value);
+                setTableId("");
+              }}
               disabled={readOnly}
             >
               <option value="">Select branch</option>
@@ -566,7 +567,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
               <div className="grid gap-2 md:grid-cols-5">
                 <select className="h-10 rounded-md border px-3" value={newLineMenuItemId} onChange={(e) => setNewLineMenuItemId(e.target.value)}>
                   <option value="">Menu item</option>
-                  {menuItems.filter((x) => x.isActive).map((x) => (
+                  {menuItems.filter((x) => x.isActive && soldInBranch(x, Number(restaurantId) || null)).map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.name}
                     </option>
@@ -620,9 +621,15 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
                                 size="sm"
                                 variant="outline"
                                 onClick={() => {
-                                  const quantity = Number(window.prompt("Quantity", String(line.quantity)) ?? line.quantity);
-                                  const lineNote = window.prompt("Note", line.note ?? "") ?? line.note ?? "";
-                                  if (!Number.isFinite(quantity) || quantity <= 0) return;
+                                  const typed = window.prompt("Quantity", String(line.quantity));
+                                  if (typed == null) return;
+                                  const quantity = Number(typed.replace(",", "."));
+                                  if (!Number.isFinite(quantity) || quantity <= 0) {
+                                    toast.error("Select menu item and quantity.");
+                                    return;
+                                  }
+                                  const lineNote = window.prompt("Note", line.note ?? "");
+                                  if (lineNote == null) return;
                                   void updateLine({ ...line, quantity, note: lineNote });
                                 }}
                               >

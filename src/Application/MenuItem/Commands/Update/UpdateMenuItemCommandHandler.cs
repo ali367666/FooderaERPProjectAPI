@@ -105,6 +105,10 @@ public class UpdateMenuItemCommandHandler
             throw new BadRequestException("Bu adda menu məhsulu artıq mövcuddur.");
         }
 
+        var branchIds = request.Request.RestaurantIds?.Distinct().ToList();
+        if (branchIds is { Count: > 0 } && !await _menuItemRepository.AreCompanyBranchesAsync(companyId, branchIds, cancellationToken))
+            throw new BadRequestException("Filial tapılmadı.");
+
         var oldValues = JsonSerializer.Serialize(new
         {
             entity.Id,
@@ -179,6 +183,15 @@ public class UpdateMenuItemCommandHandler
         entity.SetPrinterId = request.Request.SetPrinterId;
         entity.IsSet = request.Request.IsSet;
         entity.StockItemId = request.Request.StockItemId;
+
+        if (branchIds is not null)
+        {
+            // Only what changed: the rows that stay are not deleted and inserted again.
+            foreach (var gone in entity.Branches.Where(b => !branchIds.Contains(b.RestaurantId)).ToList())
+                entity.Branches.Remove(gone);
+            foreach (var added in branchIds.Where(id => entity.Branches.All(b => b.RestaurantId != id)).ToList())
+                entity.Branches.Add(new Domain.Entities.MenuItemBranch { CompanyId = companyId, MenuItemId = entity.Id, RestaurantId = added });
+        }
 
         _menuItemRepository.Update(entity);
         await _menuItemRepository.SaveChangesAsync(cancellationToken);

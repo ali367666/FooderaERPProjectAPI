@@ -22,7 +22,7 @@ public class GetStoreCashSummaryQueryHandler : StoreReportsHandlerBase, IRequest
     public async Task<StoreCashSummaryResponse> Handle(GetStoreCashSummaryQuery q, CancellationToken ct)
     {
         var (fromUtc, toUtc) = Bounds(q.From, q.To);
-        var branches = await _access.AllowedBranchesAsync(ct);
+        var branches = await _access.BranchScopeAsync(q.RestaurantId, ct);
         var ledger = await _reports.GetCashLedgerAsync(_currentUser.CompanyId, toUtc, branches, ct);
 
         var rows = ledger.Registers.Select(r =>

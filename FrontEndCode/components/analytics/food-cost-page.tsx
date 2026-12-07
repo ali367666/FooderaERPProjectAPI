@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { BranchNote } from "@/components/branch-note";
 import Link from "next/link";
 import {
   getFoodCost,
@@ -84,6 +86,11 @@ function SortHeader({
 }
 
 export function FoodCostPage() {
+  const { branchId } = useHeaderBranch();
+  return <FoodCostBoard key={branchId ?? "all"} restaurantId={branchId ?? undefined} />;
+}
+
+function FoodCostBoard({ restaurantId }: { restaurantId?: number }) {
   const permissions = usePermissionSet();
   const canRecipes = hasPermission("MenuItem.View", permissions);
 
@@ -100,7 +107,7 @@ export function FoodCostPage() {
     try {
       setLoading(true);
       setError(null);
-      const [list, totals] = await Promise.all([getFoodCost(), getFoodCostSummary()]);
+      const [list, totals] = await Promise.all([getFoodCost(restaurantId), getFoodCostSummary(restaurantId)]);
       setItems(list);
       setSummary(totals);
     } catch (e) {
@@ -108,7 +115,7 @@ export function FoodCostPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [restaurantId]);
 
   useEffect(() => {
     void load();
@@ -160,6 +167,7 @@ export function FoodCostPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Food Cost</h1>
           <p className="mt-1 text-muted-foreground">Resept dəyəri və satış qiyməti — mənfəət analizi</p>
+          <BranchNote />
         </div>
         <div className="flex gap-2">
           {canRecipes && (

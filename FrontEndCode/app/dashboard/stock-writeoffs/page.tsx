@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -58,17 +59,22 @@ export default function StockWriteOffsPage() {
     getStockItems().then(setStockItems).catch(() => setStockItems([]));
   }, []);
 
+  // Only the answer for the dates and warehouse now chosen is shown.
+  const startListRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const isLatest = startListRequest();
     setLoading(true);
     try {
-      setList(await getStockWriteOffs({ from: withTime(from, fromTime), to: withTime(to, toTime), warehouseId: warehouseFilter === "" ? null : warehouseFilter }));
+      const result = await getStockWriteOffs({ from: withTime(from, fromTime), to: withTime(to, toTime), warehouseId: warehouseFilter === "" ? null : warehouseFilter });
+      if (isLatest()) setList(result);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Siyahı yüklənmədi.");
       setList(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [from, to, fromTime, toTime, warehouseFilter]);
+  }, [from, to, fromTime, toTime, warehouseFilter, startListRequest]);
 
   useEffect(() => {
     void load();

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { ofBranchOrShared } from "@/lib/of-branch-or-shared";
 import { useSearchParams } from "next/navigation";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { Badge } from "@/components/ui/badge";
@@ -156,9 +158,10 @@ export default function WarehousesPage() {
       setResponsibleEmployeesLoading(true);
       setResponsibleEmployeesError(null);
       try {
+        const company = Number(companyId) > 0 ? Number(companyId) : (scopeCompanyId ?? 0);
         const [list, anbardarEmployees] = await Promise.all([
-          getEmployees(),
-          getEmployeesByPosition("Anbardar", Number(companyId) > 0 ? Number(companyId) : (scopeCompanyId ?? 0)),
+          getEmployees(company || undefined),
+          getEmployeesByPosition("Anbardar", company),
         ]);
         if (!cancelled) {
           setEmployees(
@@ -189,7 +192,7 @@ export default function WarehousesPage() {
     return () => {
       cancelled = true;
     };
-  }, [isDialogOpen]);
+  }, [isDialogOpen, companyId]);
 
   const sortedCompanyOptions = useMemo(
     () =>
@@ -200,9 +203,11 @@ export default function WarehousesPage() {
   const selectedId = Number(searchParams.get("selectedId") ?? "");
   const hasSelectedId = Number.isFinite(selectedId) && selectedId > 0;
 
+  const { branchId } = useHeaderBranch();
+
   const rows: WarehouseRow[] = useMemo(
     () =>
-      warehouses.map((w) => ({
+      ofBranchOrShared(warehouses, branchId).map((w) => ({
         id: String(w.id),
         warehouseId: w.id,
         name: w.name,
@@ -212,7 +217,7 @@ export default function WarehousesPage() {
         isActive: true,
         statusLabel: "Active",
       })),
-    [warehouses, companyNameById],
+    [warehouses, companyNameById, branchId],
   );
 
   const scopedRows = useMemo(() => {
@@ -496,7 +501,17 @@ export default function WarehousesPage() {
             <SuperAdminOnly>
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">Company</label>
-              <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={selectClass}>
+              <select
+                value={companyId}
+                onChange={(e) => {
+                  setCompanyId(e.target.value);
+                  // The branch and people belong to the company that was chosen before.
+                  setRestaurantId("");
+                  setResponsibleEmployeeId("");
+                  setDriverUserId("");
+                }}
+                className={selectClass}
+              >
                 <option value="">Select</option>
                 {companiesForForm.map((c) => (
                   <option key={c.id} value={String(c.id)}>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { ofBranchOrShared } from "@/lib/of-branch-or-shared";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
@@ -302,6 +304,9 @@ export default function UsersPage() {
       setWorkplaceType(String(u.workplaceType || 1));
       setRestaurantId(u.restaurantId != null ? String(u.restaurantId) : "");
       setWarehouseId(u.warehouseId != null ? String(u.warehouseId) : "");
+      // Nothing of the user opened before may be matched against this one: not their ticks, not their company's roles.
+      setSelectedRoleIds([]);
+      setRoles([]);
       setPendingRoleNames(u.roles);
       setDialogOpen(true);
     } catch (e) {
@@ -344,6 +349,11 @@ export default function UsersPage() {
     }
     if (!canAccessAdminPanel && workplaceType === "2" && !restaurantId) {
       toast.error("Branch is required for a branch-scoped user.");
+      return;
+    }
+    // The user's roles are matched once the company's list arrives; saving before that would take them away.
+    if (pendingRoleNames && pendingRoleNames.length > 0) {
+      toast.error("Rollar hələ yüklənməyib. Bir az gözləyin və ya pəncərəni yenidən açın.");
       return;
     }
     setSaving(true);
@@ -392,9 +402,27 @@ export default function UsersPage() {
 
   const employeeById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
 
+  // The department and position columns come from the linked employee, so the list needs them from the start.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const loaded = await getEmployees();
+        if (!cancelled) setEmployees(loaded ?? []);
+      } catch {
+        // Without the right to see employees the two columns stay empty.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [list]);
+
+  const { branchId } = useHeaderBranch();
+
   const rows: UserRow[] = useMemo(
     () =>
-      list.map((u) => {
+      ofBranchOrShared(list, branchId).map((u) => {
         const emp = u.linkedEmployeeId != null ? employeeById.get(u.linkedEmployeeId) : undefined;
         return {
           id: String(u.id),
@@ -414,7 +442,7 @@ export default function UsersPage() {
           positionName: emp?.positionName || "—",
         };
       }),
-    [list, companyNameById, employeeById],
+    [list, companyNameById, employeeById, branchId],
   );
 
   const departmentOptions = useMemo(
@@ -645,6 +673,9 @@ export default function UsersPage() {
                     // Roles are company-specific — a role checked for the previous company is
                     // meaningless (and silently dropped) once the target company changes.
                     setSelectedRoleIds([]);
+                    setPendingRoleNames(null);
+                    setRestaurantId("");
+                    setWarehouseId("");
                   }}
                 >
                   <option value="">Select company</option>

@@ -93,6 +93,8 @@ public class QuickSaleCommandHandler : IRequestHandler<QuickSaleCommand, QuickSa
                 throw new BadRequestException("MenuItem tapılmadı.");
             if (!menuItem.IsActive)
                 throw new BadRequestException($"\"{menuItem.Name}\" satışda deyil.");
+            if (!menuItem.IsSoldIn(request.RestaurantId))
+                throw new BadRequestException($"\"{menuItem.Name}\" bu filialın menyusunda yoxdur.");
             if (menuItem.IsTimeBased)
                 throw new BadRequestException($"\"{menuItem.Name}\" dəqiqəyə görə hesablanır — onu masa sifarişində satın.");
         }

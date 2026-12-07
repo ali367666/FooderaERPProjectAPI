@@ -54,9 +54,9 @@ export type DashboardAnalytics = {
   restaurantRevenue: RestaurantRevenue[];
 };
 
-export async function getDashboardAnalytics(): Promise<DashboardAnalytics> {
+export async function getDashboardAnalytics(restaurantId?: number): Promise<DashboardAnalytics> {
   try {
-    const res = await api.get<DashboardAnalytics>("/Analytics/dashboard");
+    const res = await api.get<DashboardAnalytics>("/Analytics/dashboard", { params: { restaurantId } });
     return res.data;
   } catch (e) {
     throw toApiFormError(e, "Analitika yüklənmədi");
@@ -87,9 +87,9 @@ export type FoodCostItem = {
   lines: FoodCostLine[];
 };
 
-export async function getFoodCost(): Promise<FoodCostItem[]> {
+export async function getFoodCost(restaurantId?: number): Promise<FoodCostItem[]> {
   try {
-    const res = await api.get<FoodCostItem[]>("/Analytics/food-cost");
+    const res = await api.get<FoodCostItem[]>("/Analytics/food-cost", { params: { restaurantId } });
     return Array.isArray(res.data) ? res.data : [];
   } catch (e) {
     throw toApiFormError(e, "Food cost yüklənmədi");
@@ -106,9 +106,9 @@ export type FoodCostSummary = {
   missingCostCount: number;
 };
 
-export async function getFoodCostSummary(): Promise<FoodCostSummary> {
+export async function getFoodCostSummary(restaurantId?: number): Promise<FoodCostSummary> {
   try {
-    const res = await api.get<FoodCostSummary>("/Analytics/food-cost/summary");
+    const res = await api.get<FoodCostSummary>("/Analytics/food-cost/summary", { params: { restaurantId } });
     return res.data;
   } catch (e) {
     throw toApiFormError(e, "Food cost xülasəsi yüklənmədi");
@@ -329,10 +329,10 @@ export type ZReportReturnLine = {
   amount: number;
 };
 
-export async function getZReport(from: Date, to: Date): Promise<ZReport> {
+export async function getZReport(from: Date, to: Date, restaurantId?: number | null): Promise<ZReport> {
   try {
     const res = await api.get<ZReport>("/Analytics/z-report", {
-      params: { from: from.toISOString(), to: to.toISOString() },
+      params: { from: from.toISOString(), to: to.toISOString(), ...(restaurantId ? { restaurantId } : {}) },
     });
     return res.data;
   } catch (e) {
@@ -344,6 +344,7 @@ export async function getZReport(from: Date, to: Date): Promise<ZReport> {
 export type SalesReceiptFilter = {
   from: Date;
   to: Date;
+  restaurantId?: number | null;
   /** Part of the receipt number, order number, table name or waiter name. */
   search?: string;
   tableId?: number | null;
@@ -376,6 +377,7 @@ export async function searchSalesReceipts(filter: SalesReceiptFilter): Promise<S
     if (value === undefined || value === null || value === "") return;
     params[key] = typeof value === "string" ? value.trim() : (value as number);
   };
+  put("restaurantId", filter.restaurantId);
   put("search", filter.search);
   put("tableId", filter.tableId);
   put("waiterId", filter.waiterId);

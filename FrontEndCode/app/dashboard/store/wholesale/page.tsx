@@ -28,6 +28,9 @@ import {
 
 const SELECT_CLASS = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
 const r2 = (n: number) => Math.round(n * 100) / 100;
+const num = (text: string) => Number(text.trim().replace(",", "."));
+/** Empty means nothing; anything else that is not a number of zero or more is a typing mistake, not a zero. */
+const mistyped = (text: string) => text.trim() !== "" && !(num(text) >= 0);
 
 type Line = { product: StoreProduct; quantity: string; discount: string };
 type PayMode = "cash" | "split" | "debt";
@@ -108,7 +111,7 @@ export default function StoreWholesalePage() {
     }
     setLines((prev) => {
       const i = prev.findIndex((l) => l.product.id === p.id);
-      if (i >= 0) return prev.map((l, idx) => (idx === i ? { ...l, quantity: String((Number(l.quantity) || 0) + 1) } : l));
+      if (i >= 0) return prev.map((l, idx) => (idx === i ? { ...l, quantity: String((num(l.quantity) || 0) + 1) } : l));
       return [...prev, { product: p, quantity: "1", discount: "" }];
     });
     setTerm("");
@@ -143,6 +146,8 @@ export default function StoreWholesalePage() {
   else if (register && register.openShiftId == null) problems.push("Seçilən kassada açıq növbə yoxdur.");
   if (lines.length === 0) problems.push("Məhsul əlavə edin.");
   if (lines.some((l, i) => calc.rows[i].qty <= 0)) problems.push("Miqdarlar 0-dan böyük olmalıdır.");
+  if (lines.some((l) => mistyped(l.discount))) problems.push("Endirim düzgün yazılmayıb.");
+  if (mode === "split" && mistyped(cash)) problems.push("Nağd məbləğ düzgün yazılmayıb.");
   if (debtPaid > 0 && !customer) problems.push("Borca satış üçün alıcını seçin.");
   if (overLimit) problems.push(`Kredit limiti aşılır (qalan limit: ${formatCurrency(Math.max(0, creditLeft))}).`);
   if (calc.total <= 0 && lines.length > 0) problems.push("Satışın məbləği 0-dan böyük olmalıdır.");

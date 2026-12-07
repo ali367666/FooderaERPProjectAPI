@@ -24,10 +24,10 @@ public class GetSalesReportQueryHandler : IRequestHandler<GetSalesReportQuery, S
     public async Task<SalesReportResponse> Handle(GetSalesReportQuery request, CancellationToken cancellationToken)
     {
         var companyId = _currentUserService.CompanyId;
-        var report = await _analyticsRepository.GetSalesReportAsync(companyId, request.From, request.To, cancellationToken);
+        var report = await _analyticsRepository.GetSalesReportAsync(companyId, request.From, request.To, request.RestaurantId, cancellationToken);
 
         var dayStart = ReportPeriodResolver.DayStartFor(await _settingsRepository.GetByCompanyIdAsync(companyId, cancellationToken));
-        await _analyticsRepository.AddSalesInsightsAsync(companyId, report, dayStart, cancellationToken);
+        await _analyticsRepository.AddSalesInsightsAsync(companyId, report, dayStart, request.RestaurantId, cancellationToken);
         return report;
     }
 }

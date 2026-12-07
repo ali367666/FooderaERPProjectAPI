@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,6 +52,8 @@ export default function MenuCategoriesPage() {
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  // Goes up each time the form is cleared, so a late answer is not put into another record's form.
+  const formRef = useRef(0);
   const [isActive, setIsActive] = useState(true);
   const [isSetCategory, setIsSetCategory] = useState(false);
   // Ticked = the category's products take part in discounts (stored as the opposite flag, excludeFromDiscount).
@@ -171,6 +173,8 @@ export default function MenuCategoriesPage() {
   ];
 
   const resetForm = () => {
+    formRef.current += 1;
+    setUploadingImage(false);
     setName("");
     setDescription("");
     setImageUrl(null);
@@ -367,14 +371,16 @@ export default function MenuCategoriesPage() {
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
+                    const form = formRef.current;
                     setUploadingImage(true);
                     try {
                       const url = await uploadFile(file);
-                      setImageUrl(url);
+                      // The window may by now be showing another category.
+                      if (form === formRef.current) setImageUrl(url);
                     } catch (err) {
                       window.alert(err instanceof Error ? err.message : "Şəkil yüklənmədi");
                     } finally {
-                      setUploadingImage(false);
+                      if (form === formRef.current) setUploadingImage(false);
                     }
                   }}
                 />
@@ -459,7 +465,7 @@ export default function MenuCategoriesPage() {
               >
                 {t("Cancel", "Ləğv et")}
               </Button>
-              <Button onClick={handleSave} disabled={isSubmitting}>
+              <Button onClick={handleSave} disabled={isSubmitting || uploadingImage}>
                 {isSubmitting ? t("Saving...", "Yazılır...") : t("Save", "Yaz")}
               </Button>
             </div>

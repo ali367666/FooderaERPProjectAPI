@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   getReservations, createReservation, updateReservation,
   changeReservationStatus, deleteReservation, getReservationCards,
   type ReservationDto, type CreateReservationInput, type ReservationCards,
 } from "@/lib/services/reservation-service";
+import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
 import { getRestaurants } from "@/lib/services/restaurant-service";
 import { getRestaurantTables } from "@/lib/services/restaurant-table-service";
 import { BanquetReservationDialog } from "@/components/reservations/banquet-reservation-dialog";
@@ -114,33 +115,55 @@ export function ReservationsPage() {
   const [banquetOpen, setBanquetOpen] = useState(false);
   const [cards, setCards] = useState<ReservationCards | null>(null);
   const [page, setPage] = useState(1);
+  const { selectedRestaurantId: headerBranch } = useSelectedRestaurant();
+  const shown = useMemo(
+    () => (headerBranch == null ? items : items.filter((x) => x.restaurantId === headerBranch)),
+    [items, headerBranch],
+  );
+  const branchChoices = useMemo(
+    () => (headerBranch == null ? restaurants : restaurants.filter((x) => x.id === headerBranch)),
+    [restaurants, headerBranch],
+  );
+
+  // A new day or time range starts from the first page; a reload after an action stays where it was.
+  useEffect(() => {
+    setPage(1);
+  }, [selectedDate, fromTime, toTime, headerBranch]);
+
+  // Only the newest request may fill the table: a slower answer for the previous day is dropped.
+  const requestSeq = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++requestSeq.current;
     try {
       setLoading(true);
       const [r, t, res, totals] = await Promise.all([
         getRestaurants(),
         getRestaurantTables(),
         getReservations({ date: isoDate(selectedDate), fromTime, toTime }),
-        getReservationCards(isoDate(selectedDate)).catch(() => null),
+        getReservationCards(isoDate(selectedDate), headerBranch).catch(() => null),
       ]);
+      if (seq !== requestSeq.current) return;
       setRestaurants(r.map(x => ({ id: x.id, name: x.name })));
       setTables(t.map(x => ({ id: x.id, restaurantId: x.restaurantId, name: x.name, capacity: x.capacity })));
       setItems([...res].sort((a, b) => a.reservationTime.localeCompare(b.reservationTime)));
       setCards(totals);
-      setPage(1);
+      // Deleting the last row of the last page must not leave an empty page behind.
+      const rows = headerBranch == null ? res.length : res.filter(x => x.restaurantId === headerBranch).length;
+      setPage(p => Math.min(p, Math.max(1, Math.ceil(rows / PAGE_SIZE))));
     } catch (e) {
+      if (seq !== requestSeq.current) return;
       toast.error(toApiFormError(e, "Yüklənmə xətası").message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  }, [selectedDate, fromTime, toTime]);
+  }, [selectedDate, fromTime, toTime, headerBranch]);
 
   useEffect(() => { void load(); }, [load]);
 
   function openCreate() {
     setEditItem(null);
-    setForm({ ...EMPTY_FORM, reservationDate: isoDate(selectedDate), restaurantId: restaurants[0]?.id ?? 0 });
+    setForm({ ...EMPTY_FORM, reservationDate: isoDate(selectedDate), restaurantId: branchChoices[0]?.id ?? 0 });
     setShowForm(true);
   }
 
@@ -327,19 +350,19 @@ export function ReservationsPage() {
                 <th className="w-12 px-3 py-3.5" />
               </tr>
             </thead>
-            <tbody className={cn(loading && items.length > 0 && "opacity-60")}>
-              {loading && items.length === 0 ? (
+            <tbody className={cn(loading && shown.length > 0 && "opacity-60")}>
+              {loading && shown.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-5 py-10 text-center text-muted-foreground">Yüklənir…</td>
                 </tr>
-              ) : items.length === 0 ? (
+              ) : shown.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-5 py-10 text-center text-muted-foreground">
                     {fromTime || toTime ? "Seçilən saat aralığında rezervasiya yoxdur." : "Bu gün üçün rezervasiya yoxdur."}
                   </td>
                 </tr>
               ) : (
-                items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(item => {
+                shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(item => {
                   const tablesText = item.isBanquet && (item.banquetTables?.length ?? 0) > 0
                     ? item.banquetTables!.map(t => t.name).join(", ")
                     : item.tableName ?? "—";
@@ -429,12 +452,12 @@ export function ReservationsPage() {
         </div>
       </div>
 
-      {items.length > PAGE_SIZE && (
+      {shown.length > PAGE_SIZE && (
         <div className="flex items-center justify-end gap-2">
           <Button variant="outline" size="icon" className="h-9 w-9 bg-card" disabled={page <= 1} onClick={() => setPage(p => p - 1)} aria-label="Əvvəlki səhifə">
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          {Array.from({ length: Math.ceil(items.length / PAGE_SIZE) }, (_, i) => i + 1).map(n => (
+          {Array.from({ length: Math.ceil(shown.length / PAGE_SIZE) }, (_, i) => i + 1).map(n => (
             <Button
               key={n}
               variant={n === page ? "outline" : "ghost"}
@@ -449,7 +472,7 @@ export function ReservationsPage() {
             variant="outline"
             size="icon"
             className="h-9 w-9 bg-card"
-            disabled={page >= Math.ceil(items.length / PAGE_SIZE)}
+            disabled={page >= Math.ceil(shown.length / PAGE_SIZE)}
             onClick={() => setPage(p => p + 1)}
             aria-label="Növbəti səhifə"
           >
@@ -462,7 +485,7 @@ export function ReservationsPage() {
         open={banquetOpen}
         onClose={() => setBanquetOpen(false)}
         onCreated={() => void load()}
-        restaurants={restaurants}
+        restaurants={branchChoices}
         defaultDate={isoDate(selectedDate)}
       />
 

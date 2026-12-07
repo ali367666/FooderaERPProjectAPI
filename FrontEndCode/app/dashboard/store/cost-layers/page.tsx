@@ -3,6 +3,10 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { BranchNote } from "@/components/branch-note";
+import { ofBranchOrShared } from "@/lib/of-branch-or-shared";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,17 +37,25 @@ export default function StoreCostLayersPage() {
     getWarehouses().then(setWarehouses).catch(() => setWarehouses([]));
   }, []);
 
+  const startRequest = useLatestRequest();
+  const { branchId } = useHeaderBranch();
+  const branchWarehouses = ofBranchOrShared(warehouses, branchId);
+  const shownWarehouseId = warehouseId !== "" && branchWarehouses.some((w) => w.id === warehouseId) ? warehouseId : "";
+
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setData(await getStoreCostLayers({ warehouseId: warehouseId === "" ? null : warehouseId, onlyRemaining }));
+      const answer = await getStoreCostLayers({ warehouseId: shownWarehouseId === "" ? null : shownWarehouseId, onlyRemaining, restaurantId: branchId ?? undefined });
+      if (isLatest()) setData(answer);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Maya qatları yüklənmədi.");
       setData(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [warehouseId, onlyRemaining]);
+  }, [shownWarehouseId, onlyRemaining, branchId, startRequest]);
 
   useEffect(() => {
     void load();
@@ -81,6 +93,7 @@ export default function StoreCostLayersPage() {
         <p className="text-sm text-muted-foreground">
           Anbara daxil olan hər alış ayrı qatdır. FIFO-da satış ən köhnə qatdan, LIFO-da ən yeni qatdan düşür və satışın maya dəyəri həmin qatın qiymətidir.
         </p>
+        <BranchNote />
       </div>
 
       <div className={cn("flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm", method === 0 ? "bg-muted/40" : "border-emerald-500/50 bg-emerald-500/5")}>
@@ -104,9 +117,9 @@ export default function StoreCostLayersPage() {
           <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
             <div className="space-y-1">
               <Label htmlFor="cl-wh">Anbar</Label>
-              <select id="cl-wh" className="h-9 w-48 rounded-md border border-input bg-background px-3 text-sm" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value ? Number(e.target.value) : "")}>
+              <select id="cl-wh" className="h-9 w-48 rounded-md border border-input bg-background px-3 text-sm" value={shownWarehouseId} onChange={(e) => setWarehouseId(e.target.value ? Number(e.target.value) : "")}>
                 <option value="">Hamısı</option>
-                {warehouses.map((w) => (
+                {branchWarehouses.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name}
                   </option>

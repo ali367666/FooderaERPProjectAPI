@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -116,6 +118,8 @@ export default function RestaurantTablesPage() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const { selectedRestaurantId: headerBranch } = useSelectedRestaurant();
+  const startRequest = useLatestRequest();
 
   const restaurantNameById = useMemo(
     () => new Map(restaurants.map((restaurant) => [restaurant.id, restaurant.name])),
@@ -126,6 +130,11 @@ export default function RestaurantTablesPage() {
     if (scopeCompanyId == null) return restaurants;
     return restaurants.filter((r) => r.companyId === scopeCompanyId);
   }, [restaurants, scopeCompanyId]);
+
+  const branchChoices = useMemo(
+    () => (headerBranch == null ? restaurantsScoped : restaurantsScoped.filter((r) => r.id === headerBranch)),
+    [restaurantsScoped, headerBranch],
+  );
 
   const sortedRestaurantOptions = useMemo(
     () =>
@@ -141,14 +150,16 @@ export default function RestaurantTablesPage() {
   );
 
   const loadData = async (silent = false) => {
+    const isLatest = startRequest();
     try {
       if (!silent) setLoading(true);
       setError(null);
       const [tableData, restaurantData, totals] = await Promise.all([
         getRestaurantTables(),
         getRestaurants(),
-        getTableCards().catch(() => null),
+        getTableCards(headerBranch).catch(() => null),
       ]);
+      if (!isLatest()) return;
       setTables(tableData);
       setCards(totals);
       setRestaurants(restaurantData);
@@ -166,7 +177,7 @@ export default function RestaurantTablesPage() {
 
   useEffect(() => {
     void loadData();
-  }, []);
+  }, [headerBranch]);
 
   const sectionNameById = useMemo(() => new Map(sections.map((s) => [s.id, s.name])), [sections]);
 
@@ -201,8 +212,8 @@ export default function RestaurantTablesPage() {
     () =>
       filterBySelectedCompany(allRows, scopeCompanyId, (row) =>
         restaurantCompanyMap.get(row.restaurantId),
-      ),
-    [allRows, scopeCompanyId, restaurantCompanyMap],
+      ).filter((row) => headerBranch == null || row.restaurantId === headerBranch),
+    [allRows, scopeCompanyId, restaurantCompanyMap, headerBranch],
   );
 
   const restaurantTableFilterDefs = useMemo<TableFilterDef<RestaurantTableRow>[]>(
@@ -322,7 +333,7 @@ export default function RestaurantTablesPage() {
   ];
 
   const handleAdd = () => {
-    setForm(emptyForm());
+    setForm({ ...emptyForm(), restaurantId: headerBranch ? String(headerBranch) : "" });
     setFieldErrors({});
     setIsEditMode(false);
     setIsDialogOpen(true);
@@ -363,14 +374,20 @@ export default function RestaurantTablesPage() {
     const capacity = form.capacity.trim() === "" ? null : Number(form.capacity);
     if (!Number.isFinite(restaurantId) || restaurantId <= 0) {
       setError("Branch selection is required.");
+      // The message on the page is hidden behind this window.
+      window.alert("Branch selection is required.");
       return;
     }
     if (!form.name.trim()) {
       setError("Table number is required.");
+      // The message on the page is hidden behind this window.
+      window.alert("Table number is required.");
       return;
     }
     if (capacity != null && (!Number.isInteger(capacity) || capacity < 0)) {
       setError("Capacity cannot be negative.");
+      // The message on the page is hidden behind this window.
+      window.alert("Capacity cannot be negative.");
       return;
     }
 
@@ -447,7 +464,7 @@ export default function RestaurantTablesPage() {
       <BulkTablesDialog
         open={isBulkOpen}
         onOpenChange={setIsBulkOpen}
-        restaurants={restaurantsScoped}
+        restaurants={branchChoices}
         sections={sections}
         tables={tables}
         onCreated={() => loadData(true)}

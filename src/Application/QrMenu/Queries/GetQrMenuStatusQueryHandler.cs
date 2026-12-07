@@ -49,7 +49,7 @@ public class GetQrMenuStatusQueryHandler : IRequestHandler<GetQrMenuStatusQuery,
             await _qrMenuRepository.SaveChangesAsync(cancellationToken);
 
         var snapshot = await _qrMenuRepository.GetSnapshotAsync(request.RestaurantId, cancellationToken);
-        var liveHash = _menuBuilder.ComputeHash(await _menuBuilder.BuildCategoriesAsync(companyId, cancellationToken));
+        var liveHash = _menuBuilder.ComputeHash(await _menuBuilder.BuildCategoriesAsync(companyId, cancellationToken, request.RestaurantId));
 
         var now = BusinessTime.Now;
         var views = await _qrMenuRepository.CountScansByTableAsync(

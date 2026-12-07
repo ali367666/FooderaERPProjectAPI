@@ -179,7 +179,7 @@ export function StockItemDialog({
 
   const addCategory = async () => {
     const name = (newCategory ?? "").trim();
-    if (!name || !onAddCategory) return;
+    if (!name || !onAddCategory || saving) return;
     setSaving(true);
     try {
       const id = await onAddCategory(name);

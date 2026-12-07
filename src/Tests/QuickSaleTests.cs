@@ -62,6 +62,15 @@ public class QuickSaleTests
     }
 
     [Fact]
+    public async Task A_dish_of_another_branch_cannot_be_sold()
+    {
+        AddItem(110, 3m, m => m.Branches.Add(new MenuItemBranch { RestaurantId = 9 }));
+
+        await Assert.ThrowsAsync<BadRequestException>(() => Sell(items: [(110, 1)]));
+        await _orders.DidNotReceive().AddAsync(Arg.Any<Order>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task A_quick_sale_is_served_stocked_paid_and_committed_in_one_transaction()
     {
         Order? saved = null;

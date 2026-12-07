@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { QRCodeSVG } from "qrcode.react";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { Badge } from "@/components/ui/badge";
@@ -105,6 +106,7 @@ export default function RestaurantsPage() {
   const [moduleForm, setModuleForm] = useState<RestaurantModules | null>(null);
   const [moduleFormLoading, setModuleFormLoading] = useState(false);
   const [moduleFormSaving, setModuleFormSaving] = useState(false);
+  const startModulesRequest = useLatestRequest();
 
   const loadData = async (silent = false) => {
     try {
@@ -360,15 +362,17 @@ export default function RestaurantsPage() {
 
   const handleOpenModules = async (row: RestaurantRow) => {
     setModuleTarget(row);
+    setModuleForm(null);
     setModuleFormLoading(true);
+    // A slow answer for a branch opened before must not become this branch's ticks.
+    const isLatest = startModulesRequest();
     try {
       const modules = await getRestaurantModules(row.restaurantId);
-      setModuleForm(modules);
+      if (isLatest()) setModuleForm(modules);
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Failed to load branch modules.");
-      setModuleForm(null);
+      if (isLatest()) window.alert(err instanceof Error ? err.message : "Failed to load branch modules.");
     } finally {
-      setModuleFormLoading(false);
+      if (isLatest()) setModuleFormLoading(false);
     }
   };
 
@@ -442,11 +446,13 @@ export default function RestaurantsPage() {
     if (!form.name.trim()) {
       const msg = "Branch name is required.";
       setError(msg);
+      window.alert(msg);
       return;
     }
     if (!Number.isFinite(companyId) || companyId <= 0) {
       const msg = "Company selection is required.";
       setError(msg);
+      window.alert(msg);
       return;
     }
 

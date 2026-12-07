@@ -3,6 +3,7 @@
 import { Archive, ArchiveRestore, KeyRound } from "lucide-react";
 import { LicenseDialog } from "@/components/companies/license-dialog";
 import { useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -141,6 +142,9 @@ export default function CompaniesPage() {
   const [form, setForm] = useState<CompanyFormState>(emptyCompanyForm);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [modules, setModules] = useState<CompanyModules>(emptyCompanyModules);
+  // The module ticks are written only when they are this company's own: not while loading, not after a failed load.
+  const [modulesState, setModulesState] = useState<"ready" | "loading" | "failed">("ready");
+  const startModulesRequest = useLatestRequest();
   const [licenseCompany, setLicenseCompany] = useState<{ id: number; name: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CompanyRow | null>(null);
   const [deleteText, setDeleteText] = useState("");
@@ -368,6 +372,8 @@ export default function CompaniesPage() {
   const handleAdd = () => {
     setForm(emptyCompanyForm());
     setModules(emptyCompanyModules());
+    startModulesRequest();
+    setModulesState("ready");
     setFieldErrors({});
     setIsEditMode(false);
     setIsDialogOpen(true);
@@ -394,10 +400,15 @@ export default function CompaniesPage() {
       });
       setFieldErrors({});
       setIsEditMode(true);
+      setModules(emptyCompanyModules());
+      setModulesState("loading");
       setIsDialogOpen(true);
 
+      const isLatest = startModulesRequest();
       try {
         const branding = await getCompanySettingsBranding(company.id);
+        if (!isLatest()) return;
+        setModulesState("ready");
         setModules({
           moduleFilial: branding.moduleFilial,
           moduleAnbar: branding.moduleAnbar,
@@ -412,7 +423,7 @@ export default function CompaniesPage() {
           moduleDepartment: branding.moduleDepartment,
         });
       } catch {
-        setModules(emptyCompanyModules());
+        if (isLatest()) setModulesState("failed");
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to load company details.";
@@ -440,7 +451,10 @@ export default function CompaniesPage() {
       await loadCompanies(true);
       await reloadCompanies();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete company.");
+      const message = err instanceof Error ? err.message : "Failed to delete company.";
+      setError(message);
+      // The message on the page is hidden behind the delete window.
+      window.alert(message);
     } finally {
       setDeleting(false);
     }
@@ -503,10 +517,17 @@ export default function CompaniesPage() {
           ownerCode: form.ownerCode.trim(),
           openingDepositAmount: openingDepositAmount > 0 ? openingDepositAmount : null,
         });
+        // The company exists now: if the modules fail, saving again must not create a second one.
+        if (companyId) {
+          setForm((f) => ({ ...f, id: companyId ?? null }));
+          setIsEditMode(true);
+        }
       }
 
-      if (companyId) {
+      if (companyId && modulesState === "ready") {
         await setCompanyModules(companyId, modules);
+      } else if (modulesState === "failed") {
+        window.alert("Şirkətin modulları yüklənmədiyi üçün onlar dəyişdirilmədi.");
       }
 
       setIsDialogOpen(false);
@@ -837,7 +858,7 @@ export default function CompaniesPage() {
             >
               Cancel
             </Button>
-            <Button onClick={handleSave} disabled={isSubmitting}>
+            <Button onClick={handleSave} disabled={isSubmitting || modulesState === "loading"}>
               {isSubmitting ? "Saving..." : "Save"}
             </Button>
           </div>

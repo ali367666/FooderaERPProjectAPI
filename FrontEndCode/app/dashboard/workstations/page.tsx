@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { ofBranchOrShared } from "@/lib/of-branch-or-shared";
 import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { useIsSuperAdmin } from "@/hooks/use-auth-permissions";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
@@ -65,24 +68,34 @@ export default function WorkstationsPage() {
   const [restaurantId, setRestaurantId] = useState("");
   const [isActive, setIsActive] = useState(true);
 
+  const startRequest = useLatestRequest();
+
   const load = async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setTerminals(await getWorkstations());
+      const data = await getWorkstations();
+      if (isLatest()) setTerminals(data);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Terminallar yüklənmədi.");
       setTerminals([]);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
 
+  // Both lists are the company's picked at the top, so they are read again when it changes.
   useEffect(() => {
+    let gone = false;
     void load();
     getRestaurants()
-      .then(setRestaurants)
-      .catch(() => setRestaurants([]));
-  }, []);
+      .then((list) => !gone && setRestaurants(list))
+      .catch(() => !gone && setRestaurants([]));
+    return () => {
+      gone = true;
+    };
+  }, [selectedCompanyId]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -148,9 +161,11 @@ export default function WorkstationsPage() {
     }
   };
 
+  const { branchId } = useHeaderBranch();
+
   const rows: TerminalRow[] = useMemo(
     () =>
-      terminals.map((t) => ({
+      ofBranchOrShared(terminals, branchId).map((t) => ({
         id: String(t.id),
         terminalId: t.id,
         name: t.name,
@@ -158,7 +173,7 @@ export default function WorkstationsPage() {
         lastSeen: formatLastSeen(t.lastSeenAtUtc),
         isActive: t.isActive,
       })),
-    [terminals],
+    [terminals, branchId],
   );
 
   const columns = [

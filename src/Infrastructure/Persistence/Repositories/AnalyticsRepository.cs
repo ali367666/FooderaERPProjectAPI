@@ -18,7 +18,8 @@ public class AnalyticsRepository : IAnalyticsRepository
 
     public async Task<DashboardAnalyticsResponse> GetDashboardAsync(
         int companyId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? restaurantId = null)
     {
         var now = DateTime.UtcNow;
         var todayStart = now.Date;
@@ -28,7 +29,8 @@ public class AnalyticsRepository : IAnalyticsRepository
 
         // All paid orders with minimum needed fields
         var paidOrders = await _context.Orders
-            .Where(o => o.CompanyId == companyId && o.IsPaid && o.PaidAt != null)
+            .Where(o => o.CompanyId == companyId && o.IsPaid && o.PaidAt != null
+                && (restaurantId == null || o.RestaurantId == restaurantId))
             .Select(o => new
             {
                 o.Id,
@@ -56,11 +58,12 @@ public class AnalyticsRepository : IAnalyticsRepository
 
         // Table occupancy (live)
         var totalActiveTables = await _context.RestaurantTables
-            .CountAsync(t => t.CompanyId == companyId && t.IsActive, cancellationToken);
+            .CountAsync(t => t.CompanyId == companyId && t.IsActive && (restaurantId == null || t.RestaurantId == restaurantId), cancellationToken);
 
         var occupiedTables = await _context.Orders
             .CountAsync(o =>
                 o.CompanyId == companyId &&
+                (restaurantId == null || o.RestaurantId == restaurantId) &&
                 o.Status != OrderStatus.Paid &&
                 o.Status != OrderStatus.Cancelled,
                 cancellationToken);
@@ -158,10 +161,12 @@ public class AnalyticsRepository : IAnalyticsRepository
         int companyId,
         DateTime from,
         DateTime to,
+        int? restaurantId,
         CancellationToken cancellationToken)
     {
         var paidOrders = await _context.Orders
-            .Where(o => o.CompanyId == companyId && o.IsPaid && o.PaidAt != null && o.PaidAt >= from && o.PaidAt < to)
+            .Where(o => o.CompanyId == companyId && o.IsPaid && o.PaidAt != null && o.PaidAt >= from && o.PaidAt < to
+                && (restaurantId == null || o.RestaurantId == restaurantId))
             .Select(o => new
             {
                 o.Id,
@@ -260,7 +265,8 @@ public class AnalyticsRepository : IAnalyticsRepository
 
         var cancellations = await _context.OrderCancellations
             .AsNoTracking()
-            .Where(c => c.CompanyId == companyId && c.CreatedAtUtc >= from && c.CreatedAtUtc < to)
+            .Where(c => c.CompanyId == companyId && c.CreatedAtUtc >= from && c.CreatedAtUtc < to
+                && (restaurantId == null || c.RestaurantId == restaurantId))
             .OrderByDescending(c => c.CreatedAtUtc)
             .Select(c => new SalesReportCancellationDto
             {
@@ -325,13 +331,15 @@ public class AnalyticsRepository : IAnalyticsRepository
             c.Percent = categoryTotal > 0 ? Math.Round(c.Revenue / categoryTotal * 100, 1) : 0;
 
         var returns = await _context.SaleReturns
-            .Where(r => r.CompanyId == companyId && r.CreatedAtUtc >= from && r.CreatedAtUtc < to)
+            .Where(r => r.CompanyId == companyId && r.CreatedAtUtc >= from && r.CreatedAtUtc < to
+                && (restaurantId == null || r.RestaurantId == restaurantId))
             .Select(r => new { r.PaymentMethod, r.TotalAmount })
             .ToListAsync(cancellationToken);
 
         var returnedProducts = await _context.SaleReturnLines
             .Where(l => l.SaleReturn.CompanyId == companyId
-                && l.SaleReturn.CreatedAtUtc >= from && l.SaleReturn.CreatedAtUtc < to)
+                && l.SaleReturn.CreatedAtUtc >= from && l.SaleReturn.CreatedAtUtc < to
+                && (restaurantId == null || l.SaleReturn.RestaurantId == restaurantId))
             .GroupBy(l => new { l.MenuItemId, l.MenuItem.Name })
             .Select(g => new SalesReportReturnLineDto
             {
@@ -383,6 +391,9 @@ public class AnalyticsRepository : IAnalyticsRepository
     {
         var orders = _context.Orders.AsNoTracking()
             .Where(o => o.CompanyId == companyId && o.IsPaid && o.PaidAt != null && o.PaidAt >= filter.From && o.PaidAt < filter.To);
+
+        if (filter.RestaurantId is { } restaurantId)
+            orders = orders.Where(o => o.RestaurantId == restaurantId);
 
         if (filter.TableId is { } tableId)
             orders = orders.Where(o => o.TableId == tableId);
@@ -475,6 +486,7 @@ public class AnalyticsRepository : IAnalyticsRepository
         int companyId,
         SalesReportResponse report,
         TimeSpan dayStart,
+        int? restaurantId,
         CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
@@ -519,7 +531,8 @@ public class AnalyticsRepository : IAnalyticsRepository
         // ---- earlier period
         var (previousFrom, previousTo) = SalesReportMath.PreviousWindow(report.From, report.To, now);
         var previous = await _context.Orders.AsNoTracking()
-            .Where(o => o.CompanyId == companyId && o.IsPaid && o.PaidAt >= previousFrom && o.PaidAt < previousTo)
+            .Where(o => o.CompanyId == companyId && o.IsPaid && o.PaidAt >= previousFrom && o.PaidAt < previousTo
+                && (restaurantId == null || o.RestaurantId == restaurantId))
             .Select(o => new { o.Id, o.PaymentMethod, o.TotalAmount, o.WaiterId })
             .ToListAsync(cancellationToken);
         var previousMoney = await Infrastructure.Persistence.Repositories.OrderPaymentSplit.ComputeAsync(
@@ -594,7 +607,7 @@ public class AnalyticsRepository : IAnalyticsRepository
 
         // ---- floor tables: every active table, whether it earned anything or not
         var floor = await _context.RestaurantTables.AsNoTracking()
-            .Where(t => t.CompanyId == companyId && t.IsActive
+            .Where(t => t.CompanyId == companyId && t.IsActive && (restaurantId == null || t.RestaurantId == restaurantId)
                 && (t.Type == RestaurantTableType.Masa || t.Type == RestaurantTableType.Kabinet))
             .Select(t => new SalesReportFloorTableDto
             {
@@ -637,7 +650,7 @@ public class AnalyticsRepository : IAnalyticsRepository
     private static PaymentMethod? ParseMethod(string? method)
         => Enum.TryParse<PaymentMethod>(method, out var parsed) ? parsed : null;
 
-    public async Task<List<FoodCostResponse>> GetFoodCostAsync(int companyId, CancellationToken cancellationToken)
+    public async Task<List<FoodCostResponse>> GetFoodCostAsync(int companyId, CancellationToken cancellationToken, int? restaurantId = null)
     {
         // Average AZN unit cost per stock item from purchase history
         var avgCosts = await _context.StockPurchaseLines
@@ -646,8 +659,23 @@ public class AnalyticsRepository : IAnalyticsRepository
             .Select(g => new { StockItemId = g.Key, AvgUnitCost = g.Average(l => l.UnitPriceAzn) })
             .ToDictionaryAsync(x => x.StockItemId, x => x.AvgUnitCost, cancellationToken);
 
+        // With a branch picked, what was bought into its own warehouses and the shared ones sets the price. An ingredient it
+        // never received keeps the company's average, so a dish does not suddenly look free.
+        if (restaurantId != null)
+        {
+            var branchCosts = await _context.StockPurchaseLines
+                .Where(l => l.StockPurchase.CompanyId == companyId
+                    && _context.Warehouses.Any(w => w.Id == l.StockPurchase.WarehouseId && (w.RestaurantId == null || w.RestaurantId == restaurantId)))
+                .GroupBy(l => l.StockItemId)
+                .Select(g => new { StockItemId = g.Key, AvgUnitCost = g.Average(l => l.UnitPriceAzn) })
+                .ToListAsync(cancellationToken);
+            foreach (var cost in branchCosts)
+                avgCosts[cost.StockItemId] = cost.AvgUnitCost;
+        }
+
         var menuItems = await _context.MenuItems
-            .Where(m => m.CompanyId == companyId)
+            .Where(m => m.CompanyId == companyId
+                && (restaurantId == null || !m.Branches.Any() || m.Branches.Any(b => b.RestaurantId == restaurantId)))
             .Select(m => new
             {
                 m.Id,

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -74,10 +76,10 @@ const fmt = (v: number, decimals: number) =>
 const groupLabel = (key: StoreSalesMatrixGroup | null) => GROUPS.find((g) => g.key === key)?.label ?? "";
 
 /** Loads the choices a condition's list offers (everything the user may pick from). */
-async function loadOptions(kind: ConditionKey, q: string): Promise<Picked[]> {
+async function loadOptions(kind: ConditionKey, q: string, branchId: number | null): Promise<Picked[]> {
   if (kind === "customer") return (await searchStoreCustomers(q)).map((c) => ({ id: c.id, name: c.name }));
   if (kind === "register") {
-    const all = (await getStoreRegisters()).map((r) => ({ id: r.id, name: r.name }));
+    const all = (await getStoreRegisters(branchId ?? undefined)).map((r) => ({ id: r.id, name: r.name }));
     return q ? all.filter((r) => r.name.toLowerCase().includes(q.toLowerCase())) : all;
   }
   if (kind === "supplier") {
@@ -104,12 +106,13 @@ function ConditionPicker({
   const [options, setOptions] = useState<Picked[]>([]);
   const [loading, setLoading] = useState(false);
   const [chosen, setChosen] = useState<Map<number, Picked>>(() => new Map(selected.map((s) => [s.id, s])));
+  const { branchId } = useHeaderBranch();
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     const timer = setTimeout(() => {
-      loadOptions(kind, q.trim())
+      loadOptions(kind, q.trim(), branchId)
         .then((items) => !cancelled && setOptions(items))
         .catch(() => !cancelled && setOptions([]))
         .finally(() => !cancelled && setLoading(false));
@@ -118,7 +121,7 @@ function ConditionPicker({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [kind, q]);
+  }, [kind, q, branchId]);
 
   const toggle = (item: Picked) =>
     setChosen((prev) => {
@@ -181,14 +184,18 @@ export function SalesMatrixReport({ from, to }: { from: string; to: string }) {
   const [loading, setLoading] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
+  const startRequest = useLatestRequest();
+  const { branchId } = useHeaderBranch();
+
   const run = useCallback(
     async (d: Draft) => {
+      const isLatest = startRequest();
       setLoading(true);
       try {
-        setReport(
-          await getStoreSalesMatrix({
+        const answer = await getStoreSalesMatrix({
             from,
             to,
+            restaurantId: branchId ?? undefined,
             groupBy: d.groups.filter((g) => g.on).map((g) => g.key),
             customerIds: d.conditions.customer.map((c) => c.id),
             registerIds: d.conditions.register.map((c) => c.id),
@@ -196,22 +203,25 @@ export function SalesMatrixReport({ from, to }: { from: string; to: string }) {
             productIds: d.conditions.product.map((c) => c.id),
             sortBy: d.sortBy || null,
             sortDesc: d.sortDesc,
-          }),
-        );
+          });
+        if (!isLatest()) return;
+        setReport(answer);
         setCollapsed(new Set());
       } catch (e) {
+        if (!isLatest()) return;
         toast.error(e instanceof Error ? e.message : "Hesabat yüklənmədi");
+        setReport(null);
       } finally {
-        setLoading(false);
+        if (isLatest()) setLoading(false);
       }
     },
-    [from, to],
+    [from, to, branchId, startRequest],
   );
 
   useEffect(() => {
     void run(applied);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [branchId]);
 
   const fields = FIELDS.filter((f) => applied.fields.includes(f.key));
   const rows = useMemo(() => (report ? flatten(report.total.children, collapsed) : []), [report, collapsed]);

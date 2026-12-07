@@ -42,7 +42,7 @@ public class PublishQrMenuCommandHandler : IRequestHandler<PublishQrMenuCommand,
         // the SuperAdmin in the all-companies view has no company of their own: the branch decides it
         companyId = restaurant.CompanyId;
 
-        var categories = await _menuBuilder.BuildCategoriesAsync(companyId, cancellationToken);
+        var categories = await _menuBuilder.BuildCategoriesAsync(companyId, cancellationToken, request.RestaurantId);
         var json = JsonSerializer.Serialize(categories);
         var hash = _menuBuilder.ComputeHash(categories);
 

@@ -158,20 +158,23 @@ public class StoreReportRepository : IStoreReportRepository
             .ToListAsync(ct);
 
     public Task<List<MovementRow>> GetMovementsAsync(
-        int companyId, DateTime fromUtc, DateTime toUtcExclusive, int? warehouseId, CancellationToken ct)
+        int companyId, DateTime fromUtc, DateTime toUtcExclusive, int? warehouseId, CancellationToken ct, IReadOnlyCollection<int>? warehouseIds = null)
         => _context.StoreStockMovements.AsNoTracking()
             .Where(m => m.CompanyId == companyId
                 && m.CreatedAtUtc >= fromUtc && m.CreatedAtUtc < toUtcExclusive
-                && (warehouseId == null || m.WarehouseId == warehouseId))
+                && (warehouseId == null || m.WarehouseId == warehouseId)
+                && (warehouseIds == null || warehouseIds.Contains(m.WarehouseId)))
             .Select(m => new MovementRow(m.Type, m.WarehouseId, m.Warehouse.Name, m.StoreProductId, m.Quantity, m.UnitCost, m.CreatedAtUtc))
             .ToListAsync(ct);
 
     public async Task<List<UnsoldProductRow>> GetUnsoldProductsAsync(
-        int companyId, DateTime fromUtc, DateTime toUtcExclusive, int? warehouseId, int take, CancellationToken ct)
+        int companyId, DateTime fromUtc, DateTime toUtcExclusive, int? warehouseId, int take, CancellationToken ct,
+        int? restaurantId = null, IReadOnlyCollection<int>? warehouseIds = null)
     {
         var soldIds = _context.StoreSaleLines
             .Where(l => l.StoreSale.CompanyId == companyId && l.StoreSale.Status == StoreSaleStatus.Completed
-                && l.StoreSale.CreatedAtUtc >= fromUtc && l.StoreSale.CreatedAtUtc < toUtcExclusive)
+                && l.StoreSale.CreatedAtUtc >= fromUtc && l.StoreSale.CreatedAtUtc < toUtcExclusive
+                && (restaurantId == null || l.StoreSale.RestaurantId == restaurantId))
             .Select(l => l.StoreProductId);
 
         var rows = await _context.StoreProducts.AsNoTracking()
@@ -184,7 +187,8 @@ public class StoreReportRepository : IStoreReportRepository
                 p.Name,
                 CategoryName = p.Category != null ? p.Category.Name : null,
                 Stock = _context.StoreStockBalances
-                    .Where(b => b.StoreProductId == p.Id && (warehouseId == null || b.WarehouseId == warehouseId))
+                    .Where(b => b.StoreProductId == p.Id && (warehouseId == null || b.WarehouseId == warehouseId)
+                        && (warehouseIds == null || warehouseIds.Contains(b.WarehouseId)))
                     .Sum(b => (decimal?)b.Quantity) ?? 0m,
             })
             .ToListAsync(ct);

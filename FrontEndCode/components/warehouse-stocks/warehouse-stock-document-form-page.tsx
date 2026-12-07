@@ -86,6 +86,12 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
 
   const stockItemById = useMemo(() => new Map(stockItemsScoped.map((s) => [s.id, s])), [stockItemsScoped]);
 
+  // A warehouse takes only its own company's items.
+  const itemChoices = useMemo(() => {
+    const company = warehouses.find((w) => String(w.id) === warehouseId)?.companyId;
+    return company == null ? stockItemsScoped : stockItemsScoped.filter((s) => s.companyId === company);
+  }, [warehouses, warehouseId, stockItemsScoped]);
+
   useEffect(() => {
     if (companiesLoading || companies.length === 0) return;
     let cancelled = false;
@@ -223,7 +229,14 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
   const handleApprove = async () => {
     if (variant !== "edit" || !loaded || loaded.status !== WarehouseStockDocumentStatus.Draft) return;
     try {
+      // Approving posts what is on the server, so what was changed on screen is saved first.
+      const edited =
+        warehouseId !== String(loaded.warehouseId) ||
+        JSON.stringify(buildPayloadLines()) !==
+          JSON.stringify(loaded.lines.map((l) => ({ stockItemId: l.stockItemId, quantity: l.quantity, unitId: l.unitId })));
+      if (edited && !validate()) return;
       setSaving(true);
+      if (edited) await updateWarehouseStockDocument(documentId, { warehouseId: Number(warehouseId), lines: buildPayloadLines() });
       await approveWarehouseStockDocument(documentId);
       toast.success("Document approved; stock movements posted.");
       const doc = await getWarehouseStockDocumentById(documentId);
@@ -354,7 +367,7 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
                       disabled={isApproved}
                     >
                       <option value="">Select item</option>
-                      {stockItemsScoped.map((s) => (
+                      {itemChoices.map((s) => (
                         <option key={s.id} value={String(s.id)}>
                           {s.name}
                         </option>

@@ -259,7 +259,8 @@ export default function PositionsPage() {
       description: form.description.trim(),
       departmentId: parsedDepartmentId,
       companyId: parsedCompanyId,
-      isActive: true,
+      // Editing a switched-off position must not switch it on again.
+      isActive: form.isActive,
     };
 
     console.log("FORM:", form);
@@ -291,11 +292,11 @@ export default function PositionsPage() {
       }
 
       console.log("Save success, refreshing positions...");
-      await reloadPositionsData({ silent: true });
-
       setIsDialogOpen(false);
       setIsEditMode(false);
       setForm(emptyPositionForm());
+      // It is saved: a list that fails to refresh says so on the page, not as a failed save.
+      await reloadPositionsData({ silent: true }).catch(() => undefined);
     } catch (err) {
       console.error(err);
       if (err instanceof ApiFormError) {
@@ -562,7 +563,7 @@ export default function PositionsPage() {
               <select
                 value={form.companyId}
                 onChange={(e) =>
-                  setForm((f) => ({ ...f, companyId: e.target.value }))
+                  setForm((f) => ({ ...f, companyId: e.target.value, departmentId: "" }))
                 }
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
               >

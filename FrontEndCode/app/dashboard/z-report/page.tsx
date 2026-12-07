@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useReportBranch } from "@/hooks/use-report-branch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,19 +23,25 @@ export default function ZReportPage() {
 
   const range = useMemo(() => computeRangeWithTimes(period, customFrom, customTo, fromTime, toTime), [period, customFrom, customTo, fromTime, toTime]);
 
+  const startRequest = useLatestRequest();
+  const { branchId, branchName } = useReportBranch();
+
   const load = useCallback(async () => {
     if (!range) return;
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      const data = await getZReport(range.from, range.to);
+      const data = await getZReport(range.from, range.to, branchId);
+      if (!isLatest()) return;
       setReport(data);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Z hesabatı yüklənmədi.");
       setReport(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [range]);
+  }, [range, branchId, startRequest]);
 
   useEffect(() => {
     void load();
@@ -44,6 +52,7 @@ export default function ZReportPage() {
       <div>
         <h1 className="text-3xl font-bold text-foreground">Z Hesabatı</h1>
         <p className="text-muted-foreground mt-1">Seçilmiş dövr üzrə satış, ofisiant və kateqoriya hesabatı.</p>
+        {branchName && <p className="mt-1 text-sm font-medium text-foreground">Filial: {branchName}</p>}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

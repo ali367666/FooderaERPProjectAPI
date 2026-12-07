@@ -2,6 +2,7 @@
 using System.Text.Json;
 using Application.Common.Exceptions;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 
 namespace API.Middlewares;
 
@@ -88,6 +89,24 @@ public class ExceptionMiddleware
             {
                 Success = false,
                 Message = ex.Message
+            };
+
+            await context.Response.WriteAsync(JsonSerializer.Serialize(response));
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            // Someone else changed the same record first (a debt paid and sold on at the same moment, say).
+            _logger.LogWarning(ex, "Eyni anda dəyişiklik. Path: {Path}, Method: {Method}",
+                context.Request.Path, context.Request.Method);
+
+            context.Response.Clear();
+            context.Response.StatusCode = (int)HttpStatusCode.Conflict;
+            context.Response.ContentType = "application/json";
+
+            var response = new
+            {
+                Success = false,
+                Message = "Məlumat eyni anda dəyişdirildi. Yenidən cəhd edin."
             };
 
             await context.Response.WriteAsync(JsonSerializer.Serialize(response));

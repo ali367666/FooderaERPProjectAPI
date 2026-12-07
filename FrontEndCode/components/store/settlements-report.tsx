@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { BranchNote } from "@/components/branch-note";
 import { ChevronDown, ChevronRight, Download, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { TimeRangeInputs } from "@/components/store/time-range-inputs";
@@ -126,18 +128,24 @@ export function StoreSettlementsReport({ partyType }: { partyType: "customers" |
       return next;
     });
 
+  const startRequest = useLatestRequest();
+
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setData(await getStoreSettlements({ partyType, from: withTime(from, fromTime), to: withTime(to, toTime) }));
+      const answer = await getStoreSettlements({ partyType, from: withTime(from, fromTime), to: withTime(to, toTime) });
+      if (!isLatest()) return;
+      setData(answer);
       setOpen(new Set());
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Hesabat yüklənmədi.");
       setData(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [partyType, from, to, fromTime, toTime]);
+  }, [partyType, from, to, fromTime, toTime, startRequest]);
 
   useEffect(() => {
     void load();
@@ -284,6 +292,7 @@ export function StoreSettlementsReport({ partyType }: { partyType: "customers" |
           <p className="text-sm text-muted-foreground">
             Rəqəm kartlarına toxunub göstəriləcək sahələri seçin, qruplaşdırmanı və şərtləri ekranın üstündən verin. Seçiminiz yadda qalır.
           </p>
+          <BranchNote companyWide />
         </div>
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" onClick={resetAll}>

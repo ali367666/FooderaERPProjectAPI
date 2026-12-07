@@ -72,7 +72,8 @@ export function DiscountsPage() {
       value: text,
       onFocus: (e: React.FocusEvent<HTMLInputElement>) => e.target.select(),
       onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-        const raw = e.target.value;
+        // A comma is the decimal mark here too: dropping it would turn 1,5 into 15.
+        const raw = e.target.value.replace(",", ".");
         if (raw !== "" && !/^\d*\.?\d*$/.test(raw)) return;
         setText(raw);
         onValue(raw === "" ? null : Number(raw));
@@ -127,7 +128,8 @@ export function DiscountsPage() {
     if (!form.code.trim() || !form.name.trim()) {
       toast.error("Kod və ad mütləqdir."); return;
     }
-    if (form.value <= 0) { toast.error("Dəyər sıfırdan böyük olmalıdır."); return; }
+    // Not "<= 0": a lone "." reads as no number at all.
+    if (!(form.value > 0)) { toast.error("Dəyər sıfırdan böyük olmalıdır."); return; }
     setSaving(true);
     try {
       const payload: DiscountInput = {

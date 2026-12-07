@@ -94,6 +94,9 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
             throw new Exception("MenuItem tapılmadı.");
         }
 
+        if (!menuItem.IsSoldIn(order.RestaurantId))
+            throw new BadRequestException("Bu məhsul bu filialın menyusunda yoxdur.");
+
         var oldOrderValues = JsonSerializer.Serialize(new
         {
             order.Id,

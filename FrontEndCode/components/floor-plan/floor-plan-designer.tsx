@@ -21,6 +21,7 @@ import { CirclePlus, Crown, Grid3X3, Minus, Plus, RectangleHorizontal, RotateCcw
 import { toast } from "sonner";
 import { toApiFormError } from "@/lib/api-error";
 import { buildChairs } from "./table-furniture";
+import { useWheelZoom } from "@/hooks/use-wheel-zoom";
 import { cn } from "@/lib/utils";
 
 type TableNode = RestaurantTable & { isDirty?: boolean };
@@ -294,10 +295,8 @@ export function FloorPlanDesigner({ tables, restaurantId, onSaved }: Props) {
     }
   }
 
-  function handleWheel(e: React.WheelEvent) {
-    e.preventDefault();
-    setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z - e.deltaY * 0.001)));
-  }
+  const zoomByWheel = useCallback((deltaY: number) => setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z - deltaY * 0.001))), []);
+  useWheelZoom(canvasRef, zoomByWheel);
 
   function changeSelected(patch: Partial<TableNode>) {
     if (!selectedId) return;
@@ -361,7 +360,13 @@ export function FloorPlanDesigner({ tables, restaurantId, onSaved }: Props) {
   }
 
   function handleReset() {
-    setNodes((restaurantId ? tables.filter((t) => t.restaurantId === restaurantId) : tables).map((t) => ({ ...t, isDirty: false })));
+    // Only the layout goes back: a move to another hall is saved at once, so it stays.
+    setNodes((prev) =>
+      (restaurantId ? tables.filter((t) => t.restaurantId === restaurantId) : tables).map((t) => {
+        const current = prev.find((n) => n.id === t.id);
+        return { ...t, sectionId: current ? current.sectionId : t.sectionId, isDirty: false };
+      }),
+    );
     setSelectedId(null);
   }
 
@@ -433,6 +438,7 @@ export function FloorPlanDesigner({ tables, restaurantId, onSaved }: Props) {
       const fresh = await getRestaurantTables();
       const known = new Set(nodes.map((n) => n.id));
       const created = fresh.filter((t) => t.restaurantId === restaurantId && !known.has(t.id) && t.name === name).sort((a, b) => b.id - a.id)[0];
+      let placed = true;
       if (created) {
         const el = canvasRef.current;
         const cx = el ? (el.clientWidth / 2 - pan.x) / zoom : 200;
@@ -444,9 +450,12 @@ export function FloorPlanDesigner({ tables, restaurantId, onSaved }: Props) {
           height: p.height,
           shape: p.shape,
           rotation: 0,
+        }).catch(() => {
+          placed = false;
         });
       }
-      toast.success(`"${name}" əlavə olundu — yerini sürüşdürüb dəyişə bilərsiniz.`);
+      if (placed) toast.success(`"${name}" əlavə olundu — yerini sürüşdürüb dəyişə bilərsiniz.`);
+      else toast.warning(`"${name}" əlavə olundu, amma yerinə qoyulmadı — sürüşdürüb saxlayın.`);
       setAddKind(null);
       onSaved?.();
     } catch (e) {
@@ -548,7 +557,6 @@ export function FloorPlanDesigner({ tables, restaurantId, onSaved }: Props) {
           ref={canvasRef}
           className={cn("relative min-h-[460px] flex-1 overflow-hidden rounded-2xl border bg-card shadow-sm", FP_VARS)}
           onMouseDown={handleCanvasMouseDown}
-          onWheel={handleWheel}
           onContextMenu={(e) => e.preventDefault()}
         >
           {showGrid && (

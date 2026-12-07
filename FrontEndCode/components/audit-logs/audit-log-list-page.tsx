@@ -142,12 +142,13 @@ function getEntityRoute(entityName: string, entityId: string | number) {
       return `/dashboard/stock-items?selectedId=${entityId}`;
     case "Warehouse":
       return `/dashboard/warehouses?selectedId=${entityId}`;
+    // These have no page of their own, so the link opens their list.
     case "Employee":
-      return `/dashboard/employees/${entityId}`;
+      return "/dashboard/employees";
     case "Position":
-      return `/dashboard/positions/${entityId}`;
+      return "/dashboard/positions";
     case "Department":
-      return `/dashboard/departments/${entityId}`;
+      return "/dashboard/departments";
     case "Order":
       return `/dashboard/orders/${entityId}`;
     case "StockRequest":

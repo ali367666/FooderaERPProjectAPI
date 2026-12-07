@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -21,6 +21,11 @@ export default function ReversePaymentDialog({
 }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // A reason typed for one payment and then abandoned must not be offered for the next one.
+  useEffect(() => {
+    if (!open) setReason("");
+  }, [open]);
 
   const confirm = async () => {
     setBusy(true);

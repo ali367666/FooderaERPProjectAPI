@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
 import {
   getRestaurantTables,
@@ -15,20 +16,22 @@ import { RefreshCw } from "lucide-react";
 export function FloorPlanPage() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [tables, setTables] = useState<RestaurantTable[]>([]);
-  const [selectedRestaurantId, setSelectedRestaurantId] = useState<number | null>(null);
+  const { selectedRestaurantId: headerBranch } = useSelectedRestaurant();
+  const [selectedRestaurantId, setSelectedRestaurantId] = useState<number | null>(headerBranch);
+  useEffect(() => {
+    if (headerBranch != null) setSelectedRestaurantId(headerBranch);
+  }, [headerBranch]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setLoading(true);
+      // No skeleton on a reload: it would remount the designer and lose the hall, zoom and position.
       setError(null);
       const [r, t] = await Promise.all([getRestaurants(), getRestaurantTables()]);
       setRestaurants(r);
       setTables(t);
-      if (r.length > 0 && selectedRestaurantId === null) {
-        setSelectedRestaurantId(r[0].id);
-      }
+      setSelectedRestaurantId((current) => current ?? r[0]?.id ?? null);
     } catch (e) {
       setError(toApiFormError(e, "Yüklənmə xətası").message);
     } finally {

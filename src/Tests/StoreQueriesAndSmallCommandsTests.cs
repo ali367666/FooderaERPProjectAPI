@@ -223,7 +223,7 @@ public class StoreQueriesAndSmallCommandsTests
         Assert.Equal(created.DocumentNo, (await get.Handle(new GetStoreReturnQuery(created.Id), default)).DocumentNo);
         await Assert.ThrowsAsync<NotFoundException>(() => get.Handle(new GetStoreReturnQuery(999), default));
 
-        var list = await new SearchStoreReturnsQueryHandler(_store, _user, _returnProcessor).Handle(new SearchStoreReturnsQuery(null, null), default);
+        var list = await new SearchStoreReturnsQueryHandler(_store, _user, _returnProcessor, _access).Handle(new SearchStoreReturnsQuery(null, null), default);
         Assert.Equal(created.Id, Assert.Single(list).Id);
     }
 

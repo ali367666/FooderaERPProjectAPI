@@ -45,6 +45,18 @@ public class AddOrderLineTests
         new(new AddOrderLineRequest { OrderId = 10, MenuItemId = 5, Quantity = qty, HoldMinutes = hold, Note = "no salt" });
 
     [Fact]
+    public async Task A_dish_of_another_branch_cannot_be_ordered()
+    {
+        var order = Open();
+        order.RestaurantId = 1;
+        var item = Item();
+        item.Branches.Add(new MenuItemBranch { RestaurantId = 2 });
+
+        await Assert.ThrowsAsync<Application.Common.Exceptions.BadRequestException>(() => new Fixture(order, item).Handler().Handle(Cmd(), default));
+        Assert.Empty(order.Lines);
+    }
+
+    [Fact]
     public async Task A_line_is_added_priced_and_the_order_total_follows()
     {
         var order = Open();

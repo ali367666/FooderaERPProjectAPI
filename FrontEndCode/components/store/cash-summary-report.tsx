@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { downloadCsv } from "@/lib/store/csv";
@@ -13,16 +15,25 @@ export function CashSummaryReport({ from, to }: { from: string; to: string }) {
   const [report, setReport] = useState<StoreCashSummary | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const startRequest = useLatestRequest();
+
+  const { branchId } = useHeaderBranch();
+
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setReport(await getStoreCashSummary({ from, to }));
+      const answer = await getStoreCashSummary({ from, to, restaurantId: branchId ?? undefined });
+      if (!isLatest()) return;
+      setReport(answer);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Kassa hesabatı yüklənmədi");
+      setReport(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [from, to]);
+  }, [from, to, branchId, startRequest]);
 
   useEffect(() => {
     void load();

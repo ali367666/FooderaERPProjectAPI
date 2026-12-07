@@ -202,7 +202,8 @@ export function StockPurchaseListPage() {
         <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div>
       ) : null}
 
-      {loading ? (
+      {/* Only the first load hides the table: a reload after an action must not throw the chosen filters away. */}
+      {loading && items.length === 0 ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : (
         <AdvancedTableFilters defs={filterDefs} data={scopedRows} title="Filters">
@@ -452,6 +453,12 @@ export function StockPurchaseListPage() {
             onSubmit={async (e) => {
               e.preventDefault();
               if (!returnTarget) return;
+              // A mistyped quantity must not be skipped silently while the other lines go through.
+              const mistyped = returnTarget.lines.find((l) => !(Number((returnQty[l.id] ?? "").replace(",", ".")) >= 0));
+              if (mistyped) {
+                toast.error(`"${mistyped.stockItemName}" üçün miqdar düzgün deyil.`);
+                return;
+              }
               const lines = returnTarget.lines
                 .map((l) => ({ stockPurchaseLineId: l.id, quantity: Number((returnQty[l.id] ?? "").replace(",", ".")) }))
                 .filter((l) => Number.isFinite(l.quantity) && l.quantity > 0);

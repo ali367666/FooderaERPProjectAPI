@@ -8,7 +8,7 @@ let companyState: { selectedCompanyId: number | null } = { selectedCompanyId: nu
 let restaurantState: { selectedRestaurantId: number | null } = { selectedRestaurantId: null };
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@/contexts/selected-company-context", () => ({ useSelectedCompany: () => companyState }));
-vi.mock("@/contexts/selected-restaurant-context", () => ({ useSelectedRestaurant: () => restaurantState }));
+vi.mock("@/contexts/selected-restaurant-context", () => ({ useOptionalSelectedRestaurant: () => restaurantState, useSelectedRestaurant: () => restaurantState }));
 vi.mock("@/lib/services/company-settings-service", () => ({ getCompanySettingsBranding: vi.fn() }));
 
 import { hasPermission, useHasPermission, useIsSuperAdmin, usePermissionSet } from "@/hooks/use-auth-permissions";

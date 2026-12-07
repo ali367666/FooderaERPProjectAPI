@@ -6,7 +6,7 @@ import { Printer } from "lucide-react";
 let pathname = "/dashboard";
 let restaurantState = { restaurants: [] as { id: number; name: string }[], restaurantsLoading: false, selectedRestaurantId: null as number | null, setSelectedRestaurantId: vi.fn() };
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
-vi.mock("@/contexts/selected-restaurant-context", () => ({ useSelectedRestaurant: () => restaurantState }));
+vi.mock("@/contexts/selected-restaurant-context", () => ({ useOptionalSelectedRestaurant: () => restaurantState, useSelectedRestaurant: () => restaurantState }));
 
 import { AmountCalculator, AmountKeypad, applyAmountKey, cashStatus, quickCashAmounts } from "@/components/pos/amount-keypad";
 import { VirtualKeyboard } from "@/components/pos/virtual-keyboard";

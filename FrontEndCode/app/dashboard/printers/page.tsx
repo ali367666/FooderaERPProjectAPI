@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { Monitor, Network, Search } from "lucide-react";
 import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
@@ -115,16 +116,20 @@ export default function PrintersPage() {
     void loadStationTypes();
   }, []);
 
+  // One branch's late answer must not be listed (and then saved) under another.
+  const startListRequest = useLatestRequest();
   const loadPrinters = async (rid: number) => {
+    const isLatest = startListRequest();
     setLoading(true);
     try {
       const data = await getPrinters(rid);
-      setPrinters(data);
+      if (isLatest()) setPrinters(data);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Printerlər yüklənmədi.");
       setPrinters([]);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
 

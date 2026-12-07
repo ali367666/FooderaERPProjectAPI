@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,6 +59,9 @@ import { usePermissionSet, useHasPermission } from "@/hooks/use-auth-permissions
 import { AppPermissions } from "@/lib/app-permissions";
 import { useRouter } from "next/navigation";
 import { useCompanyStoreMode } from "@/hooks/use-company-store-mode";
+import { useOptionalSelectedRestaurant } from "@/contexts/selected-restaurant-context";
+import { BranchNote } from "@/components/branch-note";
+import { soldInBranch } from "@/lib/sold-in-branch";
 
 type MenuItemRow = {
   id: string;
@@ -77,6 +80,7 @@ type MenuItemRow = {
   isActive: boolean;
   statusLabel: string;
   weightCode: string | null;
+  branchesLabel: string;
 };
 
 const selectClass =
@@ -100,6 +104,11 @@ export default function MenuItemsPage() {
   const canUpdate = permissions.has(AppPermissions.MenuItemUpdate);
   const canDelete = permissions.has(AppPermissions.MenuItemDelete);
   const canOverridePrice = useHasPermission("Pos.OverridePrice");
+
+  const header = useOptionalSelectedRestaurant();
+  const headerBranchId = header?.selectedRestaurantId ?? null;
+  const branches = useMemo(() => header?.restaurants ?? [], [header?.restaurants]);
+  const [branchIds, setBranchIds] = useState<number[]>([]);
 
   const [items, setItems] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<MenuCategory[]>([]);
@@ -136,6 +145,8 @@ export default function MenuItemsPage() {
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  // Goes up each time the form is cleared, so a late answer is not put into another record's form.
+  const formRef = useRef(0);
   const [menuCategoryId, setMenuCategoryId] = useState("");
   const [preparationType, setPreparationType] = useState<string>(String(PreparationType.Kitchen));
   const [itemTypeId, setItemTypeId] = useState("");
@@ -300,7 +311,7 @@ export default function MenuItemsPage() {
 
   const rows: MenuItemRow[] = useMemo(
     () =>
-      items.map((item) => ({
+      items.filter((item) => soldInBranch(item, headerBranchId)).map((item) => ({
         id: String(item.id),
         itemId: item.id,
         name: item.name,
@@ -317,8 +328,11 @@ export default function MenuItemsPage() {
         weightCode: isWeightSold(item) ? item.weightCode : null,
         isActive: item.isActive,
         statusLabel: item.isActive ? "Aktiv" : "Passiv",
+        branchesLabel: item.restaurantIds?.length
+          ? item.restaurantIds.map((id) => branches.find((b) => b.id === id)?.name ?? `#${id}`).join(", ")
+          : "Hamısı",
       })),
-    [items],
+    [items, headerBranchId, branches],
   );
 
   const preparationFilterOptions = useMemo(
@@ -439,6 +453,7 @@ export default function MenuItemsPage() {
     { key: "priceDisplay" as const, label: "Qiymət" },
     { key: "portion" as const, label: "Porsiya" },
     { key: "preparationLabel" as const, label: "Hazırlanma" },
+    ...(branches.length > 1 ? [{ key: "branchesLabel" as const, label: "Filiallar" }] : []),
     {
       key: "isSet" as const,
       label: "SET",
@@ -470,6 +485,8 @@ export default function MenuItemsPage() {
   };
 
   const resetForm = () => {
+    formRef.current += 1;
+    setUploadingImage(false);
     setName("");
     setDescription("");
     setImageUrl(null);
@@ -510,6 +527,7 @@ export default function MenuItemsPage() {
 
     setStockItemId("");
     setStockInfo(null);
+    setBranchIds([]);
 
     setEditingId(null);
     setFieldErrors({});
@@ -524,6 +542,8 @@ export default function MenuItemsPage() {
   const handleAdd = () => {
     if (!canCreate) return;
     resetForm();
+    // Added while one branch is picked at the top: it starts on that branch's menu only.
+    setBranchIds(headerBranchId != null && branches.length > 1 ? [headerBranchId] : []);
     setIsDialogOpen(true);
   };
 
@@ -578,13 +598,16 @@ export default function MenuItemsPage() {
         setSetComponents([]);
       }
 
+      setBranchIds(item.restaurantIds ?? []);
+
       setStockItemId(item.stockItemId ? String(item.stockItemId) : "");
       setStockInfo(null);
       setStockInfoLoading(true);
+      const form = formRef.current;
       getMenuItemStockInfo(item.id)
-        .then(setStockInfo)
-        .catch(() => setStockInfo(null))
-        .finally(() => setStockInfoLoading(false));
+        .then((info) => form === formRef.current && setStockInfo(info))
+        .catch(() => form === formRef.current && setStockInfo(null))
+        .finally(() => form === formRef.current && setStockInfoLoading(false));
 
       setFieldErrors({});
       setIsEditMode(true);
@@ -651,7 +674,8 @@ export default function MenuItemsPage() {
       window.alert(msg);
       return;
     }
-    if (!Number.isFinite(priceNum) || priceNum < 0) {
+    // An empty field is not "free of charge".
+    if (price.trim() === "" || !Number.isFinite(priceNum) || priceNum < 0) {
       const msg = "Düzgün qiymət yazın.";
       setError(msg);
       window.alert(msg);
@@ -715,6 +739,9 @@ export default function MenuItemsPage() {
       setComponents: isSet ? setComponents : [],
 
       stockItemId: stockItemId ? Number(stockItemId) : null,
+
+      // A branch deleted since the dish was saved is dropped. While the branch list is not here yet, nothing is touched.
+      restaurantIds: branches.length ? branchIds.filter((id) => branches.some((b) => b.id === id)) : undefined,
     };
 
     try {
@@ -843,6 +870,8 @@ export default function MenuItemsPage() {
         </div>
       )}
 
+      <BranchNote />
+
       <Dialog
         open={isDialogOpen}
         onOpenChange={(open) => {
@@ -919,14 +948,16 @@ export default function MenuItemsPage() {
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
+                      const form = formRef.current;
                       setUploadingImage(true);
                       try {
                         const url = await uploadFile(file);
-                        setImageUrl(url);
+                        // The window may by now be showing another product.
+                        if (form === formRef.current) setImageUrl(url);
                       } catch (err) {
                         window.alert(err instanceof Error ? err.message : "Şəkil yüklənmədi");
                       } finally {
-                        setUploadingImage(false);
+                        if (form === formRef.current) setUploadingImage(false);
                       }
                     }}
                   />
@@ -1099,6 +1130,28 @@ export default function MenuItemsPage() {
                   placeholder="İstəyə bağlı"
                 />
               </div>
+
+              {branches.length > 1 && (
+                <div>
+                  <p className="mb-1 text-sm font-medium text-foreground">Filiallar</p>
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Heç biri seçilməyibsə, yemək bütün filiallarda satılır.
+                  </p>
+                  <div className="flex flex-wrap gap-x-4 gap-y-2">
+                    {branches.map((b) => (
+                      <label key={b.id} className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={branchIds.includes(b.id)}
+                          onCheckedChange={(v) =>
+                            setBranchIds((prev) => (v === true ? [...prev, b.id] : prev.filter((id) => id !== b.id)))
+                          }
+                        />
+                        {b.name}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
             </TabsContent>
 
             <TabsContent value="prices" className="space-y-4 pt-2">
@@ -1365,7 +1418,7 @@ export default function MenuItemsPage() {
             >
               Ləğv et
             </Button>
-            <Button onClick={handleSave} disabled={isSubmitting}>
+            <Button onClick={handleSave} disabled={isSubmitting || uploadingImage}>
               {isSubmitting ? "Saxlanılır…" : "Yadda saxla"}
             </Button>
           </div>

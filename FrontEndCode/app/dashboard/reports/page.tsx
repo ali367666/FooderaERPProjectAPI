@@ -28,6 +28,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useReportBranch } from "@/hooks/use-report-branch";
 import { getZReport, type ZReport, type ZReportReceipt } from "@/lib/services/analytics-service";
 import { getOrderById, type OrderDto } from "@/lib/services/order-service";
 import { ReceiptLinesTable } from "@/components/receipt-lines-table";
@@ -171,18 +173,24 @@ export default function ReportsPage() {
     setPeriod("custom");
   };
 
+  const startRequest = useLatestRequest();
+  const { branchId, branchName } = useReportBranch();
+
   const load = useCallback(async () => {
     if (!range) return;
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setReport(await getZReport(range.from, range.to));
+      const answer = await getZReport(range.from, range.to, branchId);
+      if (isLatest()) setReport(answer);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Hesabat yüklənmədi.");
       setReport(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [range]);
+  }, [range, branchId, startRequest]);
 
   useEffect(() => {
     void load();
@@ -236,6 +244,7 @@ export default function ReportsPage() {
         <div>
           <h1 className="text-3xl font-bold text-foreground">Hesabatlar</h1>
           <p className="mt-1 text-muted-foreground">Hesabatı seçin — seçilmiş dövr üzrə aşağıda açılır.</p>
+          {branchName && <p className="mt-1 text-sm font-medium text-foreground">Filial: {branchName}</p>}
         </div>
         <Button variant="outline" className="bg-card shadow-sm" asChild>
           <Link href={inPos ? "/pos/reports/z-report" : "/dashboard/z-report"}>
@@ -430,7 +439,7 @@ export default function ReportsPage() {
 
           {active === "categories" && <CategoriesReport categories={report.categories} />}
 
-          {active === "receipts" && <ReceiptsReport range={range} inPos={inPos} />}
+          {active === "receipts" && <ReceiptsReport range={range} inPos={inPos} restaurantId={branchId} />}
 
           {active === "cancellations" && (
             <div className="space-y-2">

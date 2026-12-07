@@ -25,11 +25,12 @@ public interface IStoreReportRepository
         int companyId, DateTime fromUtc, DateTime toUtcExclusive, int? restaurantId, CancellationToken ct, IReadOnlyCollection<int>? branchIds = null);
 
     Task<List<MovementRow>> GetMovementsAsync(
-        int companyId, DateTime fromUtc, DateTime toUtcExclusive, int? warehouseId, CancellationToken ct);
+        int companyId, DateTime fromUtc, DateTime toUtcExclusive, int? warehouseId, CancellationToken ct, IReadOnlyCollection<int>? warehouseIds = null);
 
     /// <summary>Products that exist, are active and have no completed sale in the period.</summary>
     Task<List<UnsoldProductRow>> GetUnsoldProductsAsync(
-        int companyId, DateTime fromUtc, DateTime toUtcExclusive, int? warehouseId, int take, CancellationToken ct);
+        int companyId, DateTime fromUtc, DateTime toUtcExclusive, int? warehouseId, int take, CancellationToken ct,
+        int? restaurantId = null, IReadOnlyCollection<int>? warehouseIds = null);
 
     Task<List<CreditSaleRow>> GetCustomerLedgerAsync(int companyId, CancellationToken ct);
 

@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { soldInBranch } from "@/lib/sold-in-branch";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -11,8 +14,7 @@ import {
   updateRecipe,
 } from "@/lib/services/menu-item-recipe-service";
 import { getMenuItems, type MenuItem } from "@/lib/services/menu-item-service";
-import { getCompanies } from "@/lib/services/company-service";
-import { getStockItemsForAllCompanies, unitLabel, type StockItem } from "@/lib/services/stock-item-service";
+import { getStockItems, unitLabel, type StockItem } from "@/lib/services/stock-item-service";
 import { toast } from "sonner";
 
 type EditableRecipeLine = {
@@ -33,23 +35,29 @@ export default function MenuItemRecipesPage() {
   const [recipeLoading, setRecipeLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The menu item whose recipe is on screen. Saving replaces the whole recipe, so it waits for that.
+  const [loadedId, setLoadedId] = useState<number | null>(null);
+  const startRequest = useLatestRequest();
+  const pickedRef = useRef(menuItemId);
+  pickedRef.current = menuItemId;
+
+  const { branchId } = useHeaderBranch();
+  const branchItems = useMemo(() => menuItems.filter((i) => soldInBranch(i, branchId)), [menuItems, branchId]);
+  // The picked dish is always one of the listed ones: the first, also after the branch at the top changes.
+  useEffect(() => {
+    if (branchItems.some((i) => String(i.id) === pickedRef.current)) return;
+    setMenuItemId(branchItems.length > 0 ? String(branchItems[0].id) : "");
+  }, [branchItems]);
 
   const loadPageData = async () => {
     try {
       setLoading(true);
       setError(null);
-      const [items, companies] = await Promise.all([getMenuItems(), getCompanies()]);
-      const companyIds = companies.map((x) => x.id);
-      const [stocks, recipeList] = await Promise.all([
-        getStockItemsForAllCompanies(companyIds),
-        getAllMenuItemRecipes(),
-      ]);
+      // Only the current company's stock: the server refuses another's, and a list of companies needs its own permission.
+      const [items, stocks, recipeList] = await Promise.all([getMenuItems(), getStockItems(), getAllMenuItemRecipes()]);
       setMenuItems(items);
       setStockItems(stocks);
       setRecipes(recipeList);
-      if (!menuItemId && items.length > 0) {
-        setMenuItemId(String(items[0].id));
-      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load menu item recipes.");
     } finally {
@@ -64,6 +72,8 @@ export default function MenuItemRecipesPage() {
 
   useEffect(() => {
     const id = Number(menuItemId);
+    const isLatest = startRequest();
+    setLoadedId(null);
     if (!Number.isFinite(id) || id <= 0) {
       setLines([]);
       return;
@@ -73,6 +83,8 @@ export default function MenuItemRecipesPage() {
         setRecipeLoading(true);
         setError(null);
         const recipe = await getRecipeByMenuItemId(id);
+        if (!isLatest()) return;
+        setLoadedId(id);
         setLines(
           (recipe?.lines ?? []).map((x) => ({
             stockItemId: String(x.stockItemId),
@@ -80,17 +92,20 @@ export default function MenuItemRecipesPage() {
           })),
         );
       } catch (e) {
+        if (!isLatest()) return;
         setLines([]);
         // "Recipe not found" should be treated as empty state, not an error.
         const message = e instanceof Error ? e.message : "";
-        if (!/not found/i.test(message)) {
+        if (/not found/i.test(message)) {
+          setLoadedId(id);
+        } else {
           setError(message || "Failed to load recipe lines.");
         }
       } finally {
-        setRecipeLoading(false);
+        if (isLatest()) setRecipeLoading(false);
       }
     })();
-  }, [menuItemId]);
+  }, [menuItemId, startRequest]);
 
   const groupedSummary = useMemo(() => recipes, [recipes]);
 
@@ -140,24 +155,22 @@ export default function MenuItemRecipesPage() {
         ? `/api/MenuItemRecipes/${selectedMenuItemId}`
         : "/api/MenuItemRecipes";
       console.log("Saving recipe to:", url);
-      const saved = existingRecipe ? await updateRecipe(payload) : await createRecipe(payload);
-      setLines(
-        (saved?.lines ?? []).map((x) => ({
-          stockItemId: String(x.stockItemId),
-          quantity: String(x.quantity),
-        })),
-      );
+      if (existingRecipe) await updateRecipe(payload);
+      else await createRecipe(payload);
       const [recipesResponse, selectedResponse] = await Promise.all([
         getAllMenuItemRecipes(),
         getRecipeByMenuItemId(selectedMenuItemId),
       ]);
       setRecipes(recipesResponse);
-      setLines(
-        (selectedResponse?.lines ?? []).map((x) => ({
-          stockItemId: String(x.stockItemId),
-          quantity: String(x.quantity),
-        })),
-      );
+      // Another menu item may have been picked while this one was being saved.
+      if (Number(pickedRef.current) === selectedMenuItemId) {
+        setLines(
+          (selectedResponse?.lines ?? []).map((x) => ({
+            stockItemId: String(x.stockItemId),
+            quantity: String(x.quantity),
+          })),
+        );
+      }
       toast.success("Recipe saved successfully.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to save recipe.");
@@ -187,7 +200,7 @@ export default function MenuItemRecipesPage() {
             <label className="mb-2 block text-sm font-medium text-foreground">Menu Item</label>
             <select className={selectClass} value={menuItemId} onChange={(e) => setMenuItemId(e.target.value)}>
               <option value="">Select menu item</option>
-              {menuItems.map((x) => (
+              {branchItems.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.name}
                 </option>
@@ -195,7 +208,7 @@ export default function MenuItemRecipesPage() {
             </select>
           </div>
           <div className="flex items-end justify-start sm:justify-end">
-            <Button type="button" variant="outline" onClick={addLine}>
+            <Button type="button" variant="outline" onClick={addLine} disabled={loadedId !== Number(menuItemId)}>
               Add Recipe Line
             </Button>
           </div>
@@ -240,7 +253,7 @@ export default function MenuItemRecipesPage() {
         )}
 
         <div className="flex justify-end">
-          <Button type="button" onClick={saveRecipe} disabled={saving}>
+          <Button type="button" onClick={saveRecipe} disabled={saving || loadedId !== Number(menuItemId)}>
             {saving ? "Saving..." : "Save Recipe"}
           </Button>
         </div>

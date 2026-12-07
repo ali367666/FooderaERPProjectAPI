@@ -1,6 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { BranchNote } from "@/components/branch-note";
+import { ofBranchOrShared } from "@/lib/of-branch-or-shared";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -128,41 +132,63 @@ export function StoreReportsView({ fixedTab, title }: { fixedTab?: ReportTab; ti
     getStoreCategories().then(setCategories).catch(() => setCategories([]));
   }, []);
 
+  const startRequest = useLatestRequest();
+  const { branchId } = useHeaderBranch();
+  const restaurantId = branchId ?? undefined;
+  const branchWarehouses = ofBranchOrShared(warehouses, branchId);
+  // A warehouse picked earlier may belong to another branch than the one picked now.
+  const shownWarehouseId = warehouseId !== "" && branchWarehouses.some((w) => w.id === warehouseId) ? warehouseId : "";
+
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
       if (tab === "sales") {
-        setSales(
-          await getStoreSalesReport({
-            from: fromQ,
-            to: toQ,
-            warehouseId: warehouseId === "" ? null : warehouseId,
-            categoryId: categoryId === "" ? null : categoryId,
-            includeUnsold,
-          }),
-        );
+        const answer = await getStoreSalesReport({
+          from: fromQ,
+          to: toQ,
+          warehouseId: shownWarehouseId === "" ? null : shownWarehouseId,
+          categoryId: categoryId === "" ? null : categoryId,
+          includeUnsold,
+          restaurantId,
+        });
+        if (isLatest()) setSales(answer);
       } else if (tab === "stock") {
-        setStock(await getStoreStockReport({ from: fromQ, to: toQ, warehouseId: warehouseId === "" ? null : warehouseId, categoryId: categoryId === "" ? null : categoryId }));
+        const answer = await getStoreStockReport({ from: fromQ, to: toQ, warehouseId: shownWarehouseId === "" ? null : shownWarehouseId, categoryId: categoryId === "" ? null : categoryId, restaurantId });
+        if (isLatest()) setStock(answer);
       } else if (tab === "cash") {
-        setCash(await getStoreCashReport({ from: fromQ, to: toQ }));
+        const answer = await getStoreCashReport({ from: fromQ, to: toQ, restaurantId });
+        if (isLatest()) setCash(answer);
       } else if (tab === "debts") {
-        setDebts(await getStoreCustomerDebtReport());
+        const answer = await getStoreCustomerDebtReport();
+        if (isLatest()) setDebts(answer);
       } else if (tab === "docs") {
         const [sales, returns] = await Promise.all([
-          searchStoreSales({ from: fromQ, to: toQ, status: docStatus === "" ? null : docStatus, page: 1, pageSize: 200 }),
-          searchStoreReturns({ from: fromQ, to: toQ }),
+          searchStoreSales({ from: fromQ, to: toQ, status: docStatus === "" ? null : docStatus, page: 1, pageSize: 200, restaurantId }),
+          searchStoreReturns({ from: fromQ, to: toQ, restaurantId }),
         ]);
+        if (!isLatest()) return;
         setDocSales(sales.items);
         setDocReturns(returns);
       } else {
-        setBonus(await getStoreBonusReport({ from: fromQ, to: toQ }));
+        const answer = await getStoreBonusReport({ from: fromQ, to: toQ });
+        if (isLatest()) setBonus(answer);
       }
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Hesabat yüklənmədi.");
+      // Figures of the previous period must not stay under the new dates.
+      setSales(null);
+      setStock(null);
+      setCash(null);
+      setDebts(null);
+      setDocSales([]);
+      setDocReturns([]);
+      setBonus(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [tab, fromQ, toQ, warehouseId, categoryId, includeUnsold, docStatus]);
+  }, [tab, fromQ, toQ, shownWarehouseId, categoryId, includeUnsold, docStatus, restaurantId, startRequest]);
 
   useEffect(() => {
     void load();
@@ -250,6 +276,7 @@ export function StoreReportsView({ fixedTab, title }: { fixedTab?: ReportTab; ti
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4">
       <h1 className="text-2xl font-bold">{title ?? "Hesabatlar"}</h1>
+      <BranchNote companyWide={tab === "debts" || tab === "bonus"} />
 
       <div className={cn("flex flex-wrap rounded-md border", fixedTab && "hidden")}>
         {tabs
@@ -295,9 +322,9 @@ export function StoreReportsView({ fixedTab, title }: { fixedTab?: ReportTab; ti
             <>
               <div className="space-y-1">
                 <Label htmlFor="rp-wh">Anbar</Label>
-                <select id="rp-wh" className="h-9 rounded-md border border-input bg-background px-3 text-sm" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value ? Number(e.target.value) : "")}>
+                <select id="rp-wh" className="h-9 rounded-md border border-input bg-background px-3 text-sm" value={shownWarehouseId} onChange={(e) => setWarehouseId(e.target.value ? Number(e.target.value) : "")}>
                   <option value="">Hamısı</option>
-                  {warehouses.map((w) => (
+                  {branchWarehouses.map((w) => (
                     <option key={w.id} value={w.id}>
                       {w.name}
                     </option>
@@ -329,7 +356,7 @@ export function StoreReportsView({ fixedTab, title }: { fixedTab?: ReportTab; ti
       {tab === "matrix" && canFinance && <SalesMatrixReport from={from} to={to} />}
       {tab === "cashsum" && <CashSummaryReport from={from} to={to} />}
       {tab === "rating" && <ProductRatingReport from={from} to={to} />}
-      {tab === "stocksum" && <StockSummaryReport from={from} to={to} warehouseId={warehouseId} categoryId={categoryId} />}
+      {tab === "stocksum" && <StockSummaryReport from={from} to={to} warehouseId={shownWarehouseId} categoryId={categoryId} />}
 
       {loading && <p className="text-sm text-muted-foreground">Yüklənir…</p>}
 

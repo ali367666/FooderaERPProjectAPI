@@ -36,7 +36,7 @@ public class QrMenuHandlersTests
         _user.CompanyId.Returns(1);
         _restaurants.GetByIdAsync(5, Arg.Any<CancellationToken>()).Returns(new Restaurant { Id = 5, CompanyId = 1, Name = "Filial" });
         _restaurants.GetByIdAsync(6, Arg.Any<CancellationToken>()).Returns(new Restaurant { Id = 6, CompanyId = 2, Name = "Foreign" });
-        _builder.BuildCategoriesAsync(1, Arg.Any<CancellationToken>()).Returns(_ => Menu());
+        _builder.BuildCategoriesAsync(1, Arg.Any<CancellationToken>(), Arg.Any<int?>()).Returns(_ => Menu());
         _builder.ComputeHash(Arg.Any<IReadOnlyCollection<PublicMenuCategoryResponse>>()).Returns("HASH-LIVE");
         _builder.GetOutOfStockMenuItemIdsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new HashSet<int>());
     }
@@ -164,12 +164,12 @@ public class QrMenuHandlersTests
     public async Task A_published_menu_is_shown_as_published_and_not_the_live_prices()
     {
         _qr.GetSnapshotAsync(5, Arg.Any<CancellationToken>()).Returns(new PublicMenuSnapshot { MenuJson = JsonSerializer.Serialize(Menu(price: 3m)) });
-        _builder.BuildCategoriesAsync(1, Arg.Any<CancellationToken>()).Returns(_ => Menu(price: 9m));
+        _builder.BuildCategoriesAsync(1, Arg.Any<CancellationToken>(), Arg.Any<int?>()).Returns(_ => Menu(price: 9m));
 
         var r = (await Public().Handle(new GetPublicMenuQuery(5), default))!;
 
         Assert.Equal(3m, r.Categories[0].Items[0].Price);
-        await _builder.DidNotReceive().BuildCategoriesAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await _builder.DidNotReceive().BuildCategoriesAsync(Arg.Any<int>(), Arg.Any<CancellationToken>(), Arg.Any<int?>());
     }
 
     [Fact]

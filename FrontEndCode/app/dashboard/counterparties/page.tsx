@@ -247,7 +247,7 @@ export default function CounterpartiesPage() {
 
   const proceedToDebtConfirm = () => {
     const amount = Number(debtInput);
-    if (!Number.isFinite(amount)) {
+    if (debtInput.trim() === "" || !Number.isFinite(amount)) {
       toast.error("Məbləğ düzgün deyil.");
       return;
     }
@@ -358,7 +358,8 @@ export default function CounterpartiesPage() {
     },
   ];
 
-  if (loading) {
+  // Only the first load takes the page away: a reload would lose the filters and close the debt window.
+  if (loading && list.length === 0) {
     return <div className="p-6 text-sm text-muted-foreground">Yüklənir…</div>;
   }
 

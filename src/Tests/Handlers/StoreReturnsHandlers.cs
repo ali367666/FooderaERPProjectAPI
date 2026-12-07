@@ -28,7 +28,7 @@ public class StoreReturnsHandlers
         _createStoreReturnCommand = new CreateStoreReturnCommandHandler(repository, currentUser, unitOfWork, returns);
         _createStoreExchangeCommand = new CreateStoreExchangeCommandHandler(repository, currentUser, unitOfWork, returns, sales);
         _getStoreReturnQuery = new GetStoreReturnQueryHandler(repository, currentUser, returns);
-        _searchStoreReturnsQuery = new SearchStoreReturnsQueryHandler(repository, currentUser, returns);
+        _searchStoreReturnsQuery = new SearchStoreReturnsQueryHandler(repository, currentUser, returns, access);
     }
 
     public Task<StoreSaleForReturnResponse> Handle(FindStoreSaleForReturnQuery request, CancellationToken ct = default)

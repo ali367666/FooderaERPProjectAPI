@@ -660,6 +660,7 @@ export const searchStoreSales = (params: {
   documentNo?: string;
   page?: number;
   pageSize?: number;
+  restaurantId?: number;
 }) =>
   call(
     () =>
@@ -736,9 +737,9 @@ export const createStoreReturn = (payload: CreateStoreReturnPayload) =>
 export const createStoreExchange = (payload: { return: CreateStoreReturnPayload; newSale: CreateStoreSalePayload }) =>
   call(() => api.post<{ return: StoreReturn; sale: StoreSale }>("/store/returns/exchange", payload), "Dəyişdirmə yazılmadı");
 
-export const searchStoreReturns = (params: { from?: string; to?: string }) =>
+export const searchStoreReturns = (params: { from?: string; to?: string; restaurantId?: number }) =>
   call(
-    () => api.get<StoreReturn[]>("/store/returns", { params: { from: params.from || undefined, to: params.to || undefined } }),
+    () => api.get<StoreReturn[]>("/store/returns", { params: { from: params.from || undefined, to: params.to || undefined, restaurantId: params.restaurantId } }),
     "Qaytarmalar yüklənmədi",
   );
 
@@ -1433,13 +1434,13 @@ export const getStoreSalesReport = (params: {
     "Satış hesabatı yüklənmədi",
   );
 
-export const getStoreStockReport = (params: { from: string; to: string; warehouseId?: number | null; categoryId?: number | null }) =>
+export const getStoreStockReport = (params: { from: string; to: string; warehouseId?: number | null; categoryId?: number | null; restaurantId?: number }) =>
   call(
     () => api.get<StoreStockReport>("/store/reports/stock", { params: { ...params, warehouseId: params.warehouseId || undefined, categoryId: params.categoryId || undefined } }),
     "Stok hesabatı yüklənmədi",
   );
 
-export const getStoreCashReport = (params: { from: string; to: string }) =>
+export const getStoreCashReport = (params: { from: string; to: string; restaurantId?: number }) =>
   call(() => api.get<StoreCashReport>("/store/reports/cash", { params }), "Kassa hesabatı yüklənmədi");
 
 export const getStoreCustomerDebtReport = () =>
@@ -1518,20 +1519,20 @@ export type StoreProductFlowLine = {
 };
 
 /** The goods flow: opening stock, what each kind of movement did and the closing stock, per warehouse and product. */
-export const getStoreProductFlow = (params: { from: string; to: string; warehouseId?: number | null; categoryId?: number | null }) =>
+export const getStoreProductFlow = (params: { from: string; to: string; warehouseId?: number | null; categoryId?: number | null; restaurantId?: number }) =>
   call(
     () =>
       api.get<StoreProductFlow>("/store/reports/product-flow", {
-        params: { from: params.from, to: params.to, warehouseId: params.warehouseId || undefined, categoryId: params.categoryId || undefined },
+        params: { from: params.from, to: params.to, warehouseId: params.warehouseId || undefined, categoryId: params.categoryId || undefined, restaurantId: params.restaurantId },
       }),
     "Mal axını yüklənmədi",
   );
 
-export const getStoreProductFlowLines = (productId: number, params: { from: string; to: string; warehouseId?: number | null }) =>
+export const getStoreProductFlowLines = (productId: number, params: { from: string; to: string; warehouseId?: number | null; restaurantId?: number }) =>
   call(
     () =>
       api.get<StoreProductFlowLine[]>(`/store/reports/product-flow/${productId}/lines`, {
-        params: { from: params.from, to: params.to, warehouseId: params.warehouseId || undefined },
+        params: { from: params.from, to: params.to, warehouseId: params.warehouseId || undefined, restaurantId: params.restaurantId },
       }),
     "Hərəkətlər yüklənmədi",
   );
@@ -1556,11 +1557,11 @@ export type StoreCostLayer = {
 export type StoreCostLayers = { method: number; totalValue: number; totalQuantity: number; layers: StoreCostLayer[] };
 
 /** The cost layers of the warehouse goods (kept while the SuperAdmin has the company on FIFO / LIFO). */
-export const getStoreCostLayers = (params: { warehouseId?: number | null; productId?: number | null; onlyRemaining?: boolean }) =>
+export const getStoreCostLayers = (params: { warehouseId?: number | null; productId?: number | null; onlyRemaining?: boolean; restaurantId?: number }) =>
   call(
     () =>
       api.get<StoreCostLayers>("/store/cost-layers", {
-        params: { warehouseId: params.warehouseId || undefined, productId: params.productId || undefined, onlyRemaining: params.onlyRemaining ?? true },
+        params: { warehouseId: params.warehouseId || undefined, productId: params.productId || undefined, onlyRemaining: params.onlyRemaining ?? true, restaurantId: params.restaurantId },
       }),
     "Maya qatları yüklənmədi",
   );
@@ -1653,7 +1654,7 @@ export type StoreProfitLoss = {
 };
 
 /** The result of a period: sales, cost of goods, gross profit, other expenses and net income. */
-export const getStoreProfitLoss = (params: { from: string; to: string }) =>
+export const getStoreProfitLoss = (params: { from: string; to: string; restaurantId?: number }) =>
   call(() => api.get<StoreProfitLoss>("/store/reports/profit-loss", { params }), "Dövr nəticəsi yüklənmədi");
 
 export const getStoreAlerts = () => call(() => api.get<StoreAlert[]>("/store/alerts"), "Bildirişlər yüklənmədi");
@@ -1773,6 +1774,7 @@ export type StoreSalesMatrixRequest = {
   registerIds?: number[];
   supplierIds?: number[];
   productIds?: number[];
+  restaurantId?: number;
   sortBy?: StoreSalesMatrixField | null;
   sortDesc?: boolean;
 };
@@ -1808,7 +1810,7 @@ export type StoreStockSummary = {
   warehouses: { warehouseId: number; warehouseName: string; total: StoreStockSummaryRow; rows: StoreStockSummaryRow[] }[];
 };
 
-export const getStoreStockSummary = (params: { from: string; to: string; warehouseId?: number | null; categoryId?: number | null }) =>
+export const getStoreStockSummary = (params: { from: string; to: string; warehouseId?: number | null; categoryId?: number | null; restaurantId?: number }) =>
   call(
     () =>
       api.get<StoreStockSummary>("/store/reports/stock-summary", {
@@ -1829,7 +1831,7 @@ export type StoreProductRating = {
   rows: { rank: number; productId: number; sku: string | null; barcode: string | null; productName: string; salePrice: number; quantity: number; amount: number }[];
 };
 
-export const getStoreProductRating = (params: { from: string; to: string; least?: boolean; take?: number }) =>
+export const getStoreProductRating = (params: { from: string; to: string; least?: boolean; take?: number; restaurantId?: number }) =>
   call(() => api.get<StoreProductRating>("/store/reports/product-rating", { params }), "Reytinq yüklənmədi");
 
 // ---- Cash by till ----------------------------------------------------------------------------
@@ -1838,5 +1840,5 @@ export type StoreCashSummaryRow = { registerId: number; registerName: string; op
 
 export type StoreCashSummary = { from: string; to: string; total: StoreCashSummaryRow; registers: StoreCashSummaryRow[] };
 
-export const getStoreCashSummary = (params: { from: string; to: string }) =>
+export const getStoreCashSummary = (params: { from: string; to: string; restaurantId?: number }) =>
   call(() => api.get<StoreCashSummary>("/store/reports/cash-summary", { params }), "Kassa hesabatı yüklənmədi");

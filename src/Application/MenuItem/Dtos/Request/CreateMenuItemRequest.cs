@@ -42,4 +42,7 @@ public class CreateMenuItemRequest
     public List<SetComponentInput> SetComponents { get; set; } = new();
 
     public int? StockItemId { get; set; }
+
+    /// <summary>The branches whose menu gets the product; empty = every branch.</summary>
+    public List<int> RestaurantIds { get; set; } = new();
 }

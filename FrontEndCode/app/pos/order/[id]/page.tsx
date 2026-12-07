@@ -98,6 +98,7 @@ import { TouchNumpad } from "@/components/pos/touch-numpad";
 import { getCurrentEmployeeId } from "@/lib/pos-session";
 import { getStoredAuthUser } from "@/lib/auth-client";
 import { useHasPermission } from "@/hooks/use-auth-permissions";
+import { soldInBranch } from "@/lib/sold-in-branch";
 import {
   getCompanySettingsBranding,
   type CompanySettingsBranding,
@@ -206,7 +207,7 @@ export default function PosOrderPage() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   // Server-side product search (GET /MenuItems/search). `searchResultsTerm` is the term the shown rows belong to
   // ("" = the full list for an empty input, null = nothing loaded yet).
-  const [searchResults, setSearchResults] = useState<MenuItemSearchResult[]>([]);
+  const [foundResults, setSearchResults] = useState<MenuItemSearchResult[]>([]);
   const [searchResultsTerm, setSearchResultsTerm] = useState<string | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -672,8 +673,8 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
   // the server refuses anything else. `items` stays whole: set components still need every product.
   const isBanquet = order?.isBanquet === true;
   const sellableItems = useMemo(
-    () => (isBanquet ? items.filter((i) => i.banquetPrice != null) : items),
-    [items, isBanquet],
+    () => items.filter((i) => soldInBranch(i, order?.restaurantId) && (!isBanquet || i.banquetPrice != null)),
+    [items, isBanquet, order?.restaurantId],
   );
   const displayPrice = (item: MenuItem) =>
     isBanquet && item.banquetPrice != null ? item.banquetPrice : (item.stationPrice ?? item.price);
@@ -764,6 +765,15 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
 
   /** The full menu item behind a search row — selection reuses exactly what a product tile does. */
   const menuItemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  // The search is company-wide; what this branch does not sell is left out.
+  const searchResults = useMemo(
+    () =>
+      foundResults.filter((row) => {
+        const item = menuItemById.get(row.id);
+        return !item || soldInBranch(item, order?.restaurantId);
+      }),
+    [foundResults, menuItemById, order?.restaurantId],
+  );
 
   const selectSearchResult = (row: MenuItemSearchResult) => {
     const item = menuItemById.get(row.id);

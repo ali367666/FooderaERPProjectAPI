@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { ChevronDown, ChevronRight, Minus, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { CategoryPanel, categoryWithChildren } from "@/components/stock/category-panel";
@@ -52,6 +54,7 @@ export default function StockPage() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const { selectedRestaurantId: headerBranch } = useSelectedRestaurant();
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [warehouseId, setWarehouseId] = useState<number | null>(null);
   const [type, setType] = useState<number | null>(null);
@@ -67,8 +70,13 @@ export default function StockPage() {
   const [itemDialog, setItemDialog] = useState<{ itemId: number | null } | null>(null);
   const [operation, setOperation] = useState<OperationTarget | null>(null);
 
+  // A slow answer for the company or item chosen before must not replace the current one's.
+  const startListRequest = useLatestRequest();
+  const startHistoryRequest = useLatestRequest();
+
   const load = useCallback(
     async (silent = false) => {
+      const isLatest = startListRequest();
       if (!companyId) {
         setLoading(false);
         return;
@@ -85,6 +93,7 @@ export default function StockPage() {
         getWarehouses().catch(() => [] as Warehouse[]),
         getRestaurants().catch(() => [] as Restaurant[]),
       ]);
+      if (!isLatest()) return;
       setItems(itemList);
       setCategories(categoryList);
       setBalances(new Map((stock?.items ?? []).map((i) => [i.stockItemId, i])));
@@ -92,7 +101,7 @@ export default function StockPage() {
       setRestaurants(restaurantList.filter((r) => r.companyId === companyId));
       setLoading(false);
     },
-    [companyId, canSeeStock],
+    [companyId, canSeeStock, startListRequest],
   );
 
   useEffect(() => {
@@ -104,14 +113,17 @@ export default function StockPage() {
   }, [load]);
 
   const loadHistory = useCallback(async (itemId: number) => {
+    const isLatest = startHistoryRequest();
     setHistory(null);
     try {
-      setHistory(await getStockAssetHistory({ stockItemId: itemId }));
+      const rows = await getStockAssetHistory({ stockItemId: itemId });
+      if (isLatest()) setHistory(rows);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Tarixçə yüklənmədi.");
       setHistory([]);
     }
-  }, []);
+  }, [startHistoryRequest]);
 
   const toggle = (itemId: number) => {
     if (expanded === itemId) {
@@ -123,14 +135,33 @@ export default function StockPage() {
     if (canSeeStock) void loadHistory(itemId);
   };
 
+  // A branch sees its own warehouses and the shared ones (those of no branch).
+  const branchWarehouses = useMemo(
+    () => (headerBranch == null ? warehouses : warehouses.filter((w) => w.restaurantId == null || w.restaurantId === headerBranch)),
+    [warehouses, headerBranch],
+  );
+  const balanceWarehouses = useCallback(
+    (itemId: number) => {
+      const all = balances.get(itemId)?.warehouses ?? [];
+      // Without the warehouse list there is no telling whose is whose.
+      if (headerBranch == null || warehouses.length === 0) return all;
+      return all.filter((w) => branchWarehouses.some((own) => own.id === w.warehouseId));
+    },
+    [balances, warehouses, branchWarehouses, headerBranch],
+  );
+  useEffect(() => {
+    setWarehouseId(null);
+  }, [headerBranch]);
+
   /** The item's stock in the chosen warehouse, or in all of them. */
   const stockOf = useCallback(
     (itemId: number) => {
       const b = balances.get(itemId);
       if (!b) return 0;
-      return warehouseId == null ? b.totalQuantity : (b.warehouses.find((w) => w.warehouseId === warehouseId)?.quantity ?? 0);
+      if (warehouseId != null) return b.warehouses.find((w) => w.warehouseId === warehouseId)?.quantity ?? 0;
+      return headerBranch == null ? b.totalQuantity : balanceWarehouses(itemId).reduce((sum, w) => sum + w.quantity, 0);
     },
-    [balances, warehouseId],
+    [balances, warehouseId, headerBranch, balanceWarehouses],
   );
 
   const counts = useMemo(() => {
@@ -157,7 +188,7 @@ export default function StockPage() {
   const totalValue = shown.reduce((s, i) => s + valueOf(i.id), 0);
 
   const startOperation = (item: StockItem, start: OperationKind) =>
-    setOperation({ stockItemId: item.id, name: item.name, unit: item.unit, warehouses: balances.get(item.id)?.warehouses ?? [], start });
+    setOperation({ stockItemId: item.id, name: item.name, unit: item.unit, warehouses: balanceWarehouses(item.id), start });
 
   const afterOperation = () => {
     void load(true);
@@ -212,7 +243,7 @@ export default function StockPage() {
             {canSeeStock && (
               <select aria-label="Anbar" className={SELECT_CLASS} value={warehouseId ?? ""} onChange={(e) => setWarehouseId(e.target.value ? Number(e.target.value) : null)}>
                 <option value="">Bütün anbarlar</option>
-                {warehouses.map((w) => (
+                {branchWarehouses.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name}
                   </option>
@@ -342,10 +373,10 @@ export default function StockPage() {
                               ) : (
                                 <>
                                   <div className="flex flex-wrap gap-2">
-                                    {(balance?.warehouses ?? []).length === 0 ? (
+                                    {balanceWarehouses(i.id).length === 0 ? (
                                       <span className="text-xs text-muted-foreground">Heç bir anbarda stok yoxdur.</span>
                                     ) : (
-                                      balance!.warehouses.map((w) => (
+                                      balanceWarehouses(i.id).map((w) => (
                                         <span key={w.warehouseId} className="rounded-md border bg-card px-3 py-1.5 text-xs">
                                           <span className="text-muted-foreground">{w.warehouseName}: </span>
                                           <b>
@@ -420,7 +451,7 @@ export default function StockPage() {
           onSaved={() => void load(true)}
         />
       )}
-      <StockOperationDialog target={operation} warehouses={warehouses} preferredWarehouseId={warehouseId} onClose={() => setOperation(null)} onDone={afterOperation} />
+      <StockOperationDialog target={operation} warehouses={branchWarehouses} preferredWarehouseId={warehouseId} onClose={() => setOperation(null)} onDone={afterOperation} />
     </div>
   );
 }

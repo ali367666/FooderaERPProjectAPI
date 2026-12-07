@@ -455,14 +455,15 @@ public class StoreRepository : IStoreRepository
             .ToListAsync(ct);
 
     public Task<List<StoreSaleReturn>> SearchReturnsAsync(
-        int companyId, DateTime? fromUtc, DateTime? toUtcExclusive, int take, CancellationToken ct)
+        int companyId, DateTime? fromUtc, DateTime? toUtcExclusive, int take, CancellationToken ct, IReadOnlyCollection<int>? branchIds = null)
         => _context.StoreSaleReturns.AsNoTracking()
             .Include(x => x.StoreSale)
             .Include(x => x.StoreCashRegister)
             .Include(x => x.Lines)
             .Where(x => x.CompanyId == companyId
                 && (fromUtc == null || x.CreatedAtUtc >= fromUtc)
-                && (toUtcExclusive == null || x.CreatedAtUtc < toUtcExclusive))
+                && (toUtcExclusive == null || x.CreatedAtUtc < toUtcExclusive)
+                && (branchIds == null || branchIds.Contains(x.RestaurantId)))
             .OrderByDescending(x => x.CreatedAtUtc)
             .Take(take)
             .ToListAsync(ct);
