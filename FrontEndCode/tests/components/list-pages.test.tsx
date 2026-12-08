@@ -158,7 +158,7 @@ describe("stock purchases", () => {
   const open = async (action: string) => {
     vi.mocked(purchases.getStockPurchases).mockResolvedValue([purchase] as never);
     await show(<StockPurchaseListPage />);
-    await tick("Select P-5");
+    await tick("P-5 seç");
     await press(action);
   };
   const submit = async (name: string) =>
@@ -196,20 +196,20 @@ describe("stock purchases", () => {
   it("offers only what the status allows", async () => {
     vi.mocked(purchases.getStockPurchases).mockResolvedValue([{ ...purchase, status: purchases.StockPurchaseStatus.Pending }] as never);
     await show(<StockPurchaseListPage />);
-    await tick("Select P-5");
-    expect([button("Approve").disabled, button("Ödəniş").disabled, button("Edit").disabled]).toEqual([false, true, true]);
-    await press("Approve");
-    await confirmWith("Approve");
+    await tick("P-5 seç");
+    expect([button("Təsdiqlə").disabled, button("Ödəniş").disabled, button("Redaktə et").disabled]).toEqual([false, true, true]);
+    await press("Təsdiqlə");
+    await confirmWith("Təsdiqlə");
     expect(purchases.approveStockPurchase).toHaveBeenCalledWith(5);
   });
   it("keeps the chosen filter while the list reloads after an action", async () => {
     vi.mocked(purchases.getStockPurchases).mockResolvedValue([{ ...purchase, status: purchases.StockPurchaseStatus.Pending }] as never);
     await show(<StockPurchaseListPage />);
     type("Status", String(purchases.StockPurchaseStatus.Pending));
-    await tick("Select P-5");
+    await tick("P-5 seç");
     const reload = holdNext(vi.mocked(purchases.getStockPurchases));
-    await press("Approve");
-    await confirmWith("Approve");
+    await press("Təsdiqlə");
+    await confirmWith("Təsdiqlə");
     await reload([purchase]);
     expect((screen.getByLabelText("Status") as HTMLSelectElement).value).toBe(String(purchases.StockPurchaseStatus.Pending));
   });
@@ -223,27 +223,27 @@ describe("stock requests", () => {
   const open = async () => {
     vi.mocked(requests.getStockRequests).mockResolvedValue([request] as never);
     await show(<StockRequestListPage />);
-    await tick("Select SR-00003");
+    await tick("SR-00003 seç");
   };
 
   it("does not let someone without the permission submit", async () => {
     await open();
-    expect([button("Submit").disabled, button("Delete").disabled]).toEqual([true, true]);
+    expect([button("Göndər").disabled, button("Sil").disabled]).toEqual([true, true]);
   });
   it("submits a draft", async () => {
     auth.set = new Set([AppPermissions.StockRequestSubmit]);
     await open();
-    await press("Submit");
+    await press("Göndər");
     expect(requests.submitStockRequest).toHaveBeenCalledWith(3);
   });
   it("keeps the chosen filter while the list reloads after an action", async () => {
     auth.set = new Set([AppPermissions.StockRequestSubmit]);
     await open();
-    type("Warehouse (name)", "a");
+    type("Anbar (ad)", "a");
     const reload = holdNext(vi.mocked(requests.getStockRequests));
-    await press("Submit");
+    await press("Göndər");
     await reload([request]);
-    expect((screen.getByLabelText("Warehouse (name)") as HTMLInputElement).value).toBe("a");
+    expect((screen.getByLabelText("Anbar (ad)") as HTMLInputElement).value).toBe("a");
   });
 });
 

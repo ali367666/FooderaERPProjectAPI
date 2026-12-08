@@ -181,18 +181,18 @@ describe("NotificationsWidget", () => {
 
   it("says there is nothing when the list is empty", () => {
     render(<NotificationsWidget notifications={[]} />);
-    expect(screen.getByText("No notifications")).toBeTruthy();
+    expect(screen.getByText("Bildiriş yoxdur")).toBeTruthy();
     expect(screen.queryByText(/new$/)).toBeNull();
   });
   it("counts only the unread ones", () => {
     render(<NotificationsWidget notifications={[note({ id: "1" }), note({ id: "2", read: true }), note({ id: "3" })]} />);
-    expect(screen.getByText("2 new")).toBeTruthy();
+    expect(screen.getByText("2 yeni")).toBeTruthy();
   });
   it("shows the age in minutes, hours or days", () => {
     render(<NotificationsWidget notifications={[note({ id: "1", timestamp: ago(30) }), note({ id: "2", timestamp: ago(180) }), note({ id: "3", timestamp: ago(60 * 24 * 3) })]} />);
-    expect(screen.getByText("30m ago")).toBeTruthy();
-    expect(screen.getByText("3h ago")).toBeTruthy();
-    expect(screen.getByText("3d ago")).toBeTruthy();
+    expect(screen.getByText("30 dəq əvvəl")).toBeTruthy();
+    expect(screen.getByText("3 saat əvvəl")).toBeTruthy();
+    expect(screen.getByText("3 gün əvvəl")).toBeTruthy();
   });
   it("shows only the first four", () => {
     render(<NotificationsWidget notifications={Array.from({ length: 6 }, (_, i) => note({ id: String(i), title: `N${i}` }))} />);
@@ -207,15 +207,15 @@ describe("PendingActionsWidget", () => {
 
   it("says everything is done when there are no actions", () => {
     render(<PendingActionsWidget actions={[]} />);
-    expect(screen.getByText("All caught up!")).toBeTruthy();
-    expect(screen.getByText("0 items")).toBeTruthy();
+    expect(screen.getByText("Hər şey tamamlanıb!")).toBeTruthy();
+    expect(screen.getByText("0 element")).toBeTruthy();
   });
   it("shows the count and the due date as today, tomorrow or in days", () => {
     render(<PendingActionsWidget actions={[action({ id: "1", dueDate: inDays(0) }), action({ id: "2", dueDate: inDays(1) }), action({ id: "3", dueDate: inDays(4) })]} />);
-    expect(screen.getByText("3 items")).toBeTruthy();
-    expect(screen.getByText("Due: Today")).toBeTruthy();
-    expect(screen.getByText("Due: Tomorrow")).toBeTruthy();
-    expect(screen.getByText("Due: 4 days")).toBeTruthy();
+    expect(screen.getByText("3 element")).toBeTruthy();
+    expect(screen.getByText("Son tarix: Bu gün")).toBeTruthy();
+    expect(screen.getByText("Son tarix: Sabah")).toBeTruthy();
+    expect(screen.getByText("Son tarix: 4 gün")).toBeTruthy();
   });
 });
 

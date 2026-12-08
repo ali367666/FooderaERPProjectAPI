@@ -155,7 +155,7 @@ describe("tables", () => {
     await show(<TablesPage />);
     await press("yeni sətir");
     await press(/^(Save|Saxla|Yadda saxla)/);
-    expect(window.alert).toHaveBeenCalledWith("Branch selection is required.");
+    expect(window.alert).toHaveBeenCalledWith("Filial seçilməlidir.");
   });
 });
 
@@ -165,11 +165,11 @@ describe("new company", () => {
     vi.mocked(companies.setCompanyModules).mockRejectedValueOnce(new Error("x"));
     await show(<CompaniesPage />);
     await press("yeni sətir");
-    await fill(field("Company Code"), "A9");
-    await fill(field("Company Name"), "Qamma");
-    await fill(field("Tax Number"), "1");
-    await fill(field("Tax Office Code"), "2");
-    await fill(field("Country"), "1");
+    await fill(field("Şirkət kodu"), "A9");
+    await fill(field("Şirkətin adı"), "Qamma");
+    await fill(field("VÖEN"), "1");
+    await fill(field("Vergi orqanının kodu"), "2");
+    await fill(field("Ölkə"), "1");
     await fill(field("Kod (6-20 rəqəm)"), "123456");
     await press(/^(Save|Saxla|Yadda saxla)/);
     await press(/^(Save|Saxla|Yadda saxla)/);

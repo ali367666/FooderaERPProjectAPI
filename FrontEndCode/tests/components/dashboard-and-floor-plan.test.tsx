@@ -121,15 +121,15 @@ describe("main dashboard", () => {
   it("says why a request could not be approved", async () => {
     vi.mocked(requests.approveStockRequest).mockRejectedValue(new Error("Stok çatmır"));
     await show(<DashboardPage />);
-    await press("Approve");
+    await press("Təsdiqlə");
     expect(toast.error).toHaveBeenCalledWith("Stok çatmır");
     expect(requests.getStockRequests).toHaveBeenCalledTimes(2);
   });
   it("approves once however often it is clicked", async () => {
     vi.mocked(requests.approveStockRequest).mockImplementation(never);
     await show(<DashboardPage />);
-    await press("Approve");
-    await press("Approve");
+    await press("Təsdiqlə");
+    await press("Təsdiqlə");
     expect(requests.approveStockRequest).toHaveBeenCalledTimes(1);
     expect(requests.approveStockRequest).toHaveBeenCalledWith(8);
   });

@@ -84,7 +84,7 @@ describe("order form", () => {
   const addPlov = async () => {
     const menu = screen.getByRole("option", { name: "Plov" }).closest("select")!;
     await act(async () => { fireEvent.change(menu, { target: { value: "41" } }); });
-    await press("Add line");
+    await press("Sətir əlavə et");
   };
 
   it("offers only what the order's branch sells", async () => {
@@ -102,42 +102,42 @@ describe("order form", () => {
     nav.query = new URLSearchParams("restaurantId=1&tableId=11");
     vi.mocked(orders.createOrder).mockResolvedValue({ id: 77 } as never);
     await show(<OrderFormPage variant="create" />);
-    await type("Waiter", "31");
-    await press("Save Master");
+    await type("Ofisiant", "31");
+    await press("Yadda saxla");
     expect(orders.createOrder).toHaveBeenCalledWith({ restaurantId: 1, tableId: 11, waiterId: 31, note: null });
     expect(nav.push).toHaveBeenCalledWith("/dashboard/orders/77?mode=edit");
   });
   it("forgets the table when the branch changes", async () => {
     await open();
-    await type("Branch", "2");
-    await press("Save Master");
+    await type("Filial", "2");
+    await press("Yadda saxla");
     expect(orders.updateOrder).not.toHaveBeenCalled();
   });
   it("keeps what was typed but not saved while a line is added", async () => {
     await open();
-    await type("Note", "pəncərə yanı");
+    await type("Qeyd", "pəncərə yanı");
     await addPlov();
     expect(orders.addOrderLine).toHaveBeenCalledWith({ orderId: 9, menuItemId: 41, quantity: 1, note: null });
-    expect(field("Note").value).toBe("pəncərə yanı");
+    expect(field("Qeyd").value).toBe("pəncərə yanı");
   });
   it("adds a line once however often it is clicked", async () => {
     await open();
     vi.mocked(orders.addOrderLine).mockImplementation(never);
     await addPlov();
-    await press("Add line");
+    await press("Sətir əlavə et");
     expect(orders.addOrderLine).toHaveBeenCalledTimes(1);
   });
   it("takes the payment once, with the bank for a card", async () => {
     await open();
     vi.mocked(orders.getPaymentBanks).mockResolvedValue([{ id: 3, name: "Bank" }] as never);
     vi.mocked(orders.payOrder).mockImplementation(never);
-    await press("Paid / Odenildi");
-    await type("Payment Method", "Card");
-    await press("Confirm Payment");
+    await press("Ödənildi");
+    await type("Ödəniş üsulu", "Card");
+    await press("Ödənişi təsdiqlə");
     expect(orders.payOrder).not.toHaveBeenCalled();
     await type("Bank", "3");
-    await press("Confirm Payment");
-    await press("Confirm Payment");
+    await press("Ödənişi təsdiqlə");
+    await press("Ödənişi təsdiqlə");
     expect(orders.payOrder).toHaveBeenCalledTimes(1);
     expect(orders.payOrder).toHaveBeenCalledWith(9, { paymentMethod: "Card", paidAmount: 20, bankId: 3 });
   });
@@ -148,30 +148,30 @@ describe("order form", () => {
     await open();
     const prompt = vi.spyOn(window, "prompt");
     answers.forEach((a) => prompt.mockReturnValueOnce(a));
-    await press("Edit");
+    await press("Redaktə et");
     expect(orders.updateOrderLine).not.toHaveBeenCalled();
   });
   it("reads a quantity typed with a comma", async () => {
     await open();
     vi.spyOn(window, "prompt").mockReturnValueOnce("1,5").mockReturnValueOnce("");
-    await press("Edit");
+    await press("Redaktə et");
     expect(orders.updateOrderLine).toHaveBeenCalledWith({ id: 51, quantity: 1.5, note: "", status: "New" });
   });
   it("asks why only for what already went to the kitchen", async () => {
     await open({ lines: [{ ...line, kitchenPrintedAt: "2026-01-01" }] });
-    await press("Delete");
+    await press("Sil");
     await press("İmtina");
     expect(orders.deleteOrderLine).not.toHaveBeenCalled();
     cleanup();
     await open();
-    await press("Delete");
+    await press("Sil");
     expect(orders.deleteOrderLine).toHaveBeenCalledWith(51, undefined);
   });
   it("is read only once paid", async () => {
     await open({ status: "paid", statusRaw: "Paid", isPaid: true });
-    expect(screen.queryByRole("button", { name: "Save Master" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Add line" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Yadda saxla" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sətir əlavə et" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sil" })).toBeNull();
   });
 });
 
@@ -245,10 +245,10 @@ describe("branch picked at the top", () => {
   it("starts a new order there, but not over the table picked on the map", async () => {
     header.branch = 2;
     await show(<OrderFormPage variant="create" />);
-    expect(field("Branch").value).toBe("2");
+    expect(field("Filial").value).toBe("2");
     cleanup();
     nav.query = new URLSearchParams("restaurantId=1&tableId=11");
     await show(<OrderFormPage variant="create" />);
-    expect(field("Branch").value).toBe("1");
+    expect(field("Filial").value).toBe("1");
   });
 });

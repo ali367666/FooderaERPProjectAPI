@@ -47,9 +47,9 @@ describe("login", () => {
   };
   const signIn = async () => {
     await show(<LoginPage />);
-    await type("Email, username or company code", "  kassir  ");
-    await type("Password", "test-parol");
-    await press("Login");
+    await type("Email, istifadəçi adı və ya şirkət kodu", "  kassir  ");
+    await type("Şifrə", "test-parol");
+    await press("Daxil ol");
   };
   beforeEach(() => {
     vi.spyOn(console, "log").mockImplementation(() => undefined);

@@ -189,12 +189,12 @@ describe("menu categories", () => {
     await show(<MenuCategoriesPage />);
     await press("yeni sətir");
     await pickFile();
-    expect(button("Save").disabled).toBe(true);
-    await press("Cancel");
+    expect(button("Yadda saxla").disabled).toBe(true);
+    await press("Ləğv et");
     await press("yeni sətir");
     await upload.answer("http://x/isti.png");
     expect(document.querySelector("img")).toBeNull();
-    expect(button("Save").disabled).toBe(false);
+    expect(button("Yadda saxla").disabled).toBe(false);
   });
 });
 
@@ -211,18 +211,18 @@ describe("stock items", () => {
 
   it("offers only the chosen company's categories", async () => {
     await openNew();
-    await fill(field("Company"), "2");
-    const names = Array.from(field("Category").querySelectorAll("option")).map((o) => o.textContent);
-    expect(names).toEqual(["Select category", "Beta ərzaq"]);
+    await fill(field("Şirkət"), "2");
+    const names = Array.from(field("Kateqoriya").querySelectorAll("option")).map((o) => o.textContent);
+    expect(names).toEqual(["Kateqoriya seçin", "Beta ərzaq"]);
   });
   it("keeps a name typed while the barcode was being looked up", async () => {
     const lookup = held();
     vi.mocked(stock.lookupStockItemBarcode).mockReturnValue(lookup.promise);
     await openNew();
     await scan();
-    await fill(field("Name"), "Mənim adım");
+    await fill(field("Ad"), "Mənim adım");
     await lookup.answer({ found: true, name: "Bazadakı ad" });
-    expect(field("Name").value).toBe("Mənim adım");
+    expect(field("Ad").value).toBe("Mənim adım");
   });
 });
 
@@ -230,11 +230,11 @@ describe("stock categories", () => {
   it("forgets the parent when the company changes", async () => {
     await show(<StockCategoriesPage />);
     await press("yeni sətir");
-    await fill(field("Company"), "1");
-    await fill(field("Parent category (optional)"), "21");
-    await fill(field("Company"), "2");
+    await fill(field("Şirkət"), "1");
+    await fill(field("Ana kateqoriya (istəyə bağlı)"), "21");
+    await fill(field("Şirkət"), "2");
     await fill(document.querySelector('[role="dialog"] input')!, "Yeni");
-    await press("Save");
+    await press("Yadda saxla");
     expect(createStockCategory).toHaveBeenCalledWith(expect.objectContaining({ companyId: 2, parentId: null }));
   });
 });
@@ -311,14 +311,14 @@ describe("warehouses", () => {
   it("asks for the keepers and branch of the chosen company", async () => {
     await show(<WarehousesPage />);
     await press("yeni sətir");
-    await fill(field("Type"), String(warehouses.WarehouseType.Restaurant));
-    await fill(field("Company"), "1");
+    await fill(field("Növ"), String(warehouses.WarehouseType.Restaurant));
+    await fill(field("Şirkət"), "1");
     await fill(field("Filial (məcburi)"), "11");
-    await fill(field("Company"), "2");
+    await fill(field("Şirkət"), "2");
     expect(getEmployeesByPosition).toHaveBeenLastCalledWith("Anbardar", 2);
     expect(field("Filial (məcburi)").value).toBe("");
-    await fill(field("Name"), "Anbar");
-    await press("Save");
+    await fill(field("Ad"), "Anbar");
+    await press("Yadda saxla");
     expect(warehouses.createWarehouse).not.toHaveBeenCalled();
   });
 });

@@ -82,7 +82,7 @@ describe("a stock purchase", () => {
   it("saves the changed lines", async () => {
     await edit();
     await fill(lineInputs()[1], "2.5");
-    await press("Save");
+    await press("Yadda saxla");
     expect(purchases.updateStockPurchase).toHaveBeenCalledWith(8, expect.objectContaining({
       lines: [{ id: 81, stockItemId: 11, quantity: 4, unitPriceForeign: 2.5 }],
     }));
@@ -102,7 +102,7 @@ describe("a stock purchase", () => {
   it("asks for a price that was left empty", async () => {
     await edit();
     await fill(lineInputs()[1], "");
-    await press("Save");
+    await press("Yadda saxla");
     expect(purchases.updateStockPurchase).not.toHaveBeenCalled();
     expect(screen.getByText("Qiymət yazılmalıdır.")).toBeTruthy();
   });
@@ -110,7 +110,7 @@ describe("a stock purchase", () => {
   it("offers no form for a document that did not load, so it cannot be written over", async () => {
     vi.mocked(purchases.getStockPurchaseById).mockRejectedValue(new Error("Network Error"));
     await show(<StockPurchaseFormPage id={8} mode="edit" />);
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Yadda saxla" })).toBeNull();
     expect(button("Siyahıya qayıt")).toBeTruthy();
   });
 
@@ -138,13 +138,13 @@ describe("a stock request", () => {
   it("does not save a line without a quantity", async () => {
     await open();
     await fill(numbers()[0], "0");
-    await press("Save");
+    await press("Yadda saxla");
     expect(requests.updateStockRequest).not.toHaveBeenCalled();
   });
 
   it("sends the saved document for approval", async () => {
     await open();
-    await press("Submit");
+    await press("Göndər");
     expect(requests.submitStockRequest).toHaveBeenCalledWith(8);
   });
 
@@ -169,7 +169,7 @@ describe("a stock request", () => {
   it("does not send for approval while changes are unsaved", async () => {
     await open();
     await fill(numbers()[0], "9");
-    await press("Submit");
+    await press("Göndər");
     expect(requests.submitStockRequest).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith("Save your changes before submitting.");
   });

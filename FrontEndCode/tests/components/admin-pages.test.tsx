@@ -246,7 +246,7 @@ describe("users", () => {
     vi.mocked(roles.getRoles).mockReturnValue(held().promise);
     await show(<UsersPage />);
     await press("aç u1");
-    await press("Save");
+    await press("Yadda saxla");
     expect(users.updateUser).not.toHaveBeenCalled();
   });
   it("matches roles against the opened user's own company", async () => {
@@ -256,9 +256,9 @@ describe("users", () => {
     vi.mocked(roles.getRoles).mockImplementation(async (company) => [{ id: Number(company) * 10, name: "Kassir", companyId: company }] as never);
     await show(<UsersPage />);
     await press("aç u1");
-    await press("Cancel");
+    await press("Ləğv et");
     await press("aç u2");
-    await press("Save");
+    await press("Yadda saxla");
     expect(users.updateUser).toHaveBeenCalledWith(2, expect.objectContaining({ roleIds: [20] }));
   });
 });
@@ -284,7 +284,7 @@ describe("employees", () => {
     vi.mocked(users.getUserById).mockResolvedValue({ id: 9, roles: ["Kassir", "Anbardar"] } as never);
     await show(<EmployeesPage />);
     await press("aç Aysel");
-    await press("Save");
+    await press("Yadda saxla");
     expect(staff.updateEmployee).not.toHaveBeenCalled();
     expect(users.updateUser).not.toHaveBeenCalled();
   });
@@ -295,7 +295,7 @@ describe("employees", () => {
     vi.mocked(getRestaurants).mockResolvedValue([{ id: 1, name: "Bir", companyId: 1 }] as never);
     await show(<EmployeesPage />);
     await press("aç Aysel");
-    await press("Save");
+    await press("Yadda saxla");
     expect(staff.updateEmployee).toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(window.alert).not.toHaveBeenCalled();

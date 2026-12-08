@@ -110,7 +110,7 @@ describe("warehouse document", () => {
   it("saves what was changed on screen before approving it", async () => {
     await open();
     await fill(quantity(), "8");
-    await press(/Approve/);
+    await press(/Təsdiqlə/);
     expect(documents.updateWarehouseStockDocument).toHaveBeenCalledWith(5, {
       warehouseId: 1,
       lines: [{ stockItemId: 11, quantity: 8, unitId: 1 }],
@@ -119,7 +119,7 @@ describe("warehouse document", () => {
   });
   it("approves an untouched document as it is", async () => {
     await open();
-    await press(/Approve/);
+    await press(/Təsdiqlə/);
     expect(documents.updateWarehouseStockDocument).not.toHaveBeenCalled();
     expect(documents.approveWarehouseStockDocument).toHaveBeenCalledWith(5);
   });

@@ -317,7 +317,7 @@ describe("company e-mail", () => {
     await open();
     expect(button("Gmail ayarını saxla").disabled).toBe(true);
     vi.mocked(mail.saveCompanyEmailSettings).mockResolvedValue({ ...configured, senderName: "Kafe" });
-    type("Göndərən adı (istəyə görə)", " Kafe ");
+    type("Göndərən adı (istəyə bağlı)", " Kafe ");
     await press("Gmail ayarını saxla");
     expect(mail.saveCompanyEmailSettings).toHaveBeenCalledWith({ email: "a@gmail.com", senderName: "Kafe", appPassword: null });
   });
@@ -325,7 +325,7 @@ describe("company e-mail", () => {
     await open();
     type("Test məktubu göndəriləcək ünvan", "b@c.az");
     expect(button("Test məktubu göndər").disabled).toBe(false);
-    type("App Password", "abcd");
+    type("Tətbiq parolu (App Password)", "abcd");
     expect(button("Test məktubu göndər").disabled).toBe(true);
   });
   it("deletes only after the question is confirmed", async () => {

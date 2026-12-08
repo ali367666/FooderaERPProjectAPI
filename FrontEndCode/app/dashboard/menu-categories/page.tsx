@@ -466,7 +466,7 @@ export default function MenuCategoriesPage() {
                 Ləğv et
               </Button>
               <Button onClick={handleSave} disabled={isSubmitting || uploadingImage}>
-                {isSubmitting ? t("Saving...", "Yazılır...") : t("Save", "Yaz")}
+                {isSubmitting ? t("Saxlanılır...", "Yazılır...") : t("Yadda saxla", "Yaz")}
               </Button>
             </div>
           </div>

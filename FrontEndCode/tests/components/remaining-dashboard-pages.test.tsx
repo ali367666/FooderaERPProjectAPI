@@ -142,12 +142,12 @@ describe("recipes", () => {
     await show(<RecipesPage />);
     await choose(screen.getAllByRole("combobox")[0], "2");
     await act(async () => { first.answer(recipe(1)); });
-    expect((screen.getByPlaceholderText("Quantity") as HTMLInputElement).value).toBe("2");
+    expect((screen.getByPlaceholderText("Miqdar") as HTMLInputElement).value).toBe("2");
   });
   it("does not offer to save a recipe that did not load", async () => {
     vi.mocked(recipes.getRecipeByMenuItemId).mockRejectedValue(new Error("Server error"));
     await show(<RecipesPage />);
-    expect(button("Save Recipe").disabled).toBe(true);
+    expect(button("Resepti yadda saxla").disabled).toBe(true);
   });
 });
 

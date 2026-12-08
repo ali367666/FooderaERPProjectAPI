@@ -80,7 +80,7 @@ describe("stock item picker", () => {
     render(<StockItemCombobox items={list} value={1} onChange={onChange} />);
     expect(screen.getByRole("combobox").textContent).toContain("Un · kq");
     await act(async () => { fireEvent.click(screen.getByRole("combobox")); });
-    await act(async () => { fireEvent.change(screen.getByPlaceholderText("Search items…"), { target: { value: "222" } }); });
+    await act(async () => { fireEvent.change(screen.getByPlaceholderText("Məhsul axtar…"), { target: { value: "222" } }); });
     const options = screen.getAllByRole("option");
     expect(options).toHaveLength(1);
     await act(async () => { fireEvent.click(options[0]); });
