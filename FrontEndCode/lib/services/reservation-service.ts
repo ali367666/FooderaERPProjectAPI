@@ -149,6 +149,16 @@ export async function createBanquetReservation(data: CreateBanquetReservationInp
   }
 }
 
+/** The banquet day: opens the booking as an order on its tables and seats it; returns that order. */
+export async function openBanquetReservation(id: number, waiterId: number): Promise<{ id: number }> {
+  try {
+    const res = await api.post<{ id: number }>(`/Banquets/reservations/${id}/open`, { waiterId });
+    return res.data;
+  } catch (e) {
+    throw toApiFormError(e, "Banket açılmadı");
+  }
+}
+
 export async function createReservation(data: CreateReservationInput): Promise<ReservationDto> {
   try {
     const res = await api.post<ReservationDto>("/Reservations", data);

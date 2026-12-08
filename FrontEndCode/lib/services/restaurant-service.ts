@@ -31,6 +31,8 @@ export type RestaurantMutationInput = {
   phone?: string;
   email?: string;
   companyId: number;
+  /** Only sent when editing; left out, the saved status stays. */
+  isActive?: boolean;
 };
 
 function normalizeRestaurant(item: unknown): Restaurant | null {

@@ -133,9 +133,35 @@ describe("stock item window", () => {
     type("Satış qiyməti", "2,50");
     await press("Yadda saxla");
     expect(items.createStockItem).toHaveBeenCalledWith({
-      name: "Un", barcode: null, type: 1, unit: 1, categoryId: 4, companyId: 2, restaurantId: null, salePrice: 2.5,
+      name: "Un", barcode: null, type: 1, unit: 1, categoryId: 4, companyId: 2, restaurantId: null, salePrice: 2.5, minimumStock: 0,
     });
     expect(handlers.onSaved).toHaveBeenCalledWith(15);
+  });
+  it("saves the minimum quantity that raises the low stock notification", async () => {
+    vi.mocked(items.getStockItemById).mockResolvedValue({ id: 9, name: "Un", categoryId: 4, type: 1, unit: 2, salePrice: null, restaurantId: null, minimumStock: 5 } as never);
+    await open({ itemId: 9 });
+    expect(field("Minimum qalıq (kq)").value).toBe("5");
+    type("Minimum qalıq (kq)", "7,5");
+    await press("Yadda saxla");
+    expect(items.updateStockItem).toHaveBeenCalledWith(9, expect.objectContaining({ minimumStock: 7.5 }));
+  });
+  it("switches an existing item off, and offers no such choice for a new one", async () => {
+    vi.mocked(items.getStockItemById).mockResolvedValue({ id: 9, name: "Un", categoryId: 4, type: 1, unit: 2, salePrice: null, restaurantId: null, minimumStock: 0, isActive: true } as never);
+    await open({ itemId: 9 });
+    await act(async () => { fireEvent.click(screen.getByRole("checkbox", { name: "Aktiv" })); });
+    await press("Yadda saxla");
+    expect(items.updateStockItem).toHaveBeenCalledWith(9, expect.objectContaining({ isActive: false }));
+    cleanup();
+    await open();
+    expect(screen.queryByRole("checkbox", { name: "Aktiv" })).toBeNull();
+  });
+  it("refuses a minimum quantity that is not a number", async () => {
+    await open();
+    type("Ad", "Un");
+    await press("Əlavə");
+    type("Minimum qalıq (ədəd)", "-1");
+    await press("Yadda saxla");
+    expect(items.createStockItem).not.toHaveBeenCalled();
   });
   it("refuses a price that is not a number", async () => {
     await open();

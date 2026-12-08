@@ -35,6 +35,7 @@ vi.mock("@/lib/services/notification-service", async (original) => ({
   getNotifications: vi.fn(),
   markNotificationRead: vi.fn(),
   markNotificationUnread: vi.fn(),
+  markAllNotificationsRead: vi.fn(),
   deleteNotification: vi.fn(),
 }));
 vi.mock("@/lib/services/stock-purchase-service", async (original) => ({
@@ -121,6 +122,14 @@ describe("notifications", () => {
     await reload([note(1, "Birinci", true), note(2, "İkinci", true)]);
     expect((screen.getByLabelText("Başlıq / mesaj") as HTMLInputElement).value).toBe("bir");
     expect(screen.queryByText("İkinci")).toBeNull();
+  });
+  it("marks everything read at once and reloads", async () => {
+    await show(<NotificationListPage />);
+    const reload = holdNext(vi.mocked(notifications.getNotifications));
+    await press("Hamısını oxunmuş et");
+    expect(notifications.markAllNotificationsRead).toHaveBeenCalledTimes(1);
+    await reload([note(1, "Birinci", true), note(2, "İkinci", true)]);
+    expect((screen.getByRole("button", { name: "Hamısını oxunmuş et" }) as HTMLButtonElement).disabled).toBe(true);
   });
   it("shows the related document by its number", async () => {
     await show(<NotificationListPage />);

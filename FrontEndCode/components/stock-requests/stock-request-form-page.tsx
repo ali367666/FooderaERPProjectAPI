@@ -35,6 +35,7 @@ import {
   getStockRequestById,
   rejectStockRequest,
   submitStockRequest,
+  recallStockRequest,
   updateStockRequest,
   type StockRequestDto,
 } from "@/lib/services/stock-request-service";
@@ -391,6 +392,29 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
               router.replace(`/dashboard/stock-requests/${loaded.id}?mode=view`);
             } catch (e) {
               toast.error(toApiFormError(e, "Submit failed").message);
+            }
+          },
+        },
+        {
+          key: "recall",
+          label: "Recall",
+          show:
+            variant === "edit" &&
+            !!loaded &&
+            loaded.status === StockRequestStatus.Submitted &&
+            permissions.has(AppPermissions.StockRequestRecall),
+          disabled: saving,
+          onClick: async () => {
+            if (!loaded) return;
+            try {
+              await recallStockRequest(loaded.id);
+              toast.success("Recalled");
+              const doc = await getStockRequestById(loaded.id);
+              setLoaded(doc);
+              hydrateLinesFromDto(doc);
+              router.replace(`/dashboard/stock-requests/${loaded.id}?mode=edit`);
+            } catch (e) {
+              toast.error(toApiFormError(e, "Recall failed").message);
             }
           },
         },

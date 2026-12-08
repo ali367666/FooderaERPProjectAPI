@@ -111,6 +111,7 @@ export default function WarehousesPage() {
   const [restaurantId, setRestaurantId] = useState("");
   const [responsibleEmployeeId, setResponsibleEmployeeId] = useState("");
   const [driverUserId, setDriverUserId] = useState("");
+  const [isActive, setIsActive] = useState(true);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [employeesLoading, setEmployeesLoading] = useState(false);
   const [employeesError, setEmployeesError] = useState<string | null>(null);
@@ -214,8 +215,8 @@ export default function WarehousesPage() {
         location: w.restaurantName?.trim() || "—",
         companyId: w.companyId,
         companyName: companyNameById.get(w.companyId) || `Company #${w.companyId}`,
-        isActive: true,
-        statusLabel: "Active",
+        isActive: w.isActive ?? true,
+        statusLabel: w.isActive === false ? "Inactive" : "Active",
       })),
     [warehouses, companyNameById, branchId],
   );
@@ -283,7 +284,7 @@ export default function WarehousesPage() {
         ui: "status",
         match: (row, get) => {
           const v = get("status");
-          if (v === "all" || v === "active") return row.isActive;
+          if (v === "active") return row.isActive;
           if (v === "inactive") return !row.isActive;
           return true;
         },
@@ -309,7 +310,9 @@ export default function WarehousesPage() {
       key: "statusLabel" as const,
       label: "Status",
       render: (_: string, row: WarehouseRow) => (
-        <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">{row.statusLabel}</Badge>
+        <Badge className={row.isActive ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100" : "bg-muted text-muted-foreground hover:bg-muted"}>
+          {row.statusLabel}
+        </Badge>
       ),
     },
   ];
@@ -321,6 +324,7 @@ export default function WarehousesPage() {
     setRestaurantId("");
     setResponsibleEmployeeId("");
     setDriverUserId("");
+    setIsActive(true);
     setEditingId(null);
     setFieldErrors({});
     setIsEditMode(false);
@@ -344,6 +348,7 @@ export default function WarehousesPage() {
         res.responsibleEmployeeId != null ? String(res.responsibleEmployeeId) : "",
       );
       setDriverUserId(res.driverUserId ? String(res.driverUserId) : "");
+      setIsActive(res.isActive ?? true);
       setFieldErrors({});
       setIsEditMode(true);
       setIsDialogOpen(true);
@@ -412,7 +417,7 @@ export default function WarehousesPage() {
       setError(null);
       setFieldErrors({});
       if (isEditMode && editingId != null) {
-        await updateWarehouse(editingId, payload);
+        await updateWarehouse(editingId, { ...payload, isActive });
       } else {
         await createWarehouse(payload);
       }
@@ -642,6 +647,15 @@ export default function WarehousesPage() {
               </div>
             )}
           </div>
+
+          {isEditMode && (
+            <div className="mt-4">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" className="h-4 w-4" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+                Aktiv
+              </label>
+            </div>
+          )}
 
           <div className="mt-6 flex justify-end gap-3">
             <Button

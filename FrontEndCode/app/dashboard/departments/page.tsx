@@ -60,6 +60,7 @@ export default function DepartmentsPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [formCompanyId, setFormCompanyId] = useState("");
+  const [formActive, setFormActive] = useState(true);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const resetForm = () => {
@@ -117,6 +118,7 @@ export default function DepartmentsPage() {
     setName(target.name);
     setDescription(target.description || "");
     setFormCompanyId(String(target.companyId));
+    setFormActive(target.isActive ?? true);
     setIsDialogOpen(true);
   };
 
@@ -155,6 +157,7 @@ export default function DepartmentsPage() {
           name: trimmedName,
           description: description.trim(),
           companyId: editingDepartment.companyId,
+          isActive: formActive,
         });
       } else {
         const cid = Number(formCompanyId);
@@ -403,6 +406,13 @@ export default function DepartmentsPage() {
                 </p>
               )}
             </div>
+
+            {editingDepartment && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" className="h-4 w-4" checked={formActive} onChange={(e) => setFormActive(e.target.checked)} />
+                Aktiv
+              </label>
+            )}
 
             {!editingDepartment && (
               <SuperAdminOnly>

@@ -9,7 +9,7 @@ vi.mock("@/lib/pos-fiscal-mode", () => ({ useFiscalMode: () => false, getFiscalM
 vi.mock("@/lib/services/order-service", () => ({ payOrderPart: vi.fn(), getPaymentBanks: vi.fn() }));
 vi.mock("@/lib/services/cash-movement-service", () => ({
   CashMovementType: { Deposit: 1, Withdrawal: 2 },
-  createCashMovement: vi.fn(), createCashExpenseCategory: vi.fn(), getCashExpenseCategories: vi.fn(), uploadCashAttachment: vi.fn(),
+  createCashMovement: vi.fn(), createCashExpenseCategory: vi.fn(), deleteCashExpenseCategory: vi.fn(), getCashExpenseCategories: vi.fn(), uploadCashAttachment: vi.fn(),
 }));
 vi.mock("@/lib/services/counterparty-service", () => ({ addCounterpartyDebt: vi.fn(), getCounterpartyDebtHistory: vi.fn() }));
 vi.mock("@/lib/services/restaurant-table-service", () => ({ createRestaurantTablesBulk: vi.fn() }));
@@ -26,7 +26,7 @@ import { CounterpartyDebtDialog } from "@/components/counterparties/counterparty
 import { BulkTablesDialog } from "@/components/restaurant-tables/bulk-tables-dialog";
 import { StockOperationDialog, type OperationTarget } from "@/components/stock/stock-operation-dialog";
 import { getPaymentBanks, payOrderPart } from "@/lib/services/order-service";
-import { createCashMovement, getCashExpenseCategories } from "@/lib/services/cash-movement-service";
+import { createCashMovement, deleteCashExpenseCategory, getCashExpenseCategories } from "@/lib/services/cash-movement-service";
 import { addCounterpartyDebt, getCounterpartyDebtHistory } from "@/lib/services/counterparty-service";
 import { createRestaurantTablesBulk } from "@/lib/services/restaurant-table-service";
 import { increaseStockAsset } from "@/lib/services/stock-asset-service";
@@ -189,6 +189,23 @@ describe("CashMovementDialog", () => {
     expect(createCashMovement).toHaveBeenCalledWith({
       restaurantId: 4, type: 1, amount: 12.5, reason: null, category: null, attachmentUrl: null,
     });
+  });
+  it("deletes the chosen expense category only after the question is answered yes", async () => {
+    Element.prototype.scrollIntoView = () => {};
+    vi.mocked(getCashExpenseCategories).mockResolvedValue([{ id: 3, name: "Taksi" }]);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    show({ type: 2 });
+    expect(screen.queryByRole("button", { name: "Kateqoriyanı sil" })).toBeNull();
+    await waitFor(() => expect(getCashExpenseCategories).toHaveBeenCalled());
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    fireEvent.keyDown(await screen.findByRole("option", { name: "Taksi" }), { key: "Enter" });
+    press("Kateqoriyanı sil");
+    expect(deleteCashExpenseCategory).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    press("Kateqoriyanı sil");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Kateqoriyanı sil" })).toBeNull());
+    expect(deleteCashExpenseCategory).toHaveBeenCalledWith(3);
+    confirm.mockRestore();
   });
   it("warns when more is taken out than the till holds", () => {
     show({ type: 2 });

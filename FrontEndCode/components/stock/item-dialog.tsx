@@ -43,11 +43,14 @@ type Form = {
   type: number;
   unit: number;
   salePrice: string;
+  minimumStock: string;
   restaurantId: number | "";
+  isActive: boolean;
 };
 
 /**
- * Adding or editing a stock item. Only the name, category, kind and unit are asked for; the sale price and the branch are under "Əlavə".
+ * Adding or editing a stock item. Only the name, category, kind and unit are asked for; the sale price, the minimum quantity and the
+ * branch are under "Əlavə".
  * A scanned barcode fills in what the system already knows about the product.
  */
 export function StockItemDialog({
@@ -83,7 +86,9 @@ export function StockItemDialog({
     type: StockItemType.RawMaterial,
     unit: UnitOfMeasure.Piece,
     salePrice: "",
+    minimumStock: "",
     restaurantId: "",
+    isActive: true,
   });
   const [form, setForm] = useState<Form>(empty);
   const [more, setMore] = useState(false);
@@ -112,9 +117,11 @@ export function StockItemDialog({
           type: item.type,
           unit: item.unit,
           salePrice: item.salePrice != null ? String(item.salePrice) : "",
+          minimumStock: item.minimumStock > 0 ? String(item.minimumStock) : "",
           restaurantId: item.restaurantId ?? "",
+          isActive: item.isActive ?? true,
         });
-        setMore(item.salePrice != null || item.restaurantId != null);
+        setMore(item.salePrice != null || item.restaurantId != null || item.minimumStock > 0);
       })
       .catch((e) => {
         toast.error(e instanceof Error ? e.message : "Məhsul yüklənmədi.");
@@ -152,6 +159,8 @@ export function StockItemDialog({
     if (form.categoryId === "") return void toast.error("Kateqoriyanı seçin.");
     const price = form.salePrice.trim() ? Number(form.salePrice.replace(",", ".")) : null;
     if (price != null && (!Number.isFinite(price) || price < 0)) return void toast.error("Satış qiyməti düzgün deyil.");
+    const minimum = form.minimumStock.trim() ? Number(form.minimumStock.replace(",", ".")) : 0;
+    if (!Number.isFinite(minimum) || minimum < 0) return void toast.error("Minimum qalıq düzgün deyil.");
     const payload = {
       name: form.name,
       barcode: form.barcode || null,
@@ -161,12 +170,13 @@ export function StockItemDialog({
       companyId,
       restaurantId: form.restaurantId === "" ? null : form.restaurantId,
       salePrice: price,
+      minimumStock: minimum,
     };
     setSaving(true);
     try {
       let createdId: number | undefined;
       if (itemId == null) createdId = await createStockItem(payload);
-      else await updateStockItem(itemId, payload);
+      else await updateStockItem(itemId, { ...payload, isActive: form.isActive });
       toast.success(itemId == null ? "Məhsul əlavə olundu." : "Məhsul yazıldı.");
       onSaved(createdId);
       onClose();
@@ -302,6 +312,12 @@ export function StockItemDialog({
                 </select>
               </div>
             </div>
+            {itemId != null && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" className="h-4 w-4" checked={form.isActive} onChange={(e) => patch({ isActive: e.target.checked })} />
+                Aktiv
+              </label>
+            )}
             <button type="button" className="flex items-center gap-1 text-sm text-primary" onClick={() => setMore((m) => !m)}>
               {more ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
               Əlavə
@@ -312,6 +328,11 @@ export function StockItemDialog({
                   <Label htmlFor="si-price">Satış qiyməti</Label>
                   <Input id="si-price" inputMode="decimal" value={form.salePrice} onChange={(e) => patch({ salePrice: e.target.value })} />
                   <p className="text-xs text-muted-foreground">Bu məhsula bağlı menyu maddəsinin Dəzgah qiyməti boşdursa, POS-da bu qiymət işlədilir.</p>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="si-min">Minimum qalıq ({UNIT_LABELS[form.unit]})</Label>
+                  <Input id="si-min" inputMode="decimal" value={form.minimumStock} onChange={(e) => patch({ minimumStock: e.target.value })} />
+                  <p className="text-xs text-muted-foreground">Qalıq bundan aşağı düşəndə bildiriş gəlir. Boş olsa, bildiriş yoxdur.</p>
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="si-branch">Filial</Label>

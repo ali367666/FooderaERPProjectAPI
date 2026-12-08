@@ -298,6 +298,16 @@ describe("lists under the branch picked at the top", () => {
 });
 
 describe("warehouses", () => {
+  it("can be switched off", async () => {
+    const warehouse = { id: 5, name: "Anbar", type: warehouses.WarehouseType.HeadOffice, companyId: 1, restaurantId: null, isActive: true };
+    vi.mocked(warehouses.getWarehouses).mockResolvedValue([warehouse] as never);
+    vi.mocked(warehouses.getWarehouseById).mockResolvedValue(warehouse as never);
+    await show(<WarehousesPage />);
+    await press("aç Anbar");
+    await act(async () => { fireEvent.click(screen.getByRole("checkbox", { name: "Aktiv" })); });
+    await press("Save");
+    expect(warehouses.updateWarehouse).toHaveBeenCalledWith(5, expect.objectContaining({ isActive: false }));
+  });
   it("asks for the keepers and branch of the chosen company", async () => {
     await show(<WarehousesPage />);
     await press("yeni sətir");

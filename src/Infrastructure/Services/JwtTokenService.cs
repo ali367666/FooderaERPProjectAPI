@@ -30,14 +30,18 @@ public class JwtTokenService : IJwtTokenService
         _dbContext = dbContext;
     }
 
+    /// <summary>A lifetime from the settings; a missing or unusable one keeps the default.</summary>
+    private int Minutes(string key, int fallback)
+        => int.TryParse(_configuration[key], out var minutes) && minutes > 0 ? minutes : fallback;
+
     public async Task<LoginResponse> CreateTokenAsync(
         User user,
         IEnumerable<string> permissions,
         IEnumerable<string>? roles = null,
         string? ipAddress = null)
     {
-        var accessTokenExpiration = DateTime.UtcNow.AddMinutes(15);
-        var refreshTokenExpiration = DateTime.UtcNow.AddDays(7);
+        var accessTokenExpiration = DateTime.UtcNow.AddMinutes(Minutes("Jwt:ExpirationMinutes", 15));
+        var refreshTokenExpiration = DateTime.UtcNow.AddMinutes(Minutes("Jwt:RefreshExpirationMinutes", 7 * 24 * 60));
 
         var idStr = user.Id.ToString();
         var claims = new List<Claim>

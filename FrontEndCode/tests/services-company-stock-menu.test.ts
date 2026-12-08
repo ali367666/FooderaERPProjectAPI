@@ -56,7 +56,7 @@ describe("stock", () => {
     const id = await stockItems.createStockItem({ name: "  Un ", barcode: "  ", type: 1, unit: 2, categoryId: 3, companyId: 4 });
     expect(id).toBe(7);
     expect(mocked.post).toHaveBeenCalledWith("/StockItem", {
-      name: "Un", barcode: null, type: 1, unit: 2, categoryId: 3, companyId: 4, restaurantId: null, salePrice: null,
+      name: "Un", barcode: null, type: 1, unit: 2, categoryId: 3, companyId: 4, restaurantId: null, salePrice: null, minimumStock: null,
     });
   });
   it("encodes a scanned barcode and reads what is known about it", async () => {

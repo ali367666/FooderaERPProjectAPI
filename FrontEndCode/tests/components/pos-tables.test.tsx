@@ -16,7 +16,10 @@ vi.mock("@/hooks/use-auth-permissions", () => ({
 }));
 vi.mock("@/components/pos/pos-search-context", () => ({ usePosSearch: () => search }));
 vi.mock("@/components/pos/new-reservation-dialog", () => ({ NewReservationDialog: () => null }));
-vi.mock("@/components/pos/reservation-actions-dialog", () => ({ ReservationActionsDialog: () => null }));
+vi.mock("@/components/pos/reservation-actions-dialog", () => ({
+  ReservationActionsDialog: ({ reservation }: { reservation: { guestName: string } | null }) =>
+    reservation ? <p>rezerv: {reservation.guestName}</p> : null,
+}));
 vi.mock("@/lib/pos-session", () => ({ getCurrentEmployeeId: vi.fn(async () => 5) }));
 vi.mock("@/lib/services/restaurant-table-service", async (original) => ({
   ...(await original<object>()),
@@ -43,6 +46,7 @@ import { savePosTerminalContext } from "@/lib/pos-terminal-client";
 import { getRestaurantTables } from "@/lib/services/restaurant-table-service";
 import * as orders from "@/lib/services/order-service";
 import { printReceiptForOrder } from "@/lib/pos-bill-print";
+import { getReservations } from "@/lib/services/reservation-service";
 
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 
@@ -93,6 +97,22 @@ describe("tables", () => {
     await press("Masanı aç");
     expect(orders.createOrder).toHaveBeenCalledWith({ restaurantId: 3, tableId: 2, waiterId: 5, guestCount: 4 });
     expect(router.push).toHaveBeenCalledWith("/pos/order/91");
+  });
+
+  it("holds every table of a banquet, not only its first", async () => {
+    access.permissions.add("Reservation.View");
+    const soon = new Date(Date.now() + 5 * 60_000);
+    const two = (n: number) => String(n).padStart(2, "0");
+    vi.mocked(getReservations).mockResolvedValue([{
+      id: 4, restaurantId: 3, tableId: 1, status: "Confirmed", guestName: "Toy", guestCount: 40, isBanquet: true,
+      banquetTables: [{ id: 1, name: "Masa 1" }, { id: 2, name: "Masa 2" }],
+      reservationDate: `${soon.getFullYear()}-${two(soon.getMonth() + 1)}-${two(soon.getDate())}`,
+      reservationTime: `${two(soon.getHours())}:${two(soon.getMinutes())}`, durationMinutes: 180,
+    }] as never);
+    await show();
+    await tapTable("Masa 2");
+    expect(screen.getByText("rezerv: Toy")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Masanı aç" })).toBeNull();
   });
 
   it("does not open another waiter's table", async () => {

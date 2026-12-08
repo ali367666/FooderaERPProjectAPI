@@ -34,6 +34,9 @@ export type StockItem = {
   restaurantId: number | null;
   restaurantName: string | null;
   salePrice: number | null;
+  /** Below this quantity the item is critical and a notification is raised; 0 means no limit. */
+  minimumStock: number;
+  isActive: boolean;
 };
 
 export type StockItemMutationInput = {
@@ -45,6 +48,10 @@ export type StockItemMutationInput = {
   companyId: number;
   restaurantId?: number | null;
   salePrice?: number | null;
+  /** Left out, the saved limit stays. */
+  minimumStock?: number | null;
+  /** Only sent when editing; left out, the saved status stays. */
+  isActive?: boolean;
 };
 
 function normalizeStockItem(item: unknown): StockItem | null {
@@ -78,6 +85,8 @@ function normalizeStockItem(item: unknown): StockItem | null {
       const v = raw.salePrice ?? raw.SalePrice;
       return v == null ? null : Number(v);
     })(),
+    minimumStock: Number(raw.minimumStock ?? raw.MinimumStock ?? 0) || 0,
+    isActive: (raw.isActive ?? raw.IsActive ?? true) !== false,
   };
 }
 
@@ -157,6 +166,7 @@ export async function createStockItem(payload: StockItemMutationInput): Promise<
       companyId: payload.companyId,
       restaurantId: payload.restaurantId ?? null,
       salePrice: payload.salePrice ?? null,
+      minimumStock: payload.minimumStock ?? null,
     });
     assertApiSuccess(response.data);
     return Number(readBaseResponseData<unknown>(response.data)) || 0;
@@ -176,6 +186,8 @@ export async function updateStockItem(id: number, payload: StockItemMutationInpu
       companyId: payload.companyId,
       restaurantId: payload.restaurantId ?? null,
       salePrice: payload.salePrice ?? null,
+      minimumStock: payload.minimumStock ?? null,
+      isActive: payload.isActive,
     });
     assertApiSuccess(response.data);
   } catch (error) {

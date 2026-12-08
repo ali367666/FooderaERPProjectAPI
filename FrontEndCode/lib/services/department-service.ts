@@ -29,6 +29,8 @@ type DepartmentMutationInput = {
   name: string;
   description?: string;
   companyId?: number;
+  /** Only sent when editing; left out, the saved status stays. */
+  isActive?: boolean;
 };
 
 /** Merge GET /Departments for each company id (API requires companyId). */
@@ -113,6 +115,7 @@ export async function updateDepartment(
       name: data.name,
       description: data.description || "",
       companyId: effectiveCompanyId,
+      isActive: data.isActive,
     }, {
       params: { companyId: effectiveCompanyId },
     });

@@ -31,7 +31,12 @@ vi.mock("@/lib/services/order-service", () => ({
   getOrderReceipt: vi.fn(),
   deleteOrder: vi.fn(),
 }));
-vi.mock("@/lib/services/reservation-service", () => ({ getReservations: vi.fn(), changeReservationStatus: vi.fn() }));
+vi.mock("@/lib/services/reservation-service", () => ({
+  getReservations: vi.fn(),
+  changeReservationStatus: vi.fn(),
+  openBanquetReservation: vi.fn(),
+}));
+vi.mock("@/lib/pos-session", () => ({ getCurrentEmployeeId: vi.fn() }));
 
 import OrdersPage from "@/app/pos/orders/page";
 import HistoryPage from "@/app/pos/orders/history/page";
@@ -39,6 +44,8 @@ import ReservationsPage from "@/app/pos/reservations/page";
 import ServiceChargePage from "@/app/pos/reports/service-charge/page";
 import * as orders from "@/lib/services/order-service";
 import * as reservations from "@/lib/services/reservation-service";
+import { getCurrentEmployeeId } from "@/lib/pos-session";
+import { useRouter } from "next/navigation";
 
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 
@@ -114,6 +121,37 @@ describe("reservations at the till", () => {
     await press("Təsdiqlə");
     expect(reservations.changeReservationStatus).toHaveBeenCalledWith(1, "confirm");
     expect(screen.queryByRole("button", { name: "Oturt" })).not.toBeNull();
+  });
+
+  const banquet = () => ({ ...booking(5, "Toy", 2, "Confirmed"), isBanquet: true });
+
+  it("opens the banquet's order instead of only marking the booking seated", async () => {
+    vi.mocked(reservations.getReservations).mockResolvedValue([banquet()] as never);
+    vi.mocked(getCurrentEmployeeId).mockResolvedValue(9);
+    vi.mocked(reservations.openBanquetReservation).mockResolvedValue({ id: 44 } as never);
+    await show(<ReservationsPage />);
+    expect(screen.queryByRole("button", { name: "Oturt" })).toBeNull();
+    await press("Banketi aç");
+    expect(reservations.openBanquetReservation).toHaveBeenCalledWith(5, 9);
+    expect(reservations.changeReservationStatus).not.toHaveBeenCalled();
+    expect(useRouter().push).toHaveBeenCalledWith("/pos/order/44");
+  });
+  it("does not open a banquet for a user who is no employee", async () => {
+    vi.mocked(reservations.getReservations).mockResolvedValue([banquet()] as never);
+    vi.mocked(getCurrentEmployeeId).mockResolvedValue(null);
+    await show(<ReservationsPage />);
+    await press("Banketi aç");
+    expect(reservations.openBanquetReservation).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
+  });
+  it("says why a banquet could not be opened and stays on the list", async () => {
+    vi.mocked(reservations.getReservations).mockResolvedValue([banquet()] as never);
+    vi.mocked(getCurrentEmployeeId).mockResolvedValue(9);
+    vi.mocked(reservations.openBanquetReservation).mockRejectedValue(new Error("Masa 3 doludur"));
+    await show(<ReservationsPage />);
+    await press("Banketi aç");
+    expect(toast.error).toHaveBeenCalledWith("Masa 3 doludur");
+    expect(useRouter().push).not.toHaveBeenCalled();
   });
 });
 

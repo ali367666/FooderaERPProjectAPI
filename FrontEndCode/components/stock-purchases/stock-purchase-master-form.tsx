@@ -53,6 +53,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
   );
   const [warehouseId, setWarehouseId] = useState<number | "">(initial?.warehouseId ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
+  const [supplierInvoiceNo, setSupplierInvoiceNo] = useState(initial?.supplierInvoiceNo ?? "");
   const [lines, setLines] = useState<LineState[]>(
     initial?.lines.map((l) => ({
       key: String(l.id),
@@ -189,6 +190,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
         purchaseDate: new Date(purchaseDate).toISOString(),
         warehouseId: Number(warehouseId),
         note: note.trim() || null,
+        supplierInvoiceNo: supplierInvoiceNo.trim() || null,
         lines: lines.map((l) => ({
           id: l.key.startsWith("new-") ? undefined : Number(l.key),
           stockItemId: Number(l.stockItemId),
@@ -226,6 +228,17 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
               ))}
             </SelectContent>
           </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="supplier-invoice-no">Təchizatçının qaimə №</Label>
+          <Input
+            id="supplier-invoice-no"
+            maxLength={100}
+            value={supplierInvoiceNo}
+            onChange={(e) => setSupplierInvoiceNo(e.target.value)}
+            disabled={readOnly}
+          />
         </div>
 
         <div className="space-y-1.5">

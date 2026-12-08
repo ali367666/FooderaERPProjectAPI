@@ -123,7 +123,15 @@ describe("departments", () => {
     await act(async () => { fireEvent.click(screen.getByTitle("Redaktə et")); });
     await act(async () => { fireEvent.change(screen.getByDisplayValue("Mətbəx"), { target: { value: "  Bar " } }); });
     await press(/^(Save|Update|Yadda saxla|Saxla)/);
-    expect(departments.updateDepartment).toHaveBeenCalledWith(4, { name: "Bar", description: "", companyId: 7 });
+    expect(departments.updateDepartment).toHaveBeenCalledWith(4, { name: "Bar", description: "", companyId: 7, isActive: true });
+  });
+
+  it("can be switched off", async () => {
+    await show(<DepartmentsPage />);
+    await act(async () => { fireEvent.click(screen.getByTitle("Redaktə et")); });
+    await act(async () => { fireEvent.click(screen.getByRole("checkbox", { name: "Aktiv" })); });
+    await press(/^(Save|Update|Yadda saxla|Saxla)/);
+    expect(departments.updateDepartment).toHaveBeenCalledWith(4, expect.objectContaining({ isActive: false }));
   });
 
   it("is not saved without a name", async () => {

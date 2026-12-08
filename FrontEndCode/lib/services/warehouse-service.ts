@@ -21,6 +21,7 @@ export type Warehouse = {
   responsibleEmployeeFullName: string | null;
   driverUserId: number | null;
   driverFullName: string | null;
+  isActive: boolean;
 };
 
 export type WarehouseMutationInput = {
@@ -31,6 +32,8 @@ export type WarehouseMutationInput = {
   responsibleEmployeeId?: number | null;
   /** Linked application user id for vehicle warehouse driver */
   driverUserId?: number | null;
+  /** Left out, the saved status stays. */
+  isActive?: boolean;
 };
 
 /** Add/Edit warehouse form — all optional IDs follow API null rules */
@@ -41,6 +44,7 @@ export type WarehouseFormValues = {
   restaurantId: number | null;
   responsibleEmployeeId: number | null;
   driverUserId: number | null;
+  isActive?: boolean;
 };
 
 function normalizeWarehouse(item: unknown): Warehouse | null {
@@ -78,6 +82,7 @@ function normalizeWarehouse(item: unknown): Warehouse | null {
       raw.driverFullName !== undefined || raw.DriverFullName !== undefined
         ? String(raw.driverFullName ?? raw.DriverFullName ?? "") || null
         : null,
+    isActive: (raw.isActive ?? raw.IsActive ?? true) !== false,
   };
 }
 
@@ -143,6 +148,7 @@ export async function updateWarehouse(id: number, payload: WarehouseMutationInpu
       restaurantId: payload.restaurantId ?? null,
       responsibleEmployeeId: payload.responsibleEmployeeId ?? null,
       driverUserId: payload.driverUserId ?? null,
+      isActive: payload.isActive,
     });
     assertApiSuccess(response.data);
   } catch (error) {

@@ -317,10 +317,14 @@ export default function PosTablesPage() {
     }
   }, [todayReservations, now, branding]);
 
+  /** A banquet holds all of its tables, an ordinary reservation just its one. */
+  const holdsTable = (r: ReservationDto, tableId: number) =>
+    r.tableId === tableId || (r.banquetTables?.some((t) => t.id === tableId) ?? false);
+
   /** The reservation that stands for the table on the tables screen: an expired one first, else the soonest. */
   const findTableReservation = (tableId: number): ReservationDto | null => {
     const nowMs = Date.now();
-    const mine = todayReservations.filter((r) => r.tableId === tableId);
+    const mine = todayReservations.filter((r) => holdsTable(r, tableId));
     return (
       mine.find((r) => isReservationExpired(r, nowMs)) ??
       [...mine].sort((x, y) => reservationStartMs(x) - reservationStartMs(y))[0] ??
@@ -340,7 +344,7 @@ export default function PosTablesPage() {
     const nowMs = Date.now();
     const before = reservationBlockMinutes > 0 ? reservationBlockMinutes : 30;
     for (const r of todayReservations) {
-      if (r.tableId !== tableId) continue;
+      if (!holdsTable(r, tableId)) continue;
       if (r.status !== "Pending" && r.status !== "Confirmed") continue;
       const start = reservationStartMs(r);
       if (!Number.isFinite(start)) continue;
@@ -1075,6 +1079,7 @@ export default function PosTablesPage() {
           const table = tables.find((t) => t.id === done.tableId);
           if (table && !table.activeOrder) proceedToOpenTable(table);
         }}
+        onBanquetOpened={(orderId) => router.push(`/pos/order/${orderId}`)}
       />
 
       <Dialog open={deliveryDialogOpen} onOpenChange={(o) => !o && setDeliveryDialogOpen(false)}>

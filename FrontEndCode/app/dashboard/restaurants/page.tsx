@@ -47,6 +47,7 @@ type RestaurantFormState = {
   phone: string;
   email: string;
   companyId: string;
+  isActive: boolean;
 };
 
 function emptyForm(): RestaurantFormState {
@@ -58,6 +59,7 @@ function emptyForm(): RestaurantFormState {
     phone: "",
     email: "",
     companyId: "",
+    isActive: true,
   };
 }
 
@@ -409,6 +411,7 @@ export default function RestaurantsPage() {
       phone: restaurant.phone || "",
       email: restaurant.email || "",
       companyId: String(restaurant.companyId || ""),
+      isActive: restaurant.isActive ?? true,
     });
     setFieldErrors({});
     setIsEditMode(true);
@@ -470,7 +473,7 @@ export default function RestaurantsPage() {
       setError(null);
       setFieldErrors({});
       if (isEditMode && form.id) {
-        await updateRestaurant(form.id, payload);
+        await updateRestaurant(form.id, { ...payload, isActive: form.isActive });
       } else {
         await createRestaurant(payload);
       }
@@ -595,6 +598,12 @@ export default function RestaurantsPage() {
                 onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
               />
             </div>
+            {isEditMode && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" className="h-4 w-4" checked={form.isActive} onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.checked }))} />
+                Aktiv
+              </label>
+            )}
           </div>
 
           <div className="flex justify-end gap-3">

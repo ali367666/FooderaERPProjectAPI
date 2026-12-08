@@ -99,6 +99,17 @@ export async function markNotificationRead(id: number, companyId?: number | null
   }
 }
 
+/** All of the current user's notifications, or only one company's. */
+export async function markAllNotificationsRead(companyId?: number | null): Promise<void> {
+  try {
+    const p = notificationParams(companyId);
+    const response = await api.post<unknown>("/Notifications/read-all", {}, p ? { params: p } : {});
+    assertApiSuccess(response.data);
+  } catch (e) {
+    throw toApiFormError(e, "Failed to mark all as read");
+  }
+}
+
 export async function markNotificationUnread(id: number, companyId?: number | null): Promise<void> {
   try {
     const p = notificationParams(companyId);

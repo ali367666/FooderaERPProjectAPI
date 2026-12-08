@@ -107,7 +107,7 @@ import * as roles from "@/lib/services/role-service";
 import * as grants from "@/lib/services/role-permission-service";
 import * as companies from "@/lib/services/company-service";
 import * as settings from "@/lib/services/company-settings-service";
-import { getRestaurants } from "@/lib/services/restaurant-service";
+import { getRestaurants, updateRestaurant } from "@/lib/services/restaurant-service";
 import * as branchSettings from "@/lib/services/restaurant-settings-service";
 import * as users from "@/lib/services/user-admin-service";
 
@@ -206,6 +206,19 @@ describe("branches", () => {
     await slow.answer({ moduleAnbar: true });
     expect(screen.queryByText("Anbar")).toBeNull();
     expect(button("Saxla").disabled).toBe(true);
+  });
+});
+
+describe("branch status", () => {
+  it("brings a switched-off branch back", async () => {
+    vi.mocked(getRestaurants).mockResolvedValue([{ id: 1, name: "Bir", companyId: 1, isActive: false }] as never);
+    await show(<RestaurantsPage />);
+    await press("aç Bir");
+    const active = screen.getByRole("checkbox", { name: "Aktiv" }) as HTMLInputElement;
+    expect(active.checked).toBe(false);
+    await act(async () => { fireEvent.click(active); });
+    await press(/^(Save|Update|Yadda saxla|Saxla)/);
+    expect(updateRestaurant).toHaveBeenCalledWith(1, expect.objectContaining({ isActive: true }));
   });
 });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
 import { Plus, RefreshCw, Users } from "lucide-react";
@@ -16,6 +17,7 @@ import {
   type PosDateRange,
 } from "@/components/pos/pos-date-range-filter";
 import { getPosTerminalContext, type PosTerminalContext } from "@/lib/pos-terminal-client";
+import { openBanquetOrder } from "@/lib/pos-banquet";
 import { useHasPermission } from "@/hooks/use-auth-permissions";
 import { NewReservationDialog } from "@/components/pos/new-reservation-dialog";
 import {
@@ -74,6 +76,7 @@ function statusTextClass(status: ReservationStatus): string {
 }
 
 export default function PosReservationsPage() {
+  const router = useRouter();
   const [terminal, setTerminal] = useState<PosTerminalContext | null | undefined>(undefined);
   const [reservations, setReservations] = useState<ReservationDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -129,6 +132,18 @@ export default function PosReservationsPage() {
       setReservations((prev) => prev.map((r) => (r.id === id ? updated : r)));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Status dəyişdirilmədi");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /** A banquet is not just marked seated: its order is opened on the booked tables, at banquet prices. */
+  const openBanquet = async (id: number) => {
+    setBusyId(id);
+    try {
+      router.push(`/pos/order/${await openBanquetOrder(id)}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Banket açılmadı");
     } finally {
       setBusyId(null);
     }
@@ -230,9 +245,15 @@ export default function PosReservationsPage() {
                 )}
                 {r.status === "Confirmed" && (
                   <>
-                    <Button size="sm" disabled={busy} onClick={() => void handleAction(r.id, "seat")}>
-                      Oturt
-                    </Button>
+                    {r.isBanquet ? (
+                      <Button size="sm" disabled={busy} onClick={() => void openBanquet(r.id)}>
+                        Banketi aç
+                      </Button>
+                    ) : (
+                      <Button size="sm" disabled={busy} onClick={() => void handleAction(r.id, "seat")}>
+                        Oturt
+                      </Button>
+                    )}
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => void handleAction(r.id, "noshow")}>
                       Gəlmədi
                     </Button>

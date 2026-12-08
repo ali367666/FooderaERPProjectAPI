@@ -9,8 +9,9 @@ vi.mock("@/hooks/use-auth-permissions", () => ({ useHasPermission: (p: string) =
 vi.mock("@/lib/services/menu-item-service", () => ({ PreparationType: { None: 0, Kitchen: 1 }, getMenuItemSetComponents: vi.fn() }));
 vi.mock("@/lib/services/reservation-service", () => ({
   createReservation: vi.fn(), createBanquetReservation: vi.fn(), getBanquetHalls: vi.fn(), getBanquetTables: vi.fn(),
-  changeReservationStatus: vi.fn(), extendReservation: vi.fn(), moveReservation: vi.fn(),
+  changeReservationStatus: vi.fn(), extendReservation: vi.fn(), moveReservation: vi.fn(), openBanquetReservation: vi.fn(),
 }));
+vi.mock("@/lib/pos-session", () => ({ getCurrentEmployeeId: vi.fn(async () => 9) }));
 vi.mock("@/lib/services/restaurant-table-service", () => ({
   RestaurantTableType: { Masa: 1, Kabinet: 2, Delivery: 3, TakeAway: 4 },
   getRestaurantTables: vi.fn(),
@@ -30,6 +31,7 @@ import { LicenseDialog } from "@/components/companies/license-dialog";
 import { getMenuItemSetComponents } from "@/lib/services/menu-item-service";
 import {
   changeReservationStatus, createBanquetReservation, createReservation, getBanquetTables, moveReservation,
+  openBanquetReservation,
 } from "@/lib/services/reservation-service";
 import { getRestaurantTables } from "@/lib/services/restaurant-table-service";
 import { getRestaurantSections } from "@/lib/services/restaurant-section-service";
@@ -196,6 +198,21 @@ describe("reservation actions", () => {
     return onClose;
   };
 
+  it("opens a banquet's order rather than completing the booking, and offers no table move", async () => {
+    granted.permissions = new Set(["Reservation.Confirm", "Reservation.Update"]);
+    vi.mocked(openBanquetReservation).mockResolvedValue({ id: 44 });
+    const onBanquetOpened = vi.fn();
+    render(
+      <ReservationActionsDialog reservation={{ ...(reservation as object), isBanquet: true } as never}
+        tables={[]} onClose={() => {}} onChanged={() => {}} onBanquetOpened={onBanquetOpened} />,
+    );
+    expect(screen.queryByText(/tamamla/)).toBeNull();
+    expect(screen.queryByText("Masa seç")).toBeNull();
+    press("Banketi aç");
+    await waitFor(() => expect(onBanquetOpened).toHaveBeenCalledWith(44));
+    expect(openBanquetReservation).toHaveBeenCalledWith(4, 9);
+    expect(changeReservationStatus).not.toHaveBeenCalled();
+  });
   it("shows nothing but closing to someone without permissions", () => {
     show();
     expect(screen.queryByText(/tamamla/)).toBeNull();

@@ -28,6 +28,7 @@ import {
   deleteNotification,
   getNotificationDocumentHref,
   getNotifications,
+  markAllNotificationsRead,
   markNotificationRead,
   markNotificationUnread,
   type NotificationDto,
@@ -344,6 +345,24 @@ export function NotificationListPage() {
                       }}
                     >
                       Sıralama: {sortLabel[sortMode]}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-10 gap-2 bg-card shadow-sm"
+                      disabled={!scopedRows.some((r) => !r.isRead)}
+                      onClick={async () => {
+                        try {
+                          await markAllNotificationsRead(listCompanyFilter);
+                          toast.success("Hamısı oxunmuş kimi qeyd edildi");
+                          void load();
+                        } catch (e) {
+                          toast.error(toApiFormError(e, "Yenilənmədi").message);
+                        }
+                      }}
+                    >
+                      <MailOpen className="h-4 w-4" />
+                      Hamısını oxunmuş et
                     </Button>
                   </div>
                 </div>
