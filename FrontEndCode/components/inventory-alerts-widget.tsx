@@ -42,10 +42,10 @@ export function InventoryAlertsWidget({ alerts }: InventoryAlertsWidgetProps) {
           <div>
             <CardTitle className="flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-red-600" />
-              Inventory Alerts
+              Anbar xəbərdarlıqları
             </CardTitle>
             <CardDescription>
-              {criticalCount} critical, {lowStockCount} low stock
+              {criticalCount} kritik, {lowStockCount} az qalan
             </CardDescription>
           </div>
         </div>
@@ -53,7 +53,7 @@ export function InventoryAlertsWidget({ alerts }: InventoryAlertsWidgetProps) {
       <CardContent>
         {alerts.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
-            <p>All inventory levels normal</p>
+            <p>Bütün qalıqlar normaldır</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -68,14 +68,14 @@ export function InventoryAlertsWidget({ alerts }: InventoryAlertsWidgetProps) {
                     </div>
                   </div>
                   <Badge className={getAlertBadgeClass(alert.alertType)}>
-                    {alert.alertType === 'critical' ? 'Critical' : 'Low'}
+                    {alert.alertType === 'critical' ? 'Kritik' : 'Az'}
                   </Badge>
                 </div>
 
                 <div className="mt-3 space-y-2">
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-muted-foreground">
-                      Current: <span className="font-medium text-foreground">{alert.currentStock} {alert.unit}</span>
+                      Cari: <span className="font-medium text-foreground">{alert.currentStock} {alert.unit}</span>
                     </span>
                     <span className="text-muted-foreground">
                       Min: <span className="font-medium">{alert.minimumStock}</span>
@@ -94,7 +94,7 @@ export function InventoryAlertsWidget({ alerts }: InventoryAlertsWidgetProps) {
                   variant="outline"
                   className="w-full mt-3 text-xs"
                 >
-                  Create Stock Request
+                  Anbar sorğusu yarat
                 </Button>
               </div>
             ))}

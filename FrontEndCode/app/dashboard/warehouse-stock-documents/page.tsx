@@ -86,7 +86,7 @@ export default function WarehouseStockDocumentsPage() {
       setTotalCount(result.totalCount);
     } catch (err) {
       if (seq !== requestSeq.current) return;
-      setError(err instanceof Error ? err.message : "Failed to load documents.");
+      setError(err instanceof Error ? err.message : "Sənədlər yüklənmədi.");
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
@@ -121,7 +121,7 @@ export default function WarehouseStockDocumentsPage() {
         id: String(d.id),
         documentId: d.id,
         documentNo: d.documentNo || `WSD #${d.id}`,
-        warehouseName: d.warehouseName || `Warehouse #${d.warehouseId}`,
+        warehouseName: d.warehouseName || `Anbar #${d.warehouseId}`,
         warehouseId: d.warehouseId,
         warehouseCompanyId: warehouseCompanyMap.get(d.warehouseId) ?? d.companyId,
         createdAtUtc: d.createdAtUtc,
@@ -138,7 +138,7 @@ export default function WarehouseStockDocumentsPage() {
     () => [
       {
         id: "warehouse",
-        label: "Warehouse",
+        label: "Anbar",
         ui: "select",
         options: sortedWarehouseOptions,
         match: () => true,
@@ -155,22 +155,22 @@ export default function WarehouseStockDocumentsPage() {
   );
 
   const columns = [
-    { key: "documentNo" as const, label: "Document no." },
-    { key: "warehouseName" as const, label: "Warehouse" },
-    { key: "createdDisplay" as const, label: "Created" },
+    { key: "documentNo" as const, label: "Sənəd nömrəsi" },
+    { key: "warehouseName" as const, label: "Anbar" },
+    { key: "createdDisplay" as const, label: "Yaradılıb" },
     { key: "statusLabel" as const, label: "Status" },
-    { key: "lineCount" as const, label: "Lines" },
+    { key: "lineCount" as const, label: "Sətirlər" },
   ];
 
   if (companiesLoading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading warehouse stock documents…</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Anbar mədaxil sənədləri yüklənir…</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Stock entry documents</h1>
-        <p className="text-muted-foreground mt-1">Draft documents do not change inventory until approved.</p>
+        <h1 className="text-3xl font-bold text-foreground">Anbar mədaxil sənədləri</h1>
+        <p className="text-muted-foreground mt-1">Qaralama sənədlər təsdiqlənənə qədər anbar qalığını dəyişmir.</p>
       </div>
 
       {error && (
@@ -181,11 +181,11 @@ export default function WarehouseStockDocumentsPage() {
       <AdvancedTableFilters defs={filterDefs} data={rows} serverSide onStateChange={setFilterState}>
         {(pageRows) => (
           <DataTable
-            title="Warehouse stock documents"
+            title="Anbar mədaxil sənədləri"
             columns={columns}
             data={pageRows}
-            searchPlaceholder="Search documents (number, warehouse, id)…"
-            emptyText={loading ? "Loading warehouse stock documents…" : undefined}
+            searchPlaceholder="Sənəd axtar (nömrə, anbar, id)…"
+            emptyText={loading ? "Anbar mədaxil sənədləri yüklənir…" : undefined}
             onAdd={() => router.push("/dashboard/warehouse-stock-documents/new")}
             onEdit={(row) => router.push(`/dashboard/warehouse-stock-documents/${row.documentId}`)}
             serverPaging={{

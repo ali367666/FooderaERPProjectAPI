@@ -5,7 +5,7 @@ import { StockRequestFormPage } from "@/components/stock-requests/stock-request-
 
 export default function Page() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Yüklənir…</p>}>
       <StockRequestFormPage variant="edit" />
     </Suspense>
   );

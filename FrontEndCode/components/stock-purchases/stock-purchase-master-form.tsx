@@ -200,7 +200,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
       };
       await onSave(payload);
     } catch (e) {
-      toast.error(toApiFormError(e, "Save failed").message);
+      toast.error(toApiFormError(e, "Yadda saxlamaq alınmadı").message);
     } finally {
       setSaving(false);
     }
@@ -242,12 +242,12 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
         </div>
 
         <div className="space-y-1.5">
-          <Label>Purchase Date *</Label>
+          <Label>Alış tarixi *</Label>
           <Input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} disabled={readOnly} />
         </div>
 
         <div className="space-y-1.5">
-          <Label>Warehouse *</Label>
+          <Label>Anbar *</Label>
           <Select value={String(warehouseId)} onValueChange={(v) => setWarehouseId(Number(v))} disabled={readOnly}>
             <SelectTrigger><SelectValue placeholder="Anbar seçin" /></SelectTrigger>
             <SelectContent>
@@ -259,7 +259,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
         </div>
 
         <div className="space-y-1.5">
-          <Label>Currency</Label>
+          <Label>Valyuta</Label>
           <Select value={String(currency)} onValueChange={(v) => setCurrency(Number(v) as PurchaseCurrencyValue)} disabled={readOnly}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -271,7 +271,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
         </div>
 
         <div className="space-y-1.5">
-          <Label>Exchange Rate (1 {currencyCode} = ? AZN)</Label>
+          <Label>Məzənnə (1 {currencyCode} = ? AZN)</Label>
           <div className="flex gap-2">
             <Input
               type="number"
@@ -298,24 +298,24 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
             onCheckedChange={(v) => setIsImport(v === true)}
             disabled={readOnly}
           />
-          <Label htmlFor="isImport">Import (xarici alış)</Label>
+          <Label htmlFor="isImport">İdxal (xarici alış)</Label>
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <Label>Note</Label>
+        <Label>Qeyd</Label>
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} disabled={readOnly} rows={2} placeholder="Qeyd..." />
       </div>
 
       {/* Lines */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="font-medium">Purchase Lines</h3>
+          <h3 className="font-medium">Alış sətirləri</h3>
           {!readOnly && (
             <div className="flex gap-2">
               <NewStockItemButton companyId={companyId} onCreated={addCreatedItem} />
               <Button type="button" variant="outline" size="sm" onClick={addLine}>
-                <Plus className="h-4 w-4 mr-1" /> Add line
+                <Plus className="h-4 w-4 mr-1" /> Sətir əlavə et
               </Button>
             </div>
           )}
@@ -325,13 +325,13 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/40">
-                <th className="text-left py-2 px-3 font-medium">Stock Item</th>
-                <th className="text-right py-2 px-3 font-medium">Qty</th>
-                <th className="text-right py-2 px-3 font-medium">Unit Price ({currencyCode})</th>
-                <th className="text-right py-2 px-3 font-medium">Exchange Rate</th>
-                <th className="text-right py-2 px-3 font-medium">Unit Price (AZN)</th>
-                <th className="text-right py-2 px-3 font-medium">Total ({currencyCode})</th>
-                <th className="text-right py-2 px-3 font-medium">Total (AZN)</th>
+                <th className="text-left py-2 px-3 font-medium">Məhsul</th>
+                <th className="text-right py-2 px-3 font-medium">Miqdar</th>
+                <th className="text-right py-2 px-3 font-medium">Vahid qiyməti ({currencyCode})</th>
+                <th className="text-right py-2 px-3 font-medium">Məzənnə</th>
+                <th className="text-right py-2 px-3 font-medium">Vahid qiyməti (AZN)</th>
+                <th className="text-right py-2 px-3 font-medium">Cəmi ({currencyCode})</th>
+                <th className="text-right py-2 px-3 font-medium">Cəmi (AZN)</th>
                 {!readOnly && <th className="w-10" />}
               </tr>
             </thead>
@@ -339,7 +339,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
               {lines.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-6 text-center text-muted-foreground text-sm">
-                    Sətir yoxdur. &quot;Add line&quot; ilə əlavə edin.
+                    Sətir yoxdur. &quot;Sətir əlavə et&quot; ilə əlavə edin.
                   </td>
                 </tr>
               ) : (
@@ -402,7 +402,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
             {lines.length > 0 && (
               <tfoot>
                 <tr className="border-t border-border bg-muted/20 font-medium">
-                  <td colSpan={5} className="py-2 px-3 text-right">Total:</td>
+                  <td colSpan={5} className="py-2 px-3 text-right">Cəmi:</td>
                   <td className="py-2 px-3 text-right tabular-nums">{totalForeign.toFixed(2)} {currencyCode}</td>
                   <td className="py-2 px-3 text-right tabular-nums">{totalAzn.toFixed(2)} ₼</td>
                   {!readOnly && <td />}
@@ -415,11 +415,11 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
 
       {/* Actions */}
       <div className="flex justify-end gap-3">
-        <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
+        <Button type="button" variant="outline" onClick={onCancel}>Ləğv et</Button>
         {!readOnly && (
           <Button type="submit" disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Save
+            Yadda saxla
           </Button>
         )}
       </div>

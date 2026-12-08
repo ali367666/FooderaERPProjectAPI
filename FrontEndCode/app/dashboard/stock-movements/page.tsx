@@ -72,7 +72,7 @@ export default function StockMovementsPage() {
       setTotalCount(result.totalCount);
     } catch (err) {
       if (seq !== requestSeq.current) return;
-      setError(err instanceof Error ? err.message : "Failed to load stock movements.");
+      setError(err instanceof Error ? err.message : "Anbar hərəkətləri yüklənmədi.");
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
@@ -115,29 +115,29 @@ export default function StockMovementsPage() {
   );
 
   const columns = [
-    { key: "documentDisplay" as const, label: "Document no." },
-    { key: "stockItemName" as const, label: "Stock item" },
-    { key: "fromDisplay" as const, label: "From warehouse" },
-    { key: "toDisplay" as const, label: "To warehouse" },
-    { key: "quantityDisplay" as const, label: "Quantity" },
-    { key: "movementType" as const, label: "Movement type" },
-    { key: "dateDisplay" as const, label: "Date" },
+    { key: "documentDisplay" as const, label: "Sənəd nömrəsi" },
+    { key: "stockItemName" as const, label: "Məhsul" },
+    { key: "fromDisplay" as const, label: "Çıxan anbar" },
+    { key: "toDisplay" as const, label: "Daxil olan anbar" },
+    { key: "quantityDisplay" as const, label: "Miqdar" },
+    { key: "movementType" as const, label: "Hərəkət növü" },
+    { key: "dateDisplay" as const, label: "Tarix" },
   ];
 
   if (companiesLoading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading stock movements…</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Anbar hərəkətləri yüklənir…</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Stock movements</h1>
+        <h1 className="text-3xl font-bold text-foreground">Anbar hərəkətləri</h1>
         <p className="text-muted-foreground mt-1">
-          Transaction history (transfers, stock entries). Current balances are on{" "}
+          Əməliyyat tarixçəsi (transferlər, mədaxillər). Cari qalıqlara{" "}
           <Link className="text-primary underline" href="/dashboard/warehouse-stocks">
-            Warehouse stock balances
-          </Link>
-          .
+            Anbar qalıqları
+          </Link>{" "}
+          səhifəsində baxın.
         </p>
       </div>
 
@@ -149,11 +149,11 @@ export default function StockMovementsPage() {
       <AdvancedTableFilters defs={filterDefs} data={rows} serverSide onStateChange={setFilterState}>
         {(pageRows) => (
           <DataTable
-            title="Movement history"
+            title="Hərəkət tarixçəsi"
             columns={columns}
             data={pageRows}
-            searchPlaceholder="Search document, item, warehouse…"
-            emptyText={loading ? "Loading stock movements…" : undefined}
+            searchPlaceholder="Sənəd, məhsul, anbar axtar…"
+            emptyText={loading ? "Anbar hərəkətləri yüklənir…" : undefined}
             serverPaging={{
               page,
               pageSize: PAGE_SIZE,

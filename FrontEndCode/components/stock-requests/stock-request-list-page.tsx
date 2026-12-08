@@ -69,7 +69,7 @@ export function StockRequestListPage() {
       const data = await getStockRequests();
       setItems(data);
     } catch (e) {
-      setError(toApiFormError(e, "Failed to load stock requests").message);
+      setError(toApiFormError(e, "Stok sorğuları yüklənmədi").message);
     } finally {
       setLoading(false);
     }
@@ -98,7 +98,7 @@ export function StockRequestListPage() {
         requestDateLabel: "—",
         companyName: companyNameById.get(r.companyId) ?? "—",
         warehouseSummary: `${r.supplyingWarehouseName} → ${r.requestingWarehouseName}`,
-        requestTypeLabel: "Inter-warehouse",
+        requestTypeLabel: "Anbarlararası",
         status: r.status,
         note: r.note?.trim() || "—",
         lineCount: r.lines?.length ?? 0,
@@ -120,12 +120,12 @@ export function StockRequestListPage() {
 
   const filterDefs = useMemo<TableFilterDef<ListRow>[]>(() => {
     const statusOpts = [
-      { value: String(StockRequestStatus.Draft), label: "Draft" },
-      { value: String(StockRequestStatus.Submitted), label: "Submitted" },
-      { value: String(StockRequestStatus.Approved), label: "Approved" },
-      { value: String(StockRequestStatus.Rejected), label: "Rejected" },
-      { value: String(StockRequestStatus.Cancelled), label: "Cancelled" },
-      { value: String(StockRequestStatus.Fulfilled), label: "Fulfilled" },
+      { value: String(StockRequestStatus.Draft), label: "Qaralama" },
+      { value: String(StockRequestStatus.Submitted), label: "Göndərilib" },
+      { value: String(StockRequestStatus.Approved), label: "Təsdiqlənib" },
+      { value: String(StockRequestStatus.Rejected), label: "Rədd edilib" },
+      { value: String(StockRequestStatus.Cancelled), label: "Ləğv edilib" },
+      { value: String(StockRequestStatus.Fulfilled), label: "İcra edilib" },
     ];
     const companyOpts = [...companies]
       .sort((a, b) => a.name.localeCompare(b.name))
@@ -144,7 +144,7 @@ export function StockRequestListPage() {
       },
       {
         id: "company",
-        label: "Company",
+        label: "Şirkət",
         ui: "select",
         options: companyOpts,
         match: (row, get) => {
@@ -155,7 +155,7 @@ export function StockRequestListPage() {
       },
       {
         id: "warehouse",
-        label: "Warehouse (name)",
+        label: "Anbar (ad)",
         ui: "text",
         match: (row, get) => {
           const q = (get("warehouse") ?? "").trim().toLowerCase();
@@ -182,14 +182,14 @@ export function StockRequestListPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Stock requests</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Stok sorğuları</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Master documents: request stock from a supplying warehouse to a requesting warehouse.
+            Təchiz edən anbardan sorğu edən anbara mal tələbi sənədləri.
           </p>
         </div>
         <Button onClick={() => router.push("/dashboard/stock-requests/new")}>
           <Plus className="h-4 w-4 mr-2" />
-          Create new
+          Yeni yarat
         </Button>
       </div>
 
@@ -201,9 +201,9 @@ export function StockRequestListPage() {
 
       {/* Only the first load hides the table: a reload after an action must not throw the chosen filters away. */}
       {loading && items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p className="text-sm text-muted-foreground">Yüklənir…</p>
       ) : (
-        <AdvancedTableFilters defs={filterDefs} data={scopedRows} title="Filters">
+        <AdvancedTableFilters defs={filterDefs} data={scopedRows} title="Filtrlər">
           {(filtered) => {
             const searched = filtered.filter((row) => {
               const q = search.trim().toLowerCase();
@@ -256,7 +256,7 @@ export function StockRequestListPage() {
                 />
                 <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
                   <Input
-                    placeholder="Search document no, company, warehouses, note…"
+                    placeholder="Sənəd №, şirkət, anbar, qeyd üzrə axtar…"
                     value={search}
                     onChange={(e) => {
                       setSearch(e.target.value);
@@ -273,7 +273,7 @@ export function StockRequestListPage() {
                       setPage(1);
                     }}
                   >
-                    Sort: {sortDesc ? "Newest first" : "Oldest first"}
+                    Sıralama: {sortDesc ? "Əvvəlcə yenilər" : "Əvvəlcə köhnələr"}
                   </Button>
                 </div>
 
@@ -283,7 +283,7 @@ export function StockRequestListPage() {
                   actions={[
                     {
                       id: "view",
-                      label: "View",
+                      label: "Bax",
                       icon: Eye,
                       enabled: hasSelection,
                       onClick: () => {
@@ -293,14 +293,14 @@ export function StockRequestListPage() {
                     },
                     {
                       id: "edit",
-                      label: "Edit",
+                      label: "Redaktə et",
                       icon: Pencil,
                       enabled: canEditRow,
                       disabledReason:
                         st !== StockRequestStatus.Draft
-                          ? "Only draft requests can be edited."
+                          ? "Yalnız qaralama sorğular redaktə edilə bilər."
                           : !canUpdate
-                            ? "You do not have permission to edit stock requests."
+                            ? "Stok sorğularını redaktə etmək üçün icazəniz yoxdur."
                             : undefined,
                       onClick: () => {
                         if (!selectedRow || !canEditRow) return;
@@ -309,15 +309,15 @@ export function StockRequestListPage() {
                     },
                     {
                       id: "delete",
-                      label: "Delete",
+                      label: "Sil",
                       icon: Trash2,
                       variant: "destructive",
                       enabled: canDeleteRow,
                       disabledReason:
                         st !== StockRequestStatus.Draft
-                          ? "Only draft requests can be deleted."
+                          ? "Yalnız qaralama sorğular silinə bilər."
                           : !canDelete
-                            ? "You do not have permission to delete stock requests."
+                            ? "Stok sorğularını silmək üçün icazəniz yoxdur."
                             : undefined,
                       onClick: () => {
                         if (!selectedRow || !canDeleteRow) return;
@@ -326,36 +326,36 @@ export function StockRequestListPage() {
                     },
                     {
                       id: "submit",
-                      label: "Submit",
+                      label: "Göndər",
                       icon: Send,
                       enabled: canSubmitRow,
                       disabledReason:
                         st !== StockRequestStatus.Draft
-                          ? "Only draft requests can be submitted."
+                          ? "Yalnız qaralama sorğular göndərilə bilər."
                           : !canSubmit
-                            ? "You do not have permission to submit stock requests."
+                            ? "Stok sorğularını göndərmək üçün icazəniz yoxdur."
                             : undefined,
                       onClick: async () => {
                         if (!selectedRow || !canSubmitRow) return;
                         try {
                           await submitStockRequest(selectedRow.numericId);
-                          toast.success("Submitted");
+                          toast.success("Göndərildi");
                           void load();
                         } catch (err) {
-                          toast.error(toApiFormError(err, "Submit failed").message);
+                          toast.error(toApiFormError(err, "Göndərmə alınmadı").message);
                         }
                       },
                     },
                     {
                       id: "approve",
-                      label: "Approve",
+                      label: "Təsdiqlə",
                       icon: Check,
                       enabled: canApproveRow,
                       disabledReason:
                         st !== StockRequestStatus.Submitted
-                          ? "Only submitted requests can be approved."
+                          ? "Yalnız göndərilmiş sorğular təsdiqlənə bilər."
                           : !canApprove
-                            ? "You do not have permission to approve stock requests."
+                            ? "Stok sorğularını təsdiqləmək üçün icazəniz yoxdur."
                             : undefined,
                       onClick: () => {
                         if (!selectedRow || !canApproveRow) return;
@@ -364,15 +364,15 @@ export function StockRequestListPage() {
                     },
                     {
                       id: "reject",
-                      label: "Reject",
+                      label: "Rədd et",
                       icon: X,
                       variant: "outline",
                       enabled: canRejectRow,
                       disabledReason:
                         st !== StockRequestStatus.Submitted
-                          ? "Only submitted requests can be rejected."
+                          ? "Yalnız göndərilmiş sorğular rədd edilə bilər."
                           : !canReject
-                            ? "You do not have permission to reject stock requests."
+                            ? "Stok sorğularını rədd etmək üçün icazəniz yoxdur."
                             : undefined,
                       onClick: () => {
                         if (!selectedRow || !canRejectRow) return;
@@ -386,22 +386,22 @@ export function StockRequestListPage() {
                   <table className="w-full text-sm leading-[1.2] [&_td]:align-top [&_th]:align-top">
                     <thead>
                       <tr className="border-b border-border bg-muted/40">
-                        <th className="w-[1%] py-2 px-3 font-medium" aria-label="Select row" />
-                        <th className="text-left py-2 px-3 font-medium">Document</th>
-                        <th className="text-left py-2 px-3 font-medium">Request date</th>
-                        <th className="text-left py-2 px-3 font-medium">Company</th>
-                        <th className="text-left py-2 px-3 font-medium">Warehouses</th>
-                        <th className="text-left py-2 px-3 font-medium">Type</th>
+                        <th className="w-[1%] py-2 px-3 font-medium" aria-label="Sətri seç" />
+                        <th className="text-left py-2 px-3 font-medium">Sənəd</th>
+                        <th className="text-left py-2 px-3 font-medium">Sorğu tarixi</th>
+                        <th className="text-left py-2 px-3 font-medium">Şirkət</th>
+                        <th className="text-left py-2 px-3 font-medium">Anbarlar</th>
+                        <th className="text-left py-2 px-3 font-medium">Növ</th>
                         <th className="text-left py-2 px-3 font-medium">Status</th>
-                        <th className="text-left py-2 px-3 font-medium">Note</th>
-                        <th className="text-right py-2 px-3 font-medium">Lines</th>
+                        <th className="text-left py-2 px-3 font-medium">Qeyd</th>
+                        <th className="text-right py-2 px-3 font-medium">Sətirlər</th>
                       </tr>
                     </thead>
                     <tbody>
                       {slice.length === 0 ? (
                         <tr>
                           <td colSpan={9} className="py-10 text-center text-muted-foreground">
-                            No stock requests match your filters.
+                            Filtrlərə uyğun stok sorğusu tapılmadı.
                           </td>
                         </tr>
                       ) : (
@@ -425,7 +425,7 @@ export function StockRequestListPage() {
                                   onCheckedChange={(checked) => {
                                     setSelectedRowId(checked === true ? row.id : null);
                                   }}
-                                  aria-label={`Select ${row.documentNo}`}
+                                  aria-label={`${row.documentNo} seç`}
                                 />
                               </td>
                               <td className="py-2 px-3 font-mono text-xs">{row.documentNo}</td>
@@ -453,8 +453,8 @@ export function StockRequestListPage() {
                 {totalPages > 1 ? (
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
                     <span>
-                      Showing {(current - 1) * ITEMS_PER_PAGE + 1}–
-                      {Math.min(current * ITEMS_PER_PAGE, sorted.length)} of {sorted.length}
+                      Göstərilir: {(current - 1) * ITEMS_PER_PAGE + 1}–
+                      {Math.min(current * ITEMS_PER_PAGE, sorted.length)} / {sorted.length}
                     </span>
                     <div className="flex gap-2">
                       <Button
@@ -464,7 +464,7 @@ export function StockRequestListPage() {
                         disabled={current <= 1}
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
                       >
-                        Previous
+                        Əvvəlki
                       </Button>
                       <Button
                         type="button"
@@ -473,7 +473,7 @@ export function StockRequestListPage() {
                         disabled={current >= totalPages}
                         onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                       >
-                        Next
+                        Növbəti
                       </Button>
                     </div>
                   </div>
@@ -487,20 +487,20 @@ export function StockRequestListPage() {
       <ConfirmDialog
         open={deleteTarget != null}
         onOpenChange={(o) => !o && setDeleteTarget(null)}
-        title="Delete stock request?"
-        description="This removes the draft document permanently."
-        confirmLabel="Delete"
+        title="Stok sorğusu silinsin?"
+        description="Qaralama sənəd birdəfəlik silinəcək."
+        confirmLabel="Sil"
         destructive
         onConfirm={async () => {
           if (!deleteTarget) return;
           try {
             await deleteStockRequest(deleteTarget.numericId);
-            toast.success("Deleted");
+            toast.success("Silindi");
             setDeleteTarget(null);
             setSelectedRowId(null);
             void load();
           } catch (e) {
-            toast.error(toApiFormError(e, "Delete failed").message);
+            toast.error(toApiFormError(e, "Silmək alınmadı").message);
           }
         }}
       />
@@ -508,13 +508,13 @@ export function StockRequestListPage() {
       <ConfirmDialog
         open={workflowConfirm != null}
         onOpenChange={(o) => !o && setWorkflowConfirm(null)}
-        title={workflowConfirm?.kind === "reject" ? "Reject stock request?" : "Approve stock request?"}
+        title={workflowConfirm?.kind === "reject" ? "Stok sorğusu rədd edilsin?" : "Stok sorğusu təsdiqlənsin?"}
         description={
           workflowConfirm?.kind === "reject"
-            ? "The request will be marked as rejected."
-            : "The request will be marked as approved."
+            ? "Sorğu rədd edilmiş kimi qeyd olunacaq."
+            : "Sorğu təsdiqlənmiş kimi qeyd olunacaq."
         }
-        confirmLabel={workflowConfirm?.kind === "reject" ? "Reject" : "Approve"}
+        confirmLabel={workflowConfirm?.kind === "reject" ? "Rədd et" : "Təsdiqlə"}
         destructive={workflowConfirm?.kind === "reject"}
         onConfirm={async () => {
           if (!workflowConfirm) return;
@@ -522,16 +522,16 @@ export function StockRequestListPage() {
           try {
             if (kind === "approve") {
               await approveStockRequest(numericId);
-              toast.success("Approved");
+              toast.success("Təsdiqləndi");
             } else {
               await rejectStockRequest(numericId);
-              toast.success("Rejected");
+              toast.success("Rədd edildi");
             }
             setWorkflowConfirm(null);
             void load();
           } catch (e) {
             toast.error(
-              toApiFormError(e, kind === "approve" ? "Approve failed" : "Reject failed").message,
+              toApiFormError(e, kind === "approve" ? "Təsdiqləmə alınmadı" : "Rədd etmə alınmadı").message,
             );
           }
         }}

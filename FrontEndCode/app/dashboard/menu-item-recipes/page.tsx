@@ -59,7 +59,7 @@ export default function MenuItemRecipesPage() {
       setStockItems(stocks);
       setRecipes(recipeList);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load menu item recipes.");
+      setError(e instanceof Error ? e.message : "Menyu reseptləri yüklənmədi.");
     } finally {
       setLoading(false);
     }
@@ -99,7 +99,7 @@ export default function MenuItemRecipesPage() {
         if (/not found/i.test(message)) {
           setLoadedId(id);
         } else {
-          setError(message || "Failed to load recipe lines.");
+          setError(message || "Resept sətirləri yüklənmədi.");
         }
       } finally {
         if (isLatest()) setRecipeLoading(false);
@@ -124,7 +124,7 @@ export default function MenuItemRecipesPage() {
   const saveRecipe = async () => {
     const selectedMenuItemId = Number(menuItemId);
     if (!Number.isFinite(selectedMenuItemId) || selectedMenuItemId <= 0) {
-      setError("Please select a menu item.");
+      setError("Menyu elementini seçin.");
       return;
     }
 
@@ -134,11 +134,11 @@ export default function MenuItemRecipesPage() {
     }));
 
     if (normalizedLines.some((x) => !Number.isFinite(x.stockItemId) || x.stockItemId <= 0)) {
-      setError("Each recipe line must have a stock item.");
+      setError("Hər resept sətrində xammal seçilməlidir.");
       return;
     }
     if (normalizedLines.some((x) => !Number.isFinite(x.quantity) || x.quantity <= 0)) {
-      setError("Each recipe line must have quantity greater than zero.");
+      setError("Hər resept sətrində miqdar sıfırdan böyük olmalıdır.");
       return;
     }
 
@@ -171,23 +171,23 @@ export default function MenuItemRecipesPage() {
           })),
         );
       }
-      toast.success("Recipe saved successfully.");
+      toast.success("Resept yadda saxlanıldı.");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to save recipe.");
+      setError(e instanceof Error ? e.message : "Resept yadda saxlanılmadı.");
     } finally {
       setSaving(false);
     }
   };
 
   if (loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading menu item recipes...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Menyu reseptləri yüklənir...</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Menu Item Recipes</h1>
-        <p className="text-muted-foreground mt-1">Configure stock consumption rules for menu items.</p>
+        <h1 className="text-3xl font-bold text-foreground">Menyu reseptləri</h1>
+        <p className="text-muted-foreground mt-1">Menyu elementləri üçün xammal sərfiyyatı qaydalarını təyin edin.</p>
       </div>
 
       {error ? (
@@ -197,9 +197,9 @@ export default function MenuItemRecipesPage() {
       <div className="rounded-lg border p-4 space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-2 block text-sm font-medium text-foreground">Menu Item</label>
+            <label className="mb-2 block text-sm font-medium text-foreground">Menyu elementi</label>
             <select className={selectClass} value={menuItemId} onChange={(e) => setMenuItemId(e.target.value)}>
-              <option value="">Select menu item</option>
+              <option value="">Menyu elementini seçin</option>
               {branchItems.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.name}
@@ -209,17 +209,17 @@ export default function MenuItemRecipesPage() {
           </div>
           <div className="flex items-end justify-start sm:justify-end">
             <Button type="button" variant="outline" onClick={addLine} disabled={loadedId !== Number(menuItemId)}>
-              Add Recipe Line
+              Resept sətri əlavə et
             </Button>
           </div>
         </div>
 
         {recipeLoading ? (
-          <p className="text-sm text-muted-foreground">Loading selected menu item recipe...</p>
+          <p className="text-sm text-muted-foreground">Seçilmiş menyu elementinin resepti yüklənir...</p>
         ) : (
           <div className="space-y-2">
             {lines.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No recipe lines found for selected menu item.</p>
+              <p className="text-sm text-muted-foreground">Seçilmiş menyu elementi üçün resept sətri tapılmadı.</p>
             ) : (
               lines.map((line, index) => (
                 <div key={`${index}-${line.stockItemId}`} className="grid grid-cols-1 gap-2 rounded-md border p-3 sm:grid-cols-[1fr_220px_auto]">
@@ -228,7 +228,7 @@ export default function MenuItemRecipesPage() {
                     value={line.stockItemId}
                     onChange={(e) => updateLine(index, { stockItemId: e.target.value })}
                   >
-                    <option value="">Select stock item</option>
+                    <option value="">Xammal seçin</option>
                     {stockItems.map((x) => (
                       <option key={x.id} value={x.id}>
                         {x.name} ({unitLabel(x.unit)})
@@ -241,10 +241,10 @@ export default function MenuItemRecipesPage() {
                     step="0.0001"
                     value={line.quantity}
                     onChange={(e) => updateLine(index, { quantity: e.target.value })}
-                    placeholder="Quantity"
+                    placeholder="Miqdar"
                   />
                   <Button type="button" variant="destructive" onClick={() => removeLine(index)}>
-                    Remove
+                    Sil
                   </Button>
                 </div>
               ))
@@ -254,22 +254,22 @@ export default function MenuItemRecipesPage() {
 
         <div className="flex justify-end">
           <Button type="button" onClick={saveRecipe} disabled={saving || loadedId !== Number(menuItemId)}>
-            {saving ? "Saving..." : "Save Recipe"}
+            {saving ? "Saxlanılır..." : "Resepti yadda saxla"}
           </Button>
         </div>
       </div>
 
       <div className="rounded-lg border p-4">
-        <h2 className="text-lg font-semibold mb-3">Recipe List</h2>
+        <h2 className="text-lg font-semibold mb-3">Reseptlərin siyahısı</h2>
         {groupedSummary.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No recipes available.</p>
+          <p className="text-sm text-muted-foreground">Resept yoxdur.</p>
         ) : (
           <div className="space-y-2">
             {groupedSummary.map((row) => (
               <div key={row.menuItemId} className="rounded-md border px-3 py-2">
                 <h4 className="text-sm font-medium text-foreground">{row.menuItemName}</h4>
                 {row.lines.length === 0 ? (
-                  <p className="mt-1 ml-3 text-xs text-muted-foreground">No ingredients defined</p>
+                  <p className="mt-1 ml-3 text-xs text-muted-foreground">Tərkib təyin edilməyib</p>
                 ) : (
                   <ul className="mt-1 ml-3 space-y-1 text-xs text-muted-foreground list-disc">
                     {row.lines.map((line) => (

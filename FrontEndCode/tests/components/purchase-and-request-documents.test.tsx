@@ -91,11 +91,11 @@ describe("a stock purchase", () => {
   it("keeps the supplier's invoice number and saves a corrected one", async () => {
     vi.mocked(purchases.getStockPurchaseById).mockResolvedValue({ ...purchase, supplierInvoiceNo: "QF-15" } as never);
     await show(<StockPurchaseFormPage id={8} mode="edit" />);
-    await press("Save");
+    await press("Yadda saxla");
     expect(purchases.updateStockPurchase).toHaveBeenLastCalledWith(8, expect.objectContaining({ supplierInvoiceNo: "QF-15" }));
 
     await fill(screen.getByLabelText("Təchizatçının qaimə №"), " QF-16 ");
-    await press("Save");
+    await press("Yadda saxla");
     expect(purchases.updateStockPurchase).toHaveBeenLastCalledWith(8, expect.objectContaining({ supplierInvoiceNo: "QF-16" }));
   });
 
@@ -154,16 +154,16 @@ describe("a stock request", () => {
       .mockResolvedValueOnce({ ...draft, status: requests.StockRequestStatus.Submitted } as never)
       .mockResolvedValue(draft as never);
     await show(<StockRequestFormPage variant="edit" />);
-    await press("Recall");
+    await press("Geri çağır");
     expect(requests.recallStockRequest).toHaveBeenCalledWith(8);
     expect(router.replace).toHaveBeenCalledWith("/dashboard/stock-requests/8?mode=edit");
-    expect(screen.queryByRole("button", { name: "Recall" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Geri çağır" })).toBeNull();
   });
 
   it("offers no recall without the permission", async () => {
     vi.mocked(requests.getStockRequestById).mockResolvedValue({ ...draft, status: requests.StockRequestStatus.Submitted } as never);
     await show(<StockRequestFormPage variant="edit" />);
-    expect(screen.queryByRole("button", { name: "Recall" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Geri çağır" })).toBeNull();
   });
 
   it("does not send for approval while changes are unsaved", async () => {

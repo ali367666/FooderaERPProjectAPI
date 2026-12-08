@@ -23,11 +23,13 @@ import {
   type Employee,
 } from "@/lib/services/employee-service";
 import {
+  createDepartment,
   getDepartmentsForAllCompanies,
   type Department,
 } from "@/lib/services/department-service";
 import { getPositionsForAllCompanies, type Position } from "@/lib/services/position-service";
-import { getRolesForAllCompanies, type AppRole } from "@/lib/services/role-service";
+import { createRole, getRolesForAllCompanies, type AppRole } from "@/lib/services/role-service";
+import { Plus } from "lucide-react";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
 import { ApiFormError, getFieldErrorMessage, type FieldErrors } from "@/lib/api-error";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
@@ -128,6 +130,14 @@ export default function EmployeesPage() {
   const canCreateUser = useHasPermission("User.Create");
   const canUpdateUser = useHasPermission("User.Update");
   const storeMode = useCompanyStoreMode() === true;
+  const canCreateDepartment = useHasPermission("Department.Create");
+  const canCreateRole = useHasPermission("Role.Create");
+
+  // Quick add of a department or a job title (role) without leaving the employee form.
+  const [quickAdd, setQuickAdd] = useState<"department" | "role" | null>(null);
+  const [quickAddName, setQuickAddName] = useState("");
+  const [quickAddCompanyId, setQuickAddCompanyId] = useState("");
+  const [quickAddSaving, setQuickAddSaving] = useState(false);
 
   useEffect(() => {
     getWarehouses()
@@ -145,7 +155,7 @@ export default function EmployeesPage() {
       const data = ids.length > 0 ? await getEmployeesForAllCompanies(ids) : await getEmployees();
       setEmployees(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load employees.");
+      setError(err instanceof Error ? err.message : "İşçilər yüklənmədi.");
       throw err;
     } finally {
       if (!silent) setLoading(false);
@@ -213,7 +223,7 @@ export default function EmployeesPage() {
           setRestaurants([]);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load employees.");
+        setError(err instanceof Error ? err.message : "İşçilər yüklənmədi.");
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -389,7 +399,7 @@ export default function EmployeesPage() {
       },
       {
         id: "fullName",
-        label: "Employee Name",
+        label: "İşçinin adı",
         ui: "text",
         match: (row, get) => {
           const q = get("fullName").trim().toLowerCase();
@@ -409,7 +419,7 @@ export default function EmployeesPage() {
       },
       {
         id: "phone",
-        label: "Phone",
+        label: "Telefon",
         ui: "text",
         match: (row, get) => {
           const q = get("phone").trim().toLowerCase();
@@ -419,7 +429,7 @@ export default function EmployeesPage() {
       },
       {
         id: "address",
-        label: "Address",
+        label: "Ünvan",
         ui: "text",
         match: (row, get) => {
           const q = get("address").trim().toLowerCase();
@@ -429,7 +439,7 @@ export default function EmployeesPage() {
       },
       {
         id: "department",
-        label: "Department",
+        label: "Şöbə",
         ui: "select",
         options: sortedDepartmentOptions,
         match: (row, get) => {
@@ -440,7 +450,7 @@ export default function EmployeesPage() {
       },
       {
         id: "position",
-        label: "Position",
+        label: "Vəzifə",
         ui: "select",
         options: sortedPositionOptions,
         match: (row, get) => {
@@ -451,7 +461,7 @@ export default function EmployeesPage() {
       },
       {
         id: "hireDate",
-        label: "Hire Date",
+        label: "İşə qəbul tarixi",
         ui: "dateRange",
         gridClassName: "min-w-[260px] max-w-full flex-[2_1_360px]",
         match: (row, get) => {
@@ -483,14 +493,14 @@ export default function EmployeesPage() {
 
   const columns = [
     { key: "employeeId" as const, label: "ID" },
-    { key: "fullName" as const, label: "Employee" },
+    { key: "fullName" as const, label: "İşçi" },
     { key: "email" as const, label: "Email" },
-    { key: "phone" as const, label: "Phone" },
-    { key: "departmentName" as const, label: "Department" },
-    { key: "positionName" as const, label: "Position" },
-    { key: "restaurantName" as const, label: "Branch" },
+    { key: "phone" as const, label: "Telefon" },
+    { key: "departmentName" as const, label: "Şöbə" },
+    { key: "positionName" as const, label: "Vəzifə" },
+    { key: "restaurantName" as const, label: "Filial" },
     { key: "accountLabel" as const, label: "Giriş hesabı" },
-    { key: "hireDate" as const, label: "Hire Date" },
+    { key: "hireDate" as const, label: "İşə qəbul tarixi" },
     {
       key: "isActive" as const,
       label: "Status",
@@ -502,7 +512,7 @@ export default function EmployeesPage() {
               : "bg-amber-100 text-amber-800 hover:bg-amber-100"
           }
         >
-          {row.isActive ? "Active" : "Inactive"}
+          {row.isActive ? "Aktiv" : "Passiv"}
         </Badge>
       ),
     },
@@ -546,7 +556,7 @@ export default function EmployeesPage() {
   };
 
   const handleDelete = async (row: EmployeeRow) => {
-    const confirmed = window.confirm(`Delete "${row.fullName}"?`);
+    const confirmed = window.confirm(`"${row.fullName}" silinsin?`);
     if (!confirmed) return;
 
     try {
@@ -554,7 +564,7 @@ export default function EmployeesPage() {
       await deleteEmployee(row.employeeId);
       await loadEmployees(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to delete employee.";
+      const message = err instanceof Error ? err.message : "İşçi silinmədi.";
       setError(message);
       window.alert(message);
     }
@@ -567,35 +577,35 @@ export default function EmployeesPage() {
     const restaurantId = Number(form.restaurantId);
 
     if (!fullName) {
-      const msg = "Full name is required.";
+      const msg = "Ad Soyad tələb olunur.";
       setError(msg);
       window.alert(msg);
       return;
     }
 
     if (departmentsOn && (!Number.isFinite(departmentId) || departmentId <= 0)) {
-      const msg = "Department selection is required.";
+      const msg = "Şöbə seçilməlidir.";
       setError(msg);
       window.alert(msg);
       return;
     }
 
     if (!Number.isFinite(positionId) || positionId <= 0) {
-      const msg = "Position selection is required.";
+      const msg = "Vəzifə seçilməlidir.";
       setError(msg);
       window.alert(msg);
       return;
     }
 
     if (!Number.isFinite(restaurantId) || restaurantId <= 0) {
-      const msg = "Branch selection is required.";
+      const msg = "Filial seçilməlidir.";
       setError(msg);
       window.alert(msg);
       return;
     }
 
     if (!form.hireDate) {
-      const msg = "Hire date is required.";
+      const msg = "İşə qəbul tarixi tələb olunur.";
       setError(msg);
       window.alert(msg);
       return;
@@ -681,7 +691,7 @@ export default function EmployeesPage() {
       const message =
         err instanceof Error
           ? err.message
-          : "Employee save failed due to an unexpected error.";
+          : "Gözlənilməz xəta: işçi yadda saxlanılmadı.";
       setError(message);
       window.alert(message);
     } finally {
@@ -689,8 +699,56 @@ export default function EmployeesPage() {
     }
   };
 
+  // The company a quick-added department or role goes to: a role follows the picked department;
+  // otherwise the caller's own company, then the company picked in the header. Null: ask in the window.
+  const quickAddDefaultCompanyId = (kind: "department" | "role"): number | null => {
+    if (kind === "role" && departmentsOn) {
+      const cid = departmentCompanyMap.get(Number(form.departmentId));
+      if (cid != null) return cid;
+    }
+    if (!isSuperAdmin && ownCompanyId != null) return ownCompanyId;
+    return scopeCompanyId ?? ownCompanyId ?? (companies.length === 1 ? companies[0].id : null);
+  };
+
+  const openQuickAdd = (kind: "department" | "role") => {
+    const cid = quickAddDefaultCompanyId(kind);
+    setQuickAddName("");
+    setQuickAddCompanyId(cid != null ? String(cid) : "");
+    setQuickAdd(kind);
+  };
+
+  const quickAddNeedsCompany = quickAdd != null && quickAddDefaultCompanyId(quickAdd) == null;
+
+  const handleQuickAdd = async () => {
+    const name = quickAddName.trim();
+    const companyId = Number(quickAddCompanyId);
+    if (!name || !quickAdd) return;
+    if (!Number.isFinite(companyId) || companyId <= 0) {
+      window.alert("Şirkət seçilməlidir.");
+      return;
+    }
+    try {
+      setQuickAddSaving(true);
+      if (quickAdd === "department") {
+        const created = await createDepartment({ name, companyId });
+        setDepartments(await getDepartmentsForAllCompanies(companies.length ? companies.map((c) => c.id) : [companyId]));
+        // A new department has none of the old positions or branches of another company.
+        setForm((f) => ({ ...f, departmentId: String(created.id), positionId: "", restaurantId: "" }));
+      } else {
+        const roleId = await createRole(name, companyId);
+        setRoles(await getRolesForAllCompanies(companies.length ? companies.map((c) => c.id) : [companyId]));
+        setForm((f) => ({ ...f, positionId: String(roleId) }));
+      }
+      setQuickAdd(null);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : quickAdd === "department" ? "Şöbə yaradılmadı." : "Vəzifə yaradılmadı.");
+    } finally {
+      setQuickAddSaving(false);
+    }
+  };
+
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading employees...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">İşçilər yüklənir…</div>;
   }
 
   return (
@@ -698,7 +756,7 @@ export default function EmployeesPage() {
       <div>
         <h1 className="text-3xl font-bold text-foreground">İşçilər</h1>
         <p className="text-muted-foreground mt-1">
-          Əməkdaşları, şöbələri və tapşırıqarı idare edin.
+          Əməkdaşları, şöbələri və tapşırıqları idarə edin.
         </p>
       </div>
 
@@ -721,7 +779,7 @@ export default function EmployeesPage() {
         <AdvancedTableFilters defs={employeeFilterDefs} data={rows}>
           {(filtered) => (
             <DataTable
-              title="Employee List"
+              title="İşçi siyahısı"
               columns={columns}
               data={filtered}
               idSortKey="employeeId"
@@ -735,7 +793,7 @@ export default function EmployeesPage() {
                 "hireDate",
                 "address",
               ]}
-              searchPlaceholder="Search employees, email, phone, department, position..."
+              searchPlaceholder="İşçi, email, telefon, şöbə, vəzifə üzrə axtar..."
               onAdd={handleAdd}
               onEdit={handleEdit}
               onDelete={handleDelete}
@@ -745,21 +803,21 @@ export default function EmployeesPage() {
 
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{isEditMode ? "Edit Employee" : "Add Employee"}</DialogTitle>
+            <DialogTitle>{isEditMode ? "İşçini redaktə et" : "İşçi əlavə et"}</DialogTitle>
             <DialogDescription>
-              Enter employee details and save changes.
+              İşçinin məlumatlarını daxil edin və dəyişiklikləri yadda saxlayın.
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Full Name
+                Ad Soyad
               </label>
               <Input
                 value={form.fullName}
                 onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
-                placeholder="Enter full name"
+                placeholder="Ad Soyad daxil edin"
               />
               {(getFieldErrorMessage(fieldErrors, "fullname") || getFieldErrorMessage(fieldErrors, "firstname")) && (
                 <p className="mt-1 text-xs text-red-600">
@@ -770,7 +828,7 @@ export default function EmployeesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Hire Date
+                İşə qəbul tarixi
               </label>
               <Input
                 type="date"
@@ -786,13 +844,13 @@ export default function EmployeesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Email (optional)
+                Email (istəyə bağlı)
               </label>
               <Input
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                placeholder="Enter email"
+                placeholder="Email daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "email") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -803,30 +861,39 @@ export default function EmployeesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Phone (optional)
+                Telefon (istəyə bağlı)
               </label>
               <Input
                 value={form.phoneNumber}
                 onChange={(e) => setForm((f) => ({ ...f, phoneNumber: e.target.value }))}
-                placeholder="Enter phone"
+                placeholder="Telefon daxil edin"
               />
             </div>
 
             <div className="md:col-span-2">
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Address (optional)
+                Ünvan (istəyə bağlı)
               </label>
               <Input
                 value={form.address}
                 onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-                placeholder="Enter address"
+                placeholder="Ünvan daxil edin"
               />
             </div>
 
             {departmentsOn && (
               <div>
-                <label className="mb-2 block text-sm font-medium text-foreground">
-                  Department
+                <label className="mb-2 flex items-center justify-between text-sm font-medium text-foreground">
+                  Şöbə
+                  {canCreateDepartment && (
+                    <button
+                      type="button"
+                      onClick={() => openQuickAdd("department")}
+                      className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      <Plus className="h-3 w-3" /> Yeni
+                    </button>
+                  )}
                 </label>
                 <select
                   value={form.departmentId}
@@ -840,7 +907,7 @@ export default function EmployeesPage() {
                   }
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
                 >
-                  <option value="">Select department</option>
+                  <option value="">Şöbə seçin</option>
                   {departmentsForForm.map((department) => (
                     <option key={department.id} value={department.id}>
                       {department.name}
@@ -856,8 +923,17 @@ export default function EmployeesPage() {
             )}
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">
+              <label className="mb-2 flex items-center justify-between text-sm font-medium text-foreground">
                 Vəzifə (rol)
+                {canCreateRole && (
+                  <button
+                    type="button"
+                    onClick={() => openQuickAdd("role")}
+                    className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                  >
+                    <Plus className="h-3 w-3" /> Yeni
+                  </button>
+                )}
               </label>
               <select
                 value={form.positionId}
@@ -880,14 +956,14 @@ export default function EmployeesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Branch
+                Filial
               </label>
               <select
                 value={form.restaurantId}
                 onChange={(e) => setForm((f) => ({ ...f, restaurantId: e.target.value }))}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
               >
-                <option value="">Select branch</option>
+                <option value="">Filial seçin</option>
                 {restaurantsForForm.map((restaurant) => (
                   <option key={restaurant.id} value={restaurant.id}>
                     {restaurant.name}
@@ -924,10 +1000,60 @@ export default function EmployeesPage() {
               }}
               disabled={isSubmitting}
             >
-              Cancel
+              Ləğv et
             </Button>
             <Button onClick={handleSave} disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : "Save"}
+              {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={quickAdd != null} onOpenChange={(open) => !open && setQuickAdd(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{quickAdd === "department" ? "Yeni şöbə" : "Yeni vəzifə (rol)"}</DialogTitle>
+            <DialogDescription>
+              {quickAdd === "department"
+                ? "Bu formadan çıxmadan tez bir şöbə yaradın."
+                : "Bu formadan çıxmadan tez bir vəzifə yaradın. İcazələrini sonra «Rollar» səhifəsində verə bilərsiniz."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {quickAddNeedsCompany && (
+              <div>
+                <label className="mb-2 block text-sm font-medium text-foreground">Şirkət</label>
+                <select
+                  value={quickAddCompanyId}
+                  onChange={(e) => setQuickAddCompanyId(e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
+                >
+                  <option value="">Şirkət seçin</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div>
+              <label className="mb-2 block text-sm font-medium text-foreground">Ad</label>
+              <Input
+                value={quickAddName}
+                onChange={(e) => setQuickAddName(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && void handleQuickAdd()}
+                placeholder={quickAdd === "department" ? "Şöbənin adı" : "Vəzifənin adı"}
+                autoFocus
+              />
+            </div>
+          </div>
+          <div className="mt-4 flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setQuickAdd(null)} disabled={quickAddSaving}>
+              Ləğv et
+            </Button>
+            <Button onClick={handleQuickAdd} disabled={quickAddSaving || !quickAddName.trim() || !quickAddCompanyId}>
+              {quickAddSaving ? "Saxlanılır…" : "Yarat"}
             </Button>
           </div>
         </DialogContent>

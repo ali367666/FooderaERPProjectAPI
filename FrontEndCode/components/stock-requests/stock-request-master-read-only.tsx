@@ -35,15 +35,15 @@ export function StockRequestMasterReadOnly({ status, labels, className }: StockR
         <StockRequestStatusBadge status={status} />
       </div>
 
-      <Field label="Company">{labels.companyName}</Field>
-      <Field label="Request date">{labels.requestDateLabel}</Field>
+      <Field label="Şirkət">{labels.companyName}</Field>
+      <Field label="Sorğu tarixi">{labels.requestDateLabel}</Field>
 
-      <Field label="Requesting warehouse (destination)">{labels.requestingWarehouseName}</Field>
-      <Field label="Supplying warehouse (source)">{labels.supplyingWarehouseName}</Field>
+      <Field label="Sorğu edən anbar (təyinat)">{labels.requestingWarehouseName}</Field>
+      <Field label="Təchiz edən anbar (mənbə)">{labels.supplyingWarehouseName}</Field>
 
       <div className="sm:col-span-2 space-y-1 min-w-0">
         <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Description / note
+          Təsvir / qeyd
         </div>
         <div className="text-sm text-foreground whitespace-pre-wrap break-words rounded-md border border-border bg-muted/30 px-3 py-2 min-h-[72px]">
           {labels.noteDisplay}

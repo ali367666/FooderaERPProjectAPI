@@ -305,7 +305,7 @@ export default function ScaleDevicesPage() {
                   className="mt-1"
                   value={brand}
                   onChange={(e) => setBrand(e.target.value)}
-                  placeholder="Optional"
+                  placeholder="İstəyə bağlı"
                 />
               </div>
               <div>

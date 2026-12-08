@@ -94,9 +94,9 @@ type CompanyFormState = {
 };
 
 const COUNTRY_OPTIONS = [
-  { value: 1, label: "Azerbaijan", code: "AZE" },
-  { value: 2, label: "Turkey", code: "TUR" },
-  { value: 3, label: "Germany", code: "GER" },
+  { value: 1, label: "Azərbaycan", code: "AZE" },
+  { value: 2, label: "Türkiyə", code: "TUR" },
+  { value: 3, label: "Almaniya", code: "GER" },
   { value: 4, label: "USA", code: "USA" },
 ] as const;
 
@@ -157,7 +157,7 @@ export default function CompaniesPage() {
       const data = await getCompanies(true);
       setCompanies(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load companies.");
+      setError(err instanceof Error ? err.message : "Şirkətlər yüklənmədi.");
       throw err;
     } finally {
       if (!silent) setLoading(false);
@@ -174,7 +174,7 @@ export default function CompaniesPage() {
         if (isMounted) setCompanies(data);
       } catch (err) {
         if (isMounted) {
-          setError(err instanceof Error ? err.message : "Failed to load companies.");
+          setError(err instanceof Error ? err.message : "Şirkətlər yüklənmədi.");
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -426,7 +426,7 @@ export default function CompaniesPage() {
         if (isLatest()) setModulesState("failed");
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to load company details.";
+      const message = err instanceof Error ? err.message : "Şirkət məlumatları yüklənmədi.";
       setError(message);
       window.alert(message);
     }
@@ -451,7 +451,7 @@ export default function CompaniesPage() {
       await loadCompanies(true);
       await reloadCompanies();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to delete company.";
+      const message = err instanceof Error ? err.message : "Şirkət silinmədi.";
       setError(message);
       // The message on the page is hidden behind the delete window.
       window.alert(message);
@@ -467,7 +467,7 @@ export default function CompaniesPage() {
     const taxOfficeCode = form.taxOfficeCode.trim();
 
     if (!code || !name || !taxNumber || !taxOfficeCode) {
-      const msg = "Company code, company name, tax number and tax office code are required.";
+      const msg = "Şirkət kodu, şirkətin adı, VÖEN və vergi orqanının kodu tələb olunur.";
       setError(msg);
       window.alert(msg);
       return;
@@ -475,7 +475,7 @@ export default function CompaniesPage() {
 
     const selectedCountry = Number(form.country);
     if (!Number.isFinite(selectedCountry) || selectedCountry <= 0) {
-      const msg = "Country selection is required.";
+      const msg = "Ölkə seçilməlidir.";
       setError(msg);
       setFieldErrors((prev) => ({ ...prev, country: [msg] }));
       window.alert(msg);
@@ -543,7 +543,7 @@ export default function CompaniesPage() {
       const message =
         err instanceof Error
           ? err.message
-          : "Company save failed due to an unexpected error.";
+          : "Gözlənilməz xəta: şirkət yadda saxlanılmadı.";
       if (err instanceof ApiFormError) {
         setFieldErrors(err.fieldErrors);
       }
@@ -601,19 +601,19 @@ export default function CompaniesPage() {
 
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{isEditMode ? "Edit Company" : "Add Company"}</DialogTitle>
-            <DialogDescription>Enter company details and save changes.</DialogDescription>
+            <DialogTitle>{isEditMode ? "Şirkəti redaktə et" : "Şirkət əlavə et"}</DialogTitle>
+            <DialogDescription>Şirkətin məlumatlarını daxil edin və dəyişiklikləri yadda saxlayın.</DialogDescription>
           </DialogHeader>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Company Code
+                Şirkət kodu
               </label>
               <Input
                 value={form.companyCode}
                 onChange={(e) => setForm((f) => ({ ...f, companyCode: e.target.value }))}
-                placeholder="Enter company code"
+                placeholder="Şirkət kodunu daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "companycode") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -624,12 +624,12 @@ export default function CompaniesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Company Name
+                Şirkətin adı
               </label>
               <Input
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder="Enter company name"
+                placeholder="Şirkətin adını daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "name") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -643,7 +643,7 @@ export default function CompaniesPage() {
               <Input
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                placeholder="Enter email"
+                placeholder="Email daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "email") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -654,14 +654,14 @@ export default function CompaniesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Primary Phone
+                Əsas telefon
               </label>
               <Input
                 value={form.primaryPhoneNumber}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, primaryPhoneNumber: e.target.value }))
                 }
-                placeholder="Enter primary phone"
+                placeholder="Əsas telefonu daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "primaryphonenumber") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -672,14 +672,14 @@ export default function CompaniesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Secondary Phone
+                Əlavə telefon
               </label>
               <Input
                 value={form.secondaryPhoneNumber}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, secondaryPhoneNumber: e.target.value }))
                 }
-                placeholder="Enter secondary phone"
+                placeholder="Əlavə telefonu daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "secondaryphonenumber") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -690,12 +690,12 @@ export default function CompaniesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Tax Number
+                VÖEN
               </label>
               <Input
                 value={form.taxNumber}
                 onChange={(e) => setForm((f) => ({ ...f, taxNumber: e.target.value }))}
-                placeholder="Enter tax number"
+                placeholder="VÖEN daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "taxnumber") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -706,12 +706,12 @@ export default function CompaniesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Tax Office Code
+                Vergi orqanının kodu
               </label>
               <Input
                 value={form.taxOfficeCode}
                 onChange={(e) => setForm((f) => ({ ...f, taxOfficeCode: e.target.value }))}
-                placeholder="Enter tax office code"
+                placeholder="Vergi orqanının kodunu daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "taxofficecode") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -721,13 +721,13 @@ export default function CompaniesPage() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Country</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Ölkə</label>
               <select
                 value={form.country}
                 onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
               >
-                <option value="">Select country</option>
+                <option value="">Ölkə seçin</option>
                 {COUNTRY_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -742,11 +742,11 @@ export default function CompaniesPage() {
             </div>
 
             <div className="md:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-foreground">Address</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Ünvan</label>
               <Input
                 value={form.address}
                 onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-                placeholder="Enter address"
+                placeholder="Ünvan daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "address") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -757,12 +757,12 @@ export default function CompaniesPage() {
 
             <div className="md:col-span-2">
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Description
+                Təsvir
               </label>
               <Input
                 value={form.description}
                 onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                placeholder="Enter description"
+                placeholder="Təsvir daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "description") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -859,10 +859,10 @@ export default function CompaniesPage() {
               }}
               disabled={isSubmitting}
             >
-              Cancel
+              Ləğv et
             </Button>
             <Button onClick={handleSave} disabled={isSubmitting || modulesState === "loading"}>
-              {isSubmitting ? "Saving..." : "Save"}
+              {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
             </Button>
           </div>
         </DialogContent>

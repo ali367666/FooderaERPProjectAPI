@@ -282,7 +282,7 @@ export function AuditLogListPage() {
   // The server filters (see getAuditLogPage), so the definitions only describe the fields.
   const filterDefs = useMemo<TableFilterDef<ListRow>[]>(
     () => [
-      { id: "aid", label: "Log ID", ui: "text", match: () => true },
+      { id: "aid", label: "Qeyd ID", ui: "text", match: () => true },
       { id: "auser", label: "İstifadəçi", ui: "text", match: () => true },
       { id: "aaction", label: "Fəaliyyət", ui: "text", match: () => true },
       { id: "aentity", label: "Modul / Obyekt", ui: "text", match: () => true },

@@ -113,7 +113,7 @@ export function CompanyEmailSettings() {
             rel="noreferrer"
             className="text-primary underline"
           >
-            App Password
+            Tətbiq parolu (App Password)
           </a>{" "}
           yaradın.
         </p>
@@ -146,7 +146,7 @@ export function CompanyEmailSettings() {
               />
             </div>
             <div>
-              <Label htmlFor="mail-password">App Password</Label>
+              <Label htmlFor="mail-password">Tətbiq parolu (App Password)</Label>
               <Input
                 id="mail-password"
                 type="password"
@@ -159,7 +159,7 @@ export function CompanyEmailSettings() {
               />
             </div>
             <div>
-              <Label htmlFor="mail-sender">Göndərən adı (istəyə görə)</Label>
+              <Label htmlFor="mail-sender">Göndərən adı (istəyə bağlı)</Label>
               <Input
                 id="mail-sender"
                 className="mt-1"

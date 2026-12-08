@@ -512,7 +512,7 @@ export default function CounterpartiesPage() {
               </div>
               <div>
                 <Label htmlFor="cp-phone">Telefon</Label>
-                <Input id="cp-phone" className="mt-1" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="Opsional" />
+                <Input id="cp-phone" className="mt-1" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="İstəyə bağlı" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-md border p-3">

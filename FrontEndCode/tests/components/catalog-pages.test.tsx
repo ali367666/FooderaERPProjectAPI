@@ -305,7 +305,7 @@ describe("warehouses", () => {
     await show(<WarehousesPage />);
     await press("aç Anbar");
     await act(async () => { fireEvent.click(screen.getByRole("checkbox", { name: "Aktiv" })); });
-    await press("Save");
+    await press("Yadda saxla");
     expect(warehouses.updateWarehouse).toHaveBeenCalledWith(5, expect.objectContaining({ isActive: false }));
   });
   it("asks for the keepers and branch of the chosen company", async () => {

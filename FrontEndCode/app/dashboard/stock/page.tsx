@@ -322,7 +322,7 @@ export default function StockPage() {
                               {open ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
                               <span>
                                 {i.name}
-                                {i.isActive === false && <span className="ml-1.5 rounded-full bg-muted px-2 text-xs text-muted-foreground">deaktiv</span>}
+                                {i.isActive === false && <span className="ml-1.5 rounded-full bg-muted px-2 text-xs text-muted-foreground">passiv</span>}
                                 {i.barcode && <span className="block text-xs font-normal text-muted-foreground">{i.barcode}</span>}
                               </span>
                             </button>

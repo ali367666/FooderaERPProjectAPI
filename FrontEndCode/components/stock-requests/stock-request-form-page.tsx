@@ -150,7 +150,7 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
         const wh = await getWarehouses();
         if (!cancelled) setAllWarehouses(wh);
       } catch {
-        if (!cancelled) toast.error("Failed to load warehouses");
+        if (!cancelled) toast.error("Anbarlar yüklənmədi");
       }
     })();
     return () => {
@@ -192,7 +192,7 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
       try {
         await refreshStockItems(cid);
       } catch {
-        if (!cancelled) toast.error("Failed to load stock items");
+        if (!cancelled) toast.error("Məhsullar yüklənmədi");
       }
     })();
     return () => {
@@ -213,7 +213,7 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
   useEffect(() => {
     if (variant !== "edit") return;
     if (!Number.isFinite(documentId) || documentId <= 0) {
-      setLoadError("Invalid document");
+      setLoadError("Yanlış sənəd");
       setLoading(false);
       return;
     }
@@ -231,7 +231,7 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
         setNote(doc.note ?? "");
         hydrateLinesFromDto(doc);
       } catch (e) {
-        if (!cancelled) setLoadError(toApiFormError(e, "Load failed").message);
+        if (!cancelled) setLoadError(toApiFormError(e, "Yüklənmədi").message);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -244,7 +244,7 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
   useEffect(() => {
     if (variant !== "edit" || !loaded) return;
     if (modeParam === "edit" && loaded.status !== StockRequestStatus.Draft) {
-      toast.message("This document is not editable; opening as view.");
+      toast.message("Bu sənəd redaktə edilə bilməz; baxış rejimində açılır.");
       router.replace(`/dashboard/stock-requests/${loaded.id}?mode=view`);
     }
   }, [variant, loaded, modeParam, router]);
@@ -252,31 +252,31 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
   const validate = (): boolean => {
     const me: typeof masterErrors = {};
     const le: Record<string, string | undefined> = {};
-    if (!companyId) me.company = "Company is required.";
-    if (!requestingWarehouseId) me.requestingWarehouse = "Requesting warehouse is required.";
-    if (!supplyingWarehouseId) me.supplyingWarehouse = "Supplying warehouse is required.";
+    if (!companyId) me.company = "Şirkət seçilməlidir.";
+    if (!requestingWarehouseId) me.requestingWarehouse = "Sorğu edən anbar seçilməlidir.";
+    if (!supplyingWarehouseId) me.supplyingWarehouse = "Təchiz edən anbar seçilməlidir.";
     if (
       requestingWarehouseId &&
       supplyingWarehouseId &&
       requestingWarehouseId === supplyingWarehouseId
     ) {
-      me.warehousesSame = "Requesting and supplying warehouses must be different.";
+      me.warehousesSame = "Sorğu edən və təchiz edən anbarlar fərqli olmalıdır.";
     }
 
     const nonEmptyLines = lines.filter(
       (l) => l.stockItemId != null || (l.quantity && Number(l.quantity) !== 0),
     );
     if (nonEmptyLines.length === 0) {
-      le._form = "At least one line is required.";
+      le._form = "Ən azı bir sətir olmalıdır.";
     }
 
     for (const line of lines) {
       const hasQty = line.quantity !== "" && Number.isFinite(Number(line.quantity));
       const isRowTouched = line.stockItemId != null || hasQty;
       if (!isRowTouched) continue;
-      if (line.stockItemId == null) le[line.key] = "Stock item is required.";
+      if (line.stockItemId == null) le[line.key] = "Məhsul seçilməlidir.";
       else if (!hasQty || Number(line.quantity) <= 0)
-        le[line.key] = "Quantity must be greater than 0.";
+        le[line.key] = "Miqdar 0-dan böyük olmalıdır.";
     }
 
     setMasterErrors(me);
@@ -329,7 +329,7 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
           note: note.trim() || null,
           lines: payloadLines.map((l) => ({ stockItemId: l.stockItemId, quantity: l.quantity })),
         });
-        toast.success("Stock request created");
+        toast.success("Stok sorğusu yaradıldı");
         if (closeAfter) router.push("/dashboard/stock-requests");
         else router.push(`/dashboard/stock-requests/${id}?mode=edit`);
       } else if (loaded) {
@@ -343,14 +343,14 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
             quantity: l.quantity,
           })),
         });
-        toast.success("Saved");
+        toast.success("Yadda saxlanıldı");
         const doc = await getStockRequestById(loaded.id);
         setLoaded(doc);
         hydrateLinesFromDto(doc);
         if (closeAfter) router.push("/dashboard/stock-requests");
       }
     } catch (e) {
-      toast.error(toApiFormError(e, "Save failed").message);
+      toast.error(toApiFormError(e, "Yadda saxlamaq alınmadı").message);
     } finally {
       setSaving(false);
     }
@@ -358,7 +358,7 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
 
   const docNo =
     variant === "create"
-      ? "New document"
+      ? "Yeni sənəd"
       : loaded
         ? `SR-${String(loaded.id).padStart(5, "0")}`
         : "…";
@@ -370,7 +370,7 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
       actions={[
         {
           key: "submit",
-          label: "Submit",
+          label: "Göndər",
           show:
             variant === "edit" &&
             !!loaded &&
@@ -386,18 +386,18 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
             }
             try {
               await submitStockRequest(loaded.id);
-              toast.success("Submitted");
+              toast.success("Göndərildi");
               const doc = await getStockRequestById(loaded.id);
               setLoaded(doc);
               router.replace(`/dashboard/stock-requests/${loaded.id}?mode=view`);
             } catch (e) {
-              toast.error(toApiFormError(e, "Submit failed").message);
+              toast.error(toApiFormError(e, "Göndərmə alınmadı").message);
             }
           },
         },
         {
           key: "recall",
-          label: "Recall",
+          label: "Geri çağır",
           show:
             variant === "edit" &&
             !!loaded &&
@@ -408,19 +408,19 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
             if (!loaded) return;
             try {
               await recallStockRequest(loaded.id);
-              toast.success("Recalled");
+              toast.success("Sorğu geri çağırıldı");
               const doc = await getStockRequestById(loaded.id);
               setLoaded(doc);
               hydrateLinesFromDto(doc);
               router.replace(`/dashboard/stock-requests/${loaded.id}?mode=edit`);
             } catch (e) {
-              toast.error(toApiFormError(e, "Recall failed").message);
+              toast.error(toApiFormError(e, "Geri çağırmaq alınmadı").message);
             }
           },
         },
         {
           key: "approve",
-          label: "Approve",
+          label: "Təsdiqlə",
           variant: "default",
           show:
             variant === "edit" &&
@@ -432,18 +432,18 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
             if (!loaded) return;
             try {
               await approveStockRequest(loaded.id);
-              toast.success("Approved");
+              toast.success("Təsdiqləndi");
               const doc = await getStockRequestById(loaded.id);
               setLoaded(doc);
               hydrateLinesFromDto(doc);
             } catch (e) {
-              toast.error(toApiFormError(e, "Approve failed").message);
+              toast.error(toApiFormError(e, "Təsdiqləmə alınmadı").message);
             }
           },
         },
         {
           key: "reject",
-          label: "Reject",
+          label: "Rədd et",
           variant: "destructive",
           show:
             variant === "edit" &&
@@ -455,12 +455,12 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
             if (!loaded) return;
             try {
               await rejectStockRequest(loaded.id);
-              toast.success("Rejected");
+              toast.success("Rədd edildi");
               const doc = await getStockRequestById(loaded.id);
               setLoaded(doc);
               hydrateLinesFromDto(doc);
             } catch (e) {
-              toast.error(toApiFormError(e, "Reject failed").message);
+              toast.error(toApiFormError(e, "Rədd etmə alınmadı").message);
             }
           },
         },
@@ -473,20 +473,20 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
       <div className="space-y-4">
         <p className="text-destructive text-sm">{loadError}</p>
         <Button type="button" variant="outline" onClick={() => router.push("/dashboard/stock-requests")}>
-          Back to list
+          Siyahıya qayıt
         </Button>
       </div>
     );
   }
 
   if (variant === "edit" && loading) {
-    return <p className="text-sm text-muted-foreground">Loading document…</p>;
+    return <p className="text-sm text-muted-foreground">Sənəd yüklənir…</p>;
   }
 
   return (
     <div className="space-y-6 max-w-6xl">
       <DocumentHeader
-        title={variant === "create" ? "New stock request" : "Stock request"}
+        title={variant === "create" ? "Yeni stok sorğusu" : "Stok sorğusu"}
         documentNo={docNo}
         statusBadge={<StockRequestStatusBadge status={status} />}
         rightSlot={
@@ -495,16 +495,16 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
             {!effectiveReadOnly ? (
               <>
                 <Button type="button" variant="outline" disabled={saving} onClick={() => handleSave(false)}>
-                  Save
+                  Yadda saxla
                 </Button>
                 <Button type="button" disabled={saving} onClick={() => handleSave(true)}>
-                  Save &amp; close
+                  Yadda saxla və bağla
                 </Button>
               </>
             ) : null}
             {variant === "edit" && loaded?.status === StockRequestStatus.Draft ? (
               <Button type="button" variant="outline" onClick={() => setDeleteOpen(true)}>
-                Delete
+                Sil
               </Button>
             ) : null}
             <Button
@@ -512,18 +512,18 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
               variant="ghost"
               onClick={() => router.push("/dashboard/stock-requests")}
             >
-              Cancel
+              Ləğv et
             </Button>
           </div>
         }
       />
 
       <MasterFormCard
-        title="Master"
+        title="Əsas məlumatlar"
         description={
           useReadOnlyPresentation
             ? undefined
-            : "Requesting warehouse is the destination; supplying warehouse is the source (per API)."
+            : "Sorğu edən anbar təyinat, təchiz edən anbar isə mənbədir."
         }
       >
         {useReadOnlyPresentation && loaded && detailLabels ? (
@@ -551,7 +551,7 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
               errors={masterErrors}
             />
             {variant === "create" && !companyId ? (
-              <p className="text-xs text-muted-foreground">Select a company to enable warehouse fields.</p>
+              <p className="text-xs text-muted-foreground">Anbar sahələrini aktivləşdirmək üçün şirkət seçin.</p>
             ) : null}
           </>
         )}
@@ -562,7 +562,7 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
         headerRight={
           !effectiveReadOnly ? (
             <span className="text-xs text-muted-foreground">
-              {companyId && stockItems.length === 0 ? "Bu şirkətdə stok məhsulu tapılmadı." : "Add items from the selected company."}
+              {companyId && stockItems.length === 0 ? "Bu şirkətdə stok məhsulu tapılmadı." : "Seçilmiş şirkətin məhsullarını əlavə edin."}
             </span>
           ) : null
         }
@@ -581,18 +581,18 @@ export function StockRequestFormPage({ variant }: { variant: Variant }) {
       <ConfirmDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="Delete this draft?"
-        description="This cannot be undone."
+        title="Bu qaralama silinsin?"
+        description="Bu əməliyyat geri qaytarıla bilməz."
         destructive
-        confirmLabel="Delete"
+        confirmLabel="Sil"
         onConfirm={async () => {
           if (!loaded) return;
           try {
             await deleteStockRequest(loaded.id);
-            toast.success("Deleted");
+            toast.success("Silindi");
             router.push("/dashboard/stock-requests");
           } catch (e) {
-            toast.error(toApiFormError(e, "Delete failed").message);
+            toast.error(toApiFormError(e, "Silmək alınmadı").message);
           }
         }}
       />
