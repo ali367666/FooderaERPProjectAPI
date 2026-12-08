@@ -29,6 +29,7 @@ import {
   getCounterpartyCategories,
   type CounterpartyCategory,
 } from "@/lib/services/counterparty-category-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const FIXED_CATEGORY_ORDER = [
   "tədarükçü",
@@ -155,7 +156,7 @@ export default function CounterpartiesPage() {
     const question = next
       ? `"${selected.name}" yenidən aktiv edilsin?`
       : `"${selected.name}" passiv edilsin? Siyahılarda görünməyəcək, sonra yenidən aktiv etmək olar.`;
-    if (!window.confirm(question)) return;
+    if (!await confirmDialog(question)) return;
     try {
       await updateCounterparty(selected.id, {
         name: selected.name,
@@ -175,7 +176,7 @@ export default function CounterpartiesPage() {
       toast.error("Sabit bank silinə bilməz.");
       return;
     }
-    if (!window.confirm(`"${row.name}" konturagentini silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" konturagentini silmək istəyirsiniz?`)) return;
     try {
       await deleteCounterparty(row.counterpartyId);
       toast.success("Konturagent silindi.");

@@ -13,6 +13,7 @@ import {
   sendCompanyTestEmail,
   type CompanyEmailSettings as Settings,
 } from "@/lib/services/company-email-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -88,8 +89,8 @@ export function CompanyEmailSettings() {
       "Test məktubu göndərilmədi",
     );
 
-  const remove = () => {
-    if (!window.confirm("Poçt ayarları silinsin? Çekləri e-poçtla göndərmək mümkün olmayacaq.")) return;
+  const remove = async () => {
+    if (!await confirmDialog("Poçt ayarları silinsin? Çekləri e-poçtla göndərmək mümkün olmayacaq.")) return;
     void run(
       "delete",
       async () => {

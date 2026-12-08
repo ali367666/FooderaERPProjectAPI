@@ -35,6 +35,7 @@ import {
   updatePrinterStationType,
   type PrinterStationType,
 } from "@/lib/services/printer-station-type-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background";
@@ -187,7 +188,7 @@ export default function PrintersPage() {
   };
 
   const handleDeleteStation = async (s: PrinterStationType) => {
-    if (!window.confirm(`"${s.name}" stansiyasını silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${s.name}" stansiyasını silmək istəyirsiniz?`)) return;
     try {
       await deletePrinterStationType(s.id);
       toast.success("Stansiya silindi.");
@@ -232,7 +233,7 @@ export default function PrintersPage() {
   };
 
   const handleDelete = async (row: PrinterRow) => {
-    if (!window.confirm(`"${row.name}" printerini silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" printerini silmək istəyirsiniz?`)) return;
     try {
       await deletePrinter(row.printerId);
       toast.success("Printer silindi.");

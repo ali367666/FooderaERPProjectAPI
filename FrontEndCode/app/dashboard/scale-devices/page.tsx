@@ -28,6 +28,7 @@ import {
   type ScaleDevice,
 } from "@/lib/services/scale-device-service";
 import { EMPTY_SCALE_SETTINGS, ScaleSettingsFields, type ScaleSettings } from "@/components/devices/scale-settings-fields";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background";
@@ -147,7 +148,7 @@ export default function ScaleDevicesPage() {
   };
 
   const handleDelete = async (row: ScaleDeviceRow) => {
-    if (!window.confirm(`"${row.name}" tərəzisini silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" tərəzisini silmək istəyirsiniz?`)) return;
     try {
       await deleteScaleDevice(row.deviceId);
       toast.success("Tərəzi silindi.");

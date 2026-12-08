@@ -35,6 +35,7 @@ import { ApiFormError, getFieldErrorMessage, type FieldErrors } from "@/lib/api-
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { filterBySelectedCompany } from "@/lib/company-scope-utils";
 import { SuperAdminOnly } from "@/components/super-admin-only";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 type WarehouseRow = {
   id: string;
@@ -355,12 +356,12 @@ export default function WarehousesPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Anbar yüklənmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
   const handleDelete = async (row: WarehouseRow) => {
-    if (!window.confirm(`"${row.name}" anbarını silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" anbarını silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteWarehouse(row.warehouseId);
@@ -368,7 +369,7 @@ export default function WarehousesPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Silinmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
@@ -377,11 +378,11 @@ export default function WarehousesPage() {
     const comp = Number(companyId);
     const t = Number(type) as WarehouseTypeValue;
     if (!trimmed) {
-      window.alert("Ad vacibdir.");
+      void alertDialog("Ad vacibdir.");
       return;
     }
     if (!Number.isFinite(comp) || comp <= 0) {
-      window.alert("Şirkət vacibdir.");
+      void alertDialog("Şirkət vacibdir.");
       return;
     }
     const resEmpRaw = responsibleEmployeeId.trim();
@@ -391,13 +392,13 @@ export default function WarehousesPage() {
     const driverNum = driverRaw ? Number(driverRaw) : NaN;
 
     if (t === WarehouseType.Restaurant && !restaurantId) {
-      window.alert("Filial anbarı üçün filialı seçin. Mağaza satışı yalnız filialın anbarından edilir.");
+      void alertDialog("Filial anbarı üçün filialı seçin. Mağaza satışı yalnız filialın anbarından edilir.");
       return;
     }
 
     if (isVehicleT) {
       if (!Number.isFinite(driverNum) || driverNum <= 0) {
-        window.alert("Maşın anbarı üçün sürücü seçin.");
+        void alertDialog("Maşın anbarı üçün sürücü seçin.");
         return;
       }
     }
@@ -428,7 +429,7 @@ export default function WarehousesPage() {
       if (err instanceof ApiFormError) setFieldErrors(err.fieldErrors);
       const message = err instanceof Error ? err.message : "Yadda saxlanılmadı.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }

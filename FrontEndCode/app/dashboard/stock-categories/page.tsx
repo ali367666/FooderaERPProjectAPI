@@ -28,6 +28,7 @@ import { ApiFormError, getFieldErrorMessage, type FieldErrors } from "@/lib/api-
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { filterBySelectedCompany } from "@/lib/company-scope-utils";
 import { SuperAdminOnly } from "@/components/super-admin-only";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 type CategoryRow = {
   id: string;
@@ -227,12 +228,12 @@ export default function StockCategoriesPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Kateqoriya yüklənmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
   const handleDelete = async (row: CategoryRow) => {
-    if (!window.confirm(`"${row.name}" kateqoriyasını silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" kateqoriyasını silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteStockCategory(row.categoryId);
@@ -240,7 +241,7 @@ export default function StockCategoriesPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Silinmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
@@ -248,11 +249,11 @@ export default function StockCategoriesPage() {
     const trimmed = name.trim();
     const comp = Number(companyId);
     if (!trimmed) {
-      window.alert("Kateqoriya adı vacibdir.");
+      void alertDialog("Kateqoriya adı vacibdir.");
       return;
     }
     if (!Number.isFinite(comp) || comp <= 0) {
-      window.alert("Şirkət vacibdir.");
+      void alertDialog("Şirkət vacibdir.");
       return;
     }
     const parentRaw = parentId.trim();
@@ -260,11 +261,11 @@ export default function StockCategoriesPage() {
     if (parentRaw) {
       const p = Number(parentRaw);
       if (!Number.isFinite(p) || p <= 0) {
-        window.alert("Ana kateqoriya yanlışdır.");
+        void alertDialog("Ana kateqoriya yanlışdır.");
         return;
       }
       if (isEditMode && editingId != null && p === editingId) {
-        window.alert("Kateqoriya özünün ana kateqoriyası ola bilməz.");
+        void alertDialog("Kateqoriya özünün ana kateqoriyası ola bilməz.");
         return;
       }
       parent = p;
@@ -294,7 +295,7 @@ export default function StockCategoriesPage() {
       if (err instanceof ApiFormError) setFieldErrors(err.fieldErrors);
       const message = err instanceof Error ? err.message : "Yadda saxlanılmadı.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }

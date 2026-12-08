@@ -33,6 +33,7 @@ import {
 import { getCompanySettingsBranding } from "@/lib/services/company-settings-service";
 import { ApiFormError, getFieldErrorMessage, type FieldErrors } from "@/lib/api-error";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 const MODULE_FIELDS: Array<{ key: keyof CompanyModules; label: string }> = [
   { key: "moduleFilial", label: "Filial" },
@@ -356,7 +357,7 @@ export default function CompaniesPage() {
     const text = row.isArchived
       ? `"${row.name}" şirkəti bərpa olunsun? İşçiləri yenidən daxil ola biləcək.`
       : `"${row.name}" şirkəti dayandırılsın? Heç kim (işçilər, POS) daxil ola bilməyəcək, data saxlanılacaq. İstədiyiniz vaxt bərpa edə bilərsiniz.`;
-    if (!window.confirm(text)) return;
+    if (!await confirmDialog(text)) return;
     try {
       setError(null);
       await setCompanyArchived(row.companyId, !row.isArchived);
@@ -365,7 +366,7 @@ export default function CompaniesPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to change the company's state.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
@@ -428,13 +429,13 @@ export default function CompaniesPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Şirkət məlumatları yüklənmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
   const handleDelete = async (row: CompanyRow) => {
     if (!row.isArchived) {
-      window.alert("Şirkəti silmək üçün əvvəlcə onu «Dayandır» edin. Dayandırılmış şirkət silinə bilər.");
+      void alertDialog("Şirkəti silmək üçün əvvəlcə onu «Dayandır» edin. Dayandırılmış şirkət silinə bilər.");
       return;
     }
     setDeleteText("");
@@ -454,7 +455,7 @@ export default function CompaniesPage() {
       const message = err instanceof Error ? err.message : "Şirkət silinmədi.";
       setError(message);
       // The message on the page is hidden behind the delete window.
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setDeleting(false);
     }
@@ -469,7 +470,7 @@ export default function CompaniesPage() {
     if (!code || !name || !taxNumber || !taxOfficeCode) {
       const msg = "Şirkət kodu, şirkətin adı, VÖEN və vergi orqanının kodu tələb olunur.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
@@ -478,14 +479,14 @@ export default function CompaniesPage() {
       const msg = "Ölkə seçilməlidir.";
       setError(msg);
       setFieldErrors((prev) => ({ ...prev, country: [msg] }));
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
     if (!isEditMode && !/^\d{6,20}$/.test(form.ownerCode.trim())) {
       const msg = "Şirkət SuperAdmin-inin kodu 6-20 rəqəm olmalıdır.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
@@ -530,7 +531,7 @@ export default function CompaniesPage() {
       if (companyId && modulesState === "ready") {
         await setCompanyModules(companyId, modules);
       } else if (modulesState === "failed") {
-        window.alert("Şirkətin modulları yüklənmədiyi üçün onlar dəyişdirilmədi.");
+        void alertDialog("Şirkətin modulları yüklənmədiyi üçün onlar dəyişdirilmədi.");
       }
 
       setIsDialogOpen(false);
@@ -548,7 +549,7 @@ export default function CompaniesPage() {
         setFieldErrors(err.fieldErrors);
       }
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }

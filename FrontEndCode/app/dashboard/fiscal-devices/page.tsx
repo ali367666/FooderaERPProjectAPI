@@ -31,6 +31,7 @@ import {
   type FiscalDeviceProviderValue,
 } from "@/lib/services/fiscal-device-service";
 import { useIsSuperAdmin } from "@/hooks/use-auth-permissions";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background";
@@ -155,7 +156,7 @@ export default function FiscalDevicesPage() {
   };
 
   const handleDelete = async (row: FiscalDeviceRow) => {
-    if (!window.confirm(`"${row.name}" fiskal cihazını silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" fiskal cihazını silmək istəyirsiniz?`)) return;
     try {
       await deleteFiscalDevice(row.deviceId);
       toast.success("Fiskal cihaz silindi.");

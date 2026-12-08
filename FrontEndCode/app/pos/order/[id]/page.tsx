@@ -103,6 +103,7 @@ import {
   getCompanySettingsBranding,
   type CompanySettingsBranding,
 } from "@/lib/services/company-settings-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 function isWaiterRole(): boolean {
   const roles = getStoredAuthUser()?.roles ?? [];
@@ -1300,7 +1301,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
   // "Qəbz çap et" is the final print: afterwards the order cannot be edited (only unlocked by a manager).
   const handlePrintBill = async () => {
     if (!order || order.lines.length === 0) return;
-    if (!window.confirm("Qəbz çap edildikdən sonra sifarişə düzəliş etmək olmaz. Davam edək?")) return;
+    if (!await confirmDialog("Qəbz çap edildikdən sonra sifarişə düzəliş etmək olmaz. Davam edək?")) return;
     setBusy(true);
     try {
       const locked = await markBillPrinted(order.id, true);

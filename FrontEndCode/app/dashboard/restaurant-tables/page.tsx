@@ -33,6 +33,7 @@ import { getRestaurantSections, type RestaurantSection } from "@/lib/services/re
 import { ApiFormError, getFieldErrorMessage, type FieldErrors } from "@/lib/api-error";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { filterBySelectedCompany } from "@/lib/company-scope-utils";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 type RestaurantTableRow = {
   id: string;
@@ -357,7 +358,7 @@ export default function RestaurantTablesPage() {
   };
 
   const handleDelete = async (row: RestaurantTableRow) => {
-    if (!window.confirm(`"${row.name}" masasını silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" masasını silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteRestaurantTable(row.tableId);
@@ -365,7 +366,7 @@ export default function RestaurantTablesPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Filial masası silinmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
@@ -375,19 +376,19 @@ export default function RestaurantTablesPage() {
     if (!Number.isFinite(restaurantId) || restaurantId <= 0) {
       setError("Filial seçilməlidir.");
       // The message on the page is hidden behind this window.
-      window.alert("Filial seçilməlidir.");
+      void alertDialog("Filial seçilməlidir.");
       return;
     }
     if (!form.name.trim()) {
       setError("Masa nömrəsi vacibdir.");
       // The message on the page is hidden behind this window.
-      window.alert("Masa nömrəsi vacibdir.");
+      void alertDialog("Masa nömrəsi vacibdir.");
       return;
     }
     if (capacity != null && (!Number.isInteger(capacity) || capacity < 0)) {
       setError("Tutum mənfi ola bilməz.");
       // The message on the page is hidden behind this window.
-      window.alert("Tutum mənfi ola bilməz.");
+      void alertDialog("Tutum mənfi ola bilməz.");
       return;
     }
 
@@ -421,7 +422,7 @@ export default function RestaurantTablesPage() {
           ? err.message
           : "Gözlənilməz xəta səbəbindən filial masası yadda saxlanılmadı.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }

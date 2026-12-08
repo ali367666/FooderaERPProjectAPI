@@ -48,6 +48,7 @@ import {
 import { Tag, X as XIcon } from "lucide-react";
 import { formatCurrency } from "@/lib/format-currency";
 import { SuperAdminOnly } from "@/components/super-admin-only";
+import { promptDialog } from "@/lib/app-dialog";
 
 type Variant = "create" | "edit";
 
@@ -620,15 +621,15 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => {
-                                  const typed = window.prompt("Miqdar", String(line.quantity));
+                                onClick={async () => {
+                                  const typed = await promptDialog("Miqdar", String(line.quantity));
                                   if (typed == null) return;
                                   const quantity = Number(typed.replace(",", "."));
                                   if (!Number.isFinite(quantity) || quantity <= 0) {
                                     toast.error("Menyu məhsulunu və miqdarı seçin.");
                                     return;
                                   }
-                                  const lineNote = window.prompt("Qeyd", line.note ?? "");
+                                  const lineNote = await promptDialog("Qeyd", line.note ?? "");
                                   if (lineNote == null) return;
                                   void updateLine({ ...line, quantity, note: lineNote });
                                 }}

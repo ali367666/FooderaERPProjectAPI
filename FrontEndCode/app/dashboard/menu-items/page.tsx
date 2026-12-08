@@ -62,6 +62,7 @@ import { useCompanyStoreMode } from "@/hooks/use-company-store-mode";
 import { useOptionalSelectedRestaurant } from "@/contexts/selected-restaurant-context";
 import { BranchNote } from "@/components/branch-note";
 import { soldInBranch } from "@/lib/sold-in-branch";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 type MenuItemRow = {
   id: string;
@@ -248,14 +249,14 @@ export default function MenuItemsPage() {
   }, []);
 
   const handleBulkResetWeightCodes = async () => {
-    if (!window.confirm("Bütün çəki (kq/qram) məhsullarının çəki kodu sıfırlansın?")) return;
+    if (!await confirmDialog("Bütün çəki (kq/qram) məhsullarının çəki kodu sıfırlansın?")) return;
     setBulkResetBusy(true);
     try {
       const count = await bulkResetWeightCodes();
-      window.alert(`${count} məhsulun çəki kodu sıfırlandı.`);
+      void alertDialog(`${count} məhsulun çəki kodu sıfırlandı.`);
       await loadData(true);
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Çəki kodları sıfırlanmadı.");
+      void alertDialog(err instanceof Error ? err.message : "Çəki kodları sıfırlanmadı.");
     } finally {
       setBulkResetBusy(false);
     }
@@ -270,7 +271,7 @@ export default function MenuItemsPage() {
       setNewItemTypeName("");
       await loadItemTypes();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Növ əlavə olunmadı.");
+      void alertDialog(err instanceof Error ? err.message : "Növ əlavə olunmadı.");
     } finally {
       setSavingItemType(false);
     }
@@ -290,19 +291,19 @@ export default function MenuItemsPage() {
       setEditingItemTypeId(null);
       await loadItemTypes();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Növ yenilənmədi.");
+      void alertDialog(err instanceof Error ? err.message : "Növ yenilənmədi.");
     } finally {
       setSavingItemType(false);
     }
   };
 
   const handleDeleteItemType = async (t: MenuItemTypeOption) => {
-    if (!window.confirm(`"${t.name}" növünü silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${t.name}" növünü silmək istəyirsiniz?`)) return;
     try {
       await deleteMenuItemType(t.id);
       await loadItemTypes();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Növ silinmədi.");
+      void alertDialog(err instanceof Error ? err.message : "Növ silinmədi.");
     }
   };
 
@@ -620,13 +621,13 @@ export default function MenuItemsPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Menyu elementi yüklənmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
   const handleDelete = async (row: MenuItemRow) => {
     if (!canDelete) return;
-    if (!window.confirm(`"${row.name}" menyu elementini silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" menyu elementini silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteMenuItem(row.itemId);
@@ -634,7 +635,7 @@ export default function MenuItemsPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Menyu elementi silinmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
@@ -649,7 +650,7 @@ export default function MenuItemsPage() {
       setNewDialogItemTypeName("");
       setIsItemTypeDialogOpen(false);
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Növ əlavə olunmadı.");
+      void alertDialog(err instanceof Error ? err.message : "Növ əlavə olunmadı.");
     } finally {
       setIsItemTypeSubmitting(false);
     }
@@ -673,7 +674,7 @@ export default function MenuItemsPage() {
       setIsCategoryDialogOpen(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Kateqoriya yaradılmadı.";
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsCategorySubmitting(false);
     }
@@ -687,27 +688,27 @@ export default function MenuItemsPage() {
     if (!trimmedName) {
       const msg = "Məhsulun adı vacibdir.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
     if (!Number.isFinite(categoryId) || categoryId <= 0) {
       const msg = "Kateqoriya vacibdir.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
     // An empty field is not "free of charge".
     if (price.trim() === "" || !Number.isFinite(priceNum) || priceNum < 0) {
       const msg = "Düzgün qiymət yazın.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
     const itemTypeIdNum = Number(itemTypeId);
     if (!Number.isFinite(itemTypeIdNum) || itemTypeIdNum <= 0) {
       const msg = "Məhsul növü vacibdir.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
@@ -717,7 +718,7 @@ export default function MenuItemsPage() {
     if (!prepOk) {
       const msg = "Hazırlanma növünü seçin.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
@@ -789,7 +790,7 @@ export default function MenuItemsPage() {
       const message =
         err instanceof Error ? err.message : "Gözlənilməz xəta səbəbindən yadda saxlanılmadı.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -977,7 +978,7 @@ export default function MenuItemsPage() {
                         // The window may by now be showing another product.
                         if (form === formRef.current) setImageUrl(url);
                       } catch (err) {
-                        window.alert(err instanceof Error ? err.message : "Şəkil yüklənmədi");
+                        void alertDialog(err instanceof Error ? err.message : "Şəkil yüklənmədi");
                       } finally {
                         if (form === formRef.current) setUploadingImage(false);
                       }

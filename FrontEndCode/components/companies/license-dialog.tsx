@@ -24,6 +24,7 @@ import {
   updateCompanyLicense,
   type CompanyLicenseDetail,
 } from "@/lib/services/license-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const fieldClass = "border-slate-400 bg-white shadow-sm";
 const selectClass = "flex h-10 w-full rounded-md border border-slate-400 bg-white px-3 shadow-sm py-2 text-sm";
@@ -165,7 +166,7 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
 
   const handleRevoke = (deviceId: number, name: string) =>
     run(async () => {
-      if (!company || !window.confirm(`"${name}" cihazının girişi ləğv edilsin?`)) return;
+      if (!company || !await confirmDialog(`"${name}" cihazının girişi ləğv edilsin?`)) return;
       await revokeDevice(deviceId);
       apply(await getCompanyLicense(company.id));
       toast.success("Cihaz ləğv edildi");

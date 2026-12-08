@@ -42,6 +42,7 @@ import { EmployeeAccessFields } from "@/components/employees/employee-access-fie
 import { accessFromUser, buildUserInput, emptyAccess, validateAccess, type EmployeeAccess } from "@/lib/employee-access";
 import { createUser, getUserById, updateUser, type AppUser } from "@/lib/services/user-admin-service";
 import { getWarehouses, type Warehouse } from "@/lib/services/warehouse-service";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 type EmployeeRow = {
   accountLabel: string;
@@ -556,7 +557,7 @@ export default function EmployeesPage() {
   };
 
   const handleDelete = async (row: EmployeeRow) => {
-    const confirmed = window.confirm(`"${row.fullName}" silinsin?`);
+    const confirmed = await confirmDialog(`"${row.fullName}" silinsin?`);
     if (!confirmed) return;
 
     try {
@@ -566,7 +567,7 @@ export default function EmployeesPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "İşçi silinmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
@@ -579,35 +580,35 @@ export default function EmployeesPage() {
     if (!fullName) {
       const msg = "Ad Soyad tələb olunur.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
     if (departmentsOn && (!Number.isFinite(departmentId) || departmentId <= 0)) {
       const msg = "Şöbə seçilməlidir.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
     if (!Number.isFinite(positionId) || positionId <= 0) {
       const msg = "Vəzifə seçilməlidir.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
     if (!Number.isFinite(restaurantId) || restaurantId <= 0) {
       const msg = "Filial seçilməlidir.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
     if (!form.hireDate) {
       const msg = "İşə qəbul tarixi tələb olunur.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
@@ -617,7 +618,7 @@ export default function EmployeesPage() {
     const accessProblem = manageAccess ? validateAccess(access, storeMode) : null;
     if (accessProblem) {
       setError(accessProblem);
-      window.alert(accessProblem);
+      void alertDialog(accessProblem);
       return;
     }
 
@@ -626,7 +627,7 @@ export default function EmployeesPage() {
     if (manageAccess && linkedUser && linkedUser.roles.length > 0 && !roles.some((r) => r.companyId === companyId)) {
       const msg = "Rol siyahısı yüklənməyib. Səhifəni yeniləyib yenidən cəhd edin.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
@@ -693,7 +694,7 @@ export default function EmployeesPage() {
           ? err.message
           : "Gözlənilməz xəta: işçi yadda saxlanılmadı.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -724,7 +725,7 @@ export default function EmployeesPage() {
     const companyId = Number(quickAddCompanyId);
     if (!name || !quickAdd) return;
     if (!Number.isFinite(companyId) || companyId <= 0) {
-      window.alert("Şirkət seçilməlidir.");
+      void alertDialog("Şirkət seçilməlidir.");
       return;
     }
     try {
@@ -741,7 +742,7 @@ export default function EmployeesPage() {
       }
       setQuickAdd(null);
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : quickAdd === "department" ? "Şöbə yaradılmadı." : "Vəzifə yaradılmadı.");
+      void alertDialog(err instanceof Error ? err.message : quickAdd === "department" ? "Şöbə yaradılmadı." : "Vəzifə yaradılmadı.");
     } finally {
       setQuickAddSaving(false);
     }

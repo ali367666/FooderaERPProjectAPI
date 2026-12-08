@@ -32,6 +32,7 @@ import {
 } from "@/lib/services/restaurant-table-service";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { confirmDialog } from "@/lib/app-dialog";
 
 function StatCard({ label, value, dot }: { label: string; value: React.ReactNode; dot?: "green" | "red" }) {
   return (
@@ -167,7 +168,7 @@ export default function CabinetStationsPage() {
   };
 
   const handleDelete = async (row: StationRow) => {
-    if (!window.confirm(`"${row.name}" stansiyasını silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" stansiyasını silmək istəyirsiniz?`)) return;
     try {
       await deleteRestaurantTable(row.stationId);
       toast.success("Stansiya silindi.");

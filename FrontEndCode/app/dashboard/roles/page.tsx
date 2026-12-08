@@ -39,6 +39,7 @@ import { getCompanySettingsBranding } from "@/lib/services/company-settings-serv
 import { getCompanyIdFromToken } from "@/lib/jwt-permissions";
 import { getStoredToken } from "@/lib/auth-client";
 import { SuperAdminOnly } from "@/components/super-admin-only";
+import { confirmDialog } from "@/lib/app-dialog";
 
 type RoleRow = {
   id: string;
@@ -243,7 +244,7 @@ export default function RolesPage() {
   };
 
   const handleDelete = async (row: RoleRow) => {
-    if (!window.confirm(`"${row.name}" rolu silinsin?`)) return;
+    if (!await confirmDialog(`"${row.name}" rolu silinsin?`)) return;
     try {
       await deleteRoleApi(row.roleId);
       toast.success("Rol silindi.");

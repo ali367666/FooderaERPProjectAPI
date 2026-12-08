@@ -28,6 +28,7 @@ import {
   updateWorkstation,
   type WorkstationItem,
 } from "@/lib/services/workstation-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background";
@@ -117,7 +118,7 @@ export default function WorkstationsPage() {
   };
 
   const handleDelete = async (row: TerminalRow) => {
-    if (!window.confirm(`"${row.name}" terminalını silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" terminalını silmək istəyirsiniz?`)) return;
     try {
       await deleteWorkstation(row.terminalId);
       toast.success("Terminal silindi.");

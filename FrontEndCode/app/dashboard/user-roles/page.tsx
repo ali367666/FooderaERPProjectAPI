@@ -17,6 +17,7 @@ import {
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { toast } from "sonner";
 import { useLatestRequest } from "@/hooks/use-latest-request";
+import { confirmDialog } from "@/lib/app-dialog";
 
 type Row = UserRoleRow & { id: string };
 
@@ -170,7 +171,7 @@ export default function UserRolesPage() {
   };
 
   const handleRemove = async (row: Row) => {
-    if (!window.confirm(`${row.userFullName} istifadəçisindən "${row.roleName}" rolu silinsin?`)) return;
+    if (!await confirmDialog(`${row.userFullName} istifadəçisindən "${row.roleName}" rolu silinsin?`)) return;
     try {
       await removeUserRole(row.userId, row.roleId);
       toast.success("Rol silindi.");

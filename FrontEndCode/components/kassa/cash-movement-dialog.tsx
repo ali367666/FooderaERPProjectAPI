@@ -19,6 +19,7 @@ import {
   type CashExpenseCategory,
   type CashMovementTypeValue,
 } from "@/lib/services/cash-movement-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const QUICK_AMOUNTS = [50, 100, 200, 500];
 const NEW_CATEGORY = "__new__";
@@ -92,7 +93,7 @@ export function CashMovementDialog({
   const chosenCategory = categories.find((c) => c.name === category);
 
   const removeCategory = async () => {
-    if (!chosenCategory || !window.confirm(`"${chosenCategory.name}" kateqoriyası silinsin?`)) return;
+    if (!chosenCategory || !await confirmDialog(`"${chosenCategory.name}" kateqoriyası silinsin?`)) return;
     try {
       await deleteCashExpenseCategory(chosenCategory.id);
       setCategories((list) => list.filter((c) => c.id !== chosenCategory.id));

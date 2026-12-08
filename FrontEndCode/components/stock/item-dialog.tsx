@@ -20,6 +20,7 @@ import {
   type StockItemTypeValue,
   type UnitOfMeasureValue,
 } from "@/lib/services/stock-item-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 export const TYPE_LABELS: Record<number, string> = {
   [StockItemType.RawMaterial]: "Xammal",
@@ -203,7 +204,7 @@ export function StockItemDialog({
   };
 
   const remove = async () => {
-    if (itemId == null || !window.confirm(`“${form.name}” silinsin?`)) return;
+    if (itemId == null || !await confirmDialog(`“${form.name}” silinsin?`)) return;
     setSaving(true);
     try {
       await deleteStockItem(itemId);

@@ -30,6 +30,7 @@ import {
   CalendarDays, UserCheck, ConciergeBell, MoreHorizontal, StickyNote,
   type LucideIcon,
 } from "lucide-react";
+import { confirmDialog } from "@/lib/app-dialog";
 
 // ── Status helpers ───────────────────────────────────────────────────────────
 
@@ -223,7 +224,7 @@ export function ReservationsPage() {
   }
 
   async function handleDelete(id: number) {
-    if (!confirm("Rezervasiyanı silmək istəyirsiniz?")) return;
+    if (!await confirmDialog("Rezervasiyanı silmək istəyirsiniz?")) return;
     try {
       await deleteReservation(id);
       toast.success("Silindi.");

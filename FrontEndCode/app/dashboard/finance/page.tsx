@@ -46,6 +46,7 @@ import {
   type FinanceNameTotal,
   type FinanceReport,
 } from "@/lib/services/finance-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const GRANULARITIES: { key: FinanceGranularityValue; label: string }[] = [
   { key: FinanceGranularity.Week, label: "Həftəlik" },
@@ -259,7 +260,7 @@ export default function FinancePage() {
 
   const handleDelete = async (line: FinanceLine) => {
     if (line.entryId == null) return;
-    if (!window.confirm(`"${line.name}" qeydini silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${line.name}" qeydini silmək istəyirsiniz?`)) return;
     try {
       await deleteFinanceEntry(line.entryId);
       toast.success("Qeyd silindi.");

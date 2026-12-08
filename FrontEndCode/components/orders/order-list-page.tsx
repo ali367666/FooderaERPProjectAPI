@@ -27,6 +27,7 @@ import { DateRangePicker } from "@/components/date-range-picker";
 import { printOrderReceipt } from "@/lib/print-receipt";
 import { cn } from "@/lib/utils";
 import { dateRangeToUtc } from "@/lib/date-range-utc";
+import { promptDialog } from "@/lib/app-dialog";
 
 const PAGE_SIZE = 25;
 
@@ -142,7 +143,7 @@ export function OrderListPage() {
         } else {
           const selected = orders.find((x) => x.id === orderId);
           const total = selected?.totalAmount ?? 0;
-          const paidAmountRaw = window.prompt("Ödənilən məbləğ (nağd)", String(total));
+          const paidAmountRaw = await promptDialog("Ödənilən məbləğ (nağd)", String(total));
           if (!paidAmountRaw) return;
           const paidAmount = Number(paidAmountRaw.replace(",", "."));
           if (!Number.isFinite(paidAmount) || paidAmount <= 0) {

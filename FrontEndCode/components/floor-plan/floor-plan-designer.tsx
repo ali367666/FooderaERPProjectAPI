@@ -23,6 +23,7 @@ import { toApiFormError } from "@/lib/api-error";
 import { buildChairs } from "./table-furniture";
 import { useWheelZoom } from "@/hooks/use-wheel-zoom";
 import { cn } from "@/lib/utils";
+import { confirmDialog } from "@/lib/app-dialog";
 
 type TableNode = RestaurantTable & { isDirty?: boolean };
 type Shape = "square" | "round" | "rectangle";
@@ -380,7 +381,7 @@ export function FloorPlanDesigner({ tables, restaurantId, onSaved }: Props) {
       toast.info("Əvvəlcə digər masalardakı dəyişiklikləri saxlayın və ya sıfırlayın.");
       return;
     }
-    if (!window.confirm(`"${selected.name}" masasını silmək istəyirsiniz? Bu geri qaytarılmır.`)) return;
+    if (!await confirmDialog(`"${selected.name}" masasını silmək istəyirsiniz? Bu geri qaytarılmır.`)) return;
     setDeleting(true);
     try {
       await deleteRestaurantTable(selected.id);

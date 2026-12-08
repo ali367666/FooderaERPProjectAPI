@@ -42,6 +42,7 @@ import { ApiFormError, getFieldErrorMessage, type FieldErrors } from "@/lib/api-
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { filterBySelectedCompany } from "@/lib/company-scope-utils";
 import { SuperAdminOnly } from "@/components/super-admin-only";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 type StockItemRow = {
   id: string;
@@ -347,12 +348,12 @@ export default function StockItemsPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Məhsul yüklənmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
   const handleDelete = async (row: StockItemRow) => {
-    if (!window.confirm(`"${row.name}" məhsulunu silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" məhsulunu silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteStockItem(row.stockItemId);
@@ -360,7 +361,7 @@ export default function StockItemsPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Silinmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
@@ -371,15 +372,15 @@ export default function StockItemsPage() {
     const t = Number(type) as StockItemTypeValue;
     const u = Number(unit) as UnitOfMeasureValue;
     if (!trimmed) {
-      window.alert("Ad vacibdir.");
+      void alertDialog("Ad vacibdir.");
       return;
     }
     if (!Number.isFinite(cat) || cat <= 0) {
-      window.alert("Kateqoriya vacibdir.");
+      void alertDialog("Kateqoriya vacibdir.");
       return;
     }
     if (!Number.isFinite(comp) || comp <= 0) {
-      window.alert("Şirkət vacibdir.");
+      void alertDialog("Şirkət vacibdir.");
       return;
     }
 
@@ -410,7 +411,7 @@ export default function StockItemsPage() {
       if (err instanceof ApiFormError) setFieldErrors(err.fieldErrors);
       const message = err instanceof Error ? err.message : "Yadda saxlanılmadı.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }

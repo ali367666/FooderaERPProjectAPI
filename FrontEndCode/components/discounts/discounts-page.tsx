@@ -14,6 +14,7 @@ import {
   Plus, RefreshCw, X, Trash2, Edit2, Tag, Percent, Wallet,
   Clock, Calendar, Ticket, BarChart3, Search, type LucideIcon,
 } from "lucide-react";
+import { confirmDialog } from "@/lib/app-dialog";
 
 function StatCard({ label, value, icon: Icon, iconClass }: { label: string; value: string; icon: LucideIcon; iconClass: string }) {
   return (
@@ -175,7 +176,7 @@ export function DiscountsPage() {
   }, [items, search]);
 
   async function handleDelete(id: number) {
-    if (!confirm("Endirimi silmək istəyirsiniz?")) return;
+    if (!await confirmDialog("Endirimi silmək istəyirsiniz?")) return;
     try {
       await deleteDiscount(id);
       toast.success("Silindi.");

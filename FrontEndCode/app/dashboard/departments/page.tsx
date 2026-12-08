@@ -27,6 +27,7 @@ import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { filterBySelectedCompany } from "@/lib/company-scope-utils";
 import { defaultFormCompanyId } from "@/lib/resolve-company-id";
 import { SuperAdminOnly } from "@/components/super-admin-only";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 type DepartmentRow = {
   id: string;
@@ -123,7 +124,7 @@ export default function DepartmentsPage() {
   };
 
   const handleDelete = async (row: DepartmentRow) => {
-    const confirmed = window.confirm(`"${row.name}" silinsin?`);
+    const confirmed = await confirmDialog(`"${row.name}" silinsin?`);
     if (!confirmed) return;
 
     try {
@@ -134,7 +135,7 @@ export default function DepartmentsPage() {
       console.error(err);
       const message = err instanceof Error ? err.message : "Şöbə silinmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
@@ -143,7 +144,7 @@ export default function DepartmentsPage() {
     if (!trimmedName) {
       const msg = "Şöbənin adı tələb olunur.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
@@ -162,7 +163,7 @@ export default function DepartmentsPage() {
       } else {
         const cid = Number(formCompanyId);
         if (!Number.isFinite(cid) || cid <= 0) {
-          window.alert("Şirkət seçilməlidir.");
+          void alertDialog("Şirkət seçilməlidir.");
           setIsSubmitting(false);
           return;
         }
@@ -186,7 +187,7 @@ export default function DepartmentsPage() {
           ? err.message
           : "Gözlənilməz xəta: şöbə yadda saxlanılmadı.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }

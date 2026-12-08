@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { createStockCategory, deleteStockCategory, updateStockCategory, type StockCategory } from "@/lib/services/stock-category-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const SELECT_CLASS = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
 
@@ -102,7 +103,7 @@ export function CategoryPanel({
 
   const remove = async () => {
     if (!form?.id) return;
-    if (!window.confirm(`“${form.name}” kateqoriyası silinsin?`)) return;
+    if (!await confirmDialog(`“${form.name}” kateqoriyası silinsin?`)) return;
     setSaving(true);
     try {
       await deleteStockCategory(form.id);

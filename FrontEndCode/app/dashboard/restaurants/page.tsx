@@ -38,6 +38,7 @@ import {
 } from "@/lib/services/restaurant-settings-service";
 import { defaultFormCompanyId } from "@/lib/resolve-company-id";
 import { SuperAdminOnly } from "@/components/super-admin-only";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 type RestaurantFormState = {
   id: number | null;
@@ -372,7 +373,7 @@ export default function RestaurantsPage() {
       const modules = await getRestaurantModules(row.restaurantId);
       if (isLatest()) setModuleForm(modules);
     } catch (err) {
-      if (isLatest()) window.alert(err instanceof Error ? err.message : "Filialın modulları yüklənmədi.");
+      if (isLatest()) void alertDialog(err instanceof Error ? err.message : "Filialın modulları yüklənmədi.");
     } finally {
       if (isLatest()) setModuleFormLoading(false);
     }
@@ -386,7 +387,7 @@ export default function RestaurantsPage() {
       setModuleTarget(null);
       setModuleForm(null);
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Filialın modulları yadda saxlanılmadı.");
+      void alertDialog(err instanceof Error ? err.message : "Filialın modulları yadda saxlanılmadı.");
     } finally {
       setModuleFormSaving(false);
     }
@@ -419,7 +420,7 @@ export default function RestaurantsPage() {
   };
 
   const handleSetHeadOffice = async (row: RestaurantRow) => {
-    if (!window.confirm(`"${row.name}" şirkətin baş ofisi olsun? Əvvəlki baş ofis adi filial olacaq.`)) return;
+    if (!await confirmDialog(`"${row.name}" şirkətin baş ofisi olsun? Əvvəlki baş ofis adi filial olacaq.`)) return;
     try {
       setError(null);
       await setHeadOffice(row.restaurantId);
@@ -427,12 +428,12 @@ export default function RestaurantsPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to set the head office.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
   const handleDelete = async (row: RestaurantRow) => {
-    if (!window.confirm(`"${row.name}" filialını silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" filialını silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteRestaurant(row.restaurantId);
@@ -440,7 +441,7 @@ export default function RestaurantsPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Filial silinmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
@@ -449,13 +450,13 @@ export default function RestaurantsPage() {
     if (!form.name.trim()) {
       const msg = "Filialın adı tələb olunur.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
     if (!Number.isFinite(companyId) || companyId <= 0) {
       const msg = "Şirkət seçilməlidir.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
@@ -486,7 +487,7 @@ export default function RestaurantsPage() {
       const message =
         err instanceof Error ? err.message : "Gözlənilməz xəta: filial yadda saxlanılmadı.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }

@@ -32,6 +32,7 @@ import {
   type RestaurantTable,
   type RestaurantTableTypeValue,
 } from "@/lib/services/restaurant-table-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 function tableTypeLabel(type: RestaurantTable["type"]): string {
   if (type === RestaurantTableType.Kabinet) return "Kabinet";
@@ -155,7 +156,7 @@ export default function RestaurantSectionsPage() {
   };
 
   const handleDelete = async (row: SectionRow) => {
-    if (!window.confirm(`"${row.name}" bölməsini silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" bölməsini silmək istəyirsiniz?`)) return;
     try {
       await deleteRestaurantSection(row.sectionId);
       toast.success("Bölmə silindi.");

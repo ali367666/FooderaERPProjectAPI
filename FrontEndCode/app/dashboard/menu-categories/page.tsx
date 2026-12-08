@@ -26,6 +26,7 @@ import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { uploadFile } from "@/lib/services/file-service";
 import { useRouter } from "next/navigation";
 import { useCompanyStoreMode } from "@/hooks/use-company-store-mode";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 type MenuCategoryRow = {
   id: string;
@@ -210,12 +211,12 @@ export default function MenuCategoriesPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Kateqoriya yüklənmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
   const handleDelete = async (row: MenuCategoryRow) => {
-    if (!window.confirm(`"${row.name}" kateqoriyasını silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" kateqoriyasını silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteMenuCategory(row.categoryId, selectedCompanyId ?? undefined);
@@ -223,7 +224,7 @@ export default function MenuCategoriesPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Kateqoriya silinmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
@@ -232,7 +233,7 @@ export default function MenuCategoriesPage() {
     if (!trimmedName) {
       const msg = "Kateqoriyanın adı yazılmalıdır.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
@@ -274,7 +275,7 @@ export default function MenuCategoriesPage() {
       const message =
         err instanceof Error ? err.message : "Gözlənilməz xəta səbəbindən yadda saxlanılmadı.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -378,7 +379,7 @@ export default function MenuCategoriesPage() {
                       // The window may by now be showing another category.
                       if (form === formRef.current) setImageUrl(url);
                     } catch (err) {
-                      window.alert(err instanceof Error ? err.message : "Şəkil yüklənmədi");
+                      void alertDialog(err instanceof Error ? err.message : "Şəkil yüklənmədi");
                     } finally {
                       if (form === formRef.current) setUploadingImage(false);
                     }

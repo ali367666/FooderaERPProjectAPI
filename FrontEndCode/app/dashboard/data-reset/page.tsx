@@ -15,6 +15,7 @@ import {
   type CompanyDataCount,
   type CompanyDataSummary,
 } from "@/lib/services/company-data-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const total = (rows: CompanyDataCount[]) => rows.reduce((sum, r) => sum + r.count, 0);
 
@@ -77,7 +78,7 @@ export default function DataResetPage() {
   const reset = async () => {
     if (!current || !ready) return;
     const what = operations && catalogs ? "əməliyyatlar və soraqçalar" : operations ? "əməliyyatlar" : "soraqçalar";
-    if (!window.confirm(`“${current.companyName}” şirkətinin ${what} birdəfəlik silinəcək. Geri qaytarmaq mümkün olmayacaq. Davam edilsin?`))
+    if (!await confirmDialog(`“${current.companyName}” şirkətinin ${what} birdəfəlik silinəcək. Geri qaytarmaq mümkün olmayacaq. Davam edilsin?`))
       return;
     setBusy(true);
     try {

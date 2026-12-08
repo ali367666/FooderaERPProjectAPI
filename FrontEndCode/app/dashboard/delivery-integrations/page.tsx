@@ -31,6 +31,7 @@ import {
   type DeliveryIntegration,
   type DeliveryProviderValue,
 } from "@/lib/services/delivery-integration-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background";
@@ -157,7 +158,7 @@ export default function DeliveryIntegrationsPage() {
   };
 
   const handleDelete = async (row: DeliveryIntegrationRow) => {
-    if (!window.confirm(`"${row.name}" inteqrasiyasını silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" inteqrasiyasını silmək istəyirsiniz?`)) return;
     try {
       await deleteDeliveryIntegration(row.integrationId);
       toast.success("İnteqrasiya silindi.");
