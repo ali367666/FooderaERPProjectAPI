@@ -53,17 +53,17 @@ public class ApproveWarehouseStockDocumentCommandHandler
         var document = await _documentRepository.GetByIdWithLinesAsync(request.Id, cancellationToken);
         if (document is null || !_currentUserService.CanAccessCompany(document.CompanyId))
         {
-            return BaseResponse.Fail("Warehouse stock document not found.");
+            return BaseResponse.Fail("Mədaxil sənədi tapılmadı.");
         }
 
         if (document.Status != WarehouseStockDocumentStatus.Draft)
         {
-            return BaseResponse.Fail("Only draft documents can be approved.");
+            return BaseResponse.Fail("Yalnız qaralama sənəd təsdiq edilə bilər.");
         }
 
         if (document.Lines is null || document.Lines.Count == 0)
         {
-            return BaseResponse.Fail("Document has no lines.");
+            return BaseResponse.Fail("Sənəddə heç bir sətir yoxdur.");
         }
 
         var userId = _currentUserService.UserId;
@@ -145,7 +145,7 @@ public class ApproveWarehouseStockDocumentCommandHandler
             EntityId = document.Id.ToString(),
             ActionType = "Approve",
             NewValues = AuditLogJsonHelper.ToJson(new { document.DocumentNo, document.Status }),
-            Message = "Warehouse stock document approved; balances and stock movements recorded.",
+            Message = "Mədaxil sənədi təsdiq edildi, qalıqlar və anbar hərəkətləri yazıldı.",
             CompanyId = document.CompanyId,
             IsSuccess = true
         }, cancellationToken);

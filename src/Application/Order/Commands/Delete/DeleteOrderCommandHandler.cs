@@ -103,7 +103,7 @@ public class DeleteOrderCommandHandler : IRequestHandler<DeleteOrderCommand, str
                     ActionType = "Delete",
                     OldValues = oldValues,
                     NewValues = null,
-                    Message = $"Order silindi. Id: {order.Id}, OrderNumber: {order.OrderNumber}, Status: {order.Status}, TotalAmount: {order.TotalAmount}",
+                    Message = $"Sifariş silindi. Id: {order.Id}, Sifariş nömrəsi: {order.OrderNumber}, Status: {AzerbaijaniNames.Value(order.Status)}, Ümumi məbləğ: {order.TotalAmount}",
                     IsSuccess = true
                 },
                 cancellationToken);

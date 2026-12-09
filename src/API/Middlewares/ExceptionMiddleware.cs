@@ -8,6 +8,8 @@ namespace API.Middlewares;
 
 public class ExceptionMiddleware
 {
+    private const string UnexpectedError = "Əməliyyat alınmadı. Yenidən cəhd edin, təkrar olsa administratora bildirin.";
+
     private readonly RequestDelegate _next;
     private readonly ILogger<ExceptionMiddleware> _logger;
 
@@ -15,6 +17,23 @@ public class ExceptionMiddleware
     {
         _next = next;
         _logger = logger;
+    }
+
+    /// <summary>The two refusals of the database a user can act on (worded by SQL Server or PostgreSQL).</summary>
+    private static string? DatabaseRefusal(Exception ex)
+    {
+        if (ex is not DbUpdateException || ex.InnerException?.Message is not { } reason)
+            return null;
+
+        bool Says(string text) => reason.Contains(text, StringComparison.OrdinalIgnoreCase);
+
+        if (Says("DELETE statement conflicted with the REFERENCE constraint") || Says("update or delete on table"))
+            return "Bu qeyd başqa yerlərdə istifadə olunub, ona görə silmək olmur. Silmək əvəzinə passiv edin.";
+
+        if (Says("duplicate key"))
+            return "Belə qeyd artıq mövcuddur.";
+
+        return null;
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -47,7 +66,7 @@ public class ExceptionMiddleware
             var response = new
             {
                 Success = false,
-                Message = "Validation failed",
+                Message = "Məlumatlar düzgün doldurulmayıb.",
                 Errors = errors.Select(x => x.Error).ToList()
             };
 
@@ -126,7 +145,9 @@ public class ExceptionMiddleware
             var response = new
             {
                 Success = false,
-                Message = ex.Message
+                // A plain Exception is how the handlers word a refusal; any other type is a technical failure,
+                // whose text (SQL, table and class names) stays in the log.
+                Message = ex.GetType() == typeof(Exception) ? ex.Message : DatabaseRefusal(ex) ?? UnexpectedError
             };
 
             await context.Response.WriteAsync(JsonSerializer.Serialize(response));

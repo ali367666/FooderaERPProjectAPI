@@ -129,19 +129,27 @@ public class RestaurantTableRepository : IRestaurantTableRepository
             .Where(t => t.CompanyId == companyId && t.IsActive
                 && (restaurantId == null || t.RestaurantId == restaurantId)
                 && (type != null ? t.Type == type : t.Type == RestaurantTableType.Masa || t.Type == RestaurantTableType.Kabinet))
-            .Select(t => new { t.Id, t.IsOccupied, t.Capacity, t.HourlyRate })
+            .Select(t => new { t.Id, t.Capacity, t.HourlyRate })
             .ToListAsync(ct);
         var ids = tables.Select(t => t.Id).ToList();
         var open = await _context.Orders.AsNoTracking()
             .Where(o => o.CompanyId == companyId && ids.Contains(o.TableId) && !o.IsPaid
                 && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Paid && o.Status != OrderStatus.Draft)
             .SumAsync(o => o.TotalAmount, ct);
+        // Taken = has an open bill (a banquet bill takes each of its tables).
+        var taken = (await _context.Orders.AsNoTracking()
+                .Where(o => o.CompanyId == companyId && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Paid
+                    && (ids.Contains(o.TableId) || o.BanquetTables.Any(b => ids.Contains(b.TableId))))
+                .Select(o => new { o.TableId, Banquet = o.BanquetTables.Select(b => b.TableId).ToList() })
+                .ToListAsync(ct))
+            .SelectMany(o => o.Banquet.Append(o.TableId))
+            .ToHashSet();
         var rates = tables.Where(t => t.HourlyRate > 0).Select(t => t.HourlyRate!.Value).ToList();
 
         return new TableCards(
             tables.Count,
-            tables.Count(t => !t.IsOccupied),
-            tables.Count(t => t.IsOccupied),
+            tables.Count(t => !taken.Contains(t.Id)),
+            tables.Count(t => taken.Contains(t.Id)),
             tables.Sum(t => t.Capacity),
             open,
             rates.Count == 0 ? 0 : Math.Round(rates.Average(), 2, MidpointRounding.AwayFromZero));

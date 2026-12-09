@@ -18,7 +18,7 @@ public class DeviceAccessMiddleware
         "/api/licenses/me",
         "/api/licenses/import",
         "/api/devices/register",
-        "/api/company/lookup",
+        "/api/companies/lookup",
         "/api/company-settings/branding",
         "/api/public-menu",
         "/api/delivery-webhooks",

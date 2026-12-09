@@ -25,7 +25,7 @@ public class GetUnreadNotificationCountQueryHandler
     {
         var userId = _currentUserService.UserId;
         if (userId <= 0)
-            return BaseResponse<int>.Fail("Invalid user context.");
+            return BaseResponse<int>.Fail("İstifadəçi müəyyən edilmədi. Yenidən daxil olun.");
 
         var count = request.CompanyId is > 0
             ? await _notificationRepository.GetUnreadCountAsync(userId, request.CompanyId.Value, cancellationToken)

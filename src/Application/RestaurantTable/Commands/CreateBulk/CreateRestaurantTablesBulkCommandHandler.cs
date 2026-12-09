@@ -89,7 +89,7 @@ public class CreateRestaurantTablesBulkCommandHandler
                     EntityName = "RestaurantTable",
                     EntityId = dto.RestaurantId.ToString(),
                     ActionType = "Create",
-                    Message = $"{names.Count} masa birdən yaradıldı. RestaurantId: {dto.RestaurantId}, {names[0]} - {names[^1]}",
+                    Message = $"{names.Count} masa birdən yaradıldı. Filial: {dto.RestaurantId}, {names[0]} - {names[^1]}",
                     IsSuccess = true
                 },
                 cancellationToken);

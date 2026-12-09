@@ -50,7 +50,7 @@ public class GetWarehousesByCompanyIdQueryHandler
         return new BaseResponse<List<WarehouseResponse>>
         {
             Success = true,
-            Message = "Warehouses retrieved successfully.",
+            Message = "Anbarlar yükləndi.",
             Data = response
         };
     }

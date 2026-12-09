@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Notifications;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts;
@@ -55,13 +56,13 @@ public class RejectStockRequestCommandHandler
             request.Id,
             cancellationToken);
 
-        if (entity is null || !_currentUserService.CanAccessCompany(entity.CompanyId))
+        if (entity is null || (!request.ByMailLink && !_currentUserService.CanAccessCompany(entity.CompanyId)))
         {
             _logger.LogWarning(
                 "Stock request reject olunmadı. StockRequest tapılmadı. StockRequestId: {StockRequestId}",
                 request.Id);
 
-            return BaseResponse.Fail("Stock request not found.");
+            return BaseResponse.Fail("Anbar sorğusu tapılmadı.");
         }
 
         if (entity.Status != StockRequestStatus.Submitted)
@@ -71,7 +72,7 @@ public class RejectStockRequestCommandHandler
                 request.Id,
                 entity.Status);
 
-            return BaseResponse.Fail("Only submitted requests can be rejected.");
+            return BaseResponse.Fail("Yalnız göndərilmiş sorğu rədd edilə bilər.");
         }
 
         var oldStatus = entity.Status;
@@ -88,7 +89,7 @@ public class RejectStockRequestCommandHandler
                     EntityName = "StockRequest",
                     EntityId = entity.Id.ToString(),
                     ActionType = "Reject",
-                    Message = $"StockRequest reject olundu. Id: {entity.Id}, OldStatus: {oldStatus}, NewStatus: {entity.Status}",
+                    Message = $"Anbar sorğusu rədd edildi. Id: {entity.Id}, Köhnə status: {AzerbaijaniNames.Value(oldStatus)}, Yeni status: {AzerbaijaniNames.Value(entity.Status)}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -164,6 +165,6 @@ public class RejectStockRequestCommandHandler
             $"SR-{entity.Id:D5} nömrəli sorğu rədd edildi.",
             "StockRequest", entity.Id, cancellationToken);
 
-        return BaseResponse.Ok("Stock request rejected successfully.");
+        return BaseResponse.Ok("Anbar sorğusu rədd edildi.");
     }
 }

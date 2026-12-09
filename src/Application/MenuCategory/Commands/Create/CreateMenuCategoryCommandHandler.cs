@@ -94,7 +94,7 @@ public class CreateMenuCategoryCommandHandler
                     EntityName = "MenuCategory",
                     EntityId = entity.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"MenuCategory yaradıldı. Id: {entity.Id}, Ad: {entity.Name}, CompanyId: {entity.CompanyId}",
+                    Message = $"Menyu kateqoriyası yaradıldı. Id: {entity.Id}, Ad: {entity.Name}, Şirkət: {entity.CompanyId}",
                     IsSuccess = true
                 },
                 cancellationToken);

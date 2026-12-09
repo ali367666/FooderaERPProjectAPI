@@ -80,7 +80,7 @@ public class DeleteMenuCategoryCommandHandler
                     ActionType = "Delete",
                     OldValues = oldValues,
                     NewValues = null,
-                    Message = $"MenuCategory silindi. Id: {entity.Id}, Ad: {entity.Name}, CompanyId: {entity.CompanyId}",
+                    Message = $"Menyu kateqoriyası silindi. Id: {entity.Id}, Ad: {entity.Name}, Şirkət: {entity.CompanyId}",
                     IsSuccess = true
                 },
                 cancellationToken);

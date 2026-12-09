@@ -35,14 +35,14 @@ public class ReassignOrderWaiterCommandHandler : IRequestHandler<ReassignOrderWa
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Order not found.");
+            throw new Exception("Sifariş tapılmadı.");
 
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
-            throw new Exception("This order can no longer be reassigned.");
+            throw new Exception("Bu sifarişi artıq başqasına vermək olmaz.");
 
         var newEmployee = await _employeeRepository.GetByIdAsync(request.NewEmployeeId, companyId, cancellationToken);
         if (newEmployee is null)
-            throw new Exception("Employee not found.");
+            throw new Exception("İşçi tapılmadı.");
 
         var oldWaiterId = order.WaiterId;
         order.WaiterId = newEmployee.Id;
@@ -58,7 +58,7 @@ public class ReassignOrderWaiterCommandHandler : IRequestHandler<ReassignOrderWa
                     EntityName = "Order",
                     EntityId = order.Id.ToString(),
                     ActionType = "ReassignWaiter",
-                    Message = $"Order {order.Id} ofisiantı dəyişdirildi: {oldWaiterId} -> {newEmployee.Id}",
+                    Message = $"Sifariş {order.Id} ofisiantı dəyişdirildi: {oldWaiterId} -> {newEmployee.Id}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -70,7 +70,7 @@ public class ReassignOrderWaiterCommandHandler : IRequestHandler<ReassignOrderWa
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Updated order not found.");
+            throw new Exception("Yenilənmiş sifariş tapılmadı.");
 
         return new OrderResponse
         {

@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -181,7 +182,7 @@ public class CreateMenuItemCommandHandler
                     EntityName = "MenuItem",
                     EntityId = entity.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"MenuItem yaradıldı. Id: {entity.Id}, Ad: {entity.Name}, MenuCategoryId: {entity.MenuCategoryId}, PreparationType: {entity.PreparationType}, CompanyId: {entity.CompanyId}",
+                    Message = $"Menyu məhsulu yaradıldı. Id: {entity.Id}, Ad: {entity.Name}, Menyu kateqoriyası: {entity.MenuCategoryId}, Hazırlanma növü: {AzerbaijaniNames.Value(entity.PreparationType)}, Şirkət: {entity.CompanyId}",
                     IsSuccess = true
                 },
                 cancellationToken);

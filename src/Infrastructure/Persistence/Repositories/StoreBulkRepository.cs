@@ -466,7 +466,7 @@ public class StoreBulkRepository : IStoreBulkRepository
                         .Where(x => x.CompanyId == companyId && x.Id == id), ct);
                     break;
                 default:
-                    throw new InvalidOperationException("This type is never deleted.");
+                    throw new InvalidOperationException("Bu növ silinmir.");
             }
 
             _context.StoreDeletionMarks.RemoveRange(await _context.StoreDeletionMarks

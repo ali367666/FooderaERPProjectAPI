@@ -69,6 +69,32 @@ public class BatchTableCheckTests
         _db.SaveChanges();
     }
 
+    // ---- who is taken: branch cards and the POS search ----
+
+    [Fact]
+    public async Task Branch_cards_count_every_table_with_an_open_bill_as_taken()
+    {
+        OpenOrder(1, 1, banquetTables: new[] { 1, 2 });      // a banquet on two tables
+        OpenOrder(2, 3, OrderStatus.Paid);                   // paid: free again
+
+        var cards = await new RestaurantTableRepository(_db).GetCardsAsync(1, 1, null, default);
+
+        Assert.Equal(2, cards.Occupied);
+        Assert.Equal(cards.Total - 2, cards.Free);
+    }
+
+    [Fact]
+    public async Task A_banquet_bill_is_found_from_any_of_its_tables()
+    {
+        _db.Employees.Add(new Domain.Entities.Employee { Id = 1, CompanyId = 1, FirstName = "Aysel", LastName = "Q" });
+        OpenOrder(1, 1, banquetTables: new[] { 1, 2 });
+
+        var found = Assert.Single(await _orders.GetActiveForTablesAsync(1, new[] { 2 }, default));
+
+        Assert.Equal(1, found.Id);
+        Assert.Equal(new[] { 1, 2 }, found.BanquetTables.Select(x => x.TableId).Order());
+    }
+
     // ---- FindOverlappingForTablesAsync ----
 
     [Fact]

@@ -75,7 +75,7 @@ public sealed class DeleteRestaurantCommandHandler
                     EntityName = "Restaurant",
                     EntityId = restaurant.Id.ToString(),
                     ActionType = "Delete",
-                    Message = $"Restaurant silindi. Id: {restaurant.Id}, Name: {oldName}, CompanyId: {oldCompanyId}",
+                    Message = $"Filial silindi. Id: {restaurant.Id}, Ad: {oldName}, Şirkət: {oldCompanyId}",
                     IsSuccess = true,
                     UserId = _currentUserService.UserId
                 },

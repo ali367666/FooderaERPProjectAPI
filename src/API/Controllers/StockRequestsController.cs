@@ -1,3 +1,4 @@
+using System.Net;
 using Application.StockRequests.Dtos.Response;
 using Application.StockRequests.Queries.GetStockRequestCards;
 using Application.Common.Responce;
@@ -151,61 +152,60 @@ public class StockRequestsController : ControllerBase
 
     [AllowAnonymous]
     [HttpGet("{id:int}/approve-from-mail")]
-    public async Task<IActionResult> ApproveFromMail(int id, [FromQuery] string? token)
+    public IActionResult ApproveFromMail(int id, [FromQuery] string? token)
+        => _mailActionTokenService.IsValid(id, token)
+            ? MailConfirmPage(id, token!, "approve-from-mail", "təsdiq edilsin", "Təsdiqlə")
+            : InvalidMailLinkResult();
+
+    [AllowAnonymous]
+    [HttpPost("{id:int}/approve-from-mail")]
+    public async Task<IActionResult> ConfirmApproveFromMail(int id, [FromQuery] string? token)
     {
         if (!_mailActionTokenService.IsValid(id, token))
             return InvalidMailLinkResult();
 
-        var result = await _mediator.Send(new ApproveStockRequestCommand(id));
-
-        if (!result.Success)
-        {
-            return Content($@"
-<html>
-    <body style='font-family:Arial,sans-serif;padding:30px;'>
-        <h2>Approve failed</h2>
-        <p>{result.Message}</p>
-    </body>
-</html>", "text/html");
-        }
-
-        return Content($@"
-<html>
-    <body style='font-family:Arial,sans-serif;padding:30px;'>
-        <h2>Stock request approved successfully</h2>
-        <p>Request Id: {id}</p>
-    </body>
-</html>", "text/html");
+        var result = await _mediator.Send(new ApproveStockRequestCommand(id, ByMailLink: true));
+        return result.Success
+            ? MailPage($"Anbar sorğusu #{id} təsdiq edildi.")
+            : MailPage($"Təsdiq alınmadı: {WebUtility.HtmlEncode(result.Message)}");
     }
 
     [AllowAnonymous]
     [HttpGet("{id:int}/reject-from-mail")]
-    public async Task<IActionResult> RejectFromMail(int id, [FromQuery] string? token)
+    public IActionResult RejectFromMail(int id, [FromQuery] string? token)
+        => _mailActionTokenService.IsValid(id, token)
+            ? MailConfirmPage(id, token!, "reject-from-mail", "rədd edilsin", "Rədd et")
+            : InvalidMailLinkResult();
+
+    [AllowAnonymous]
+    [HttpPost("{id:int}/reject-from-mail")]
+    public async Task<IActionResult> ConfirmRejectFromMail(int id, [FromQuery] string? token)
     {
         if (!_mailActionTokenService.IsValid(id, token))
             return InvalidMailLinkResult();
 
-        var result = await _mediator.Send(new RejectStockRequestCommand(id));
-
-        if (!result.Success)
-        {
-            return Content($@"
-<html>
-    <body style='font-family:Arial,sans-serif;padding:30px;'>
-        <h2>Reject failed</h2>
-        <p>{result.Message}</p>
-    </body>
-</html>", "text/html");
-        }
-
-        return Content($@"
-<html>
-    <body style='font-family:Arial,sans-serif;padding:30px;'>
-        <h2>Stock request rejected successfully</h2>
-        <p>Request Id: {id}</p>
-    </body>
-</html>", "text/html");
+        var result = await _mediator.Send(new RejectStockRequestCommand(id, ByMailLink: true));
+        return result.Success
+            ? MailPage($"Anbar sorğusu #{id} rədd edildi.")
+            : MailPage($"Rədd etmək alınmadı: {WebUtility.HtmlEncode(result.Message)}");
     }
+
+    /// <summary>
+    /// Opening the link only asks: mail programs open links by themselves to scan them, and that must not
+    /// approve or reject anything. The form posts back to the same address.
+    /// </summary>
+    private static IActionResult MailConfirmPage(int id, string token, string action, string question, string button)
+        => MailPage(
+            $"Anbar sorğusu #{id} {question}?",
+            $"<form method='post' action='{action}?token={Uri.EscapeDataString(token)}'>" +
+            $"<button type='submit' style='font-size:16px;padding:10px 24px;'>{button}</button></form>");
+
+    private static ContentResult MailPage(string heading, string extra = "") => new()
+    {
+        Content = "<html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'></head>" +
+                  $"<body style='font-family:Arial,sans-serif;padding:30px;'><h2>{heading}</h2>{extra}</body></html>",
+        ContentType = "text/html; charset=utf-8",
+    };
 
     [Authorize(Policy = AppPermissions.StockRequestView)]
     [HttpGet("summary")]

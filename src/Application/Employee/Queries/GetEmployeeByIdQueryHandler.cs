@@ -38,7 +38,7 @@ public class GetEmployeeByIdQueryHandler
             return new BaseResponse<EmployeeResponse>
             {
                 Success = false,
-                Message = "Employee not found."
+                Message = "İşçi tapılmadı."
             };
         }
 
@@ -68,7 +68,7 @@ public class GetEmployeeByIdQueryHandler
         return new BaseResponse<EmployeeResponse>
         {
             Success = true,
-            Message = "Employee retrieved successfully.",
+            Message = "İşçi tapıldı.",
             Data = response
         };
     }

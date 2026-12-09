@@ -34,7 +34,7 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand, Ord
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Order not found.");
+            throw new Exception("Sifariş tapılmadı.");
 
         OrderGuards.EnsureNotBillLocked(order);
 
@@ -43,7 +43,7 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand, Ord
             throw new Exception("Yalnız hələ hazırlanmağa başlamayan sifarişlər ləğv edilə bilər.");
 
         if (order.ProcessedByUserId.HasValue && order.ProcessedByUserId != userId)
-            throw new Exception("Only the assigned processor can cancel this order.");
+            throw new Exception("Bu sifarişi yalnız onu icra edən şəxs ləğv edə bilər.");
 
         var reason = OrderCancellations.Clean(request.Reason)
             ?? throw new Exception("Sifarişi ləğv etmək üçün səbəb seçin.");
@@ -64,7 +64,7 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand, Ord
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Updated order not found.");
+            throw new Exception("Yenilənmiş sifariş tapılmadı.");
 
         return MapResponse(updatedOrder);
     }

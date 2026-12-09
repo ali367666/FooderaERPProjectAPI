@@ -8,6 +8,6 @@ public class GetWarehousesByCompanyIdQueryValidator : AbstractValidator<GetWareh
     {
         RuleFor(x => x.CompanyId)
             .GreaterThan(0)
-            .WithMessage("Company id must be greater than 0.");
+            .WithMessage("Şirkət seçilməyib.");
     }
 }

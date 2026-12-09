@@ -33,7 +33,7 @@ public class GetEmployeesByPositionQueryHandler
             return new BaseResponse<List<EmployeeResponse>>
             {
                 Success = true,
-                Message = "Employees by position retrieved successfully.",
+                Message = "Vəzifə üzrə işçilər yükləndi.",
                 Data = new List<EmployeeResponse>()
             };
         }
@@ -43,7 +43,7 @@ public class GetEmployeesByPositionQueryHandler
             return new BaseResponse<List<EmployeeResponse>>
             {
                 Success = true,
-                Message = "Employees by position retrieved successfully.",
+                Message = "Vəzifə üzrə işçilər yükləndi.",
                 Data = new List<EmployeeResponse>()
             };
         }
@@ -82,7 +82,7 @@ public class GetEmployeesByPositionQueryHandler
         return new BaseResponse<List<EmployeeResponse>>
         {
             Success = true,
-            Message = "Employees by position retrieved successfully.",
+            Message = "Vəzifə üzrə işçilər yükləndi.",
             Data = response
         };
     }

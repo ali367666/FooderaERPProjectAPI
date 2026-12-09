@@ -202,7 +202,7 @@ public class PartPaymentTests
     public async Task Cash_below_the_share_is_refused()
     {
         var ex = await Assert.ThrowsAsync<BadRequestException>(() => Pay(received: 12));
-        Assert.Contains("less than", ex.Message);
+        Assert.Contains("az ola bilməz", ex.Message);
     }
 
     [Fact]

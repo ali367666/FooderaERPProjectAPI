@@ -52,20 +52,20 @@ public sealed class LoginCommandHandler
         if (user is null)
         {
             _logger.LogWarning("Login failed. User not found for {EmailOrUserName}", dto.EmailOrUserName);
-            return BaseResponse<LoginResponse>.Fail("Email/username or password is incorrect");
+            return BaseResponse<LoginResponse>.Fail("İstifadəçi adı və ya parol yanlışdır.");
         }
 
         if (!user.IsActive)
         {
             _logger.LogWarning("Login failed. User account is disabled. UserId: {UserId}", user.Id);
-            return BaseResponse<LoginResponse>.Fail("This account has been disabled. Contact an administrator.");
+            return BaseResponse<LoginResponse>.Fail("Bu hesab deaktiv edilib. Administratorla əlaqə saxlayın.");
         }
 
         var passwordValid = byCompanyCode || await IsValidCredentialAsync(user, dto.Password ?? "");
         if (!passwordValid)
         {
             _logger.LogWarning("Login failed. Wrong password for user {UserId}", user.Id);
-            return BaseResponse<LoginResponse>.Fail("Email/username or password is incorrect");
+            return BaseResponse<LoginResponse>.Fail("İstifadəçi adı və ya parol yanlışdır.");
         }
 
         // Checked after the password so the answer never reveals which accounts exist.
@@ -113,25 +113,26 @@ public sealed class LoginCommandHandler
     /// </summary>
     private async Task<bool> IsValidCredentialAsync(Domain.Entities.User user, string submitted)
     {
-        var roles = await _userManager.GetRolesAsync(user);
-        var usesPassword = string.IsNullOrEmpty(user.Code)
-            || roles.Any(r => string.Equals(r, AppRoles.SuperAdmin, StringComparison.OrdinalIgnoreCase));
-        if (usesPassword)
-            return await _userManager.CheckPasswordAsync(user, submitted);
-
         if (await _userManager.IsLockedOutAsync(user))
         {
             _logger.LogWarning("Login failed. User {UserId} is locked out", user.Id);
             return false;
         }
 
-        if (submitted.Trim() == user.Code)
+        var roles = await _userManager.GetRolesAsync(user);
+        var usesPassword = string.IsNullOrEmpty(user.Code)
+            || roles.Any(r => string.Equals(r, AppRoles.SuperAdmin, StringComparison.OrdinalIgnoreCase));
+        var valid = usesPassword
+            ? await _userManager.CheckPasswordAsync(user, submitted)
+            : submitted.Trim() == user.Code;
+
+        if (valid)
         {
             await _userManager.ResetAccessFailedCountAsync(user);
             return true;
         }
 
-        // A short code is a short secret — lockout after repeated misses.
+        // Passwords and codes alike: lockout after repeated misses, so neither can be guessed endlessly.
         await _userManager.AccessFailedAsync(user);
         return false;
     }

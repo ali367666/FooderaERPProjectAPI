@@ -57,7 +57,7 @@ public sealed class StoreAuditBehavior<TRequest, TResponse> : IPipelineBehavior<
                 ActionType = name,
                 OldValues = before,
                 NewValues = node?.ToJsonString(),
-                Message = $"Mağaza əməliyyatı: {name}",
+                Message = $"Mağaza əməliyyatı: {StoreActionNames.Of(name)}",
                 UserId = _currentUser.UserId,
                 CompanyId = _currentUser.CompanyId,
                 IsSuccess = true,

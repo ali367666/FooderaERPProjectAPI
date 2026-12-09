@@ -7,27 +7,27 @@ public class UpdateStockItemCommandValidator : AbstractValidator<UpdateStockItem
     public UpdateStockItemCommandValidator()
     {
         RuleFor(x => x.Id)
-            .GreaterThan(0).WithMessage("Id must be greater than 0.");
+            .GreaterThan(0).WithMessage("Qeyd düzgün seçilməyib.");
 
         RuleFor(x => x.Request.Name)
-            .NotEmpty().WithMessage("Stock item name is required.")
-            .MaximumLength(200).WithMessage("Stock item name must not exceed 200 characters.");
+            .NotEmpty().WithMessage("Məhsulun adını daxil edin.")
+            .MaximumLength(200).WithMessage("Məhsulun adı 200 simvoldan uzun ola bilməz.");
 
         RuleFor(x => x.Request.CategoryId)
-            .GreaterThan(0).WithMessage("CategoryId must be greater than 0.");
+            .GreaterThan(0).WithMessage("Kateqoriya seçilməyib.");
 
         RuleFor(x => x.Request.CompanyId)
-            .GreaterThan(0).WithMessage("CompanyId must be greater than 0.");
+            .GreaterThan(0).WithMessage("Şirkət seçilməyib.");
 
         RuleFor(x => x.Request.Type)
-            .IsInEnum().WithMessage("Invalid stock item type.");
+            .IsInEnum().WithMessage("Məhsulun növü düzgün deyil.");
 
         RuleFor(x => x.Request.Unit)
-            .IsInEnum().WithMessage("Invalid unit of measure.");
+            .IsInEnum().WithMessage("Ölçü vahidi düzgün deyil.");
 
         RuleFor(x => x.Request.Barcode)
             .MaximumLength(100)
             .When(x => !string.IsNullOrWhiteSpace(x.Request.Barcode))
-            .WithMessage("Barcode must not exceed 100 characters.");
+            .WithMessage("Barkod 100 simvoldan uzun ola bilməz.");
     }
 }

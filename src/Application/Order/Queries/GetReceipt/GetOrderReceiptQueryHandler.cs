@@ -31,7 +31,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
     {
         var order = await _orderRepository.GetByIdAsync(request.OrderId, _currentUserService.CompanyId, cancellationToken);
         if (order is null)
-            throw new NotFoundException("Order not found.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         var settings = await _companySettingsRepository.GetByCompanyIdAsync(_currentUserService.CompanyId, cancellationToken);
         var groupQuantities = settings?.PrintGroupQuantities ?? true;
@@ -48,7 +48,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
         if (request.PaymentId is { } paymentId)
         {
             var payment = await _paymentRepository.GetByIdAsync(paymentId, order.Id, cancellationToken)
-                ?? throw new NotFoundException("Payment not found.");
+                ?? throw new NotFoundException("Ödəniş tapılmadı.");
             var allPayments = await _paymentRepository.GetByOrderIdAsync(order.Id, cancellationToken);
             return BuildPaymentReceipt(order, payment, allPayments, payment.IsFiscal ? defaultVatPercent : null, payment.IsFiscal, groupQuantities);
         }

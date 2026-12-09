@@ -10,13 +10,16 @@ public class GetRestaurantTableByIdQueryHandler
 {
     private readonly IRestaurantTableRepository _restaurantTableRepository;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IOrderRepository _orderRepository;
 
     public GetRestaurantTableByIdQueryHandler(
         IRestaurantTableRepository restaurantTableRepository,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IOrderRepository orderRepository)
     {
         _restaurantTableRepository = restaurantTableRepository;
         _currentUserService = currentUserService;
+        _orderRepository = orderRepository;
     }
 
     public async Task<RestaurantTableResponse> Handle(GetRestaurantTableByIdQuery request, CancellationToken cancellationToken)
@@ -29,6 +32,9 @@ public class GetRestaurantTableByIdQueryHandler
         if (table is null)
             throw new Exception("Masa tapılmadı.");
 
+        var taken = await _orderRepository.GetTableIdsWithOpenOrderAsync(
+            new[] { table.Id }, _currentUserService.CompanyId, cancellationToken);
+
         return new RestaurantTableResponse
         {
             Id = table.Id,
@@ -37,7 +43,7 @@ public class GetRestaurantTableByIdQueryHandler
             Name = table.Name,
             Capacity = table.Capacity,
             IsActive = table.IsActive,
-            IsOccupied = table.IsOccupied,
+            IsOccupied = taken.Contains(table.Id),
             PosX = table.PosX,
             PosY = table.PosY,
             Width = table.Width,

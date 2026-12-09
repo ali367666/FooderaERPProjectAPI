@@ -25,7 +25,7 @@ public class MarkAllNotificationsReadCommandHandler
     {
         var userId = _currentUserService.UserId;
         if (userId <= 0)
-            return BaseResponse<int>.Fail("Invalid user context.");
+            return BaseResponse<int>.Fail("İstifadəçi müəyyən edilmədi. Yenidən daxil olun.");
 
         var companyId = request.CompanyId is > 0 ? request.CompanyId : null;
         var count = await _notificationRepository.MarkAllReadAsync(userId, companyId, cancellationToken);

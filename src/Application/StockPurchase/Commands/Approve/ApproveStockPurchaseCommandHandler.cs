@@ -168,7 +168,7 @@ public class ApproveStockPurchaseCommandHandler
                 EntityName = "StockPurchase",
                 EntityId = purchase.Id.ToString(),
                 ActionType = "Approve",
-                Message = $"StockPurchase təsdiqləndi. Id: {purchase.Id}, No: {purchase.DocumentNo}, WarehouseId: {purchase.WarehouseId}, UserId: {userId}",
+                Message = $"Stok alışı təsdiqləndi. Id: {purchase.Id}, Nömrə: {purchase.DocumentNo}, Anbar: {purchase.WarehouseId}, İstifadəçi: {userId}",
                 IsSuccess = true
             }, cancellationToken);
         }

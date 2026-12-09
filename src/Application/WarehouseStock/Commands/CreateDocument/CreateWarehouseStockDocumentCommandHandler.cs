@@ -52,18 +52,18 @@ public class CreateWarehouseStockDocumentCommandHandler
         if (warehouse is null || !_currentUserService.CanAccessCompany(warehouse.CompanyId))
         {
             _logger.LogWarning("Warehouse not found. WarehouseId: {WarehouseId}", req.WarehouseId);
-            return BaseResponse<int>.Fail("Warehouse not found.");
+            return BaseResponse<int>.Fail("Anbar tapılmadı.");
         }
 
         if (req.Lines is null || req.Lines.Count == 0)
         {
-            return BaseResponse<int>.Fail("At least one line is required.");
+            return BaseResponse<int>.Fail("Ən azı bir sətir əlavə edin.");
         }
 
         var stockItemIds = req.Lines.Select(l => l.StockItemId).ToList();
         if (stockItemIds.Count != stockItemIds.Distinct().Count())
         {
-            return BaseResponse<int>.Fail("Duplicate stock items are not allowed on the same document.");
+            return BaseResponse<int>.Fail("Eyni məhsul bir sənəddə iki dəfə yazıla bilməz.");
         }
 
         var stockItemsById = new Dictionary<int, Domain.Entities.WarehouseAndStock.StockItem>();
@@ -71,18 +71,18 @@ public class CreateWarehouseStockDocumentCommandHandler
         {
             if (line.Quantity <= 0)
             {
-                return BaseResponse<int>.Fail("Each line must have quantity greater than zero.");
+                return BaseResponse<int>.Fail("Hər sətirdə miqdar 0-dan böyük olmalıdır.");
             }
 
             var item = await _stockItemRepository.GetByIdAsync(line.StockItemId, cancellationToken);
             if (item is null)
             {
-                return BaseResponse<int>.Fail($"Stock item not found (Id: {line.StockItemId}).");
+                return BaseResponse<int>.Fail($"Stok məhsulu tapılmadı (Id: {line.StockItemId}).");
             }
 
             if (item.CompanyId != warehouse.CompanyId)
             {
-                return BaseResponse<int>.Fail("Warehouse and stock items must belong to the same company.");
+                return BaseResponse<int>.Fail("Anbar və məhsullar eyni şirkətə aid olmalıdır.");
             }
 
             stockItemsById[line.StockItemId] = item;
@@ -121,7 +121,7 @@ public class CreateWarehouseStockDocumentCommandHandler
                 document.WarehouseId,
                 LineCount = document.Lines.Count
             }),
-            Message = "Warehouse stock document created.",
+            Message = "Mədaxil sənədi yaradıldı.",
             CompanyId = document.CompanyId,
             IsSuccess = true
         }, cancellationToken);
@@ -131,6 +131,6 @@ public class CreateWarehouseStockDocumentCommandHandler
             document.Id,
             document.DocumentNo);
 
-        return BaseResponse<int>.Ok(document.Id, "Warehouse stock document created successfully.");
+        return BaseResponse<int>.Ok(document.Id, "Mədaxil sənədi yaradıldı.");
     }
 }

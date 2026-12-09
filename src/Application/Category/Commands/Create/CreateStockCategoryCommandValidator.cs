@@ -8,19 +8,19 @@ public class CreateStockCategoryCommandValidator : AbstractValidator<CreateStock
     public CreateStockCategoryCommandValidator()
     {
         RuleFor(x => x.Request.Name)
-            .NotEmpty().WithMessage("Category name is required.")
-            .MaximumLength(100).WithMessage("Category name must not exceed 100 characters.");
+            .NotEmpty().WithMessage("Kateqoriyanın adını daxil edin.")
+            .MaximumLength(100).WithMessage("Kateqoriyanın adı 100 simvoldan uzun ola bilməz.");
 
         RuleFor(x => x.Request.Description)
-            .MaximumLength(500).WithMessage("Description must not exceed 500 characters.")
+            .MaximumLength(500).WithMessage("Təsvir 500 simvoldan uzun ola bilməz.")
             .When(x => !string.IsNullOrWhiteSpace(x.Request.Description));
 
         RuleFor(x => x.Request.CompanyId)
-            .GreaterThan(0).WithMessage("Valid company id is required.");
+            .GreaterThan(0).WithMessage("Şirkət seçilməyib.");
 
         RuleFor(x => x.Request.ParentId)
     .GreaterThan(0)
-    .WithMessage("Parent id must be greater than 0.")
+    .WithMessage("Üst kateqoriya düzgün seçilməyib.")
     .When(x => x.Request.ParentId.HasValue);
     }
 }

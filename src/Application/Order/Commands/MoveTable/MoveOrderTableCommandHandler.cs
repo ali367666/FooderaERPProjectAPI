@@ -49,7 +49,7 @@ public class MoveOrderTableCommandHandler : IRequestHandler<MoveOrderTableComman
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Order not found.");
+            throw new Exception("Sifariş tapılmadı.");
 
         // No permission needed to move a table, but a waiter only moves their own orders.
         if (!_currentUserService.HasPermission(Domain.Constants.AppPermissions.PosRedirectUser))
@@ -61,26 +61,26 @@ public class MoveOrderTableCommandHandler : IRequestHandler<MoveOrderTableComman
         }
 
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
-            throw new Exception("This order can no longer be moved.");
+            throw new Exception("Bu sifarişi artıq köçürmək olmaz.");
 
         if (order.IsBanquet)
             throw new BadRequestException("Banket sifarişi başqa masaya köçürülə bilməz.");
 
         if (order.TableId == request.NewTableId)
-            throw new Exception("This order is already on that table.");
+            throw new Exception("Sifariş artıq həmin masadadır.");
 
         var newTable = await _tableRepository.GetByIdAsync(request.NewTableId, companyId, cancellationToken);
         if (newTable is null || newTable.RestaurantId != order.RestaurantId)
-            throw new Exception("Table not found for this branch.");
+            throw new Exception("Masa bu filialda tapılmadı.");
 
         if (newTable.Type is RestaurantTableType.Delivery or RestaurantTableType.TakeAway)
-            throw new Exception("Table not found for this branch.");
+            throw new Exception("Masa bu filialda tapılmadı.");
 
         if (newTable.Section?.IsBanquet == true)
             throw new BadRequestException("Adi sifariş banket zalının masasına köçürülə bilməz.");
 
-        if (newTable.IsOccupied)
-            throw new Exception("The selected table is already occupied.");
+        if (await _orderRepository.HasOpenOrderForTableAsync(newTable.Id, companyId, cancellationToken))
+            throw new Exception("Seçilmiş masa artıq doludur.");
 
         var oldTable = await _tableRepository.GetByIdAsync(order.TableId, companyId, cancellationToken);
         var oldTableId = order.TableId;
@@ -108,7 +108,7 @@ public class MoveOrderTableCommandHandler : IRequestHandler<MoveOrderTableComman
                     EntityName = "Order",
                     EntityId = order.Id.ToString(),
                     ActionType = "MoveTable",
-                    Message = $"Order {order.Id} masası dəyişdirildi: {oldTableId} -> {newTable.Id}",
+                    Message = $"Sifariş {order.Id} masası dəyişdirildi: {oldTableId} -> {newTable.Id}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -120,7 +120,7 @@ public class MoveOrderTableCommandHandler : IRequestHandler<MoveOrderTableComman
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Updated order not found.");
+            throw new Exception("Yenilənmiş sifariş tapılmadı.");
 
         return new OrderResponse
         {

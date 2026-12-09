@@ -7,4 +7,7 @@ public sealed class PosLoginRequest
     public int? WorkstationId { get; set; }
     public string? Code { get; set; }
     public string? RfidCardId { get; set; }
+
+    /// <summary>An id the device made for itself; wrong attempts are limited per terminal.</summary>
+    public string? TerminalId { get; set; }
 }

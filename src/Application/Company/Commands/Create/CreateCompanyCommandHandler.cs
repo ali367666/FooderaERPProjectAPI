@@ -154,7 +154,7 @@ public sealed class CreateCompanyCommandHandler
                     EntityName = "Company",
                     EntityId = company.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"Company yaradıldı. Id: {company.Id}, Code: {company.CompanyCode}, Ad: {company.Name}",
+                    Message = $"Şirkət yaradıldı. Id: {company.Id}, Kod: {company.CompanyCode}, Ad: {company.Name}",
                     IsSuccess = true
                 },
                 cancellationToken);

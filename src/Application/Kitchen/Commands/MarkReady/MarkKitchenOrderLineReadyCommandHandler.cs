@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using Application.Common.Helpers;
+using System.Text.Json;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -57,7 +58,7 @@ public class MarkKitchenOrderLineReadyCommandHandler
                 "Kitchen ready əməliyyatı uğursuz oldu. OrderLine tapılmadı. OrderLineId: {OrderLineId}",
                 request.OrderLineId);
 
-            throw new NotFoundException("Kitchen order line was not found.");
+            throw new NotFoundException("Mətbəx sifarişinin sətri tapılmadı.");
         }
 
         if (orderLine.PreparationType != PreparationType.Kitchen)
@@ -66,7 +67,7 @@ public class MarkKitchenOrderLineReadyCommandHandler
                 "Kitchen ready əməliyyatı uğursuz oldu. Məhsul kitchen-ə aid deyil. OrderLineId: {OrderLineId}",
                 request.OrderLineId);
 
-            throw new BadRequestException("This order line is not a kitchen item.");
+            throw new BadRequestException("Bu sətir mətbəx məhsulu deyil.");
         }
 
         if (orderLine.Status != OrderLineStatus.InPreparation)
@@ -76,7 +77,7 @@ public class MarkKitchenOrderLineReadyCommandHandler
                 request.OrderLineId,
                 orderLine.Status);
 
-            throw new BadRequestException("Only accepted kitchen lines can be marked as ready.");
+            throw new BadRequestException("Yalnız qəbul edilmiş mətbəx sətirləri \"hazırdır\" kimi işarələnə bilər.");
         }
 
         if (!orderLine.IsStockDeducted)
@@ -160,7 +161,7 @@ public class MarkKitchenOrderLineReadyCommandHandler
                     ActionType = "MarkReady",
                     OldValues = oldOrderLineValues,
                     NewValues = newOrderLineValues,
-                    Message = $"Kitchen OrderLine hazır oldu. OrderLineId: {orderLine.Id}, OrderId: {orderLine.OrderId}, YeniStatus: {orderLine.Status}",
+                    Message = $"Mətbəxdə sifariş sətri hazır oldu. Sətir: {orderLine.Id}, Sifariş: {orderLine.OrderId}, Yeni status: {AzerbaijaniNames.Value(orderLine.Status)}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -175,7 +176,7 @@ public class MarkKitchenOrderLineReadyCommandHandler
                         ActionType = "StatusUpdate",
                         OldValues = oldOrderValues,
                         NewValues = newOrderValues,
-                        Message = $"Order status yeniləndi. OrderId: {order.Id}, KöhnəStatus: {oldOrderStatus}, YeniStatus: {order.Status}",
+                        Message = $"Sifarişin statusu yeniləndi. Sifariş: {order.Id}, Köhnə status: {AzerbaijaniNames.Value(oldOrderStatus)}, Yeni status: {AzerbaijaniNames.Value(order.Status)}",
                         IsSuccess = true
                     },
                     cancellationToken);

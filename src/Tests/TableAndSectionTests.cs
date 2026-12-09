@@ -19,6 +19,7 @@ public class TableAndSectionTests
 {
     private readonly IRestaurantSectionRepository _sections = Substitute.For<IRestaurantSectionRepository>();
     private readonly IRestaurantTableRepository _tables = Substitute.For<IRestaurantTableRepository>();
+    private readonly IOrderRepository _openOrders = Substitute.For<IOrderRepository>();
     private readonly IRestaurantRepository _restaurants = Substitute.For<IRestaurantRepository>();
     private readonly ICurrentUserService _user = Substitute.For<ICurrentUserService>();
 
@@ -144,10 +145,11 @@ public class TableAndSectionTests
     public async Task An_occupied_or_missing_table_cannot_be_deleted()
     {
         var free = new RestaurantTable { Id = 1, CompanyId = 1, Name = "A" };
-        var busy = new RestaurantTable { Id = 2, CompanyId = 1, Name = "B", IsOccupied = true };
+        var busy = new RestaurantTable { Id = 2, CompanyId = 1, Name = "B" };
+        _openOrders.HasOpenOrderForTableAsync(2, 1, Arg.Any<CancellationToken>()).Returns(true);
         _tables.GetByIdAsync(1, 1, Arg.Any<CancellationToken>()).Returns(free);
         _tables.GetByIdAsync(2, 1, Arg.Any<CancellationToken>()).Returns(busy);
-        var h = new DeleteRestaurantTableCommandHandler(_tables, _user, Substitute.For<IAuditLogService>(), NullLogger<DeleteRestaurantTableCommandHandler>.Instance);
+        var h = new DeleteRestaurantTableCommandHandler(_tables, _user, Substitute.For<IAuditLogService>(), NullLogger<DeleteRestaurantTableCommandHandler>.Instance, _openOrders);
 
         await h.Handle(new DeleteRestaurantTableCommand { Id = 1 }, default);
         _tables.Received(1).Delete(free);

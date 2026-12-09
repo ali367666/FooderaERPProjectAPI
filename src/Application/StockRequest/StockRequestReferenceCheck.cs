@@ -19,14 +19,14 @@ internal static class StockRequestReferenceCheck
         {
             var warehouse = await warehouses.GetByIdAsync(warehouseId, cancellationToken);
             if (warehouse is null || warehouse.CompanyId != companyId)
-                return "Warehouse not found.";
+                return "Anbar tapılmadı.";
         }
 
         foreach (var stockItemId in stockItemIds.Distinct())
         {
             var item = await stockItems.GetByIdAsync(stockItemId, cancellationToken);
             if (item is null || item.CompanyId != companyId)
-                return "Stock item not found.";
+                return "Stok məhsulu tapılmadı.";
         }
 
         return null;

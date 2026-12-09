@@ -389,7 +389,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
                     ActionType = "Update",
                     OldValues = oldOrderLineValues,
                     NewValues = newOrderLineValues,
-                    Message = $"OrderLine yeniləndi. OrderLineId: {line.Id}, OrderId: {line.OrderId}, YeniSay: {line.Quantity}, YeniStatus: {line.Status}, YeniMəbləğ: {line.LineTotal}",
+                    Message = $"Sifariş sətri yeniləndi. Sətir: {line.Id}, Sifariş: {line.OrderId}, Yeni say: {line.Quantity}, Yeni status: {AzerbaijaniNames.Value(line.Status)}, Yeni məbləğ: {line.LineTotal}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -402,7 +402,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
                     ActionType = "Update",
                     OldValues = oldOrderValues,
                     NewValues = newOrderValues,
-                    Message = $"Order yeniləndi. OrderId: {order.Id}, YeniTotalAmount: {order.TotalAmount}, Status: {order.Status}",
+                    Message = $"Sifariş yeniləndi. Sifariş: {order.Id}, Yeni ümumi məbləğ: {order.TotalAmount}, Status: {AzerbaijaniNames.Value(order.Status)}",
                     IsSuccess = true
                 },
                 cancellationToken);

@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using System.Text;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts;
@@ -71,7 +72,7 @@ public class SubmitStockRequestCommandHandler
                 "Stock request submit olunmadı. StockRequest tapılmadı. StockRequestId: {StockRequestId}",
                 request.Id);
 
-            return BaseResponse.Fail("Stock request not found.");
+            return BaseResponse.Fail("Anbar sorğusu tapılmadı.");
         }
 
         if (entity.Status != StockRequestStatus.Draft)
@@ -81,7 +82,7 @@ public class SubmitStockRequestCommandHandler
                 entity.Id,
                 entity.Status);
 
-            return BaseResponse.Fail("Only draft requests can be submitted.");
+            return BaseResponse.Fail("Yalnız qaralama sorğu göndərilə bilər.");
         }
 
         if (entity.Lines is null || !entity.Lines.Any())
@@ -90,7 +91,7 @@ public class SubmitStockRequestCommandHandler
                 "Stock request submit olunmadı. Line yoxdur. StockRequestId: {StockRequestId}",
                 entity.Id);
 
-            return BaseResponse.Fail("Stock request must contain at least one line.");
+            return BaseResponse.Fail("Sorğuda ən azı bir sətir olmalıdır.");
         }
 
         if (entity.RequestingWarehouseId == entity.SupplyingWarehouseId)
@@ -101,7 +102,7 @@ public class SubmitStockRequestCommandHandler
                 entity.RequestingWarehouseId,
                 entity.SupplyingWarehouseId);
 
-            return BaseResponse.Fail("Requesting warehouse and supplying warehouse cannot be the same.");
+            return BaseResponse.Fail("Sorğu edən və təchiz edən anbar eyni ola bilməz.");
         }
 
         var actingUserId = await _authenticatedUserAccessor.ResolveUserIdAsync(cancellationToken);
@@ -125,7 +126,7 @@ public class SubmitStockRequestCommandHandler
                     EntityName = "StockRequest",
                     EntityId = entity.Id.ToString(),
                     ActionType = "Submit",
-                    Message = $"StockRequest submit olundu. Id: {entity.Id}, RequestingWarehouseId: {entity.RequestingWarehouseId}, SupplyingWarehouseId: {entity.SupplyingWarehouseId}, OldStatus: {oldStatus}, NewStatus: {entity.Status}, LineCount: {lineCount}",
+                    Message = $"Anbar sorğusu göndərildi. Id: {entity.Id}, Sorğu edən anbar: {entity.RequestingWarehouseId}, Təchiz edən anbar: {entity.SupplyingWarehouseId}, Köhnə status: {AzerbaijaniNames.Value(oldStatus)}, Yeni status: {AzerbaijaniNames.Value(entity.Status)}, Sətir sayı: {lineCount}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -356,6 +357,6 @@ public class SubmitStockRequestCommandHandler
             "Stock request uğurla submit olundu. StockRequestId: {StockRequestId}",
             entity.Id);
 
-        return BaseResponse.Ok("Stock request submitted successfully.");
+        return BaseResponse.Ok("Anbar sorğusu göndərildi.");
     }
 }

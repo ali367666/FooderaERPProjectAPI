@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.MenuItemRecipes.Dtos;
@@ -33,13 +34,13 @@ public class UpsertMenuItemRecipeCommandHandler
         var companyId = _currentUserService.CompanyId;
         var menuItem = await _menuItemRepository.GetByIdAsync(request.MenuItemId, companyId, cancellationToken);
         if (menuItem is null)
-            throw new Exception("Menu item not found.");
+            throw new Exception("Menyu məhsulu tapılmadı.");
 
         var lines = request.Request.Lines ?? [];
         if (lines.GroupBy(x => x.StockItemId).Any(g => g.Count() > 1))
-            throw new Exception("Recipe cannot contain duplicate stock items.");
+            throw new Exception("Reseptdə eyni məhsul iki dəfə ola bilməz.");
         if (lines.Any(x => (x.QuantityPerPortion <= 0) && (x.Quantity <= 0)))
-            throw new Exception("Quantity must be greater than zero.");
+            throw new Exception("Miqdar 0-dan böyük olmalıdır.");
 
         var requestedStockItemIds = lines.Select(x => x.StockItemId).Distinct().ToList();
         var existingStockItems = new Dictionary<int, Domain.Entities.WarehouseAndStock.StockItem>();
@@ -47,7 +48,7 @@ public class UpsertMenuItemRecipeCommandHandler
         {
             var stockItem = await _stockItemRepository.GetByIdAsync(stockItemId, cancellationToken);
             if (stockItem is null || stockItem.CompanyId != companyId)
-                throw new Exception($"Stock item not found: {stockItemId}");
+                throw new Exception($"Stok məhsulu tapılmadı: {stockItemId}");
             existingStockItems[stockItemId] = stockItem;
         }
 
@@ -64,7 +65,7 @@ public class UpsertMenuItemRecipeCommandHandler
             var unit = line.Unit ?? stockItem.Unit;
 
             if (!AreUnitsCompatible(unit, stockItem.Unit))
-                throw new Exception($"Unit {unit} is not compatible with stock item unit {stockItem.Unit}.");
+                throw new Exception($"{AzerbaijaniNames.Value(unit)} vahidi məhsulun {AzerbaijaniNames.Value(stockItem.Unit)} vahidinə uyğun deyil.");
 
             if (existingByStockItemId.TryGetValue(line.StockItemId, out var existingLine))
             {

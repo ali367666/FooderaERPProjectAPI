@@ -208,8 +208,9 @@ public class OrderRepository : IOrderRepository
             .AsNoTracking()
             .Include(x => x.Waiter)
             .Include(x => x.Counterparty)
+            .Include(x => x.BanquetTables)
             .Where(x => x.CompanyId == companyId
-                && ids.Contains(x.TableId)
+                && (ids.Contains(x.TableId) || x.BanquetTables.Any(b => ids.Contains(b.TableId)))
                 && x.Status != Domain.Enums.OrderStatus.Paid
                 && x.Status != Domain.Enums.OrderStatus.Cancelled)
             .OrderByDescending(x => x.OpenedAt)

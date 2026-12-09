@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -57,7 +58,7 @@ public class UpdateStockRequestCommandHandler
                 "Stock request update olunmadı. StockRequest tapılmadı. StockRequestId: {StockRequestId}",
                 request.Id);
 
-            return BaseResponse.Fail("Stock request not found.");
+            return BaseResponse.Fail("Anbar sorğusu tapılmadı.");
         }
 
         if (entity.Status != StockRequestStatus.Draft)
@@ -67,14 +68,14 @@ public class UpdateStockRequestCommandHandler
                 entity.Id,
                 entity.Status);
 
-            return BaseResponse.Fail("Only draft requests can be updated.");
+            return BaseResponse.Fail("Yalnız qaralama sorğu dəyişdirilə bilər.");
         }
 
         if (request.Request.RequestingWarehouseId == request.Request.SupplyingWarehouseId)
-            return BaseResponse.Fail("Requesting warehouse and supplying warehouse cannot be the same.");
+            return BaseResponse.Fail("Sorğu edən və təchiz edən anbar eyni ola bilməz.");
 
         if (request.Request.Lines is null || !request.Request.Lines.Any())
-            return BaseResponse.Fail("Stock request must contain at least one line.");
+            return BaseResponse.Fail("Sorğuda ən azı bir sətir olmalıdır.");
 
         var problem = await StockRequestReferenceCheck.FindProblemAsync(
             _warehouseRepository, _stockItemRepository, entity.CompanyId,
@@ -89,7 +90,7 @@ public class UpdateStockRequestCommandHandler
             .Select(x => x.Id!.Value)
             .FirstOrDefault();
         if (unknownLine != 0)
-            return BaseResponse.Fail($"Stock request line with id {unknownLine} not found.");
+            return BaseResponse.Fail($"Sorğunun {unknownLine} nömrəli sətri tapılmadı.");
 
         var oldRequestingWarehouseId = entity.RequestingWarehouseId;
         var oldSupplyingWarehouseId = entity.SupplyingWarehouseId;
@@ -133,7 +134,7 @@ public class UpdateStockRequestCommandHandler
                         entity.Id,
                         incomingLine.Id.Value);
 
-                    return BaseResponse.Fail($"Stock request line with id {incomingLine.Id.Value} not found.");
+                    return BaseResponse.Fail($"Sorğunun {incomingLine.Id.Value} nömrəli sətri tapılmadı.");
                 }
 
                 existingLine.StockItemId = incomingLine.StockItemId;
@@ -161,7 +162,7 @@ public class UpdateStockRequestCommandHandler
                     EntityName = "StockRequest",
                     EntityId = entity.Id.ToString(),
                     ActionType = "Update",
-                    Message = $"StockRequest yeniləndi. Id: {entity.Id}, OldRequestingWarehouseId: {oldRequestingWarehouseId}, NewRequestingWarehouseId: {entity.RequestingWarehouseId}, OldSupplyingWarehouseId: {oldSupplyingWarehouseId}, NewSupplyingWarehouseId: {entity.SupplyingWarehouseId}, OldNote: {oldNote}, NewNote: {entity.Note}, Status: {oldStatus}, OldLineCount: {oldLineCount}, NewLineCount: {entity.Lines.Count}",
+                    Message = $"Anbar sorğusu yeniləndi. Id: {entity.Id}, Köhnə sorğu edən anbar: {oldRequestingWarehouseId}, Yeni sorğu edən anbar: {entity.RequestingWarehouseId}, Köhnə təchiz edən anbar: {oldSupplyingWarehouseId}, Yeni təchiz edən anbar: {entity.SupplyingWarehouseId}, Köhnə qeyd: {oldNote}, Yeni qeyd: {entity.Note}, Status: {AzerbaijaniNames.Value(oldStatus)}, Köhnə sətir sayı: {oldLineCount}, Yeni sətir sayı: {entity.Lines.Count}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -182,6 +183,6 @@ public class UpdateStockRequestCommandHandler
             "Stock request uğurla yeniləndi. StockRequestId: {StockRequestId}",
             entity.Id);
 
-        return BaseResponse.Ok("Stock request updated successfully.");
+        return BaseResponse.Ok("Anbar sorğusu yeniləndi.");
     }
 }

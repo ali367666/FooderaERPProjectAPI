@@ -33,12 +33,12 @@ public class CbarExchangeRateService : ICbarExchangeRateService
             return cached;
 
         // Maksimum 3 iş günü geri get (bayram günlərini keçmək üçün)
+        var tryDate = workDate;
         for (int attempt = 0; attempt < 3; attempt++)
         {
-            var tryDate = workDate.AddDays(-attempt);
-            // Bazar günlərini atla
-            while (tryDate.DayOfWeek == DayOfWeek.Saturday || tryDate.DayOfWeek == DayOfWeek.Sunday)
-                tryDate = tryDate.AddDays(-1);
+            // Hər cəhd əvvəlki iş gününə keçir (həftə sonu Cümə ilə iki dəfə yoxlanmasın)
+            if (attempt > 0)
+                tryDate = GetLastWorkday(tryDate.AddDays(-1));
 
             var dateStr = tryDate.ToString("dd.MM.yyyy");
             var url = $"https://www.cbar.az/currencies/{dateStr}.xml";
@@ -81,7 +81,7 @@ public class CbarExchangeRateService : ICbarExchangeRateService
             }
         }
 
-        throw new InvalidOperationException(
+        throw new Application.Common.Exceptions.BadRequestException(
             $"CBAR-dan '{currencyCode}' valyutasının məzənnəsi alına bilmədi ({date:dd.MM.yyyy} tarixi üçün).");
     }
 

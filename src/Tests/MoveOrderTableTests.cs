@@ -101,9 +101,10 @@ public class MoveOrderTableTests
         await Assert.ThrowsAsync<Exception>(() => Move());
         _new.Type = RestaurantTableType.Masa;
 
-        _new.IsOccupied = true;
+        // the stored flag stays false when an order is opened, so only the open order tells
+        _orders.HasOpenOrderForTableAsync(3, 1, Arg.Any<CancellationToken>()).Returns(true);
         var ex = await Assert.ThrowsAsync<Exception>(() => Move());
-        Assert.Contains("occupied", ex.Message);
+        Assert.Contains("doludur", ex.Message);
 
         Assert.Equal(1, _order.TableId);
         await _orders.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());

@@ -75,7 +75,7 @@ public class DepartmentsController : ControllerBase
             effectiveCompanyId = parsedCompanyId;
 
         if (effectiveCompanyId is null || effectiveCompanyId <= 0)
-            return BadRequest(BaseResponse<List<DepartmentResponse>>.Fail("Valid companyId is required."));
+            return BadRequest(BaseResponse<List<DepartmentResponse>>.Fail("Şirkət seçilməyib."));
 
         var result = await _mediator.Send(new GetAllDepartmentsQuery(effectiveCompanyId.Value));
         return Ok(result);

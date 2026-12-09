@@ -48,7 +48,7 @@ public sealed class CreateDepartmentCommandHandler
                 : _currentUserService.CompanyId;
 
             if (companyId <= 0)
-                return BaseResponse<DepartmentResponse>.Fail("Valid companyId is required.");
+                return BaseResponse<DepartmentResponse>.Fail("Şirkət seçilməyib.");
 
             if (await _departmentResolver.IsModuleOffAsync(companyId, cancellationToken))
                 return BaseResponse<DepartmentResponse>.Fail(Application.Common.Helpers.DepartmentResolver.ModuleOffMessage);
@@ -104,7 +104,7 @@ public sealed class CreateDepartmentCommandHandler
                         EntityName = "Department",
                         EntityId = department.Id.ToString(),
                         ActionType = "Create",
-                        Message = $"Department yaradıldı. Id: {department.Id}, Ad: {department.Name}, CompanyId: {department.CompanyId}",
+                        Message = $"Şöbə yaradıldı. Id: {department.Id}, Ad: {department.Name}, Şirkət: {department.CompanyId}",
                         IsSuccess = true
                     },
                     cancellationToken);

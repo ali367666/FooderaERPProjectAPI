@@ -36,12 +36,12 @@ public class DeleteWarehouseStockDocumentCommandHandler
         var document = await _documentRepository.GetByIdWithLinesAsync(request.Id, cancellationToken);
         if (document is null || !_currentUserService.CanAccessCompany(document.CompanyId))
         {
-            return BaseResponse.Fail("Warehouse stock document not found.");
+            return BaseResponse.Fail("Mədaxil sənədi tapılmadı.");
         }
 
         if (document.Status != WarehouseStockDocumentStatus.Draft)
         {
-            return BaseResponse.Fail("Only draft documents can be deleted.");
+            return BaseResponse.Fail("Yalnız qaralama sənəd silinə bilər.");
         }
 
         _documentRepository.Remove(document);
@@ -52,13 +52,13 @@ public class DeleteWarehouseStockDocumentCommandHandler
             EntityName = "WarehouseStockDocument",
             EntityId = request.Id.ToString(),
             ActionType = "Delete",
-            Message = "Warehouse stock document deleted.",
+            Message = "Mədaxil sənədi silindi.",
             CompanyId = document.CompanyId,
             IsSuccess = true
         }, cancellationToken);
 
         _logger.LogInformation("DeleteWarehouseStockDocument completed. Id: {Id}", request.Id);
 
-        return BaseResponse.Ok("Warehouse stock document deleted successfully.");
+        return BaseResponse.Ok("Mədaxil sənədi silindi.");
     }
 }

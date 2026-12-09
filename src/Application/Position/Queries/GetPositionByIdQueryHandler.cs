@@ -31,7 +31,7 @@ public class GetPositionByIdQueryHandler
             return new BaseResponse<PositionResponse>
             {
                 Success = false,
-                Message = "Company context is required."
+                Message = "Şirkət seçilməyib."
             };
         }
 
@@ -42,7 +42,7 @@ public class GetPositionByIdQueryHandler
             return new BaseResponse<PositionResponse>
             {
                 Success = false,
-                Message = "Position not found."
+                Message = "Vəzifə tapılmadı."
             };
         }
 
@@ -60,7 +60,7 @@ public class GetPositionByIdQueryHandler
         return new BaseResponse<PositionResponse>
         {
             Success = true,
-            Message = "Position retrieved successfully.",
+            Message = "Vəzifə tapıldı.",
             Data = response
         };
     }

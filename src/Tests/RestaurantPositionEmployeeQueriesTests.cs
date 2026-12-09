@@ -225,14 +225,20 @@ public class RestaurantPositionEmployeeQueriesTests
         tables.GetAllAsync(1, Arg.Any<CancellationToken>()).Returns(new List<Table> { t, new() { Id = 4, RestaurantId = 4, Name = "T4" } });
         tables.GetByIdAsync(3, 1, Arg.Any<CancellationToken>()).Returns(t);
 
-        var all = await new GetAllRestaurantTablesQueryHandler(tables, _user).Handle(new GetAllRestaurantTablesQuery(), default);
+        var orders = Substitute.For<IOrderRepository>();
+        orders.GetTableIdsWithOpenOrderAsync(Arg.Any<IReadOnlyCollection<int>>(), 1, Arg.Any<CancellationToken>())
+            .Returns(new HashSet<int> { 3 });
+
+        var all = await new GetAllRestaurantTablesQueryHandler(tables, _user, orders).Handle(new GetAllRestaurantTablesQuery(), default);
         Assert.Equal(2, all.Count);
         Assert.Equal(("Branch4", 6, 12m), (all[0].RestaurantName, all[0].Capacity, all[0].HourlyRate));
         Assert.Equal(string.Empty, all[1].RestaurantName);       // no branch loaded
+        Assert.Equal(new[] { true, false }, all.Select(x => x.IsOccupied));   // taken = has an open bill
 
-        var one = await new GetRestaurantTableByIdQueryHandler(tables, _user).Handle(new GetRestaurantTableByIdQuery { Id = 3 }, default);
+        var one = await new GetRestaurantTableByIdQueryHandler(tables, _user, orders).Handle(new GetRestaurantTableByIdQuery { Id = 3 }, default);
         Assert.Equal("T3", one.Name);
-        await Assert.ThrowsAsync<Exception>(() => new GetRestaurantTableByIdQueryHandler(tables, _user).Handle(new GetRestaurantTableByIdQuery { Id = 99 }, default));
+        Assert.True(one.IsOccupied);
+        await Assert.ThrowsAsync<Exception>(() => new GetRestaurantTableByIdQueryHandler(tables, _user, orders).Handle(new GetRestaurantTableByIdQuery { Id = 99 }, default));
     }
 
     // ---- positions ----

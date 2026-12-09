@@ -5,7 +5,7 @@ namespace Application.Orders.Services;
 /// <summary>Whether an order in a status may be paid, given the company's kitchen-approval setting.</summary>
 public static class OrderPayability
 {
-    public const string NotPayableMessage = "Only ready or served orders can be paid.";
+    public const string NotPayableMessage = "Yalnız hazır və ya süfrəyə verilmiş sifariş ödənilə bilər.";
     public const string NotSentMessage = "Sifariş hələ mətbəxə göndərilməyib (OK basılmayıb).";
 
     /// <summary>

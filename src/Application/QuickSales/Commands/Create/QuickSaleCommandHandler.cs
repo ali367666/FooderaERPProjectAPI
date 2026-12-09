@@ -201,7 +201,7 @@ public class QuickSaleCommandHandler : IRequestHandler<QuickSaleCommand, QuickSa
                     EntityName = "Order",
                     EntityId = order.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"Tez satış. Id: {order.Id}, OrderNumber: {order.OrderNumber}, RestaurantId: {order.RestaurantId}, Məbləğ: {order.TotalAmount}, Ödəniş: {method}",
+                    Message = $"Tez satış. Id: {order.Id}, Sifariş nömrəsi: {order.OrderNumber}, Filial: {order.RestaurantId}, Məbləğ: {order.TotalAmount}, Ödəniş: {AzerbaijaniNames.Value(method)}",
                     IsSuccess = true
                 },
                 cancellationToken);

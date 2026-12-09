@@ -27,10 +27,10 @@ public class ServeOrderCommandHandler : IRequestHandler<ServeOrderCommand, BaseR
             cancellationToken);
 
         if (order is null || !_currentUserService.CanAccessCompany(order.CompanyId))
-            return BaseResponse.Fail("Order not found.");
+            return BaseResponse.Fail("Sifariş tapılmadı.");
 
         if (order.Status != OrderStatus.Ready)
-            return BaseResponse.Fail("Only ready orders can be served.");
+            return BaseResponse.Fail("Yalnız hazır sifariş süfrəyə verilə bilər.");
 
         order.Status = OrderStatus.Served;
 
@@ -40,6 +40,6 @@ public class ServeOrderCommandHandler : IRequestHandler<ServeOrderCommand, BaseR
         _orderRepository.Update(order);
         await _orderRepository.SaveChangesAsync(cancellationToken);
 
-        return BaseResponse.Ok("Order served successfully.");
+        return BaseResponse.Ok("Sifariş süfrəyə verildi.");
     }
 }

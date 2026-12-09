@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using System.Text.Json;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
@@ -182,7 +183,7 @@ public class UpdateOrderCommandHandler : IRequestHandler<UpdateOrderCommand, Ord
                     ActionType = "Update",
                     OldValues = oldValues,
                     NewValues = newValues,
-                    Message = $"Order yeniləndi. Id: {updatedOrder.Id}, OrderNumber: {updatedOrder.OrderNumber}, Status: {updatedOrder.Status}, TableId: {updatedOrder.TableId}, WaiterId: {updatedOrder.WaiterId}",
+                    Message = $"Sifariş yeniləndi. Id: {updatedOrder.Id}, Sifariş nömrəsi: {updatedOrder.OrderNumber}, Status: {AzerbaijaniNames.Value(updatedOrder.Status)}, Masa: {updatedOrder.TableId}, Ofisiant: {updatedOrder.WaiterId}",
                     IsSuccess = true
                 },
                 cancellationToken);

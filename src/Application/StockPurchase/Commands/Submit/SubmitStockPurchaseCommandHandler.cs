@@ -54,7 +54,7 @@ public class SubmitStockPurchaseCommandHandler
                 EntityName = "StockPurchase",
                 EntityId = purchase.Id.ToString(),
                 ActionType = "Submit",
-                Message = $"StockPurchase {purchase.DocumentNo}: Submit. UserId: {_currentUserService.UserId}",
+                Message = $"Stok alışı {purchase.DocumentNo} təsdiqə göndərildi. İstifadəçi: {_currentUserService.UserId}",
                 IsSuccess = true
             }, cancellationToken);
         }

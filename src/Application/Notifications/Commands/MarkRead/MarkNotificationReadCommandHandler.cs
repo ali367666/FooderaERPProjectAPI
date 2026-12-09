@@ -24,13 +24,13 @@ public class MarkNotificationReadCommandHandler : IRequestHandler<MarkNotificati
     {
         var userId = _currentUserService.UserId;
         if (userId <= 0)
-            return BaseResponse.Fail("Invalid user context.");
+            return BaseResponse.Fail("İstifadəçi müəyyən edilmədi. Yenidən daxil olun.");
 
         var n = request.CompanyId is > 0
             ? await _notificationRepository.GetByIdAsync(request.Id, userId, request.CompanyId.Value, cancellationToken)
             : await _notificationRepository.GetByIdForUserAsync(request.Id, userId, cancellationToken);
         if (n == null)
-            return BaseResponse.Fail("Notification not found.");
+            return BaseResponse.Fail("Bildiriş tapılmadı.");
 
         n.IsRead = true;
         _notificationRepository.Update(n);

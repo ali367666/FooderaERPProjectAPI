@@ -25,17 +25,17 @@ public class StartOrderCommandHandler : IRequestHandler<StartOrderCommand, Order
         var userId = _currentUserService.UserId;
 
         if (userId <= 0)
-            throw new Exception("User is not authenticated.");
+            throw new Exception("Sistemə daxil olun.");
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Order not found.");
+            throw new Exception("Sifariş tapılmadı.");
 
         if (order.Status != OrderStatus.Open)
-            throw new Exception("Only submitted orders can be started.");
+            throw new Exception("Yalnız göndərilmiş sifarişin hazırlanmasına başlamaq olar.");
 
         if (order.ProcessedByUserId.HasValue && order.ProcessedByUserId != userId)
-            throw new Exception("This order is already assigned to another user.");
+            throw new Exception("Bu sifariş artıq başqa istifadəçiyə təyin edilib.");
 
         order.Status = OrderStatus.InPreparation;
         order.ProcessedByUserId = userId;
@@ -46,7 +46,7 @@ public class StartOrderCommandHandler : IRequestHandler<StartOrderCommand, Order
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Updated order not found.");
+            throw new Exception("Yenilənmiş sifariş tapılmadı.");
 
         return MapResponse(updatedOrder);
     }

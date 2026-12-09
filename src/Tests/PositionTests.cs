@@ -85,7 +85,7 @@ public class PositionTests
     {
         var foreign = await Create(x => x.DepartmentId = 99);
         Assert.False(foreign.Success);
-        Assert.Contains("Department", foreign.Message);
+        Assert.Contains("Şöbə", foreign.Message);
 
         _positions.ExistsByNameAsync(1, 3, "Chef", Arg.Any<CancellationToken>()).Returns(true);
         Assert.False((await Create()).Success);
@@ -208,7 +208,7 @@ public class PositionTests
     public async Task A_position_held_by_employees_a_missing_one_or_no_company_context_stops_the_delete()
     {
         _positions.HasAnyEmployeeAsync(5, Arg.Any<CancellationToken>()).Returns(true);
-        Assert.Contains("employees", (await Delete()).Message);
+        Assert.Contains("işçilərə", (await Delete()).Message);
 
         Assert.False((await Delete(99)).Success);
 

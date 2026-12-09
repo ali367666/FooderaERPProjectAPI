@@ -28,10 +28,10 @@ public class PayOrderPartCommandHandler : IRequestHandler<PayOrderPartCommand, P
     {
         var order = await _orderRepository.GetByIdWithLinesAsync(request.OrderId, cancellationToken);
         if (order is null || !_currentUserService.CanAccessCompany(order.CompanyId))
-            throw new NotFoundException("Order not found.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (!Enum.TryParse<PaymentMethod>(request.Request.PaymentMethod, true, out var method))
-            throw new BadRequestException("Please select a valid payment method.");
+            throw new BadRequestException("Ödəniş üsulunu seçin.");
 
         PaymentMethod? remainderMethod = null;
         if (!string.IsNullOrWhiteSpace(request.Request.RemainderPaymentMethod))

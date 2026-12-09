@@ -77,7 +77,7 @@ public class UpdateEmployeeCommandHandler
                 return new BaseResponse
                 {
                     Success = false,
-                    Message = "Employee not found."
+                    Message = "İşçi tapılmadı."
                 };
             }
 
@@ -120,7 +120,7 @@ public class UpdateEmployeeCommandHandler
                 return new BaseResponse
                 {
                     Success = false,
-                    Message = "Department not found."
+                    Message = "Şöbə tapılmadı."
                 };
             }
 
@@ -141,7 +141,7 @@ public class UpdateEmployeeCommandHandler
                 return new BaseResponse
                 {
                     Success = false,
-                    Message = "Invalid position."
+                    Message = "Vəzifə düzgün deyil."
                 };
             }
 
@@ -162,7 +162,7 @@ public class UpdateEmployeeCommandHandler
                 return new BaseResponse
                 {
                     Success = false,
-                    Message = "An employee with this email or phone number already exists."
+                    Message = "Bu e-poçt və ya telefon nömrəsi ilə işçi artıq mövcuddur."
                 };
             }
 
@@ -178,7 +178,7 @@ public class UpdateEmployeeCommandHandler
                 return new BaseResponse
                 {
                     Success = false,
-                    Message = "Branch not found."
+                    Message = "Filial tapılmadı."
                 };
             }
 
@@ -251,7 +251,7 @@ public class UpdateEmployeeCommandHandler
                         ActionType = "Update",
                         OldValues = oldValues,
                         NewValues = newValues,
-                        Message = $"Employee yeniləndi. Id: {employee.Id}, AdSoyad: {employee.FirstName} {employee.LastName}, DepartmentId: {employee.DepartmentId}, PositionId: {employee.PositionId}, CompanyId: {employee.CompanyId}",
+                        Message = $"İşçi yeniləndi. Id: {employee.Id}, Ad və soyad: {employee.FirstName} {employee.LastName}, Şöbə: {employee.DepartmentId}, Vəzifə: {employee.PositionId}, Şirkət: {employee.CompanyId}",
                         IsSuccess = true
                     },
                     cancellationToken);
@@ -276,7 +276,7 @@ public class UpdateEmployeeCommandHandler
             return new BaseResponse
             {
                 Success = true,
-                Message = "Employee updated successfully."
+                Message = "İşçi yeniləndi."
             };
         }
         catch (Exception ex)

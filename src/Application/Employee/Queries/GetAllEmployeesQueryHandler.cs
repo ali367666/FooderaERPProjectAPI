@@ -56,7 +56,7 @@ public class GetAllEmployeesQueryHandler
             return new BaseResponse<List<EmployeeResponse>>
             {
                 Success = true,
-                Message = "Employees retrieved successfully.",
+                Message = "İşçilər yükləndi.",
                 Data = lookup
             };
         }
@@ -96,7 +96,7 @@ public class GetAllEmployeesQueryHandler
         return new BaseResponse<List<EmployeeResponse>>
         {
             Success = true,
-            Message = "Employees retrieved successfully.",
+            Message = "İşçilər yükləndi.",
             Data = response
         };
     }

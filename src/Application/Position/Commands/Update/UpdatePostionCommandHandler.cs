@@ -62,7 +62,7 @@ public class UpdatePositionCommandHandler
                     "Update Position rejected: invalid or missing company context (CompanyId={CompanyId}).",
                     callerCompanyId);
 
-                return BaseResponse.Fail("Company context is required.");
+                return BaseResponse.Fail("Şirkət seçilməyib.");
             }
 
             // A tenant Admin is always confined to their own company — never honor a different
@@ -78,7 +78,7 @@ public class UpdatePositionCommandHandler
                 callerCompanyId,
                 isSuperAdmin);
 
-            return BaseResponse.Fail("Position not found.");
+            return BaseResponse.Fail("Vəzifə tapılmadı.");
         }
 
         var companyId = isSuperAdmin && request.Request.CompanyId is > 0
@@ -87,7 +87,7 @@ public class UpdatePositionCommandHandler
 
         // Its employees stay in their company, so a position they hold cannot leave it.
         if (companyId != position.CompanyId && await _positionRepository.HasAnyEmployeeAsync(position.Id, cancellationToken))
-            return BaseResponse.Fail("This position cannot be moved to another company because it is assigned to one or more employees.");
+            return BaseResponse.Fail("Bu vəzifəni başqa şirkətə köçürmək olmaz, çünki işçilərə təyin edilib.");
 
         // Without the Departments module the position keeps the department it has.
         var departmentId = await _departmentResolver.ForPositionUpdateAsync(
@@ -105,7 +105,7 @@ public class UpdatePositionCommandHandler
                 departmentId,
                 companyId);
 
-            return BaseResponse.Fail("Department not found.");
+            return BaseResponse.Fail("Şöbə tapılmadı.");
         }
 
         var oldName = position.Name;
@@ -130,7 +130,7 @@ public class UpdatePositionCommandHandler
                 departmentId,
                 companyId);
 
-            return BaseResponse.Fail("Position with this name already exists in the department.");
+            return BaseResponse.Fail("Bu adda vəzifə şöbədə artıq mövcuddur.");
         }
 
         position.Name = trimmedName;
@@ -149,7 +149,7 @@ public class UpdatePositionCommandHandler
                     EntityName = "Position",
                     EntityId = position.Id.ToString(),
                     ActionType = "Update",
-                    Message = $"Position updated. Id: {position.Id}, OldName: {oldName}, NewName: {position.Name}, OldDepartmentId: {oldDepartmentId}, NewDepartmentId: {position.DepartmentId}",
+                    Message = $"Vəzifə yeniləndi. Id: {position.Id}, Köhnə ad: {oldName}, Yeni ad: {position.Name}, Köhnə şöbə: {oldDepartmentId}, Yeni şöbə: {position.DepartmentId}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -167,6 +167,6 @@ public class UpdatePositionCommandHandler
             position.Id,
             companyId);
 
-        return BaseResponse.Ok("Position updated successfully.");
+        return BaseResponse.Ok("Vəzifə yeniləndi.");
     }
 }

@@ -145,7 +145,7 @@ public class CancelStockPurchaseCommandHandler : IRequestHandler<CancelStockPurc
                 EntityName = "StockPurchase",
                 EntityId = purchase.Id.ToString(),
                 ActionType = "Cancel",
-                Message = $"StockPurchase ləğv edildi. Id: {purchase.Id}, No: {purchase.DocumentNo}, UserId: {userId}, Ödənilmiş: {purchase.PaidAmountAzn}",
+                Message = $"Stok alışı ləğv edildi. Id: {purchase.Id}, Nömrə: {purchase.DocumentNo}, İstifadəçi: {userId}, Ödənilmiş: {purchase.PaidAmountAzn}",
                 IsSuccess = true
             }, cancellationToken);
         }

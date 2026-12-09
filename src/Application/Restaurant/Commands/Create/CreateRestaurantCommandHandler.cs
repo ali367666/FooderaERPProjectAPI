@@ -85,7 +85,7 @@ public sealed class CreateRestaurantCommandHandler
                     EntityName = "Restaurant",
                     EntityId = restaurant.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"Restaurant yaradıldı. Id: {restaurant.Id}, Name: {restaurant.Name}, CompanyId: {restaurant.CompanyId}",
+                    Message = $"Filial yaradıldı. Id: {restaurant.Id}, Ad: {restaurant.Name}, Şirkət: {restaurant.CompanyId}",
                     IsSuccess = true,
                     UserId = _currentUserService.UserId
                 },
@@ -112,7 +112,7 @@ public sealed class CreateRestaurantCommandHandler
         var response = new CreateRestaurantResponse
         {
             Id = restaurant.Id,
-            Message = "Restaurant uğurla yaradıldı"
+            Message = "Filial uğurla yaradıldı"
         };
 
         return BaseResponse<CreateRestaurantResponse>.Ok(response, "Restaurant uğurla yaradıldı");

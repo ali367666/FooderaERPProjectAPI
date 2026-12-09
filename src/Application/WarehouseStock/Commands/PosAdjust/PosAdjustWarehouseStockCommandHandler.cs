@@ -105,7 +105,7 @@ public class PosAdjustWarehouseStockCommandHandler : IRequestHandler<PosAdjustWa
                     EntityName = "WarehouseStock",
                     EntityId = row.Id.ToString(),
                     ActionType = "PosAdjust",
-                    Message = $"POS-dan anbar düzəlişi: WarehouseId {dto.WarehouseId}, StockItemId {dto.StockItemId}, {oldQuantity} -> {dto.NewQuantity}",
+                    Message = $"POS-dan anbar düzəlişi: anbar {dto.WarehouseId}, məhsul {dto.StockItemId}, {oldQuantity} -> {dto.NewQuantity}",
                     IsSuccess = true
                 },
                 cancellationToken);

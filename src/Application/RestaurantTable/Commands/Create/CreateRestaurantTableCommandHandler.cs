@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
@@ -116,7 +117,7 @@ public class CreateRestaurantTableCommandHandler
                     EntityName = "RestaurantTable",
                     EntityId = table.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"RestaurantTable yaradıldı. Id: {table.Id}, RestaurantId: {table.RestaurantId}, Name: {table.Name}, Capacity: {table.Capacity}, IsActive: {table.IsActive}, IsOccupied: {table.IsOccupied}",
+                    Message = $"Masa yaradıldı. Id: {table.Id}, Filial: {table.RestaurantId}, Ad: {table.Name}, Tutum: {table.Capacity}, Aktiv: {AzerbaijaniNames.Value(table.IsActive)}, Dolu: {AzerbaijaniNames.Value(table.IsOccupied)}",
                     IsSuccess = true
                 },
                 cancellationToken);

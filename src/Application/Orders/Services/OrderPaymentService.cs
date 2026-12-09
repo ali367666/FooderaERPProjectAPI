@@ -51,7 +51,7 @@ public sealed class OrderPaymentService : IOrderPaymentService
         int? remainderBankId = null)
     {
         if (order.IsPaid || order.Status == OrderStatus.Paid)
-            throw new BadRequestException("This order is already paid.");
+            throw new BadRequestException("Bu sifariş artıq ödənilib.");
         var kitchenApproval = (await _settingsRepository.GetByCompanyIdAsync(order.CompanyId, cancellationToken))?.KitchenApprovalRequired ?? true;
         if (!OrderPayability.CanPay(order.Status, kitchenApproval))
             throw new BadRequestException(OrderPayability.RefusalMessage(order.Status, kitchenApproval));
@@ -172,7 +172,7 @@ public sealed class OrderPaymentService : IOrderPaymentService
         else
         {
             if (receivedAmount < due && primaryPart is null)
-                throw new BadRequestException("Paid amount cannot be less than total amount.");
+                throw new BadRequestException("Ödənilən məbləğ ümumi məbləğdən az ola bilməz.");
             received = receivedAmount;
             change = Math.Max(0, receivedAmount - due);
         }

@@ -171,7 +171,7 @@ public class ReturnStockPurchaseCommandHandler : IRequestHandler<ReturnStockPurc
                 EntityName = "StockPurchase",
                 EntityId = purchase.Id.ToString(),
                 ActionType = "Return",
-                Message = $"Təchizatçıya qaytarma: {returnedValue:0.00} AZN. Alış: {purchase.DocumentNo}, qalan borc: {remaining:0.00}, UserId: {userId}",
+                Message = $"Təchizatçıya qaytarma: {returnedValue:0.00} AZN. Alış: {purchase.DocumentNo}, qalan borc: {remaining:0.00}, İstifadəçi: {userId}",
                 IsSuccess = true
             }, cancellationToken);
         }

@@ -14,10 +14,10 @@ namespace Infrastructure.Identity;
 public class IdentityAdminService : IIdentityAdminService
 {
     private static readonly string StaffCodeLengthMessage =
-        $"Code must be {StaffCodeRules.MinLength} to {StaffCodeRules.MaxLength} digits.";
+        $"Kod {StaffCodeRules.MinLength}-{StaffCodeRules.MaxLength} rəqəmdən ibarət olmalıdır.";
 
     private static readonly string StoreStaffCodeMessage =
-        $"Code must be {StaffCodeRules.MinLength} to {StaffCodeRules.StoreMaxLength} letters (A-Z) or digits.";
+        $"Kod {StaffCodeRules.MinLength}-{StaffCodeRules.StoreMaxLength} hərf (A-Z) və ya rəqəmdən ibarət olmalıdır.";
 
     /// <summary>Store companies may use letters in the staff code; restaurants stay with digits.</summary>
     private async Task<bool> CodeMayHaveLettersAsync(int companyId, CancellationToken cancellationToken)
@@ -213,7 +213,7 @@ public class IdentityAdminService : IIdentityAdminService
     {
         request.CompanyId = _currentUserService.ResolveCompanyId(request.CompanyId);
         if (!await _companyRepository.ExistsAsync(request.CompanyId, cancellationToken))
-            return (false, null, "Company was not found.", null);
+            return (false, null, "Şirkət tapılmadı.", null);
 
         // Company staff are identified by username + numeric code only; full name and email are
         // optional (the display name falls back to the linked employee or the username).
@@ -221,15 +221,15 @@ public class IdentityAdminService : IIdentityAdminService
         var userName = request.UserName.Trim();
         var fullName = request.FullName?.Trim();
         if (string.IsNullOrEmpty(userName))
-            return (false, null, "Username is required.",
-                new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["UserName"] = new[] { "Username is required." } });
+            return (false, null, "İstifadəçi adını daxil edin.",
+                new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["UserName"] = new[] { "İstifadəçi adını daxil edin." } });
 
         if (email is not null && await _userManager.FindByEmailAsync(email) is not null)
-            return (false, null, "This email is already in use.",
-                new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Email"] = new[] { "This email is already in use." } });
+            return (false, null, "Bu e-poçt artıq istifadə olunur.",
+                new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Email"] = new[] { "Bu e-poçt artıq istifadə olunur." } });
         if (await _userManager.FindByNameAsync(userName) is not null)
-            return (false, null, "This username is already in use.",
-                new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["UserName"] = new[] { "This username is already in use." } });
+            return (false, null, "Bu istifadəçi adı artıq istifadə olunur.",
+                new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["UserName"] = new[] { "Bu istifadəçi adı artıq istifadə olunur." } });
 
         if (request.CanAccessAdminPanel && request.CanAccessFrontOffice)
             return (false, null, "İstifadəçi ya POS-a, ya admin panelə giriş ala bilər — ikisi birlikdə yox.", null);
@@ -252,20 +252,20 @@ public class IdentityAdminService : IIdentityAdminService
             var codeTaken = await _db.Users.AsNoTracking()
                 .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code.ToLower() == code.ToLower(), cancellationToken);
             if (codeTaken)
-                return (false, null, "This code is already in use in this company.",
-                    new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Code"] = new[] { "This code is already in use." } });
+                return (false, null, "Bu kod şirkətdə artıq istifadə olunur.",
+                    new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Code"] = new[] { "Bu kod artıq istifadə olunur." } });
         }
 
         if (request.WorkplaceType == EmployeeWorkplaceType.Restaurant)
         {
             if (!request.RestaurantId.HasValue)
-                return (false, null, "Restaurant must be selected for a restaurant-scoped user.",
-                    new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["RestaurantId"] = new[] { "Restaurant is required." } });
+                return (false, null, "Filiala bağlı istifadəçi üçün filial seçin.",
+                    new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["RestaurantId"] = new[] { "Filial seçin." } });
 
             var restaurantExists = await _db.Restaurants.AsNoTracking()
                 .AnyAsync(r => r.Id == request.RestaurantId.Value && r.CompanyId == request.CompanyId, cancellationToken);
             if (!restaurantExists)
-                return (false, null, "Restaurant was not found for this company.", null);
+                return (false, null, "Filial bu şirkətdə tapılmadı.", null);
         }
 
         Employee? employee = null;
@@ -276,9 +276,9 @@ public class IdentityAdminService : IIdentityAdminService
                 request.CompanyId,
                 cancellationToken);
             if (employee is null)
-                return (false, null, "Employee not found for this company.", null);
+                return (false, null, "İşçi bu şirkətdə tapılmadı.", null);
             if (employee.UserId.HasValue)
-                return (false, null, "That employee is already linked to a user account.", null);
+                return (false, null, "Bu işçi artıq bir istifadəçiyə bağlıdır.", null);
         }
 
         if (request.WarehouseId is > 0)
@@ -286,7 +286,7 @@ public class IdentityAdminService : IIdentityAdminService
             var warehouseExists = await _db.Warehouses.AsNoTracking()
                 .AnyAsync(w => w.Id == request.WarehouseId.Value && w.CompanyId == request.CompanyId, cancellationToken);
             if (!warehouseExists)
-                return (false, null, "Warehouse was not found for this company.", null);
+                return (false, null, "Anbar bu şirkətdə tapılmadı.", null);
         }
 
         if (string.IsNullOrEmpty(fullName))
@@ -317,7 +317,7 @@ public class IdentityAdminService : IIdentityAdminService
         {
             var fe = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
             var msg = string.Join(" ", res.Errors.Select(x => x.Description));
-            return (false, null, string.IsNullOrEmpty(msg) ? "Could not create the user account." : msg, fe);
+            return (false, null, string.IsNullOrEmpty(msg) ? "İstifadəçi hesabı yaradılmadı." : msg, fe);
         }
 
         if (employee is not null)
@@ -365,18 +365,18 @@ public class IdentityAdminService : IIdentityAdminService
     {
         request.CompanyId = _currentUserService.ResolveCompanyId(request.CompanyId);
         if (!await _companyRepository.ExistsAsync(request.CompanyId, cancellationToken))
-            return (false, "Company was not found.", null);
+            return (false, "Şirkət tapılmadı.", null);
 
         var user = await _userManager.FindByIdAsync(id.ToString());
-        if (user is null || !await CanManageUserAsync(user, cancellationToken)) return (false, "User was not found.", null);
+        if (user is null || !await CanManageUserAsync(user, cancellationToken)) return (false, "İstifadəçi tapılmadı.", null);
 
         // Empty full name / email keep the current values — the staff form no longer sends them,
         // and the SuperAdmin accounts edited through the same screen must not lose theirs.
         var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
         var userName = request.UserName.Trim();
         if (string.IsNullOrEmpty(userName))
-            return (false, "Username is required.",
-                new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["UserName"] = new[] { "Username is required." } });
+            return (false, "İstifadəçi adını daxil edin.",
+                new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["UserName"] = new[] { "İstifadəçi adını daxil edin." } });
         var fullName = request.FullName?.Trim();
         if (string.IsNullOrEmpty(fullName))
             fullName = user.FullName == user.UserName || string.IsNullOrEmpty(user.FullName) ? userName : user.FullName;
@@ -385,13 +385,13 @@ public class IdentityAdminService : IIdentityAdminService
         {
             var byEmail = await _userManager.FindByEmailAsync(email);
             if (byEmail is not null && byEmail.Id != id)
-                return (false, "This email is already in use by another user.",
-                    new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Email"] = new[] { "This email is already in use." } });
+                return (false, "Bu e-poçtu başqa istifadəçi istifadə edir.",
+                    new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Email"] = new[] { "Bu e-poçt artıq istifadə olunur." } });
         }
         var byName = await _userManager.FindByNameAsync(userName);
         if (byName is not null && byName.Id != id)
-            return (false, "This username is already in use by another user.",
-                new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["UserName"] = new[] { "This username is already in use." } });
+            return (false, "Bu istifadəçi adını başqa istifadəçi istifadə edir.",
+                new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["UserName"] = new[] { "Bu istifadəçi adı artıq istifadə olunur." } });
 
         var code = string.IsNullOrWhiteSpace(request.Code) ? null : request.Code.Trim();
         if (code is not null)
@@ -407,20 +407,20 @@ public class IdentityAdminService : IIdentityAdminService
             var codeTaken = await _db.Users.AsNoTracking()
                 .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code.ToLower() == code.ToLower() && x.Id != id, cancellationToken);
             if (codeTaken)
-                return (false, "This code is already in use in this company.",
-                    new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Code"] = new[] { "This code is already in use." } });
+                return (false, "Bu kod şirkətdə artıq istifadə olunur.",
+                    new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Code"] = new[] { "Bu kod artıq istifadə olunur." } });
         }
 
         if (request.WorkplaceType == EmployeeWorkplaceType.Restaurant)
         {
             if (!request.RestaurantId.HasValue)
-                return (false, "Restaurant must be selected for a restaurant-scoped user.",
-                    new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["RestaurantId"] = new[] { "Restaurant is required." } });
+                return (false, "Filiala bağlı istifadəçi üçün filial seçin.",
+                    new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["RestaurantId"] = new[] { "Filial seçin." } });
 
             var restaurantExists = await _db.Restaurants.AsNoTracking()
                 .AnyAsync(r => r.Id == request.RestaurantId.Value && r.CompanyId == request.CompanyId, cancellationToken);
             if (!restaurantExists)
-                return (false, "Restaurant was not found for this company.", null);
+                return (false, "Filial bu şirkətdə tapılmadı.", null);
         }
 
         if (request.WarehouseId is > 0)
@@ -428,7 +428,7 @@ public class IdentityAdminService : IIdentityAdminService
             var warehouseExists = await _db.Warehouses.AsNoTracking()
                 .AnyAsync(w => w.Id == request.WarehouseId.Value && w.CompanyId == request.CompanyId, cancellationToken);
             if (!warehouseExists)
-                return (false, "Warehouse was not found for this company.", null);
+                return (false, "Anbar bu şirkətdə tapılmadı.", null);
         }
 
         user.FullName = fullName;
@@ -465,7 +465,7 @@ public class IdentityAdminService : IIdentityAdminService
         if (!updateRes.Succeeded)
         {
             var msg = string.Join(" ", updateRes.Errors.Select(x => x.Description));
-            return (false, string.IsNullOrEmpty(msg) ? "Could not update the user." : msg, null);
+            return (false, string.IsNullOrEmpty(msg) ? "İstifadəçi yenilənmədi." : msg, null);
         }
 
         if (!string.IsNullOrEmpty(request.Password))
@@ -508,9 +508,9 @@ public class IdentityAdminService : IIdentityAdminService
                 request.CompanyId,
                 cancellationToken);
             if (newEmp is null)
-                return (false, "Employee not found for the selected company.", null);
+                return (false, "İşçi seçilmiş şirkətdə tapılmadı.", null);
             if (newEmp.UserId.HasValue && newEmp.UserId != id)
-                return (false, "That employee is already linked to a different user.", null);
+                return (false, "Bu işçi artıq başqa istifadəçiyə bağlıdır.", null);
             newEmp.UserId = id;
             _employeeRepository.Update(newEmp);
         }
@@ -565,7 +565,7 @@ public class IdentityAdminService : IIdentityAdminService
     public async Task<(bool Ok, string? Error)> DeleteUserAsync(int id, CancellationToken cancellationToken = default)
     {
         var user = await _userManager.FindByIdAsync(id.ToString());
-        if (user is null || !await CanManageUserAsync(user, cancellationToken)) return (false, "User was not found.");
+        if (user is null || !await CanManageUserAsync(user, cancellationToken)) return (false, "İstifadəçi tapılmadı.");
         var emps = await _db.Employees.Where(e => e.UserId == id).ToListAsync(cancellationToken);
         foreach (var e in emps)
         {
@@ -664,7 +664,7 @@ public class IdentityAdminService : IIdentityAdminService
     public async Task<(bool Ok, int? RoleId, string? Error)> CreateRoleAsync(CreateRoleRequest request, CancellationToken cancellationToken = default)
     {
         var name = request.Name.Trim();
-        if (string.IsNullOrEmpty(name)) return (false, null, "Role name is required.");
+        if (string.IsNullOrEmpty(name)) return (false, null, "Rolun adını daxil edin.");
 
         // SuperAdmin may target any company via the form's Company field; a tenant Admin is
         // always confined to their own company regardless of what was submitted.
@@ -673,11 +673,11 @@ public class IdentityAdminService : IIdentityAdminService
             : _currentUserService.CompanyId;
         var normalized = name.ToUpperInvariant();
         if (IsReservedRoleName(normalized))
-            return (false, null, "This role name is reserved.");
+            return (false, null, "Bu rol adı sistem üçün ayrılıb.");
 
         var exists = await _roleManager.Roles.AnyAsync(
             r => r.CompanyId == companyId && r.NormalizedName == normalized, cancellationToken);
-        if (exists) return (false, null, "A role with this name already exists.");
+        if (exists) return (false, null, "Bu adda rol artıq mövcuddur.");
 
         var r = new AppRole
         {
@@ -694,7 +694,7 @@ public class IdentityAdminService : IIdentityAdminService
     public async Task<(bool Ok, string? Error)> UpdateRoleAsync(int id, UpdateRoleRequest request, CancellationToken cancellationToken = default)
     {
         var r = await FindOwnedRoleAsync(id, cancellationToken);
-        if (r is null) return (false, "Role was not found.");
+        if (r is null) return (false, "Rol tapılmadı.");
         var newName = request.Name.Trim();
         var newNormalized = newName.ToUpperInvariant();
         if (r.CompanyId == null)
@@ -707,11 +707,11 @@ public class IdentityAdminService : IIdentityAdminService
             return (true, null);
         }
         if (IsReservedRoleName(newNormalized))
-            return (false, "This role name is reserved.");
+            return (false, "Bu rol adı sistem üçün ayrılıb.");
         var companyId = _currentUserService.CompanyId;
         var nameTaken = await _roleManager.Roles.AnyAsync(
             x => x.Id != id && x.CompanyId == companyId && x.NormalizedName == newNormalized, cancellationToken);
-        if (nameTaken) return (false, "A role with this name already exists.");
+        if (nameTaken) return (false, "Bu adda rol artıq mövcuddur.");
         r.Name = newName;
         r.NormalizedName = newNormalized;
         r.RequiresRotatingPin = request.RequiresRotatingPin;
@@ -724,11 +724,11 @@ public class IdentityAdminService : IIdentityAdminService
     public async Task<(bool Ok, string? Error)> DeleteRoleAsync(int id, CancellationToken cancellationToken = default)
     {
         var r = await FindOwnedRoleAsync(id, cancellationToken);
-        if (r is null) return (false, "Role was not found.");
+        if (r is null) return (false, "Rol tapılmadı.");
         if (r.CompanyId == null)
             return (false, "Sistem rolu silinə bilməz.");
         if (string.Equals(r.Name, AppRoles.Admin, StringComparison.OrdinalIgnoreCase))
-            return (false, "The system administrator role cannot be deleted.");
+            return (false, "Sistem administratoru rolunu silmək olmaz.");
         var res = await _roleManager.DeleteAsync(r);
         if (!res.Succeeded) return (false, string.Join(" ", res.Errors.Select(x => x.Description)));
         await RolePositionSync.ReleaseForRoleAsync(_db, r.Id, cancellationToken);
@@ -843,7 +843,7 @@ public class IdentityAdminService : IIdentityAdminService
         CancellationToken cancellationToken = default)
     {
         var role = await FindOwnedRoleAsync(roleId, cancellationToken);
-        if (role is null) return (false, "Role was not found.");
+        if (role is null) return (false, "Rol tapılmadı.");
 
         var distinctIds = permissionIds.Distinct().ToList();
 
@@ -855,7 +855,7 @@ public class IdentityAdminService : IIdentityAdminService
                 .Where(x => distinctIds.Contains(x.Id) && PlatformOnlyPermissions.Contains(x.Name))
                 .AnyAsync(cancellationToken);
             if (blocked)
-                return (false, "These permissions can only be managed by the platform administrator.");
+                return (false, "Bu icazələri yalnız platforma administratoru idarə edə bilər.");
         }
 
         var validIds = await _db.Permissions
@@ -865,7 +865,7 @@ public class IdentityAdminService : IIdentityAdminService
             .ToListAsync(cancellationToken);
 
         if (validIds.Count != distinctIds.Count)
-            return (false, "Some selected permissions are invalid.");
+            return (false, "Seçilmiş icazələrdən bəziləri düzgün deyil.");
 
         var existing = await _db.RolePermissions
             .Where(x => x.RoleId == roleId)
@@ -966,13 +966,13 @@ public class IdentityAdminService : IIdentityAdminService
     public async Task<(bool Ok, string? Error)> AssignUserRoleAsync(AssignUserRoleRequest request, CancellationToken cancellationToken = default)
     {
         var user = await _userManager.FindByIdAsync(request.UserId.ToString());
-        if (user is null) return (false, "User was not found.");
+        if (user is null) return (false, "İstifadəçi tapılmadı.");
         var role = await FindOwnedRoleAsync(request.RoleId, cancellationToken);
-        if (role is null) return (false, "Role was not found.");
-        if (user.CompanyId != _currentUserService.CompanyId || !await CanManageUserAsync(user, cancellationToken)) return (false, "User was not found.");
+        if (role is null) return (false, "Rol tapılmadı.");
+        if (user.CompanyId != _currentUserService.CompanyId || !await CanManageUserAsync(user, cancellationToken)) return (false, "İstifadəçi tapılmadı.");
         var alreadyAssigned = await _db.UserRoles.AnyAsync(
             ur => ur.UserId == user.Id && ur.RoleId == role.Id, cancellationToken);
-        if (alreadyAssigned) return (false, "The user already has this role.");
+        if (alreadyAssigned) return (false, "İstifadəçidə bu rol artıq var.");
         await AddUserToRoleAsync(user, role, cancellationToken);
         return (true, null);
     }
@@ -980,10 +980,10 @@ public class IdentityAdminService : IIdentityAdminService
     public async Task<(bool Ok, string? Error)> RemoveUserRoleAsync(RemoveUserRoleRequest request, CancellationToken cancellationToken = default)
     {
         var user = await _userManager.FindByIdAsync(request.UserId.ToString());
-        if (user is null) return (false, "User was not found.");
+        if (user is null) return (false, "İstifadəçi tapılmadı.");
         var role = await FindOwnedRoleAsync(request.RoleId, cancellationToken);
-        if (role is null) return (false, "Role was not found.");
-        if (user.CompanyId != _currentUserService.CompanyId || !await CanManageUserAsync(user, cancellationToken)) return (false, "User was not found.");
+        if (role is null) return (false, "Rol tapılmadı.");
+        if (user.CompanyId != _currentUserService.CompanyId || !await CanManageUserAsync(user, cancellationToken)) return (false, "İstifadəçi tapılmadı.");
         await RemoveUserFromRoleAsync(user, role, cancellationToken);
         return (true, null);
     }

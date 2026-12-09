@@ -14,11 +14,11 @@ public class CreateStockRequestCommandValidator : AbstractValidator<CreateStockR
 
         RuleFor(x => x.Request.RequestingWarehouseId)
             .NotEqual(x => x.Request.SupplyingWarehouseId)
-            .WithMessage("Warehouses cannot be the same.");
+            .WithMessage("Anbarlar eyni ola bilməz.");
 
         RuleFor(x => x.Request.Lines)
             .NotEmpty()
-            .WithMessage("At least one line is required.");
+            .WithMessage("Ən azı bir sətir əlavə edin.");
 
         RuleForEach(x => x.Request.Lines)
             .ChildRules(line =>

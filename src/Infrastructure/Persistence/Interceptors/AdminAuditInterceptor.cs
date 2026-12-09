@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using System.Text.Json;
 using Application.Common.Interfaces;
 using Domain.Entities;
@@ -118,7 +119,7 @@ public sealed class AdminAuditInterceptor : SaveChangesInterceptor
         if (entry.State == EntityState.Added)
         {
             // The id exists only after the save, so the values are read then.
-            _pending.Add(new Change(name, "Create", entry, null, null, $"{name} yaradıldı."));
+            _pending.Add(new Change(name, "Create", entry, null, null, $"{AzerbaijaniNames.Entity(name)} yaradıldı."));
             return;
         }
 
@@ -128,7 +129,7 @@ public sealed class AdminAuditInterceptor : SaveChangesInterceptor
 
         if (entry.State == EntityState.Deleted)
         {
-            _pending.Add(new Change(name, "Delete", null, id, companyId, $"{name} silindi.") { OldValues = oldValues });
+            _pending.Add(new Change(name, "Delete", null, id, companyId, $"{AzerbaijaniNames.Entity(name)} silindi.") { OldValues = oldValues });
             return;
         }
 
@@ -139,7 +140,7 @@ public sealed class AdminAuditInterceptor : SaveChangesInterceptor
         if (changed.Count == 0)
             return;
 
-        _pending.Add(new Change(name, "Update", null, id, companyId, $"{name} yeniləndi: {string.Join(", ", changed)}.")
+        _pending.Add(new Change(name, "Update", null, id, companyId, $"{AzerbaijaniNames.Entity(name)} yeniləndi: {string.Join(", ", changed)}.")
         {
             OldValues = oldValues,
             NewValues = Snapshot(properties, p => p.CurrentValue),
@@ -157,7 +158,7 @@ public sealed class AdminAuditInterceptor : SaveChangesInterceptor
             null,
             userRole.UserId.ToString(),
             null,
-            added ? $"İstifadəçiyə rol təyin edildi. RoleId: {userRole.RoleId}." : $"İstifadəçidən rol silindi. RoleId: {userRole.RoleId}.")
+            added ? $"İstifadəçiyə rol təyin edildi. Rol: {userRole.RoleId}." : $"İstifadəçidən rol silindi. Rol: {userRole.RoleId}.")
         {
             UserOfCompany = userRole.UserId,
             OldValues = added ? null : values,
@@ -265,7 +266,7 @@ public sealed class AdminAuditInterceptor : SaveChangesInterceptor
             p => Label(p.Metadata.Name),
             p => Secrets.Contains(p.Metadata.Name) && value(p) is not null ? Mask : value(p)));
 
-    private static string Label(string property) => property == "PasswordHash" ? "Password" : property;
+    private static string Label(string property) => AzerbaijaniNames.Field(property);
 
     private static string Key(EntityEntry entry) =>
         string.Join(":", entry.Metadata.FindPrimaryKey()!.Properties.Select(p => entry.Property(p.Name).CurrentValue));

@@ -135,7 +135,7 @@ public sealed class UpdateCompanyCommandHandler
                 ActionType = "Update",
                 OldValues = oldValues,
                 NewValues = newValues,
-                Message = $"Company yeniləndi. Id: {company.Id}, Code: {company.CompanyCode}, Ad: {company.Name}",
+                Message = $"Şirkət yeniləndi. Id: {company.Id}, Kod: {company.CompanyCode}, Ad: {company.Name}",
                 IsSuccess = true
             },
             cancellationToken);

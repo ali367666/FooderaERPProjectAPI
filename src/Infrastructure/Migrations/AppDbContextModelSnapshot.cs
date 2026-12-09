@@ -1480,6 +1480,45 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("FiscalDevices", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Entities.KnownPosTerminal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LastModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("LastModifiedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LastSignInAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TerminalId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "TerminalId")
+                        .IsUnique();
+
+                    b.ToTable("KnownPosTerminals", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Entities.LicensePayment", b =>
                 {
                     b.Property<int>("Id")
@@ -7614,6 +7653,17 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Company");
 
                     b.Navigation("Restaurant");
+                });
+
+            modelBuilder.Entity("Domain.Entities.KnownPosTerminal", b =>
+                {
+                    b.HasOne("Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("Domain.Entities.LicensePayment", b =>

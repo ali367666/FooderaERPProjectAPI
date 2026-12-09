@@ -203,7 +203,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
                     EntityId = orderLine.Id.ToString(),
                     ActionType = "Create",
                     NewValues = newOrderLineValues,
-                    Message = $"OrderLine əlavə edildi. OrderLineId: {orderLine.Id}, OrderId: {orderLine.OrderId}, MenuItem: {menuItem.Name}, Say: {orderLine.Quantity}, PreparationType: {orderLine.PreparationType}, Status: {orderLine.Status}",
+                    Message = $"Sifarişə sətir əlavə edildi. Sətir: {orderLine.Id}, Sifariş: {orderLine.OrderId}, Məhsul: {menuItem.Name}, Say: {orderLine.Quantity}, Hazırlanma növü: {AzerbaijaniNames.Value(orderLine.PreparationType)}, Status: {AzerbaijaniNames.Value(orderLine.Status)}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -216,7 +216,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
                     ActionType = "Update",
                     OldValues = oldOrderValues,
                     NewValues = newOrderValues,
-                    Message = $"Order yeniləndi. OrderId: {order.Id}, TotalAmount: {order.TotalAmount}, Status: {order.Status}",
+                    Message = $"Sifariş yeniləndi. Sifariş: {order.Id}, Ümumi məbləğ: {order.TotalAmount}, Status: {AzerbaijaniNames.Value(order.Status)}",
                     IsSuccess = true
                 },
                 cancellationToken);

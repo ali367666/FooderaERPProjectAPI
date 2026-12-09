@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -51,7 +52,7 @@ public class RecallStockRequestCommandHandler
                 "Stock request recall olunmadı. StockRequest tapılmadı. StockRequestId: {StockRequestId}",
                 request.Id);
 
-            return BaseResponse.Fail("Stock request not found.");
+            return BaseResponse.Fail("Anbar sorğusu tapılmadı.");
         }
 
         if (entity.Status != StockRequestStatus.Submitted)
@@ -61,7 +62,7 @@ public class RecallStockRequestCommandHandler
                 request.Id,
                 entity.Status);
 
-            return BaseResponse.Fail("Only submitted requests can be recalled.");
+            return BaseResponse.Fail("Yalnız göndərilmiş sorğu geri çağırıla bilər.");
         }
 
         var oldStatus = entity.Status;
@@ -79,7 +80,7 @@ public class RecallStockRequestCommandHandler
                     EntityName = "StockRequest",
                     EntityId = entity.Id.ToString(),
                     ActionType = "Recall",
-                    Message = $"StockRequest recall olundu. Id: {entity.Id}, OldStatus: {oldStatus}, NewStatus: {entity.Status}",
+                    Message = $"Anbar sorğusu geri çağırıldı. Id: {entity.Id}, Köhnə status: {AzerbaijaniNames.Value(oldStatus)}, Yeni status: {AzerbaijaniNames.Value(entity.Status)}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -100,6 +101,6 @@ public class RecallStockRequestCommandHandler
             "Stock request uğurla recall olundu. StockRequestId: {StockRequestId}",
             entity.Id);
 
-        return BaseResponse.Ok("Stock request recalled successfully.");
+        return BaseResponse.Ok("Anbar sorğusu geri çağırıldı.");
     }
 }

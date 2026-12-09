@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -65,7 +66,7 @@ public class CreateStockRequestCommandHandler
                 request.Request.RequestingWarehouseId,
                 request.Request.SupplyingWarehouseId);
 
-            return BaseResponse<int>.Fail("Requesting warehouse and supplying warehouse cannot be the same.");
+            return BaseResponse<int>.Fail("Sorğu edən və təchiz edən anbar eyni ola bilməz.");
         }
 
         if (request.Request.Lines is null || !request.Request.Lines.Any())
@@ -74,7 +75,7 @@ public class CreateStockRequestCommandHandler
                 "StockRequest yaradılmadı. Line yoxdur. CompanyId: {CompanyId}",
                 request.Request.CompanyId);
 
-            return BaseResponse<int>.Fail("Stock request must contain at least one line.");
+            return BaseResponse<int>.Fail("Sorğuda ən azı bir sətir olmalıdır.");
         }
 
         var problem = await StockRequestReferenceCheck.FindProblemAsync(
@@ -112,7 +113,7 @@ public class CreateStockRequestCommandHandler
                     EntityName = "StockRequest",
                     EntityId = entity.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"StockRequest yaradıldı. Id: {entity.Id}, CompanyId: {entity.CompanyId}, RequestingWarehouseId: {entity.RequestingWarehouseId}, SupplyingWarehouseId: {entity.SupplyingWarehouseId}, Status: {entity.Status}, Note: {entity.Note}, LineCount: {entity.Lines.Count}",
+                    Message = $"Anbar sorğusu yaradıldı. Id: {entity.Id}, Şirkət: {entity.CompanyId}, Sorğu edən anbar: {entity.RequestingWarehouseId}, Təchiz edən anbar: {entity.SupplyingWarehouseId}, Status: {AzerbaijaniNames.Value(entity.Status)}, Qeyd: {entity.Note}, Sətir sayı: {entity.Lines.Count}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -183,6 +184,6 @@ public class CreateStockRequestCommandHandler
             "Stock request uğurla yaradıldı. StockRequestId: {StockRequestId}",
             entity.Id);
 
-        return BaseResponse<int>.Ok(entity.Id, "Stock request created successfully.");
+        return BaseResponse<int>.Ok(entity.Id, "Anbar sorğusu yaradıldı.");
     }
 }

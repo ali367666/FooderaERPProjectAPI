@@ -47,7 +47,7 @@ public class DeleteStockCategoryCommandHandler
                 "DeleteStockCategory failed. Category not found. Id: {Id}",
                 request.Id);
 
-            return BaseResponse.Fail("Stock category not found.");
+            return BaseResponse.Fail("Stok kateqoriyası tapılmadı.");
         }
 
         var hasChildren = await _stockCategoryRepository.HasChildrenAsync(
@@ -60,7 +60,7 @@ public class DeleteStockCategoryCommandHandler
                 "DeleteStockCategory failed. Category has children. Id: {Id}",
                 request.Id);
 
-            return BaseResponse.Fail("Cannot delete category with subcategories.");
+            return BaseResponse.Fail("Alt kateqoriyaları olan kateqoriyanı silmək olmaz.");
         }
 
         var itemCounts = await _stockCategoryRepository.GetItemCountsAsync(new[] { category.Id }, cancellationToken);
@@ -94,7 +94,7 @@ public class DeleteStockCategoryCommandHandler
                 ActionType = "Delete",
                 OldValues = oldValues,
                 NewValues = null,
-                Message = $"Stock category silindi. Id: {category.Id}, Ad: {category.Name}",
+                Message = $"Stok kateqoriyası silindi. Id: {category.Id}, Ad: {category.Name}",
                 IsSuccess = true
             },
             cancellationToken);
@@ -103,6 +103,6 @@ public class DeleteStockCategoryCommandHandler
             "Stock category deleted successfully. Id: {Id}",
             request.Id);
 
-        return BaseResponse.Ok("Stock category deleted successfully.");
+        return BaseResponse.Ok("Stok kateqoriyası silindi.");
     }
 }

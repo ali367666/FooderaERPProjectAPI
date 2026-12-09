@@ -52,6 +52,6 @@ public class GetRestaurantsByCompanyIdQueryHandler
 
         return BaseResponse<List<RestaurantResponse>>.Ok(
             response,
-            "Restaurants retrieved successfully");
+            "Filiallar yükləndi.");
     }
 }

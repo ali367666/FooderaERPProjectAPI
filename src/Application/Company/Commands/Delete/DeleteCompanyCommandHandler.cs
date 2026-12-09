@@ -108,7 +108,7 @@ public sealed class DeleteCompanyCommandHandler
                     ActionType = "Delete",
                     OldValues = oldValues,
                     NewValues = null,
-                    Message = $"Company silindi. Id: {company.Id}, Code: {company.CompanyCode}, Ad: {company.Name}",
+                    Message = $"Şirkət silindi. Id: {company.Id}, Kod: {company.CompanyCode}, Ad: {company.Name}",
                     IsSuccess = true
                 },
                 cancellationToken);

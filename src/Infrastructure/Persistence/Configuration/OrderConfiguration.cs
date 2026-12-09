@@ -24,6 +24,10 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(x => x.Status)
             .IsRequired();
 
+        // Paid once: a second payment (or a stale screen writing the old value back) is refused instead of going through.
+        builder.Property(x => x.IsPaid)
+            .IsConcurrencyToken();
+
         builder.Property(x => x.OpenedAt)
             .IsRequired();
 

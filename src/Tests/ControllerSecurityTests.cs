@@ -70,6 +70,8 @@ public class ControllerSecurityTests
         "PublicMenuController.Get",                    // the QR menu a guest opens
         "StockRequestsController.ApproveFromMail",     // the links in the approval e-mail
         "StockRequestsController.RejectFromMail",
+        "StockRequestsController.ConfirmApproveFromMail", // the button on the page those links open
+        "StockRequestsController.ConfirmRejectFromMail",
     };
 
     [Fact]

@@ -8,6 +8,6 @@ public class GetWarehouseByIdQueryValidator : AbstractValidator<GetWarehouseById
     {
         RuleFor(x => x.Id)
             .GreaterThan(0)
-            .WithMessage("Warehouse id must be greater than 0.");
+            .WithMessage("Anbar seçilməyib.");
     }
 }

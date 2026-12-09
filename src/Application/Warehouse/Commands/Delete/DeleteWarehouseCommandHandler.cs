@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
@@ -51,7 +52,7 @@ public class DeleteWarehouseCommandHandler : IRequestHandler<DeleteWarehouseComm
             return new BaseResponse
             {
                 Success = false,
-                Message = "Warehouse not found."
+                Message = "Anbar tapılmadı."
             };
         }
 
@@ -82,7 +83,7 @@ public class DeleteWarehouseCommandHandler : IRequestHandler<DeleteWarehouseComm
                     EntityName = "Warehouse",
                     EntityId = warehouse.Id.ToString(),
                     ActionType = "Delete",
-                    Message = $"Warehouse silindi. Id: {warehouse.Id}, Name: {oldName}, Type: {oldType}, CompanyId: {oldCompanyId}, RestaurantId: {oldRestaurantId}, DriverUserId: {oldDriverUserId}",
+                    Message = $"Anbar silindi. Id: {warehouse.Id}, Ad: {oldName}, Növ: {AzerbaijaniNames.Value(oldType)}, Şirkət: {oldCompanyId}, Filial: {oldRestaurantId}, Sürücü: {oldDriverUserId}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -106,7 +107,7 @@ public class DeleteWarehouseCommandHandler : IRequestHandler<DeleteWarehouseComm
         return new BaseResponse
         {
             Success = true,
-            Message = "Warehouse deleted successfully."
+            Message = "Anbar silindi."
         };
     }
 }
