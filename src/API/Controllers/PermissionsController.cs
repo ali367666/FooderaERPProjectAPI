@@ -24,6 +24,6 @@ public class PermissionsController : ControllerBase
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var list = await _identityAdminService.GetPermissionsAsync(cancellationToken);
-        return Ok(BaseResponse<List<PermissionDto>>.Ok(list, "Permissions loaded."));
+        return Ok(BaseResponse<List<PermissionDto>>.Ok(list, "İcazələr yükləndi."));
     }
 }

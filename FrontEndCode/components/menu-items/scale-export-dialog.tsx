@@ -14,6 +14,7 @@ import {
 import { UnitOfMeasure, type MenuItem } from "@/lib/services/menu-item-service";
 import { getRestaurants } from "@/lib/services/restaurant-service";
 import { getScaleDevices, type ScaleDevice } from "@/lib/services/scale-device-service";
+import { toDateInputValue } from "@/lib/report-period";
 
 type ScaleOption = ScaleDevice & { restaurantName: string };
 
@@ -93,7 +94,7 @@ function downloadFile(rows: PluRow[], scale: ScaleOption) {
   const blob = new Blob([(extension === "csv" ? "\uFEFF" : "") + lines.join("\r\n")], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  const date = new Date().toISOString().slice(0, 10);
+  const date = toDateInputValue(new Date());
   a.href = url;
   a.download = `terezi-${scale.name.replace(/[^\p{L}\p{N}_-]+/gu, "_")}-${date}.${extension}`;
   document.body.appendChild(a);

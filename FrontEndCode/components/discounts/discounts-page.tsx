@@ -10,10 +10,12 @@ import { toApiFormError } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { toDateInputValue } from "@/lib/report-period";
 import {
   Plus, RefreshCw, X, Trash2, Edit2, Tag, Percent, Wallet,
   Clock, Calendar, Ticket, BarChart3, Search, type LucideIcon,
 } from "lucide-react";
+import { confirmDialog } from "@/lib/app-dialog";
 
 function StatCard({ label, value, icon: Icon, iconClass }: { label: string; value: string; icon: LucideIcon; iconClass: string }) {
   return (
@@ -40,8 +42,8 @@ function fmtDate(s: string) {
 const EMPTY_FORM: DiscountInput = {
   code: "", name: "", type: "Percentage", value: 10,
   minOrderAmount: null, maxDiscountAmount: null,
-  startDate: new Date().toISOString().split("T")[0],
-  endDate: new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0],
+  startDate: toDateInputValue(new Date()),
+  endDate: toDateInputValue(new Date(Date.now() + 30 * 86400000)),
   startTime: null, endTime: null, maxUsageCount: null, isActive: true,
 };
 
@@ -72,7 +74,8 @@ export function DiscountsPage() {
       value: text,
       onFocus: (e: React.FocusEvent<HTMLInputElement>) => e.target.select(),
       onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-        const raw = e.target.value;
+        // A comma is the decimal mark here too: dropping it would turn 1,5 into 15.
+        const raw = e.target.value.replace(",", ".");
         if (raw !== "" && !/^\d*\.?\d*$/.test(raw)) return;
         setText(raw);
         onValue(raw === "" ? null : Number(raw));
@@ -127,7 +130,8 @@ export function DiscountsPage() {
     if (!form.code.trim() || !form.name.trim()) {
       toast.error("Kod və ad mütləqdir."); return;
     }
-    if (form.value <= 0) { toast.error("Dəyər sıfırdan böyük olmalıdır."); return; }
+    // Not "<= 0": a lone "." reads as no number at all.
+    if (!(form.value > 0)) { toast.error("Dəyər sıfırdan böyük olmalıdır."); return; }
     setSaving(true);
     try {
       const payload: DiscountInput = {
@@ -173,7 +177,7 @@ export function DiscountsPage() {
   }, [items, search]);
 
   async function handleDelete(id: number) {
-    if (!confirm("Endirimi silmək istəyirsiniz?")) return;
+    if (!await confirmDialog("Endirimi silmək istəyirsiniz?")) return;
     try {
       await deleteDiscount(id);
       toast.success("Silindi.");

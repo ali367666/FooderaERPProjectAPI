@@ -49,7 +49,8 @@ export function AppSidebar({ collapsed: foldedSetting, onCollapsedChange }: AppS
   useEffect(() => () => window.clearTimeout(peekTimer.current), []);
   const pathname = usePathname();
   const router = useRouter();
-  const [isOpen, setIsOpen] = useState(true);
+  // Only the phone layout reads this: there the menu covers the page, so it waits to be asked for.
+  const [isOpen, setIsOpen] = useState(false);
   // The menu stays where the user scrolled it when a page opens (see useKeepScroll).
   const navRef = useRef<HTMLElement>(null);
   useKeepScroll(navRef, pathname, "sidebar:scroll");
@@ -90,11 +91,13 @@ export function AppSidebar({ collapsed: foldedSetting, onCollapsedChange }: AppS
     }
     const cacheKey = `branding:${effectiveCompanyId}:${selectedRestaurantId ?? 0}`;
     let cancelled = false;
+    let saved: CompanySettingsBranding | null = null;
     // The last answer for this company is shown at once (no flash on later visits) and refreshed from the server.
     try {
       const cached = localStorage.getItem(cacheKey);
       if (cached) {
-        setBranding(JSON.parse(cached) as CompanySettingsBranding);
+        saved = JSON.parse(cached) as CompanySettingsBranding;
+        setBranding(saved);
         setBrandingReady(true);
       } else {
         setBrandingReady(false);
@@ -112,7 +115,8 @@ export function AppSidebar({ collapsed: foldedSetting, onCollapsedChange }: AppS
           // storage blocked: just no cache
         }
       })
-      .catch(() => !cancelled && setBranding(null))
+      // A failed refresh keeps the saved answer: without it a store company would get the restaurant menu.
+      .catch(() => !cancelled && setBranding(saved))
       .finally(() => !cancelled && setBrandingReady(true));
     return () => {
       cancelled = true;

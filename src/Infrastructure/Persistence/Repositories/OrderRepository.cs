@@ -102,19 +102,9 @@ public class OrderRepository : IOrderRepository
         }).ToList();
     }
 
-    public async Task<List<Order>> GetAllAsync(int companyId, Application.Order.Models.OrderListFilter? filter, CancellationToken cancellationToken)
+    private IQueryable<Order> Filtered(int companyId, Application.Order.Models.OrderListFilter? filter)
     {
-        var query = _context.Orders
-            .Include(x => x.Restaurant)
-            .Include(x => x.Table)
-            .Include(x => x.BanquetTables).ThenInclude(b => b.Table)
-            .Include(x => x.Waiter)
-            .Include(x => x.ProcessedByUser)
-            .Include(x => x.Counterparty)
-            .Include(x => x.DeliveryDriverEmployee)
-            .Include(x => x.Lines)
-                .ThenInclude(x => x.MenuItem)
-            .Where(x => x.CompanyId == companyId);
+        var query = _context.Orders.Where(x => x.CompanyId == companyId);
 
         if (filter?.Statuses is { Count: > 0 })
         {
@@ -135,9 +125,67 @@ public class OrderRepository : IOrderRepository
         if (filter?.PaidFromUtc is { } paidFrom && filter.PaidToUtc is { } paidTo)
             query = query.Where(x => x.PaidAt != null && x.PaidAt >= paidFrom && x.PaidAt < paidTo);
 
-        return await query
+        if (filter?.OpenedFromUtc is { } openedFrom)
+            query = query.Where(x => x.OpenedAt >= openedFrom);
+
+        if (filter?.OpenedToUtc is { } openedTo)
+            query = query.Where(x => x.OpenedAt <= openedTo);
+
+        return query;
+    }
+
+    /// <summary>The order with everything the list rows and cards read. Tracked, because the totals repair of the handlers saves.</summary>
+    private static IQueryable<Order> WithDetails(IQueryable<Order> query)
+        => query
+            .Include(x => x.Restaurant)
+            .Include(x => x.Table)
+            .Include(x => x.BanquetTables).ThenInclude(b => b.Table)
+            .Include(x => x.Waiter)
+            .Include(x => x.ProcessedByUser)
+            .Include(x => x.Counterparty)
+            .Include(x => x.DeliveryDriverEmployee)
+            .Include(x => x.Lines)
+                .ThenInclude(x => x.MenuItem);
+
+    public async Task<List<Order>> GetAllAsync(int companyId, Application.Order.Models.OrderListFilter? filter, CancellationToken cancellationToken)
+    {
+        return await WithDetails(Filtered(companyId, filter))
             .OrderByDescending(x => x.CreatedAtUtc)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<(List<Order> Items, int Total)> GetPageAsync(
+        int companyId,
+        Application.Order.Models.OrderListFilter? filter,
+        DateTime? openedFromUtc,
+        DateTime? openedToUtc,
+        int skip,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var query = Filtered(companyId, filter);
+        if (openedFromUtc is { } from)
+            query = query.Where(x => x.OpenedAt >= from);
+        if (openedToUtc is { } to)
+            query = query.Where(x => x.OpenedAt <= to);
+
+        var total = await query.CountAsync(cancellationToken);
+
+        // The page of ids first, then the details of just those orders: skipping and taking over the joined lines would cut orders in half.
+        var ids = await query
+            .OrderByDescending(x => x.CreatedAtUtc)
+            .ThenByDescending(x => x.Id)
+            .Skip(skip)
+            .Take(take)
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        var orders = await WithDetails(_context.Orders.Where(x => ids.Contains(x.Id)))
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+
+        var position = ids.Select((id, index) => (id, index)).ToDictionary(x => x.id, x => x.index);
+        return (orders.OrderBy(o => position[o.Id]).ToList(), total);
     }
 
     public async Task<List<Order>> GetPaidBetweenAsync(int companyId, int restaurantId, DateTime from, DateTime to, CancellationToken cancellationToken)
@@ -160,8 +208,9 @@ public class OrderRepository : IOrderRepository
             .AsNoTracking()
             .Include(x => x.Waiter)
             .Include(x => x.Counterparty)
+            .Include(x => x.BanquetTables)
             .Where(x => x.CompanyId == companyId
-                && ids.Contains(x.TableId)
+                && (ids.Contains(x.TableId) || x.BanquetTables.Any(b => ids.Contains(b.TableId)))
                 && x.Status != Domain.Enums.OrderStatus.Paid
                 && x.Status != Domain.Enums.OrderStatus.Cancelled)
             .OrderByDescending(x => x.OpenedAt)
@@ -176,6 +225,31 @@ public class OrderRepository : IOrderRepository
             x.Status != Domain.Enums.OrderStatus.Paid &&
             x.Status != Domain.Enums.OrderStatus.Cancelled,
             cancellationToken);
+    }
+
+    public async Task<HashSet<int>> GetTableIdsWithOpenOrderAsync(
+        IReadOnlyCollection<int> tableIds, int companyId, CancellationToken cancellationToken)
+    {
+        if (tableIds.Count == 0)
+            return new HashSet<int>();
+
+        var ids = tableIds.ToList();
+        var open = await _context.Orders.AsNoTracking()
+            .Where(x => x.CompanyId == companyId
+                && x.Status != Domain.Enums.OrderStatus.Paid
+                && x.Status != Domain.Enums.OrderStatus.Cancelled
+                && (ids.Contains(x.TableId) || x.BanquetTables.Any(b => ids.Contains(b.TableId))))
+            .Select(x => new { x.TableId, Banquet = x.BanquetTables.Select(b => b.TableId).ToList() })
+            .ToListAsync(cancellationToken);
+
+        var busy = new HashSet<int>();
+        foreach (var o in open)
+        {
+            busy.Add(o.TableId);
+            busy.UnionWith(o.Banquet);
+        }
+        busy.IntersectWith(ids);
+        return busy;
     }
 
     public async Task<bool> ExistsByOrderNumberAsync(string orderNumber, int companyId, CancellationToken cancellationToken)

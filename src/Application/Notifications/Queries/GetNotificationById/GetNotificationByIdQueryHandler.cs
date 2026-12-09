@@ -27,13 +27,13 @@ public class GetNotificationByIdQueryHandler
     {
         var userId = _currentUserService.UserId;
         if (userId <= 0)
-            return BaseResponse<NotificationResponse>.Fail("Invalid user context.");
+            return BaseResponse<NotificationResponse>.Fail("İstifadəçi müəyyən edilmədi. Yenidən daxil olun.");
 
         var n = request.CompanyId is > 0
             ? await _notificationRepository.GetByIdAsync(request.Id, userId, request.CompanyId.Value, cancellationToken)
             : await _notificationRepository.GetByIdForUserAsync(request.Id, userId, cancellationToken);
         if (n == null)
-            return BaseResponse<NotificationResponse>.Fail("Notification not found.");
+            return BaseResponse<NotificationResponse>.Fail("Bildiriş tapılmadı.");
 
         return BaseResponse<NotificationResponse>.Ok(Map(n));
     }

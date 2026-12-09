@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, Printer } from "lucide-react";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import ReversePaymentDialog from "@/components/store/reverse-payment-dialog";
 import { TimeRangeInputs, useTimeRangeEnabled } from "@/components/store/time-range-inputs";
 import { Badge } from "@/components/ui/badge";
@@ -88,24 +89,29 @@ export default function StoreCashOrdersPage() {
     return () => clearTimeout(t);
   }, [codeInput]);
 
+  const startRequest = useLatestRequest();
+
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setList(
-        await getStoreCashOrders({
+      const answer = await getStoreCashOrders({
           kind,
           from: timesOn ? withTime(from, fromTime) : from,
           to: timesOn ? withTime(to, toTime) : to,
           registerId: registerId === "" ? null : registerId,
           code: code || undefined,
-        }),
-      );
+      });
+      if (isLatest()) setList(answer);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Kassa orderləri yüklənmədi.");
+      // The totals of the previous filters must not stay under the new ones.
+      setList(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [kind, from, to, fromTime, toTime, timesOn, registerId, code]);
+  }, [kind, from, to, fromTime, toTime, timesOn, registerId, code, startRequest]);
 
   useEffect(() => {
     void load();
@@ -151,7 +157,8 @@ export default function StoreCashOrdersPage() {
 
   const submit = async (andPrint: boolean) => {
     const amount = Number(fAmount.replace(",", "."));
-    if (fParty === "") return void toast.error(createKind === "in" ? "Alıcını seçin." : "Təchizatçını seçin.");
+    // A party picked and then searched out of the list is no longer on screen: it must not be paid.
+    if (fParty === "" || !chosen) return void toast.error(createKind === "in" ? "Alıcını seçin." : "Təchizatçını seçin.");
     if (!Number.isFinite(amount) || amount <= 0) return void toast.error("Məbləği yazın.");
     if (createKind === "in" && fRegister === "") return void toast.error("Kassanı seçin.");
     setSaving(true);
@@ -164,17 +171,24 @@ export default function StoreCashOrdersPage() {
       toast.success(createKind === "in" ? "Mədaxil orderi yazıldı" : "Məxaric orderi yazıldı");
       const wasIn = createKind === "in";
       setCreateKind(null);
-      const fresh = await getStoreCashOrders({ kind: "", from: monthStart, to: today });
-      if (andPrint) {
-        // the newest order of that kind is the one just written
-        const created = fresh.items.find((o) => o.kind === (wasIn ? "in" : "out"));
-        if (created && !printCashOrder(created)) toast.error("Çap pəncərəsi açılmadı — popup bloklamasını söndürün.");
-      }
       void load();
+      if (andPrint) await printNewest(wasIn ? "in" : "out");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Order yazılmadı.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  /** The order is written by now, so a failure here must not read as "not written": that invites paying twice. */
+  const printNewest = async (orderKind: "in" | "out") => {
+    try {
+      const fresh = await getStoreCashOrders({ kind: "", from: monthStart, to: today });
+      // the newest order of that kind is the one just written
+      const created = fresh.items.find((o) => o.kind === orderKind);
+      if (created && !printCashOrder(created)) toast.error("Çap pəncərəsi açılmadı — popup bloklamasını söndürün.");
+    } catch {
+      toast.warning("Order yazıldı, amma çap forması açılmadı. Siyahıdan seçib çap edin.");
     }
   };
 

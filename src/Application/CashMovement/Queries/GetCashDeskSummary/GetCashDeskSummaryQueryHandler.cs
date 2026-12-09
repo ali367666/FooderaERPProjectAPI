@@ -31,8 +31,11 @@ public class GetCashDeskSummaryQueryHandler : IRequestHandler<GetCashDeskSummary
     {
         var companyId = _currentUser.CompanyId;
         var restaurant = await _restaurants.GetByIdAsync(query.RestaurantId, ct);
-        if (restaurant is null || restaurant.CompanyId != companyId)
+        if (restaurant is null || !_currentUser.CanAccessCompany(restaurant.CompanyId))
             throw new NotFoundException("Filial tapılmadı.");
+
+        // the SuperAdmin in the all-companies view has no company of their own: the branch decides it
+        companyId = restaurant.CompanyId;
 
         var dayStart = ReportPeriodResolver.DayStartFor(await _settings.GetByCompanyIdAsync(companyId, ct));
         var dayFrom = BusinessTime.ToUtc((BusinessTime.Now - dayStart).Date + dayStart);

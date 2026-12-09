@@ -203,7 +203,8 @@ export function TablesHeatMap({ tables }: { tables: ZReportFloorTable[] }) {
     return [...seen.entries()].map(([id, name]) => ({ id, name }));
   }, [tables]);
   const [restaurantId, setRestaurantId] = useState<number | null>(null);
-  const current = restaurantId ?? restaurants[0]?.id ?? null;
+  // A branch picked earlier may not be in this report (another branch filter or period).
+  const current = restaurants.some((r) => r.id === restaurantId) ? restaurantId : restaurants[0]?.id ?? null;
   const shown = tables.filter((t) => t.restaurantId === current);
 
   return (

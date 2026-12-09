@@ -134,6 +134,8 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("CompanyId", "CreatedAtUtc");
+
                     b.ToTable("AuditLogs", (string)null);
                 });
 
@@ -868,6 +870,7 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("CurrentDebtAmount")
+                        .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("decimal(18,2)")
                         .HasDefaultValue(0m);
@@ -1477,6 +1480,45 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("FiscalDevices", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Entities.KnownPosTerminal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LastModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("LastModifiedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LastSignInAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TerminalId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "TerminalId")
+                        .IsUnique();
+
+                    b.ToTable("KnownPosTerminals", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Entities.LicensePayment", b =>
                 {
                     b.Property<int>("Id")
@@ -1735,6 +1777,45 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("MenuItems", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Entities.MenuItemBranch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LastModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("LastModifiedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MenuItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RestaurantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("MenuItemId", "RestaurantId")
+                        .IsUnique();
+
+                    b.ToTable("MenuItemBranches", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Entities.MenuItemSetComponent", b =>
                 {
                     b.Property<int>("Id")
@@ -1878,7 +1959,7 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CompanyId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "IsRead", "CompanyId");
 
                     b.ToTable("Notifications", (string)null);
                 });
@@ -2025,6 +2106,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("TableRentalAmount")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<DateTime?>("TableRentalPausedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("TableRentalStartedAt")
                         .HasColumnType("datetime2");
 
@@ -2057,8 +2141,14 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("WaiterId");
 
+                    b.HasIndex("CompanyId", "OpenedAt");
+
                     b.HasIndex("CompanyId", "OrderNumber")
                         .IsUnique();
+
+                    b.HasIndex("CompanyId", "PaidAt");
+
+                    b.HasIndex("CompanyId", "RestaurantId", "Status");
 
                     b.ToTable("Orders", (string)null);
                 });
@@ -7565,6 +7655,17 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Restaurant");
                 });
 
+            modelBuilder.Entity("Domain.Entities.KnownPosTerminal", b =>
+                {
+                    b.HasOne("Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+                });
+
             modelBuilder.Entity("Domain.Entities.LicensePayment", b =>
                 {
                     b.HasOne("Domain.Entities.Company", "Company")
@@ -7643,6 +7744,25 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("SetPrinter");
 
                     b.Navigation("StockItem");
+                });
+
+            modelBuilder.Entity("Domain.Entities.MenuItemBranch", b =>
+                {
+                    b.HasOne("Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.MenuItem", "MenuItem")
+                        .WithMany("Branches")
+                        .HasForeignKey("MenuItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("MenuItem");
                 });
 
             modelBuilder.Entity("Domain.Entities.MenuItemSetComponent", b =>
@@ -9618,6 +9738,8 @@ namespace Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Domain.Entities.MenuItem", b =>
                 {
+                    b.Navigation("Branches");
+
                     b.Navigation("OrderLines");
 
                     b.Navigation("RecipeLines");

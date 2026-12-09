@@ -60,14 +60,14 @@ public class UpdateWarehouseCommandHandler : IRequestHandler<UpdateWarehouseComm
         if (warehouse is null || !_currentUserService.CanAccessCompany(warehouse.CompanyId))
         {
             _logger.LogWarning("Warehouse not found. WarehouseId: {WarehouseId}", request.Id);
-            return BaseResponse.Fail("Warehouse not found.");
+            return BaseResponse.Fail("Anbar tapılmadı.");
         }
 
         var company = await _companyRepository.GetByIdAsync(request.Request.CompanyId, cancellationToken);
         if (company is null)
         {
             _logger.LogWarning("Company not found. CompanyId: {CompanyId}", request.Request.CompanyId);
-            return BaseResponse.Fail("Company not found.");
+            return BaseResponse.Fail("Şirkət tapılmadı.");
         }
 
         if (request.Request.RestaurantId.HasValue)
@@ -79,13 +79,13 @@ public class UpdateWarehouseCommandHandler : IRequestHandler<UpdateWarehouseComm
             if (restaurant is null)
             {
                 _logger.LogWarning("Restaurant not found. RestaurantId: {RestaurantId}", request.Request.RestaurantId.Value);
-                return BaseResponse.Fail("Branch not found.");
+                return BaseResponse.Fail("Filial tapılmadı.");
             }
 
             if (restaurant.CompanyId != request.Request.CompanyId)
             {
                 _logger.LogWarning("Restaurant does not belong to company.");
-                return BaseResponse.Fail("Branch does not belong to this company.");
+                return BaseResponse.Fail("Filial bu şirkətə aid deyil.");
             }
         }
 
@@ -98,7 +98,7 @@ public class UpdateWarehouseCommandHandler : IRequestHandler<UpdateWarehouseComm
             if (user is null || !_currentUserService.CanAccessCompany(user.CompanyId))
             {
                 _logger.LogWarning("Driver user not found. DriverUserId: {DriverUserId}", request.Request.DriverUserId.Value);
-                return BaseResponse.Fail("Driver user not found.");
+                return BaseResponse.Fail("Sürücü tapılmadı.");
             }
         }
 
@@ -116,7 +116,7 @@ public class UpdateWarehouseCommandHandler : IRequestHandler<UpdateWarehouseComm
                     request.Request.ResponsibleEmployeeId.Value,
                     request.Request.CompanyId);
 
-                return BaseResponse.Fail("Responsible employee not found for this company.");
+                return BaseResponse.Fail("Məsul işçi bu şirkətdə tapılmadı.");
             }
         }
 
@@ -131,7 +131,7 @@ public class UpdateWarehouseCommandHandler : IRequestHandler<UpdateWarehouseComm
             !string.Equals(warehouse.Name, normalizedNewName, StringComparison.OrdinalIgnoreCase))
         {
             _logger.LogWarning("Duplicate warehouse name detected.");
-            return BaseResponse.Fail("Warehouse with this name already exists for the company.");
+            return BaseResponse.Fail("Bu adda anbar şirkətdə artıq mövcuddur.");
         }
 
         // 🔥 OLD VALUES (audit üçün)
@@ -163,7 +163,7 @@ public class UpdateWarehouseCommandHandler : IRequestHandler<UpdateWarehouseComm
                     EntityName = "Warehouse",
                     EntityId = warehouse.Id.ToString(),
                     ActionType = "Update",
-                    Message = $"Warehouse yeniləndi. Id: {warehouse.Id}, OldName: {oldName}, NewName: {warehouse.Name}, OldType: {oldType}, NewType: {warehouse.Type}, OldCompanyId: {oldCompanyId}, NewCompanyId: {warehouse.CompanyId}, OldRestaurantId: {oldRestaurantId}, NewRestaurantId: {warehouse.RestaurantId}, OldDriverUserId: {oldDriverUserId}, NewDriverUserId: {warehouse.DriverUserId}",
+                    Message = $"Anbar yeniləndi. Id: {warehouse.Id}, Köhnə ad: {oldName}, Yeni ad: {warehouse.Name}, Köhnə növ: {AzerbaijaniNames.Value(oldType)}, Yeni növ: {AzerbaijaniNames.Value(warehouse.Type)}, Köhnə şirkət: {oldCompanyId}, Yeni şirkət: {warehouse.CompanyId}, Köhnə filial: {oldRestaurantId}, Yeni filial: {warehouse.RestaurantId}, Köhnə sürücü: {oldDriverUserId}, Yeni sürücü: {warehouse.DriverUserId}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -179,6 +179,6 @@ public class UpdateWarehouseCommandHandler : IRequestHandler<UpdateWarehouseComm
 
         _logger.LogInformation("Warehouse updated successfully. WarehouseId: {WarehouseId}", warehouse.Id);
 
-        return BaseResponse.Ok("Warehouse updated successfully.");
+        return BaseResponse.Ok("Anbar yeniləndi.");
     }
 }

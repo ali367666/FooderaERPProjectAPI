@@ -81,7 +81,7 @@ public class UpdateStockPurchaseCommandHandler
                 EntityName = "StockPurchase",
                 EntityId = purchase.Id.ToString(),
                 ActionType = "Update",
-                Message = $"StockPurchase yeniləndi. Id: {purchase.Id}",
+                Message = $"Stok alışı yeniləndi. Id: {purchase.Id}",
                 IsSuccess = true
             }, cancellationToken);
         }

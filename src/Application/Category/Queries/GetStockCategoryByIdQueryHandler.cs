@@ -39,7 +39,7 @@ public class GetStockCategoryByIdQueryHandler
         if (category is null || (!_currentUserService.IsSuperAdmin && category.CompanyId != _currentUserService.CompanyId))
         {
             _logger.LogWarning("Category not found. Id: {Id}", request.Id);
-            return BaseResponse<StockCategoryDetailResponse>.Fail("Stock category not found.");
+            return BaseResponse<StockCategoryDetailResponse>.Fail("Stok kateqoriyası tapılmadı.");
         }
 
         var response = _mapper.Map<StockCategoryDetailResponse>(category);

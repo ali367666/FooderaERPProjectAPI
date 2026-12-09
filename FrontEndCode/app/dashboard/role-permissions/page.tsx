@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
@@ -28,6 +29,9 @@ export default function RolePermissionsPage() {
   const [selectedPermissionIds, setSelectedPermissionIds] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
   const [rolePermissionsLoading, setRolePermissionsLoading] = useState(false);
+  // Whose permissions the ticks are: only that role may be saved with them.
+  const [loadedRoleId, setLoadedRoleId] = useState<number | null>(null);
+  const startPermissionsRequest = useLatestRequest();
   const [saving, setSaving] = useState(false);
   const storeMode = useCompanyStoreMode() === true;
   const isSuperAdmin = useIsSuperAdmin();
@@ -59,20 +63,25 @@ export default function RolePermissionsPage() {
   }, [selectedCompanyId, companies]);
 
   const loadRolePermissions = useCallback(async () => {
+    const isLatest = startPermissionsRequest();
+    setLoadedRoleId(null);
+    setSelectedPermissionIds(new Set());
     if (!selectedRoleId) {
-      setSelectedPermissionIds(new Set());
+      setRolePermissionsLoading(false);
       return;
     }
     try {
       setRolePermissionsLoading(true);
       const ids = await getRolePermissionIds(selectedRoleId);
+      if (!isLatest()) return;
       setSelectedPermissionIds(new Set(ids));
+      setLoadedRoleId(selectedRoleId);
     } catch (e) {
-      toast.error(toApiFormError(e, "Rolun icazələri yüklənə bilmədi").message);
+      if (isLatest()) toast.error(toApiFormError(e, "Rolun icazələri yüklənə bilmədi").message);
     } finally {
-      setRolePermissionsLoading(false);
+      if (isLatest()) setRolePermissionsLoading(false);
     }
-  }, [selectedRoleId]);
+  }, [selectedRoleId, startPermissionsRequest]);
 
   useEffect(() => {
     void loadData();
@@ -162,7 +171,7 @@ export default function RolePermissionsPage() {
               </option>
             ))}
           </select>
-          <Button onClick={() => void save()} disabled={saving || rolePermissionsLoading || !selectedRoleId}>
+          <Button onClick={() => void save()} disabled={saving || rolePermissionsLoading || !selectedRoleId || loadedRoleId !== selectedRoleId}>
             {saving ? "Saxlanılır..." : "İcazələri saxla"}
           </Button>
         </CardContent>

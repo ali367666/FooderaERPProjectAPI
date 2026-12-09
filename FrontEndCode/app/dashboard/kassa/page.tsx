@@ -22,13 +22,12 @@ import { hasPermission, usePermissionSet } from "@/hooks/use-auth-permissions";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
 import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
 import {
-  adjustCounterpartyDebt,
   getCounterparties,
+  payCounterpartyDebt,
   type Counterparty,
 } from "@/lib/services/counterparty-service";
 import {
   CashMovementType,
-  createCashMovement,
   getCashDeskSummary,
   getCashMovements,
   type CashDeskSummary,
@@ -224,6 +223,9 @@ export default function KassaPage() {
       setLoading(false);
       return;
     }
+    // Another branch's figures must not stand under this one, also when loading it fails.
+    setSummary(null);
+    setMovements([]);
     void loadAll(rid);
   }, [restaurantId, loadAll]);
 
@@ -242,18 +244,14 @@ export default function KassaPage() {
     }
     setPayingDebt(true);
     try {
-      await adjustCounterpartyDebt(payDebtor.id, payDebtor.currentDebtAmount - amount, "Kassa: borc ödənişi");
-      await createCashMovement({
-        restaurantId: rid,
-        type: CashMovementType.Deposit,
-        amount,
-        reason: `${payDebtor.name} borcunu ödədi`,
-      });
+      await payCounterpartyDebt(payDebtor.id, rid, amount);
       toast.success("Borc ödənişi qeydə alındı.");
       setPayDebtor(null);
       await loadAll(rid);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Ödəniş qeydə alınmadı.");
+      // The refusal usually means the debt on screen is out of date.
+      await loadAll(rid);
     } finally {
       setPayingDebt(false);
     }
@@ -284,7 +282,8 @@ export default function KassaPage() {
   const handleCloseShift = async () => {
     if (!shift) return;
     const amount = Number(countedCash);
-    if (!Number.isFinite(amount) || amount < 0) {
+    // An emptied field is not "zero in the drawer".
+    if (countedCash.trim() === "" || !Number.isFinite(amount) || amount < 0) {
       toast.error("Kassadakı məbləğ düzgün deyil.");
       return;
     }
@@ -359,7 +358,7 @@ export default function KassaPage() {
       </div>
 
       {!summary ? (
-        <div className="text-sm text-muted-foreground">{loading ? "Yüklənir…" : "Filial seçin."}</div>
+        <div className="text-sm text-muted-foreground">{loading ? "Yüklənir…" : restaurantId ? "Məlumat yüklənmədi." : "Filial seçin."}</div>
       ) : (
         <div aria-busy={loading} className={cn("space-y-4 transition-opacity", loading && "pointer-events-none opacity-60")}>
           <div className={cn("grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4", PAY_VARS)}>

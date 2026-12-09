@@ -27,6 +27,7 @@ import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { filterBySelectedCompany } from "@/lib/company-scope-utils";
 import { defaultFormCompanyId } from "@/lib/resolve-company-id";
 import { SuperAdminOnly } from "@/components/super-admin-only";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 type DepartmentRow = {
   id: string;
@@ -60,6 +61,7 @@ export default function DepartmentsPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [formCompanyId, setFormCompanyId] = useState("");
+  const [formActive, setFormActive] = useState(true);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const resetForm = () => {
@@ -88,7 +90,7 @@ export default function DepartmentsPage() {
       setCards(totals);
     } catch (err) {
       console.error(err);
-      setError(err instanceof Error ? err.message : "Failed to load departments.");
+      setError(err instanceof Error ? err.message : "Şöbələr yüklənmədi.");
     } finally {
       setLoading(false);
     }
@@ -117,11 +119,12 @@ export default function DepartmentsPage() {
     setName(target.name);
     setDescription(target.description || "");
     setFormCompanyId(String(target.companyId));
+    setFormActive(target.isActive ?? true);
     setIsDialogOpen(true);
   };
 
   const handleDelete = async (row: DepartmentRow) => {
-    const confirmed = window.confirm(`Delete "${row.name}"?`);
+    const confirmed = await confirmDialog(`"${row.name}" silinsin?`);
     if (!confirmed) return;
 
     try {
@@ -130,18 +133,18 @@ export default function DepartmentsPage() {
       await loadDepartments();
     } catch (err) {
       console.error(err);
-      const message = err instanceof Error ? err.message : "Failed to delete department.";
+      const message = err instanceof Error ? err.message : "Şöbə silinmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
   const handleSave = async () => {
     const trimmedName = name.trim();
     if (!trimmedName) {
-      const msg = "Department name is required.";
+      const msg = "Şöbənin adı tələb olunur.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
@@ -155,11 +158,12 @@ export default function DepartmentsPage() {
           name: trimmedName,
           description: description.trim(),
           companyId: editingDepartment.companyId,
+          isActive: formActive,
         });
       } else {
         const cid = Number(formCompanyId);
         if (!Number.isFinite(cid) || cid <= 0) {
-          window.alert("Company is required.");
+          void alertDialog("Şirkət seçilməlidir.");
           setIsSubmitting(false);
           return;
         }
@@ -181,9 +185,9 @@ export default function DepartmentsPage() {
       const message =
         err instanceof Error
           ? err.message
-          : "Department save failed due to an unexpected error.";
+          : "Gözlənilməz xəta: şöbə yadda saxlanılmadı.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -364,22 +368,22 @@ export default function DepartmentsPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {editingDepartment ? "Edit Department" : "Add Department"}
+              {editingDepartment ? "Şöbəni redaktə et" : "Şöbə əlavə et"}
             </DialogTitle>
             <DialogDescription>
-              Enter department details and save changes.
+              Şöbənin məlumatlarını daxil edin və dəyişiklikləri yadda saxlayın.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Department Name
+                Şöbənin adı
               </label>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Enter department name"
+                placeholder="Şöbənin adını daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "name") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -390,12 +394,12 @@ export default function DepartmentsPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Description
+                Təsvir
               </label>
               <Input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Enter description"
+                placeholder="Təsvir daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "description") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -404,16 +408,23 @@ export default function DepartmentsPage() {
               )}
             </div>
 
+            {editingDepartment && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" className="h-4 w-4" checked={formActive} onChange={(e) => setFormActive(e.target.checked)} />
+                Aktiv
+              </label>
+            )}
+
             {!editingDepartment && (
               <SuperAdminOnly>
               <div>
-                <label className="mb-2 block text-sm font-medium text-foreground">Company</label>
+                <label className="mb-2 block text-sm font-medium text-foreground">Şirkət</label>
                 <select
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
                   value={formCompanyId}
                   onChange={(e) => setFormCompanyId(e.target.value)}
                 >
-                  <option value="">Select company</option>
+                  <option value="">Şirkət seçin</option>
                   {companiesForFormSelect.map((c) => (
                     <option key={c.id} value={String(c.id)}>
                       {c.name}
@@ -433,10 +444,10 @@ export default function DepartmentsPage() {
                 }}
                 disabled={isSubmitting}
               >
-                Cancel
+                Ləğv et
               </Button>
               <Button onClick={handleSave} disabled={isSubmitting}>
-                {isSubmitting ? "Saving..." : "Save"}
+                {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
               </Button>
             </div>
           </div>

@@ -51,12 +51,12 @@ public sealed class OrderPaymentService : IOrderPaymentService
         int? remainderBankId = null)
     {
         if (order.IsPaid || order.Status == OrderStatus.Paid)
-            throw new BadRequestException("This order is already paid.");
+            throw new BadRequestException("Bu sifariş artıq ödənilib.");
         var kitchenApproval = (await _settingsRepository.GetByCompanyIdAsync(order.CompanyId, cancellationToken))?.KitchenApprovalRequired ?? true;
         if (!OrderPayability.CanPay(order.Status, kitchenApproval))
             throw new BadRequestException(OrderPayability.RefusalMessage(order.Status, kitchenApproval));
-        if (order.TableRentalStartedAt is not null && order.TableRentalStoppedAt is null)
-            throw new BadRequestException("Masa icarəsi taymeri hələ işləyir — əvvəlcə dayandırın.");
+        // Payment ends the table-rental timer (a paused one ends where it paused) and fixes the amount.
+        Application.Common.Helpers.TableRentalClock.Stop(order, DateTime.UtcNow);
 
         var previous = await _paymentRepository.GetByOrderIdAsync(order.Id, cancellationToken);
         var lines = OrderPaymentMath.ActiveLines(order);
@@ -172,7 +172,7 @@ public sealed class OrderPaymentService : IOrderPaymentService
         else
         {
             if (receivedAmount < due && primaryPart is null)
-                throw new BadRequestException("Paid amount cannot be less than total amount.");
+                throw new BadRequestException("Ödənilən məbləğ ümumi məbləğdən az ola bilməz.");
             received = receivedAmount;
             change = Math.Max(0, receivedAmount - due);
         }

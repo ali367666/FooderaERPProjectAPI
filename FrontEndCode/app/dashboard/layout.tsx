@@ -9,6 +9,7 @@ import { DashboardPermissionGuard } from "@/components/dashboard-permission-guar
 import { Toaster } from "@/components/ui/sonner";
 import { PageFindHighlighter } from "@/components/page-find-highlighter";
 import { SectionTabs } from "@/components/section-tabs";
+import { CompanyScopedPage } from "@/components/company-scoped-page";
 import { SelectedCompanyProvider } from "@/contexts/selected-company-context";
 import { SelectedRestaurantProvider } from "@/contexts/selected-restaurant-context";
 import { MyProfileProvider } from "@/contexts/my-profile-context";
@@ -53,7 +54,9 @@ export default function DashboardLayout({
                 <Toaster richColors closeButton position="top-center" />
                 <PageFindHighlighter />
                 <SectionTabs />
-                <DashboardPermissionGuard>{children}</DashboardPermissionGuard>
+                <CompanyScopedPage>
+                  <DashboardPermissionGuard>{children}</DashboardPermissionGuard>
+                </CompanyScopedPage>
               </main>
             </div>
           </MyProfileProvider>

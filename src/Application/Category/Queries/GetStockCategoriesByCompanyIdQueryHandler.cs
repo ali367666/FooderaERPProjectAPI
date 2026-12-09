@@ -49,7 +49,7 @@ public class GetStockCategoriesByCompanyIdQueryHandler
                 request.CompanyId);
 
             return BaseResponse<List<StockCategoryResponse>>.Fail(
-                "No stock categories found for this company.");
+                "Bu şirkətdə stok kateqoriyası yoxdur.");
         }
 
         var mappedCategories = _mapper.Map<List<StockCategoryResponse>>(categories);
@@ -61,6 +61,6 @@ public class GetStockCategoriesByCompanyIdQueryHandler
 
         return BaseResponse<List<StockCategoryResponse>>.Ok(
             mappedCategories,
-            "Stock categories retrieved successfully.");
+            "Stok kateqoriyaları yükləndi.");
     }
 }

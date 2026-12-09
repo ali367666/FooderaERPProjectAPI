@@ -29,12 +29,12 @@ import {
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background";
 
-/** The next quarter hour from now, as HH:mm. */
+/** The next quarter hour from now: HH:mm and its own date, which late in the evening is already tomorrow. */
 const nextQuarterHour = () => {
   const d = new Date(Date.now() + 15 * 60_000);
   d.setMinutes(Math.floor(d.getMinutes() / 15) * 15, 0, 0);
   const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(d.getHours())}:${p(d.getMinutes())}`;
+  return { date: localIsoDate(d), time: `${p(d.getHours())}:${p(d.getMinutes())}` };
 };
 
 type Props = {
@@ -63,8 +63,8 @@ export function NewReservationDialog({ open, onOpenChange, restaurantId, onCreat
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [guestCount, setGuestCount] = useState("2");
-  const [date, setDate] = useState(localIsoDate());
-  const [time, setTime] = useState(nextQuarterHour());
+  const [date, setDate] = useState(() => nextQuarterHour().date);
+  const [time, setTime] = useState(() => nextQuarterHour().time);
   const [duration, setDuration] = useState("90");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,8 +78,9 @@ export function NewReservationDialog({ open, onOpenChange, restaurantId, onCreat
     setGuestName("");
     setGuestPhone("");
     setGuestCount("2");
-    setDate(localIsoDate());
-    setTime(nextQuarterHour());
+    const slot = nextQuarterHour();
+    setDate(slot.date);
+    setTime(slot.time);
     setDuration("90");
     setNote("");
     getRestaurantTables()

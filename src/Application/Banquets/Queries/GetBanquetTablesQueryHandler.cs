@@ -46,12 +46,12 @@ public class GetBanquetTablesQueryHandler : IRequestHandler<GetBanquetTablesQuer
             .OrderBy(t => Regex.Replace(SearchText.Fold(t.Name), @"\d+", m => m.Value.PadLeft(8, '0')), StringComparer.Ordinal)
             .ToList();
 
+        var reasons = await _checker.GetReasonsAsync(companyId, tables, start, duration, cancellationToken);
+
         var result = new List<BanquetTableResponse>();
         foreach (var table in tables)
         {
-            var reason = start is { } s
-                ? await _checker.GetBookedReasonAsync(companyId, table, s, duration, cancellationToken)
-                : await _checker.GetBusyReasonNowAsync(companyId, table, cancellationToken);
+            var reason = reasons.GetValueOrDefault(table.Id);
 
             result.Add(new BanquetTableResponse
             {

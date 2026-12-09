@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { useHasPermission } from "@/hooks/use-auth-permissions";
 import { EXTEND_SHORTCUTS, MAX_DURATION, isReservationExpired } from "@/lib/reservation-rules";
+import { openBanquetOrder } from "@/lib/pos-banquet";
 import {
   changeReservationStatus,
   extendReservation,
@@ -31,6 +32,8 @@ type Props = {
   onChanged: () => void;
   /** The guest has arrived and the reservation is completed — the table can take an order now. */
   onCompleted?: (reservation: ReservationDto) => void;
+  /** A banquet's guests arrived and its order is open on the booked tables. */
+  onBanquetOpened?: (orderId: number) => void;
 };
 
 const selectClass =
@@ -40,7 +43,9 @@ const selectClass =
  * What can be done with an active reservation: complete it (guest arrived), hold the table longer,
  * move it to another table, or cancel it. Every action shows only for someone holding its permission.
  */
-export function ReservationActionsDialog({ reservation, tables, onClose, onChanged, onCompleted }: Props) {
+export function ReservationActionsDialog({
+  reservation, tables, onClose, onChanged, onCompleted, onBanquetOpened,
+}: Props) {
   const canConfirm = useHasPermission("Reservation.Confirm");
   const canUpdate = useHasPermission("Reservation.Update");
   const canCancel = useHasPermission("Reservation.Cancel");
@@ -91,7 +96,22 @@ export function ReservationActionsDialog({ reservation, tables, onClose, onChang
 
         {r && (
           <div className="space-y-4">
-            {canConfirm && (
+            {canConfirm && r.isBanquet && (
+              <Button
+                className="h-11 w-full"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const orderId = await openBanquetOrder(r.id);
+                    onBanquetOpened?.(orderId);
+                  }, "Banket açıldı")
+                }
+              >
+                Banketi aç
+              </Button>
+            )}
+
+            {canConfirm && !r.isBanquet && (
               <Button
                 className="h-11 w-full"
                 disabled={busy}
@@ -143,7 +163,7 @@ export function ReservationActionsDialog({ reservation, tables, onClose, onChang
               </div>
             )}
 
-            {canUpdate && (
+            {canUpdate && !r.isBanquet && (
               <div className="space-y-2">
                 <p className="text-sm font-medium">Başqa masaya keçir</p>
                 {moving ? (

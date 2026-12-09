@@ -125,10 +125,7 @@ export async function getCompanyById(id: number): Promise<Company> {
 
 /** The company's own SuperAdmin account, created together with the company. */
 export type CompanyOwnerInput = {
-  ownerFullName: string;
-  ownerUserName: string;
-  ownerEmail: string;
-  ownerPassword: string;
+  ownerCode: string;
   /** Optional: the amount (AZN) the company starts working with; recorded as its opening deposit. */
   openingDepositAmount?: number | null;
 };

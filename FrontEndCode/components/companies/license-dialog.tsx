@@ -24,6 +24,7 @@ import {
   updateCompanyLicense,
   type CompanyLicenseDetail,
 } from "@/lib/services/license-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const fieldClass = "border-slate-400 bg-white shadow-sm";
 const selectClass = "flex h-10 w-full rounded-md border border-slate-400 bg-white px-3 shadow-sm py-2 text-sm";
@@ -45,8 +46,12 @@ function fmtDate(utc: string | null): string {
 function endAfter(currentUtc: string | null, months: number): string {
   const now = new Date();
   const start = currentUtc && new Date(currentUtc) > now ? new Date(currentUtc) : now;
+  // As the server counts (AddMonths, in UTC): 31 January + 1 month is the last day of February, not 3 March.
   const end = new Date(start);
-  end.setMonth(end.getMonth() + months);
+  end.setUTCDate(1);
+  end.setUTCMonth(end.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+  end.setUTCDate(Math.min(start.getUTCDate(), lastDay));
   return end.toLocaleDateString("az-AZ");
 }
 
@@ -55,7 +60,15 @@ type LicenseDialogProps = {
   onOpenChange: (open: boolean) => void;
 };
 
-type ExtendState = { months: string; amount: string; note: string };
+/** The server accepts 1–36 months per payment. */
+const MIN_MONTHS = 1;
+const MAX_MONTHS = 36;
+const validMonths = (value: string) => {
+  const n = Number(value);
+  return value.trim() !== "" && Number.isInteger(n) && n >= MIN_MONTHS && n <= MAX_MONTHS;
+};
+
+type ExtendState ={ months: string; amount: string; note: string };
 const emptyExtend = (price: number | null): ExtendState => ({ months: "1", amount: price == null ? "" : String(price), note: "" });
 
 /** Platform admin: the base subscription, the Online add-on, payments and registered devices of one company. */
@@ -129,8 +142,12 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
       toast.success("Lisenziya yadda saxlanıldı");
     });
 
-  const handleExtend = (kind: "Base" | "Online", state: ExtendState) =>
-    run(async () => {
+  const handleExtend = (kind: "Base" | "Online", state: ExtendState) => {
+    if (!validMonths(state.months)) {
+      toast.error(`Müddət ${MIN_MONTHS} ilə ${MAX_MONTHS} ay arasında olmalıdır.`);
+      return;
+    }
+    return run(async () => {
       if (!company) return;
       const months = Number(state.months);
       apply(
@@ -145,6 +162,7 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
       else setOnlineExtend((s) => ({ ...s, note: "" }));
       toast.success(kind === "Base" ? `Abunəlik ${months} ay uzadıldı` : `Online ${months} ay uzadıldı`);
     });
+  };
 
   const handleCode = () =>
     run(async () => {
@@ -161,7 +179,7 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
 
   const handleRevoke = (deviceId: number, name: string) =>
     run(async () => {
-      if (!company || !window.confirm(`"${name}" cihazının girişi ləğv edilsin?`)) return;
+      if (!company || !await confirmDialog(`"${name}" cihazının girişi ləğv edilsin?`)) return;
       await revokeDevice(deviceId);
       apply(await getCompanyLicense(company.id));
       toast.success("Cihaz ləğv edildi");
@@ -174,14 +192,18 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
     <div className="space-y-3">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div>
-          <Label>Müddət</Label>
-          <select className={`mt-1 ${selectClass}`} value={state.months} onChange={(e) => set({ ...state, months: e.target.value })}>
-            {[1, 3, 6, 12].map((m) => (
-              <option key={m} value={m}>
-                {m} ay
-              </option>
-            ))}
-          </select>
+          <Label>Müddət (ay)</Label>
+          <Input
+            className={`mt-1 ${fieldClass}`}
+            type="number"
+            inputMode="numeric"
+            min={MIN_MONTHS}
+            max={MAX_MONTHS}
+            step={1}
+            value={state.months}
+            onChange={(e) => set({ ...state, months: e.target.value.replace(/\D/g, "") })}
+            placeholder={`${MIN_MONTHS}–${MAX_MONTHS}`}
+          />
         </div>
         <div>
           <Label>Ödənilən məbləğ (₼)</Label>
@@ -201,7 +223,10 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          Bitəcək tarix: <span className="font-medium text-foreground">{endAfter(currentUtc, Number(state.months))}</span>
+          Bitəcək tarix:{" "}
+          <span className="font-medium text-foreground">
+            {validMonths(state.months) ? endAfter(currentUtc, Number(state.months)) : "—"}
+          </span>
         </p>
         <Button onClick={() => void handleExtend(kind, state)} disabled={saving}>
           {kind === "Base" ? "Ödənildi, uzat" : remoteEnabled && currentUtc ? "Ödənildi, uzat" : "Online aç"}

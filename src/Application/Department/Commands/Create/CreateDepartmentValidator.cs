@@ -9,7 +9,7 @@ public class CreateDepartmentValidator : AbstractValidator<CreateDepartmentReque
     {
         RuleFor(x => x.CompanyId)
             .GreaterThan(0)
-            .WithMessage("Valid companyId is required.");
+            .WithMessage("Şirkət seçilməyib.");
 
         RuleFor(x => x.Name)
             .NotEmpty()

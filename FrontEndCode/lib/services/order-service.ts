@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import { readPagedResult, type PagedResult } from "@/lib/paged-result";
 import { assertApiSuccess, readBaseResponseData, readBaseResponseList } from "@/lib/api-base-response";
 import { toApiFormError } from "@/lib/api-error";
 
@@ -114,6 +115,8 @@ export type OrderDto = {
   tableHourlyRate: number | null;
   tableRentalStartedAt: string | null;
   tableRentalStoppedAt: string | null;
+  /** Set while the table timer is paused (the time stops counting until it is resumed or paid). */
+  tableRentalPausedAt: string | null;
   tableRentalAmount: number | null;
   holdUntilUtc: string | null;
   billPrintedAt: string | null;
@@ -121,6 +124,8 @@ export type OrderDto = {
   isDelivery: boolean;
   /** Banquet order (opened in a banquet hall): banquet-menu products only, at banquet prices, prices locked. */
   isBanquet: boolean;
+  /** Every table of a banquet bill; empty for an ordinary one. */
+  banquetTableIds?: number[];
   deliveryAddress: string | null;
   deliveryPhone: string | null;
   deliveryDriverEmployeeId: number | null;
@@ -333,6 +338,8 @@ function normalizeOrder(raw: unknown): OrderDto | null {
       (pick(o, "tableRentalStartedAt", "TableRentalStartedAt") as string | null | undefined) ?? null,
     tableRentalStoppedAt:
       (pick(o, "tableRentalStoppedAt", "TableRentalStoppedAt") as string | null | undefined) ?? null,
+    tableRentalPausedAt:
+      (pick(o, "tableRentalPausedAt", "TableRentalPausedAt") as string | null | undefined) ?? null,
     tableRentalAmount: (() => {
       const v = pick<number | null>(o, "tableRentalAmount", "TableRentalAmount");
       return v == null ? null : Number(v);
@@ -342,6 +349,9 @@ function normalizeOrder(raw: unknown): OrderDto | null {
     isBillLocked: Boolean(pick(o, "isBillLocked", "IsBillLocked") ?? false),
     isDelivery: Boolean(pick(o, "isDelivery", "IsDelivery") ?? false),
     isBanquet: Boolean(pick(o, "isBanquet", "IsBanquet") ?? false),
+    banquetTableIds: ((pick(o, "banquetTables", "BanquetTables") as Record<string, unknown>[] | undefined) ?? []).map((t) =>
+      Number(pick(t, "id", "Id")),
+    ),
     deliveryAddress: (pick(o, "deliveryAddress", "DeliveryAddress") as string | null | undefined) ?? null,
     deliveryPhone: (pick(o, "deliveryPhone", "DeliveryPhone") as string | null | undefined) ?? null,
     deliveryDriverEmployeeId: (() => {
@@ -426,13 +436,55 @@ export type OrderListQuery = {
   /** Calendar days `yyyy-MM-dd`, both inclusive (one alone = that day). */
   from?: string;
   to?: string;
+  /** Only this branch's orders. */
+  restaurantId?: number | null;
+  /** Only the orders that are not paid or cancelled - what the POS and the table map need, not the history. */
+  activeOnly?: boolean;
+  /** Only the orders opened inside this range (UTC ISO moments, both inclusive). */
+  openedFromUtc?: string;
+  openedToUtc?: string;
+  /** Only the orders paid inside this range (UTC ISO moments; send both, the end is exclusive). */
+  paidFromUtc?: string;
+  paidToUtc?: string;
 };
 
 export async function getOrders(query: OrderListQuery = {}): Promise<OrderDto[]> {
   try {
-    const response = await api.get<unknown>("/Orders", { params: query });
+    const response = await api.get<unknown>("/Orders", {
+      params: { ...query, restaurantId: query.restaurantId || undefined, activeOnly: query.activeOnly || undefined },
+    });
     assertApiSuccess(response.data);
     return unwrapList<unknown>(response.data).map(normalizeOrder).filter((x): x is OrderDto => x !== null);
+  } catch (error) {
+    throw toApiFormError(error, "Failed to fetch orders");
+  }
+}
+
+export type OrderPageQuery = {
+  status?: OrderListQuery["status"];
+  restaurantId?: number | null;
+  /** Only the orders opened inside this range (UTC ISO moments). */
+  fromUtc?: string;
+  toUtc?: string;
+  page: number;
+  pageSize: number;
+};
+
+/** One page of the order list, newest first; the server filters and counts. */
+export async function getOrderPage(query: OrderPageQuery): Promise<PagedResult<OrderDto>> {
+  try {
+    const response = await api.get<unknown>("/Orders/paged", {
+      params: {
+        status: query.status || undefined,
+        restaurantId: query.restaurantId || undefined,
+        fromUtc: query.fromUtc || undefined,
+        toUtc: query.toUtc || undefined,
+        page: query.page,
+        pageSize: query.pageSize,
+      },
+    });
+    assertApiSuccess(response.data);
+    return readPagedResult(response.data, normalizeOrder, query.page, query.pageSize);
   } catch (error) {
     throw toApiFormError(error, "Failed to fetch orders");
   }
@@ -985,6 +1037,30 @@ export async function stopTableRental(orderId: number): Promise<OrderDto> {
     return row;
   } catch (error) {
     throw toApiFormError(error, "Failed to stop rental");
+  }
+}
+
+export async function pauseTableRental(orderId: number): Promise<OrderDto> {
+  try {
+    const response = await api.put<unknown>(`/Orders/${orderId}/pause-rental`);
+    assertApiSuccess(response.data);
+    const row = normalizeOrder(unwrapData<unknown>(response.data));
+    if (!row) throw new Error("Invalid pause rental response");
+    return row;
+  } catch (error) {
+    throw toApiFormError(error, "Failed to pause rental");
+  }
+}
+
+export async function resumeTableRental(orderId: number): Promise<OrderDto> {
+  try {
+    const response = await api.put<unknown>(`/Orders/${orderId}/resume-rental`);
+    assertApiSuccess(response.data);
+    const row = normalizeOrder(unwrapData<unknown>(response.data));
+    if (!row) throw new Error("Invalid resume rental response");
+    return row;
+  } catch (error) {
+    throw toApiFormError(error, "Failed to resume rental");
   }
 }
 

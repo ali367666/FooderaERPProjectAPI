@@ -60,7 +60,10 @@ public sealed class UpdateCompanyCommandHandler
             company.TaxNumber,
             company.TaxOfficeCode,
             company.Country,
-            company.CountryCode
+            company.CountryCode,
+            company.PrimaryPhoneNumber,
+            company.SecondaryPhoneNumber,
+            company.Email
         });
 
         if (!string.IsNullOrWhiteSpace(dto.CompanyCode))
@@ -80,6 +83,16 @@ public sealed class UpdateCompanyCommandHandler
 
         if (!string.IsNullOrWhiteSpace(dto.TaxOfficeCode))
             company.TaxOfficeCode = dto.TaxOfficeCode;
+
+        // Null leaves the contact detail as it is; an emptied field removes it.
+        if (dto.PrimaryPhoneNumber is not null)
+            company.PrimaryPhoneNumber = NullIfBlank(dto.PrimaryPhoneNumber);
+
+        if (dto.SecondaryPhoneNumber is not null)
+            company.SecondaryPhoneNumber = NullIfBlank(dto.SecondaryPhoneNumber);
+
+        if (dto.Email is not null)
+            company.Email = NullIfBlank(dto.Email);
 
         if (dto.Country.HasValue)
         {
@@ -108,7 +121,10 @@ public sealed class UpdateCompanyCommandHandler
             company.TaxNumber,
             company.TaxOfficeCode,
             company.Country,
-            company.CountryCode
+            company.CountryCode,
+            company.PrimaryPhoneNumber,
+            company.SecondaryPhoneNumber,
+            company.Email
         });
 
         await _auditLogService.LogAsync(
@@ -119,7 +135,7 @@ public sealed class UpdateCompanyCommandHandler
                 ActionType = "Update",
                 OldValues = oldValues,
                 NewValues = newValues,
-                Message = $"Company yeniləndi. Id: {company.Id}, Code: {company.CompanyCode}, Ad: {company.Name}",
+                Message = $"Şirkət yeniləndi. Id: {company.Id}, Kod: {company.CompanyCode}, Ad: {company.Name}",
                 IsSuccess = true
             },
             cancellationToken);
@@ -138,4 +154,6 @@ public sealed class UpdateCompanyCommandHandler
 
         return BaseResponse<UpdateCompanyResponse>.Ok(response, "Şirkət uğurla yeniləndi");
     }
+
+    private static string? NullIfBlank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

@@ -58,6 +58,7 @@ public class GetMenuItemStockInfoQueryHandler : IRequestHandler<GetMenuItemStock
             var warehouseNames = new Dictionary<int, string>();
             var portionsByWarehouse = new Dictionary<int, int>();
 
+            var firstIngredient = true;
             foreach (var line in recipeLines)
             {
                 if (line.QuantityPerPortion <= 0)
@@ -79,10 +80,13 @@ public class GetMenuItemStockInfoQueryHandler : IRequestHandler<GetMenuItemStock
                     var available = balanceByWarehouse.TryGetValue(warehouseId, out var qty) ? qty : 0;
                     var makeable = (int)Math.Floor(available / line.QuantityPerPortion);
 
+                    // A warehouse first seen at a later ingredient lacked the earlier ones: it can make none.
                     portionsByWarehouse[warehouseId] = portionsByWarehouse.TryGetValue(warehouseId, out var existing)
                         ? Math.Min(existing, makeable)
-                        : makeable;
+                        : firstIngredient ? makeable : 0;
                 }
+
+                firstIngredient = false;
             }
 
             response.RecipeMakeablePortions = portionsByWarehouse

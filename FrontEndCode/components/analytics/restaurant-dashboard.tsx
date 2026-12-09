@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { BranchNote } from "@/components/branch-note";
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend,
@@ -85,6 +87,12 @@ function ChartTooltip({ active, payload, label }: any) {
 // ── Main ─────────────────────────────────────────────────────────────────────
 
 export function RestaurantDashboard() {
+  const { branchId } = useHeaderBranch();
+  // Another branch starts from an empty board: its figures must never be mixed with the previous one's.
+  return <DashboardBoard key={branchId ?? "all"} restaurantId={branchId ?? undefined} />;
+}
+
+function DashboardBoard({ restaurantId }: { restaurantId?: number }) {
   const [data, setData] = useState<DashboardAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +102,7 @@ export function RestaurantDashboard() {
     try {
       setLoading(true);
       setError(null);
-      const d = await getDashboardAnalytics();
+      const d = await getDashboardAnalytics(restaurantId);
       setData(d);
       setLastUpdated(new Date());
     } catch (e) {
@@ -102,7 +110,7 @@ export function RestaurantDashboard() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [restaurantId]);
 
   useEffect(() => {
     void load();
@@ -120,7 +128,8 @@ export function RestaurantDashboard() {
     );
   }
 
-  if (error) {
+  // A failed refresh keeps the figures already on screen; only the first load shows the error alone.
+  if (error && !data) {
     return (
       <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-5 py-4 text-sm text-destructive">
         {error}
@@ -144,10 +153,17 @@ export function RestaurantDashboard() {
 
   return (
     <div className="space-y-6">
+      {error && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {error} — aşağıdakı rəqəmlər son uğurlu yenilənmədəndir.
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Analitika</h1>
+          <BranchNote />
           {lastUpdated && (
             <p className="text-xs text-muted-foreground mt-0.5">
               Son yenilənmə: {lastUpdated.toLocaleTimeString("az-AZ")}

@@ -34,6 +34,11 @@ public class StoreAccessRepository : IStoreAccessRepository
             .Where(w => w.Id == warehouseId && w.CompanyId == companyId)
             .Select(w => w.RestaurantId).FirstOrDefaultAsync(ct);
 
+    public Task<List<int>> GetWarehouseIdsForBranchAsync(int companyId, int branchId, CancellationToken ct)
+        => _context.Warehouses.AsNoTracking()
+            .Where(w => w.CompanyId == companyId && (w.RestaurantId == null || w.RestaurantId == branchId))
+            .Select(w => w.Id).ToListAsync(ct);
+
     public Task<List<int>> GetWarehouseIdsInBranchesAsync(int companyId, IReadOnlyCollection<int> branchIds, CancellationToken ct)
         => _context.Warehouses.AsNoTracking()
             .Where(w => w.CompanyId == companyId && w.RestaurantId != null && branchIds.Contains(w.RestaurantId.Value))

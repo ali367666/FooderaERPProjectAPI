@@ -1,3 +1,4 @@
+using Application.Common.Interfaces;
 using Application.Common.Helpers;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
@@ -18,14 +19,17 @@ public class UpdateWarehouseStockDocumentCommandHandler
     private readonly IStockItemRepository _stockItemRepository;
     private readonly IAuditLogService _auditLogService;
     private readonly ILogger<UpdateWarehouseStockDocumentCommandHandler> _logger;
+    private readonly ICurrentUserService _currentUserService;
 
     public UpdateWarehouseStockDocumentCommandHandler(
         IWarehouseStockDocumentRepository documentRepository,
         IWarehouseRepository warehouseRepository,
         IStockItemRepository stockItemRepository,
         IAuditLogService auditLogService,
-        ILogger<UpdateWarehouseStockDocumentCommandHandler> logger)
+        ILogger<UpdateWarehouseStockDocumentCommandHandler> logger,
+        ICurrentUserService currentUserService)
     {
+        _currentUserService = currentUserService;
         _documentRepository = documentRepository;
         _warehouseRepository = warehouseRepository;
         _stockItemRepository = stockItemRepository;
@@ -40,36 +44,36 @@ public class UpdateWarehouseStockDocumentCommandHandler
         var req = request.Request;
 
         var document = await _documentRepository.GetByIdWithLinesAsync(request.Id, cancellationToken);
-        if (document is null)
+        if (document is null || !_currentUserService.CanAccessCompany(document.CompanyId))
         {
-            return BaseResponse.Fail("Warehouse stock document not found.");
+            return BaseResponse.Fail("Mədaxil sənədi tapılmadı.");
         }
 
         if (document.Status != WarehouseStockDocumentStatus.Draft)
         {
-            return BaseResponse.Fail("Only draft documents can be updated.");
+            return BaseResponse.Fail("Yalnız qaralama sənəd dəyişdirilə bilər.");
         }
 
         var warehouse = await _warehouseRepository.GetByIdAsync(req.WarehouseId, cancellationToken);
         if (warehouse is null)
         {
-            return BaseResponse.Fail("Warehouse not found.");
+            return BaseResponse.Fail("Anbar tapılmadı.");
         }
 
         if (warehouse.CompanyId != document.CompanyId)
         {
-            return BaseResponse.Fail("Warehouse does not belong to the same company as this document.");
+            return BaseResponse.Fail("Anbar bu sənədin şirkətinə aid deyil.");
         }
 
         if (req.Lines is null || req.Lines.Count == 0)
         {
-            return BaseResponse.Fail("At least one line is required.");
+            return BaseResponse.Fail("Ən azı bir sətir əlavə edin.");
         }
 
         var stockItemIds = req.Lines.Select(l => l.StockItemId).ToList();
         if (stockItemIds.Count != stockItemIds.Distinct().Count())
         {
-            return BaseResponse.Fail("Duplicate stock items are not allowed on the same document.");
+            return BaseResponse.Fail("Eyni məhsul bir sənəddə iki dəfə yazıla bilməz.");
         }
 
         var stockItemsById = new Dictionary<int, Domain.Entities.WarehouseAndStock.StockItem>();
@@ -77,18 +81,18 @@ public class UpdateWarehouseStockDocumentCommandHandler
         {
             if (line.Quantity <= 0)
             {
-                return BaseResponse.Fail("Each line must have quantity greater than zero.");
+                return BaseResponse.Fail("Hər sətirdə miqdar 0-dan böyük olmalıdır.");
             }
 
             var item = await _stockItemRepository.GetByIdAsync(line.StockItemId, cancellationToken);
             if (item is null)
             {
-                return BaseResponse.Fail($"Stock item not found (Id: {line.StockItemId}).");
+                return BaseResponse.Fail($"Stok məhsulu tapılmadı (Id: {line.StockItemId}).");
             }
 
             if (item.CompanyId != warehouse.CompanyId)
             {
-                return BaseResponse.Fail("Warehouse and stock items must belong to the same company.");
+                return BaseResponse.Fail("Anbar və məhsullar eyni şirkətə aid olmalıdır.");
             }
 
             stockItemsById[line.StockItemId] = item;
@@ -126,13 +130,13 @@ public class UpdateWarehouseStockDocumentCommandHandler
                 document.WarehouseId,
                 LineCount = document.Lines.Count
             }),
-            Message = "Warehouse stock document updated.",
+            Message = "Mədaxil sənədi yeniləndi.",
             CompanyId = document.CompanyId,
             IsSuccess = true
         }, cancellationToken);
 
         _logger.LogInformation("UpdateWarehouseStockDocument completed. Id: {Id}", document.Id);
 
-        return BaseResponse.Ok("Warehouse stock document updated successfully.");
+        return BaseResponse.Ok("Mədaxil sənədi yeniləndi.");
     }
 }

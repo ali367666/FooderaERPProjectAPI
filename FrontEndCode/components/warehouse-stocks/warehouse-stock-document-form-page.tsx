@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { DocumentHeader } from "@/components/documents/document-header";
+import { selectable } from "@/lib/selectable";
 import { MasterFormCard } from "@/components/documents/master-form-card";
 import { DetailLinesCard } from "@/components/documents/detail-lines-card";
 import { ConfirmDialog } from "@/components/documents/confirm-dialog";
@@ -86,6 +87,12 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
 
   const stockItemById = useMemo(() => new Map(stockItemsScoped.map((s) => [s.id, s])), [stockItemsScoped]);
 
+  // A warehouse takes only its own company's items.
+  const itemChoices = useMemo(() => {
+    const company = warehouses.find((w) => String(w.id) === warehouseId)?.companyId;
+    return company == null ? stockItemsScoped : stockItemsScoped.filter((s) => s.companyId === company);
+  }, [warehouses, warehouseId, stockItemsScoped]);
+
   useEffect(() => {
     if (companiesLoading || companies.length === 0) return;
     let cancelled = false;
@@ -98,7 +105,7 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
           setStockItems(items);
         }
       } catch (e) {
-        if (!cancelled) toast.error(e instanceof Error ? e.message : "Failed to load reference data");
+        if (!cancelled) toast.error(e instanceof Error ? e.message : "Anbar və məhsul siyahıları yüklənmədi");
       }
     })();
     return () => {
@@ -128,7 +135,7 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
         );
         setLineErrors({});
       } catch (e) {
-        if (!cancelled) toast.error(e instanceof Error ? e.message : "Failed to load document");
+        if (!cancelled) toast.error(e instanceof Error ? e.message : "Sənəd yüklənmədi");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -170,19 +177,19 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
     const next: Record<string, string | undefined> = {};
     let ok = true;
     if (!warehouseId || Number(warehouseId) <= 0) {
-      toast.error("Warehouse is required.");
+      toast.error("Anbar seçilməlidir.");
       ok = false;
     }
     lines.forEach((l) => {
       const sid = Number(l.stockItemId);
       if (!Number.isFinite(sid) || sid <= 0) {
-        next[l.key] = "Stock item required";
+        next[l.key] = "Məhsul seçilməlidir";
         ok = false;
         return;
       }
       const qty = Number(l.quantity);
       if (!Number.isFinite(qty) || qty <= 0) {
-        next[l.key] = "Quantity must be greater than zero";
+        next[l.key] = "Miqdar sıfırdan böyük olmalıdır";
         ok = false;
       }
     });
@@ -205,16 +212,16 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
       setSaving(true);
       if (variant === "create") {
         const id = await createWarehouseStockDocument({ warehouseId: wid, lines: buildPayloadLines() });
-        toast.success("Document saved");
+        toast.success("Sənəd yadda saxlanıldı");
         router.push(`/dashboard/warehouse-stock-documents/${id}`);
         return;
       }
       await updateWarehouseStockDocument(documentId, { warehouseId: wid, lines: buildPayloadLines() });
-      toast.success("Document updated");
+      toast.success("Sənəd yeniləndi");
       const doc = await getWarehouseStockDocumentById(documentId);
       setLoaded(doc);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Save failed");
+      toast.error(e instanceof Error ? e.message : "Yadda saxlanılmadı");
     } finally {
       setSaving(false);
     }
@@ -223,13 +230,20 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
   const handleApprove = async () => {
     if (variant !== "edit" || !loaded || loaded.status !== WarehouseStockDocumentStatus.Draft) return;
     try {
+      // Approving posts what is on the server, so what was changed on screen is saved first.
+      const edited =
+        warehouseId !== String(loaded.warehouseId) ||
+        JSON.stringify(buildPayloadLines()) !==
+          JSON.stringify(loaded.lines.map((l) => ({ stockItemId: l.stockItemId, quantity: l.quantity, unitId: l.unitId })));
+      if (edited && !validate()) return;
       setSaving(true);
+      if (edited) await updateWarehouseStockDocument(documentId, { warehouseId: Number(warehouseId), lines: buildPayloadLines() });
       await approveWarehouseStockDocument(documentId);
-      toast.success("Document approved; stock movements posted.");
+      toast.success("Sənəd təsdiqləndi; anbar hərəkətləri qeydə alındı.");
       const doc = await getWarehouseStockDocumentById(documentId);
       setLoaded(doc);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Approve failed");
+      toast.error(e instanceof Error ? e.message : "Təsdiqlənmədi");
     } finally {
       setSaving(false);
     }
@@ -239,54 +253,54 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
     if (variant !== "edit" || isApproved) return;
     try {
       await deleteWarehouseStockDocument(documentId);
-      toast.success("Document deleted");
+      toast.success("Sənəd silindi");
       router.push("/dashboard/warehouse-stock-documents");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Delete failed");
+      toast.error(e instanceof Error ? e.message : "Silinmədi");
     }
   };
 
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Yüklənir…</div>;
   }
 
   const docNo = variant === "edit" && loaded ? loaded.documentNo : "—";
   const subtitle =
     variant === "edit" && loaded?.createdAtUtc
-      ? `Created ${new Date(loaded.createdAtUtc).toLocaleString()}`
-      : "Enter warehouse and stock lines, then save as one document.";
+      ? `Yaradılıb: ${new Date(loaded.createdAtUtc).toLocaleString()}`
+      : "Anbarı və məhsul sətirlərini daxil edin, sonra bir sənəd kimi yadda saxlayın.";
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <DocumentHeader
-        title={variant === "create" ? "New warehouse stock" : "Warehouse stock document"}
+        title={variant === "create" ? "Yeni anbar mədaxili" : "Anbar mədaxil sənədi"}
         documentNo={docNo}
         statusBadge={
           <Badge variant="outline" className="font-normal">
             {variant === "edit" && loaded
               ? warehouseStockDocumentStatusLabel(loaded.status)
-              : "Draft"}
+              : "Qaralama"}
           </Badge>
         }
         subtitle={subtitle}
         rightSlot={
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => router.push("/dashboard/warehouse-stock-documents")}>
-              Back to list
+              Siyahıya qayıt
             </Button>
             {variant === "edit" && !isApproved ? (
               <Button type="button" variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
-                Delete
+                Sil
               </Button>
             ) : null}
             {variant === "edit" && !isApproved ? (
               <Button type="button" variant="secondary" size="sm" onClick={() => void handleApprove()} disabled={saving}>
-                Approve
+                Təsdiqlə
               </Button>
             ) : null}
             {!isApproved ? (
               <Button type="button" size="sm" onClick={() => void handleSave()} disabled={saving}>
-                {saving ? "Saving…" : "Save"}
+                {saving ? "Saxlanılır…" : "Yadda saxla"}
               </Button>
             ) : null}
           </div>
@@ -294,23 +308,23 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
       />
 
       <MasterFormCard
-        title="Warehouse"
+        title="Anbar"
         description={
           isApproved
-            ? "Approved documents are read-only. Quantities were posted to stock movements."
-            : "One document per warehouse posting. Approve to post quantities to inventory."
+            ? "Təsdiqlənmiş sənədlər yalnız oxunur. Miqdarlar anbar hərəkətlərinə köçürülüb."
+            : "Hər anbar mədaxili üçün bir sənəd. Miqdarları anbara köçürmək üçün təsdiqləyin."
         }
       >
         <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">Warehouse</label>
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">Anbar</label>
           <select
             value={warehouseId}
             onChange={(e) => setWarehouseId(e.target.value)}
             className={selectClass}
             disabled={isApproved}
           >
-            <option value="">Select warehouse</option>
-            {warehousesScoped.map((w) => (
+            <option value="">Anbar seçin</option>
+            {selectable(warehousesScoped, warehouseId).map((w) => (
               <option key={w.id} value={String(w.id)}>
                 {w.name}
               </option>
@@ -320,13 +334,13 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
       </MasterFormCard>
 
       <DetailLinesCard
-        title="Lines"
+        title="Sətirlər"
         lineCount={lines.length}
         headerRight={
           !isApproved ? (
             <Button type="button" variant="outline" size="sm" className="h-8 gap-1" onClick={addRow}>
               <Plus className="h-3.5 w-3.5" />
-              Add line
+              Sətir əlavə et
             </Button>
           ) : null
         }
@@ -336,9 +350,9 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
             <thead>
               <tr className="border-b border-border bg-muted/50 text-left text-xs text-muted-foreground">
                 <th className="px-2 py-2 font-medium w-8">#</th>
-                <th className="px-2 py-2 font-medium">Stock item</th>
-                <th className="px-2 py-2 font-medium w-28">Quantity</th>
-                <th className="px-2 py-2 font-medium w-32">Unit</th>
+                <th className="px-2 py-2 font-medium">Məhsul</th>
+                <th className="px-2 py-2 font-medium w-28">Miqdar</th>
+                <th className="px-2 py-2 font-medium w-32">Ölçü vahidi</th>
                 <th className="px-2 py-2 font-medium w-10" />
               </tr>
             </thead>
@@ -353,8 +367,8 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
                       className={selectClass}
                       disabled={isApproved}
                     >
-                      <option value="">Select item</option>
-                      {stockItemsScoped.map((s) => (
+                      <option value="">Məhsul seçin</option>
+                      {selectable(itemChoices, line.stockItemId).map((s) => (
                         <option key={s.id} value={String(s.id)}>
                           {s.name}
                         </option>
@@ -397,7 +411,7 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
                       className="h-8 w-8 text-muted-foreground hover:text-destructive"
                       disabled={isApproved || lines.length <= 1}
                       onClick={() => removeRow(line.key)}
-                      aria-label="Remove line"
+                      aria-label="Sətri sil"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -412,9 +426,9 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
       <ConfirmDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="Delete document?"
-        description="This removes the warehouse stock document and all its lines."
-        confirmLabel="Delete"
+        title="Sənəd silinsin?"
+        description="Bu, anbar mədaxil sənədini və onun bütün sətirlərini siləcək."
+        confirmLabel="Sil"
         destructive
         onConfirm={() => void handleDelete()}
       />

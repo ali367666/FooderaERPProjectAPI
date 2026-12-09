@@ -104,7 +104,7 @@ public class CreateEmployeeCommandHandler
                 return new BaseResponse<int>
                 {
                     Success = false,
-                    Message = "Department not found."
+                    Message = "Şöbə tapılmadı."
                 };
             }
 
@@ -123,7 +123,7 @@ public class CreateEmployeeCommandHandler
                 return new BaseResponse<int>
                 {
                     Success = false,
-                    Message = "Position not found."
+                    Message = "Vəzifə tapılmadı."
                 };
             }
 
@@ -138,7 +138,7 @@ public class CreateEmployeeCommandHandler
                 return new BaseResponse<int>
                 {
                     Success = false,
-                    Message = "Position does not belong to selected department."
+                    Message = "Vəzifə seçilmiş şöbəyə aid deyil."
                 };
             }
 
@@ -158,7 +158,7 @@ public class CreateEmployeeCommandHandler
                 return new BaseResponse<int>
                 {
                     Success = false,
-                    Message = "An employee with this email or phone number already exists."
+                    Message = "Bu e-poçt və ya telefon nömrəsi ilə işçi artıq mövcuddur."
                 };
             }
 
@@ -174,7 +174,7 @@ public class CreateEmployeeCommandHandler
                 return new BaseResponse<int>
                 {
                     Success = false,
-                    Message = "Branch not found."
+                    Message = "Filial tapılmadı."
                 };
             }
 
@@ -194,7 +194,7 @@ public class CreateEmployeeCommandHandler
                     return new BaseResponse<int>
                     {
                         Success = false,
-                        Message = "User not found."
+                        Message = "İstifadəçi tapılmadı."
                     };
                 }
 
@@ -211,7 +211,7 @@ public class CreateEmployeeCommandHandler
                     return new BaseResponse<int>
                     {
                         Success = false,
-                        Message = "User already assigned to another employee."
+                        Message = "Bu istifadəçi artıq başqa işçiyə bağlıdır."
                     };
                 }
             }
@@ -251,7 +251,7 @@ public class CreateEmployeeCommandHandler
                         EntityName = "Employee",
                         EntityId = employee.Id.ToString(),
                         ActionType = "Create",
-                        Message = $"Employee yaradıldı. Id: {employee.Id}, AdSoyad: {employee.FirstName} {employee.LastName}, DepartmentId: {employee.DepartmentId}, PositionId: {employee.PositionId}, CompanyId: {employee.CompanyId}",
+                        Message = $"İşçi yaradıldı. Id: {employee.Id}, Ad və soyad: {employee.FirstName} {employee.LastName}, Şöbə: {employee.DepartmentId}, Vəzifə: {employee.PositionId}, Şirkət: {employee.CompanyId}",
                         IsSuccess = true
                     },
                     cancellationToken);
@@ -276,7 +276,7 @@ public class CreateEmployeeCommandHandler
             return new BaseResponse<int>
             {
                 Success = true,
-                Message = "Employee created successfully.",
+                Message = "İşçi yaradıldı.",
                 Data = employee.Id
             };
         }

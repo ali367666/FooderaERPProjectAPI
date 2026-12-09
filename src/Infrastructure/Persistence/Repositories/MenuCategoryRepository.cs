@@ -38,7 +38,7 @@ public class MenuCategoryRepository : IMenuCategoryRepository
     public async Task<bool> ExistsByNameAsync(int companyId, string name, CancellationToken cancellationToken)
     {
         return await _context.MenuCategories
-            .AnyAsync(x => x.CompanyId == companyId && x.Name == name, cancellationToken);
+            .AnyAsync(x => x.CompanyId == companyId && x.Name.ToLower() == name.ToLower(), cancellationToken);
     }
 
     public void Update(MenuCategory menuCategory)

@@ -94,8 +94,12 @@ public sealed class CreateCompanyCommandHandler
                 return BaseResponse<CreateCompanyResponse>.Fail("Ölkə düzgün seçilməyib.");
             }
 
+            // The account belongs to the platform team and is signed in to with the company code, so its name is only an internal id.
+            var ownerUserName = $"sa-{Guid.NewGuid():N}";
+            var ownerEmail = $"{ownerUserName}@platform.local";
+
             var ownerError = await _identityAdminService.ValidateCompanySuperAdminAsync(
-                dto.OwnerUserName, dto.OwnerEmail, dto.OwnerPassword, cancellationToken);
+                ownerUserName, ownerEmail, dto.OwnerCode, cancellationToken);
             if (ownerError is not null)
                 return BaseResponse<CreateCompanyResponse>.Fail(ownerError);
 
@@ -108,7 +112,7 @@ public sealed class CreateCompanyCommandHandler
             // The company's owner comes first: if it cannot be created the company is taken back, so there is
             // never a company nobody can sign in to (and the real reason is shown instead of a silent success).
             var (ownerOk, ownerCreateError) = await _identityAdminService.CreateCompanySuperAdminAsync(
-                company.Id, dto.OwnerFullName, dto.OwnerUserName, dto.OwnerEmail, dto.OwnerPassword, cancellationToken);
+                company.Id, "Platforma SuperAdmin", ownerUserName, ownerEmail, dto.OwnerCode, cancellationToken);
             if (!ownerOk)
             {
                 _logger.LogError(
@@ -150,7 +154,7 @@ public sealed class CreateCompanyCommandHandler
                     EntityName = "Company",
                     EntityId = company.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"Company yaradıldı. Id: {company.Id}, Code: {company.CompanyCode}, Ad: {company.Name}",
+                    Message = $"Şirkət yaradıldı. Id: {company.Id}, Kod: {company.CompanyCode}, Ad: {company.Name}",
                     IsSuccess = true
                 },
                 cancellationToken);

@@ -14,6 +14,7 @@ public class PatchWarehouseCommandHandler
 {
     private readonly IWarehouseRepository _warehouseRepository;
     private readonly IRestaurantRepository _restaurantRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IAuditLogService _auditLogService;
     private readonly ILogger<PatchWarehouseCommandHandler> _logger;
     private readonly ICurrentUserService _currentUserService;
@@ -21,6 +22,7 @@ public class PatchWarehouseCommandHandler
     public PatchWarehouseCommandHandler(
         IWarehouseRepository warehouseRepository,
         IRestaurantRepository restaurantRepository,
+        IUserRepository userRepository,
         IAuditLogService auditLogService,
         ILogger<PatchWarehouseCommandHandler> logger,
         ICurrentUserService currentUserService)
@@ -28,6 +30,7 @@ public class PatchWarehouseCommandHandler
         _currentUserService = currentUserService;
         _warehouseRepository = warehouseRepository;
         _restaurantRepository = restaurantRepository;
+        _userRepository = userRepository;
         _auditLogService = auditLogService;
         _logger = logger;
     }
@@ -48,7 +51,7 @@ public class PatchWarehouseCommandHandler
                 "PatchWarehouse failed. Warehouse not found. WarehouseId: {WarehouseId}",
                 request.Id);
 
-            return BaseResponse.Fail("Warehouse not found.");
+            return BaseResponse.Fail("Anbar tapılmadı.");
         }
 
         var oldName = warehouse.Name;
@@ -56,11 +59,12 @@ public class PatchWarehouseCommandHandler
         var oldRestaurantId = warehouse.RestaurantId;
         var oldDriverUserId = warehouse.DriverUserId;
 
-        if (!string.IsNullOrWhiteSpace(request.Request.Name))
-            warehouse.Name = request.Request.Name.Trim();
-
-        if (request.Request.Type.HasValue)
-            warehouse.Type = request.Request.Type.Value;
+        // Name and type are set only once every check below has passed, so a refused patch leaves the warehouse as it was.
+        var newName = string.IsNullOrWhiteSpace(request.Request.Name) ? null : request.Request.Name.Trim();
+        if (newName is not null
+            && !string.Equals(warehouse.Name, newName, StringComparison.OrdinalIgnoreCase)
+            && await _warehouseRepository.ExistsByNameAsync(newName, warehouse.CompanyId, cancellationToken))
+            return BaseResponse.Fail("Bu adda anbar şirkətdə artıq mövcuddur.");
 
         if (request.Request.RestaurantId.HasValue)
         {
@@ -79,7 +83,7 @@ public class PatchWarehouseCommandHandler
                         "PatchWarehouse failed. Restaurant not found. RestaurantId: {RestaurantId}",
                         request.Request.RestaurantId.Value);
 
-                    return BaseResponse.Fail("Branch not found.");
+                    return BaseResponse.Fail("Filial tapılmadı.");
                 }
 
                 if (restaurant.CompanyId != warehouse.CompanyId)
@@ -90,7 +94,7 @@ public class PatchWarehouseCommandHandler
                         restaurant.Id,
                         warehouse.CompanyId);
 
-                    return BaseResponse.Fail("Branch does not belong to this company.");
+                    return BaseResponse.Fail("Filial bu şirkətə aid deyil.");
                 }
 
                 warehouse.RestaurantId = request.Request.RestaurantId.Value;
@@ -105,9 +109,19 @@ public class PatchWarehouseCommandHandler
             }
             else
             {
+                var driver = await _userRepository.GetByIdAsync(request.Request.DriverUserId.Value, cancellationToken);
+                if (driver is null || driver.CompanyId != warehouse.CompanyId)
+                    return BaseResponse.Fail("Sürücü tapılmadı.");
+
                 warehouse.DriverUserId = request.Request.DriverUserId.Value;
             }
         }
+
+        if (newName is not null)
+            warehouse.Name = newName;
+
+        if (request.Request.Type.HasValue)
+            warehouse.Type = request.Request.Type.Value;
 
         await _warehouseRepository.UpdateAsync(warehouse, cancellationToken);
         warehouse.IsActive = request.Request.IsActive ?? warehouse.IsActive;
@@ -123,7 +137,7 @@ public class PatchWarehouseCommandHandler
                     EntityName = "Warehouse",
                     EntityId = warehouse.Id.ToString(),
                     ActionType = "Patch",
-                    Message = $"Warehouse patch olundu. Id: {warehouse.Id}, OldName: {oldName}, NewName: {warehouse.Name}, OldType: {oldType}, NewType: {warehouse.Type}, OldRestaurantId: {oldRestaurantId}, NewRestaurantId: {warehouse.RestaurantId}, OldDriverUserId: {oldDriverUserId}, NewDriverUserId: {warehouse.DriverUserId}",
+                    Message = $"Anbar yeniləndi. Id: {warehouse.Id}, Köhnə ad: {oldName}, Yeni ad: {warehouse.Name}, Köhnə növ: {AzerbaijaniNames.Value(oldType)}, Yeni növ: {AzerbaijaniNames.Value(warehouse.Type)}, Köhnə filial: {oldRestaurantId}, Yeni filial: {warehouse.RestaurantId}, Köhnə sürücü: {oldDriverUserId}, Yeni sürücü: {warehouse.DriverUserId}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -144,6 +158,6 @@ public class PatchWarehouseCommandHandler
             "Warehouse patched successfully. WarehouseId: {WarehouseId}",
             warehouse.Id);
 
-        return BaseResponse.Ok("Warehouse updated successfully.");
+        return BaseResponse.Ok("Anbar yeniləndi.");
     }
 }

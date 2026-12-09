@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using API.Extensions;
 using API.Middlewares;
 using Application.License;
 using Domain.Constants;
@@ -19,6 +21,7 @@ public class DevicesController : ControllerBase
     }
 
     /// <summary>A restaurant device exchanges the SuperAdmin's one-time code for its device key.</summary>
+    [EnableRateLimiting(RateLimitingExtensions.Secret)]
     [AllowAnonymous]
     [HttpPost("register")]
     public async Task<ActionResult<RegisterDeviceResponse>> Register([FromBody] RegisterDeviceRequest request) =>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { ShiftReportView } from "@/components/store/shift-report-view";
 import { TimeRangeInputs, useTimeRangeEnabled } from "@/components/store/time-range-inputs";
 import { Badge } from "@/components/ui/badge";
@@ -61,14 +62,21 @@ function ShiftDocumentDialog({ shiftId, onClose }: { shiftId: number | null; onC
       setDoc(null);
       return;
     }
+    // A slower answer for a shift that was closed again must neither fill nor close the next one.
+    let current = true;
+    setDoc(null);
     setLoading(true);
     getStoreShiftDocument(shiftId)
-      .then(setDoc)
+      .then((answer) => current && setDoc(answer))
       .catch((e) => {
+        if (!current) return;
         toast.error(e instanceof Error ? e.message : "Növbə sənədi yüklənmədi.");
         onClose();
       })
-      .finally(() => setLoading(false));
+      .finally(() => current && setLoading(false));
+    return () => {
+      current = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shiftId]);
 
@@ -321,7 +329,10 @@ export default function StoreShiftDocumentsPage() {
     return () => clearTimeout(t);
   }, [codeInput]);
 
+  const startRequest = useLatestRequest();
+
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
       const list = await getStoreShifts({
@@ -331,6 +342,7 @@ export default function StoreShiftDocumentsPage() {
         cashierUserId: cashierId === "" ? null : cashierId,
         code: code || undefined,
       });
+      if (!isLatest()) return;
       setShifts(list);
       setCashiers((prev) => {
         const next = { ...prev };
@@ -338,11 +350,13 @@ export default function StoreShiftDocumentsPage() {
         return next;
       });
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Növbələr yüklənmədi.");
+      setShifts([]);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [registerId, cashierId, code, from, to, fromTime, toTime, timesOn]);
+  }, [registerId, cashierId, code, from, to, fromTime, toTime, timesOn, startRequest]);
 
   useEffect(() => {
     void load();

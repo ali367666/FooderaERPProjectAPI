@@ -11,11 +11,13 @@ public class UpdateReservationCommandHandler
     : IRequestHandler<UpdateReservationCommand, ReservationResponse>
 {
     private readonly IReservationRepository _repo;
+    private readonly IRestaurantTableRepository _tableRepo;
     private readonly ICurrentUserService _currentUser;
 
-    public UpdateReservationCommandHandler(IReservationRepository repo, ICurrentUserService currentUser)
+    public UpdateReservationCommandHandler(IReservationRepository repo, IRestaurantTableRepository tableRepo, ICurrentUserService currentUser)
     {
         _repo = repo;
+        _tableRepo = tableRepo;
         _currentUser = currentUser;
     }
 
@@ -32,6 +34,13 @@ public class UpdateReservationCommandHandler
 
         var dto = request.Request;
         var duration = dto.DurationMinutes > 0 ? dto.DurationMinutes : 90;
+        if (dto.TableId is int newTableId && newTableId != r.TableId)
+        {
+            var table = await _tableRepo.GetByIdAsync(newTableId, _currentUser.CompanyId, cancellationToken);
+            if (table is null || table.RestaurantId != r.RestaurantId)
+                throw new BadRequestException("Masa bu filial üçün tapılmadı.");
+        }
+
         if (dto.TableId is int tableId && r.Status is ReservationStatus.Pending or ReservationStatus.Confirmed)
         {
             var clash = await _repo.FindOverlappingAsync(

@@ -44,7 +44,8 @@ import {
   startTimeBasedLine,
   stopTimeBasedLine,
   startTableRental,
-  stopTableRental,
+  pauseTableRental,
+  resumeTableRental,
   removeDiscountFromOrder,
   updateOrder,
   type OrderDto,
@@ -97,10 +98,12 @@ import { TouchNumpad } from "@/components/pos/touch-numpad";
 import { getCurrentEmployeeId } from "@/lib/pos-session";
 import { getStoredAuthUser } from "@/lib/auth-client";
 import { useHasPermission } from "@/hooks/use-auth-permissions";
+import { soldInBranch } from "@/lib/sold-in-branch";
 import {
   getCompanySettingsBranding,
   type CompanySettingsBranding,
 } from "@/lib/services/company-settings-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 function isWaiterRole(): boolean {
   const roles = getStoredAuthUser()?.roles ?? [];
@@ -205,7 +208,7 @@ export default function PosOrderPage() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   // Server-side product search (GET /MenuItems/search). `searchResultsTerm` is the term the shown rows belong to
   // ("" = the full list for an empty input, null = nothing loaded yet).
-  const [searchResults, setSearchResults] = useState<MenuItemSearchResult[]>([]);
+  const [foundResults, setSearchResults] = useState<MenuItemSearchResult[]>([]);
   const [searchResultsTerm, setSearchResultsTerm] = useState<string | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -671,8 +674,8 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
   // the server refuses anything else. `items` stays whole: set components still need every product.
   const isBanquet = order?.isBanquet === true;
   const sellableItems = useMemo(
-    () => (isBanquet ? items.filter((i) => i.banquetPrice != null) : items),
-    [items, isBanquet],
+    () => items.filter((i) => soldInBranch(i, order?.restaurantId) && (!isBanquet || i.banquetPrice != null)),
+    [items, isBanquet, order?.restaurantId],
   );
   const displayPrice = (item: MenuItem) =>
     isBanquet && item.banquetPrice != null ? item.banquetPrice : (item.stationPrice ?? item.price);
@@ -763,6 +766,15 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
 
   /** The full menu item behind a search row — selection reuses exactly what a product tile does. */
   const menuItemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  // The search is company-wide; what this branch does not sell is left out.
+  const searchResults = useMemo(
+    () =>
+      foundResults.filter((row) => {
+        const item = menuItemById.get(row.id);
+        return !item || soldInBranch(item, order?.restaurantId);
+      }),
+    [foundResults, menuItemById, order?.restaurantId],
+  );
 
   const selectSearchResult = (row: MenuItemSearchResult) => {
     const item = menuItemById.get(row.id);
@@ -956,7 +968,8 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
   };
 
   const handleConfirmWeight = async () => {
-    if (!order || !weightDialogItem) return;
+    // Enter reaches this even while the button is disabled, so the guard is here too.
+    if (!order || !weightDialogItem || weightBusy) return;
     const kg = Number(weightKgInput);
     if (!Number.isFinite(kg) || kg <= 0) {
       toast.error("Çəki düzgün deyil");
@@ -1181,7 +1194,8 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
       const updated = await updateOrderLine({
         id: lineNoteLine.id,
         quantity: lineNoteLine.quantity,
-        note: lineNoteInput.trim() || null,
+        // Empty clears the note; the server keeps it when none is sent.
+        note: lineNoteInput.trim(),
       });
       setOrder(updated);
       setLineNoteLine(null);
@@ -1205,14 +1219,28 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     }
   };
 
-  const handleStopRental = async () => {
+  // Pause is recoverable (a mistaken stop can't happen); the timer ends for good when the order is paid.
+  const handlePauseRental = async () => {
     if (!order || busy) return;
     setBusy(true);
     try {
-      const updated = await stopTableRental(order.id);
+      const updated = await pauseTableRental(order.id);
       setOrder(updated);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "İcarə dayandırılmadı");
+      toast.error(err instanceof Error ? err.message : "İcarə fasilə verilmədi");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResumeRental = async () => {
+    if (!order || busy) return;
+    setBusy(true);
+    try {
+      const updated = await resumeTableRental(order.id);
+      setOrder(updated);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "İcarə davam etdirilmədi");
     } finally {
       setBusy(false);
     }
@@ -1222,9 +1250,9 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     if (!order) return;
     const hasRental = order.tableHourlyRate != null;
     if (order.lines.length === 0 && !hasRental) return;
-    if (hasRental && order.tableRentalStartedAt != null && order.tableRentalStoppedAt == null) {
-      toast.error("Əvvəlcə icarə taymerini dayandırın");
-      return;
+    // The timer stops counting while the payment is made; the payment itself ends it.
+    if (hasRental && order.tableRentalStartedAt != null && order.tableRentalStoppedAt == null && order.tableRentalPausedAt == null) {
+      void handlePauseRental();
     }
     setPayMethod(method);
     setPayOpen(true);
@@ -1273,7 +1301,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
   // "Qəbz çap et" is the final print: afterwards the order cannot be edited (only unlocked by a manager).
   const handlePrintBill = async () => {
     if (!order || order.lines.length === 0) return;
-    if (!window.confirm("Qəbz çap edildikdən sonra sifarişə düzəliş etmək olmaz. Davam edək?")) return;
+    if (!await confirmDialog("Qəbz çap edildikdən sonra sifarişə düzəliş etmək olmaz. Davam edək?")) return;
     setBusy(true);
     try {
       const locked = await markBillPrinted(order.id, true);
@@ -1554,7 +1582,8 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
 
   const handleSavePrice = async (lineId: number, quantity: number) => {
     const newPrice = Number(priceInput);
-    if (!Number.isFinite(newPrice) || newPrice < 0) {
+    // An emptied field is not a zero: the dish would be given away.
+    if (priceInput.trim() === "" || !Number.isFinite(newPrice) || newPrice < 0) {
       toast.error("Qiymət düzgün deyil");
       return;
     }
@@ -1640,7 +1669,10 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
   // normal receipt's — each company decides separately what appears in each mode.
   const isRentalRunning =
     order.tableHourlyRate != null && order.tableRentalStartedAt != null && order.tableRentalStoppedAt == null;
-  const rentalElapsedMs = isRentalRunning ? now - new Date(order.tableRentalStartedAt!).getTime() : 0;
+  const isRentalPaused = isRentalRunning && order.tableRentalPausedAt != null;
+  const rentalElapsedMs = isRentalRunning
+    ? (isRentalPaused ? new Date(order.tableRentalPausedAt!).getTime() : now) - new Date(order.tableRentalStartedAt!).getTime()
+    : 0;
   const rentalLiveTotal = isRentalRunning
     ? (order.tableHourlyRate ?? 0) * (rentalElapsedMs / 3_600_000)
     : order.tableRentalAmount ?? 0;
@@ -1887,7 +1919,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
           <>
             <button
               type="button"
-              disabled={busy || !canEditProduct}
+              disabled={busy || !canEditProduct || inKitchenStage(line)}
               onClick={() => void handleQuantityChange(line.id, line.quantity, -1)}
               className="flex h-8 w-8 items-center justify-center rounded-md border disabled:opacity-50"
               aria-label="Azalt"
@@ -2169,20 +2201,21 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
               )}
               {isRentalRunning ? (
                 <>
-                  <span className="flex items-center gap-1 text-sm font-semibold text-emerald-700">
+                  <span className={`flex items-center gap-1 text-sm font-semibold ${isRentalPaused ? "text-amber-600" : "text-emerald-700"}`}>
                     <Clock className="h-3.5 w-3.5" />
                     {formatDuration(rentalElapsedMs)} — {rentalLiveTotal.toFixed(2)} ₼
+                    {isRentalPaused && " (fasilədə)"}
                   </span>
                   {!isPaid && (
                     <Button
                       size="sm"
                       variant="outline"
-                      className="ml-auto gap-1 text-emerald-700"
+                      className={`ml-auto gap-1 ${isRentalPaused ? "text-amber-600" : "text-emerald-700"}`}
                       disabled={busy}
-                      onClick={() => void handleStopRental()}
+                      onClick={() => void (isRentalPaused ? handleResumeRental() : handlePauseRental())}
                     >
-                      <Square className="h-3.5 w-3.5" />
-                      Dayandır
+                      {isRentalPaused ? <Play className="h-3.5 w-3.5" /> : <Square className="h-3.5 w-3.5" />}
+                      {isRentalPaused ? "Davam et" : "Fasilə"}
                     </Button>
                   )}
                 </>
@@ -3274,6 +3307,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
         price={setDialogItem ? displayPrice(setDialogItem) : undefined}
         items={items}
         categories={categories}
+        branchId={order.restaurantId}
         busy={busy}
         canChangeCount={canEditProduct}
         canLeaveOut={canDeleteProduct}

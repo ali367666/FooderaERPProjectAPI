@@ -42,20 +42,20 @@ public class PayOrderCommandHandler : IRequestHandler<PayOrderCommand, OrderResp
     {
         var order = await _orderRepository.GetByIdWithLinesAsync(request.OrderId, cancellationToken);
         if (order is null || !_currentUserService.CanAccessCompany(order.CompanyId))
-            throw new NotFoundException("Order not found.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (order.IsPaid || order.Status == OrderStatus.Paid)
-            throw new BadRequestException("This order is already paid.");
+            throw new BadRequestException("Bu sifariş artıq ödənilib.");
 
         var kitchenApproval = (await _settingsRepository.GetByCompanyIdAsync(order.CompanyId, cancellationToken))?.KitchenApprovalRequired ?? true;
         if (!Application.Orders.Services.OrderPayability.CanPay(order.Status, kitchenApproval))
             throw new BadRequestException(Application.Orders.Services.OrderPayability.RefusalMessage(order.Status, kitchenApproval));
 
-        if (order.TableRentalStartedAt is not null && order.TableRentalStoppedAt is null)
-            throw new BadRequestException("Masa icarəsi taymeri hələ işləyir — əvvəlcə dayandırın.");
+        // Payment ends the table-rental timer (a paused one ends where it paused) and fixes the amount.
+        Application.Common.Helpers.TableRentalClock.Stop(order, DateTime.UtcNow);
 
         if (!Enum.TryParse<PaymentMethod>(request.Request.PaymentMethod, true, out var paymentMethod))
-            throw new BadRequestException("Please select a valid payment method.");
+            throw new BadRequestException("Ödəniş üsulunu seçin.");
 
         PaymentMethod? remainderMethod = null;
         if (!string.IsNullOrWhiteSpace(request.Request.RemainderPaymentMethod))
@@ -99,7 +99,7 @@ public class PayOrderCommandHandler : IRequestHandler<PayOrderCommand, OrderResp
         }
         else if (request.Request.PaidAmount < totalAmount)
         {
-            throw new BadRequestException("Paid amount cannot be less than total amount.");
+            throw new BadRequestException("Ödənilən məbləğ ümumi məbləğdən az ola bilməz.");
         }
 
         var nonKitchenLines = order.Lines
@@ -184,6 +184,7 @@ public class PayOrderCommandHandler : IRequestHandler<PayOrderCommand, OrderResp
             TableHourlyRate = order.Table?.HourlyRate,
             TableRentalStartedAt = order.TableRentalStartedAt,
             TableRentalStoppedAt = order.TableRentalStoppedAt,
+            TableRentalPausedAt = order.TableRentalPausedAt,
             TableRentalAmount = order.TableRentalAmount,
             HoldUntilUtc = order.HoldUntilUtc,
             BillPrintedAt = order.BillPrintedAt,

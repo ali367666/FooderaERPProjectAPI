@@ -20,9 +20,11 @@ public class WarehouseStockDocumentConfiguration : IEntityTypeConfiguration<Ware
         builder.Property(x => x.CompanyId).IsRequired();
         builder.Property(x => x.WarehouseId).IsRequired();
 
+        // Approved once: approving adds the goods to stock, so a second approval of the same draft is refused.
         builder.Property(x => x.Status)
             .HasConversion<int>()
-            .IsRequired();
+            .IsRequired()
+            .IsConcurrencyToken();
 
         builder.HasIndex(x => new { x.CompanyId, x.DocumentNo }).IsUnique();
 

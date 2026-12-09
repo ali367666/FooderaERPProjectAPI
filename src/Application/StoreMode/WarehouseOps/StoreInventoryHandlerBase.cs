@@ -25,7 +25,8 @@ public abstract class StoreInventoryHandlerBase
         // While counting the difference is live; once confirmed it is the fixed figure.
         decimal Diff(StoreInventoryLine l) => confirmed ? l.Difference : (l.CountedQuantity is { } c ? c - l.ExpectedQuantity : 0m);
 
-        var lines = inv.Lines.OrderBy(l => l.StoreProduct.Name).ToList();
+        // The list loads the lines without their products (it only needs the counts), so the names are used only when the lines are shown.
+        var lines = includeLines ? inv.Lines.OrderBy(l => l.StoreProduct.Name).ToList() : inv.Lines.ToList();
         return new StoreInventoryResponse
         {
             Id = inv.Id,

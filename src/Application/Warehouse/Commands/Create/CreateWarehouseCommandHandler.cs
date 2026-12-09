@@ -71,7 +71,7 @@ public class CreateWarehouseCommandHandler
                 "CreateWarehouseCommand failed. Company not found. CompanyId: {CompanyId}",
                 dto.CompanyId);
 
-            return BaseResponse<WarehouseResponse>.Fail("Company not found.");
+            return BaseResponse<WarehouseResponse>.Fail("Şirkət tapılmadı.");
         }
 
         var trimmedName = dto.Name.Trim();
@@ -88,7 +88,7 @@ public class CreateWarehouseCommandHandler
                 dto.CompanyId,
                 trimmedName);
 
-            return BaseResponse<WarehouseResponse>.Fail("Warehouse name already exists for this company.");
+            return BaseResponse<WarehouseResponse>.Fail("Bu adda anbar şirkətdə artıq mövcuddur.");
         }
 
         if (dto.Type == WarehouseType.Restaurant)
@@ -101,7 +101,7 @@ public class CreateWarehouseCommandHandler
                     "CreateWarehouseCommand failed. Restaurant not found. RestaurantId: {RestaurantId}",
                     dto.RestaurantId);
 
-                return BaseResponse<WarehouseResponse>.Fail("Branch not found.");
+                return BaseResponse<WarehouseResponse>.Fail("Filial tapılmadı.");
             }
         }
 
@@ -115,7 +115,7 @@ public class CreateWarehouseCommandHandler
                     "CreateWarehouseCommand failed. Driver user not found. DriverUserId: {DriverUserId}",
                     dto.DriverUserId);
 
-                return BaseResponse<WarehouseResponse>.Fail("Driver user not found.");
+                return BaseResponse<WarehouseResponse>.Fail("Sürücü tapılmadı.");
             }
         }
 
@@ -133,7 +133,7 @@ public class CreateWarehouseCommandHandler
                     dto.ResponsibleEmployeeId,
                     dto.CompanyId);
 
-                return BaseResponse<WarehouseResponse>.Fail("Responsible employee not found for this company.");
+                return BaseResponse<WarehouseResponse>.Fail("Məsul işçi bu şirkətdə tapılmadı.");
             }
         }
 
@@ -160,7 +160,7 @@ public class CreateWarehouseCommandHandler
                     EntityName = "Warehouse",
                     EntityId = warehouse.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"Warehouse yaradıldı. Id: {warehouse.Id}, Name: {warehouse.Name}, Type: {warehouse.Type}, CompanyId: {warehouse.CompanyId}, RestaurantId: {warehouse.RestaurantId}, DriverUserId: {warehouse.DriverUserId}",
+                    Message = $"Anbar yaradıldı. Id: {warehouse.Id}, Ad: {warehouse.Name}, Növ: {AzerbaijaniNames.Value(warehouse.Type)}, Şirkət: {warehouse.CompanyId}, Filial: {warehouse.RestaurantId}, Sürücü: {warehouse.DriverUserId}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -184,6 +184,6 @@ public class CreateWarehouseCommandHandler
             warehouse.Id,
             warehouse.CompanyId);
 
-        return BaseResponse<WarehouseResponse>.Ok(response, "Warehouse created successfully.");
+        return BaseResponse<WarehouseResponse>.Ok(response, "Anbar yaradıldı.");
     }
 }

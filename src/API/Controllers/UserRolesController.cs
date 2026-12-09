@@ -24,7 +24,7 @@ public class UserRolesController : ControllerBase
     public async Task<IActionResult> GetMappings(CancellationToken cancellationToken)
     {
         var list = await _identityAdminService.GetUserRoleMappingsAsync(cancellationToken);
-        return Ok(BaseResponse<List<UserRoleRowDto>>.Ok(list, "User roles loaded."));
+        return Ok(BaseResponse<List<UserRoleRowDto>>.Ok(list, "İstifadəçinin rolları yükləndi."));
     }
 
     [Authorize(Policy = AppPermissions.UserUpdate)]
@@ -33,8 +33,8 @@ public class UserRolesController : ControllerBase
     {
         var result = await _identityAdminService.AssignUserRoleAsync(request, cancellationToken);
         if (!result.Ok)
-            return BadRequest(BaseResponse.Fail(result.Error ?? "Could not assign role."));
-        return Ok(BaseResponse.Ok("Role assigned successfully."));
+            return BadRequest(BaseResponse.Fail(result.Error ?? "Rol təyin edilmədi."));
+        return Ok(BaseResponse.Ok("Rol təyin edildi."));
     }
 
     [Authorize(Policy = AppPermissions.UserUpdate)]
@@ -43,7 +43,7 @@ public class UserRolesController : ControllerBase
     {
         var result = await _identityAdminService.RemoveUserRoleAsync(request, cancellationToken);
         if (!result.Ok)
-            return BadRequest(BaseResponse.Fail(result.Error ?? "Could not remove role."));
-        return Ok(BaseResponse.Ok("Role removed successfully."));
+            return BadRequest(BaseResponse.Fail(result.Error ?? "Rol götürülmədi."));
+        return Ok(BaseResponse.Ok("Rol götürüldü."));
     }
 }

@@ -102,7 +102,7 @@ public interface IStoreRepository
     Task<StoreSaleReturn?> GetReturnAsync(int id, int companyId, CancellationToken ct);
     Task<List<StoreSaleReturn>> GetReturnsForSaleAsync(int saleId, CancellationToken ct);
     Task<List<StoreSaleReturn>> GetReturnsForShiftAsync(int shiftId, CancellationToken ct);
-    Task<List<StoreSaleReturn>> SearchReturnsAsync(int companyId, DateTime? fromUtc, DateTime? toUtcExclusive, int take, CancellationToken ct);
+    Task<List<StoreSaleReturn>> SearchReturnsAsync(int companyId, DateTime? fromUtc, DateTime? toUtcExclusive, int take, CancellationToken ct, IReadOnlyCollection<int>? branchIds = null);
     Task AddReturnAsync(StoreSaleReturn saleReturn, CancellationToken ct);
 
     Task<Dictionary<int, string>> GetUserNamesAsync(IEnumerable<int> userIds, CancellationToken ct);

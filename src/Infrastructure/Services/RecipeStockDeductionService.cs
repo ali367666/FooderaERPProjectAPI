@@ -65,7 +65,7 @@ public class RecipeStockDeductionService : IRecipeStockDeductionService
             ?? warehouses.FirstOrDefault(x => x.CompanyId == companyId);
 
         if (restaurantWarehouse is null)
-            throw new BadRequestException("Branch warehouse was not found.");
+            throw new BadRequestException("Filialın anbarı tapılmadı.");
 
         return restaurantWarehouse;
     }
@@ -103,7 +103,7 @@ public class RecipeStockDeductionService : IRecipeStockDeductionService
         var companyId = orderLine.CompanyId;
         var order = await _orderRepository.GetByIdAsync(orderLine.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new NotFoundException("Order not found.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         var recipeLines = await ResolveRecipeLinesAsync(companyId, orderLine.MenuItemId, cancellationToken);
         if (recipeLines.Count == 0)
@@ -176,7 +176,7 @@ public class RecipeStockDeductionService : IRecipeStockDeductionService
         var companyId = orderLine.CompanyId;
         var order = await _orderRepository.GetByIdAsync(orderLine.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new NotFoundException("Order not found.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         var recipeLines = await ResolveRecipeLinesAsync(companyId, orderLine.MenuItemId, cancellationToken);
         if (recipeLines.Count == 0)

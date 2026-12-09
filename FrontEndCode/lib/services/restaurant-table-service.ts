@@ -177,23 +177,6 @@ export async function getRestaurantTableById(id: number): Promise<RestaurantTabl
   }
 }
 
-export async function ensureStoreSaleTable(restaurantId: number): Promise<number> {
-  try {
-    const response = await api.post<{ success?: boolean; message?: string; data?: number }>(
-      "/RestaurantTables/ensure-store-sale-table",
-      null,
-      { params: { restaurantId } },
-    );
-    const payload = response.data;
-    if (payload?.success === false || payload?.data == null) {
-      throw new ApiFormError(payload?.message || "Failed to ensure store sale table");
-    }
-    return Number(payload.data);
-  } catch (error) {
-    throw toApiFormError(error, "Failed to ensure store sale table");
-  }
-}
-
 export async function deleteRestaurantTable(id: number): Promise<void> {
   try {
     await api.delete(`/RestaurantTables/${id}`);

@@ -8,6 +8,6 @@ public class GetWarehousesByRestaurantIdQueryValidator : AbstractValidator<GetWa
     {
         RuleFor(x => x.RestaurantId)
             .GreaterThan(0)
-            .WithMessage("Restaurant id must be greater than 0.");
+            .WithMessage("Filial seçilməyib.");
     }
 }

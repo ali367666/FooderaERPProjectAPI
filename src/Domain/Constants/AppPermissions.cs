@@ -191,6 +191,7 @@ public static class AppPermissions
     /// <summary>Set a line's price below the product's price (raising needs only <see cref="PosChangePrice"/>).</summary>
     public const string PosLowerPrice = "Pos.LowerPrice";
     public const string PosZReport = "Pos.ZReport";
+    public const string PosOpenShift = "Pos.OpenShift";
     public const string PosPrintReceipt = "Pos.PrintReceipt";
     public const string PosOverridePrice = "Pos.OverridePrice";
     public const string PosChangeDepartment = "Pos.ChangeDepartment";

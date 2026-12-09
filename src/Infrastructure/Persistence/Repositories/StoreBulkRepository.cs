@@ -27,7 +27,7 @@ public class StoreBulkRepository : IStoreBulkRepository
     public Task<List<StoreBulkRecord>> SearchAsync(
         int companyId, StoreBulkObjectType type, DateTime? fromUtc, DateTime? toUtc, string? search,
         int currentUserId, CancellationToken ct) =>
-        LoadAsync(companyId, type, null, fromUtc, toUtc, search?.Trim(), currentUserId, ct);
+        LoadAsync(companyId, type, null, fromUtc, toUtc, search?.Trim().ToLower(), currentUserId, ct);
 
     public Task<List<StoreBulkRecord>> GetAsync(
         int companyId, StoreBulkObjectType type, IReadOnlyCollection<int> ids, int currentUserId, CancellationToken ct) =>
@@ -82,7 +82,7 @@ public class StoreBulkRepository : IStoreBulkRepository
         var rows = await _context.Users.AsNoTracking()
             .Where(u => u.CompanyId == companyId
                 && (ids == null || ids.Contains(u.Id))
-                && (q == null || u.FullName.Contains(q) || (u.UserName != null && u.UserName.Contains(q))))
+                && (q == null || u.FullName.ToLower().Contains(q) || (u.UserName != null && u.UserName.ToLower().Contains(q))))
             .OrderBy(u => u.FullName).Take(MaxRows)
             .Select(u => new
             {
@@ -123,7 +123,7 @@ public class StoreBulkRepository : IStoreBulkRepository
     {
         var rows = await _context.StoreCustomers.AsNoTracking()
             .Where(c => c.CompanyId == companyId && (ids == null || ids.Contains(c.Id))
-                && (q == null || c.Name.Contains(q) || c.Code.Contains(q)))
+                && (q == null || c.Name.ToLower().Contains(q) || c.Code.ToLower().Contains(q)))
             .OrderBy(c => c.Name).Take(MaxRows)
             .Select(c => new
             {
@@ -145,7 +145,7 @@ public class StoreBulkRepository : IStoreBulkRepository
     private async Task<List<StoreBulkRecord>> SuppliersAsync(int companyId, List<int>? ids, string? q, CancellationToken ct)
     {
         var rows = await _context.StoreSuppliers.AsNoTracking()
-            .Where(s => s.CompanyId == companyId && (ids == null || ids.Contains(s.Id)) && (q == null || s.Name.Contains(q)))
+            .Where(s => s.CompanyId == companyId && (ids == null || ids.Contains(s.Id)) && (q == null || s.Name.ToLower().Contains(q)))
             .OrderBy(s => s.Name).Take(MaxRows)
             .Select(s => new
             {
@@ -166,7 +166,7 @@ public class StoreBulkRepository : IStoreBulkRepository
     private async Task<List<StoreBulkRecord>> RegistersAsync(int companyId, List<int>? ids, string? q, CancellationToken ct)
     {
         var rows = await _context.StoreCashRegisters.AsNoTracking()
-            .Where(r => r.CompanyId == companyId && (ids == null || ids.Contains(r.Id)) && (q == null || r.Name.Contains(q)))
+            .Where(r => r.CompanyId == companyId && (ids == null || ids.Contains(r.Id)) && (q == null || r.Name.ToLower().Contains(q)))
             .OrderBy(r => r.Name).Take(MaxRows)
             .Select(r => new
             {
@@ -187,7 +187,7 @@ public class StoreBulkRepository : IStoreBulkRepository
     private async Task<List<StoreBulkRecord>> ExpenseItemsAsync(int companyId, List<int>? ids, string? q, CancellationToken ct)
     {
         var rows = await _context.StoreExpenseItems.AsNoTracking()
-            .Where(i => i.CompanyId == companyId && (ids == null || ids.Contains(i.Id)) && (q == null || i.Name.Contains(q)))
+            .Where(i => i.CompanyId == companyId && (ids == null || ids.Contains(i.Id)) && (q == null || i.Name.ToLower().Contains(q)))
             .OrderBy(i => i.Name).Take(MaxRows)
             .Select(i => new { i.Id, i.Name, i.IsActive, Used = _context.StoreExpenseLines.Any(x => x.StoreExpenseItemId == i.Id) })
             .ToListAsync(ct);
@@ -198,7 +198,7 @@ public class StoreBulkRepository : IStoreBulkRepository
     private async Task<List<StoreBulkRecord>> ScalesAsync(int companyId, List<int>? ids, string? q, CancellationToken ct)
     {
         var rows = await _context.ScaleDevices.AsNoTracking()
-            .Where(s => s.CompanyId == companyId && (ids == null || ids.Contains(s.Id)) && (q == null || s.Name.Contains(q)))
+            .Where(s => s.CompanyId == companyId && (ids == null || ids.Contains(s.Id)) && (q == null || s.Name.ToLower().Contains(q)))
             .OrderBy(s => s.Name).Take(MaxRows)
             .Select(s => new { s.Id, s.Name, s.IsActive })
             .ToListAsync(ct);
@@ -220,7 +220,7 @@ public class StoreBulkRepository : IStoreBulkRepository
         var rows = await _context.StoreSales.AsNoTracking()
             .Where(x => x.CompanyId == companyId && (ids == null || ids.Contains(x.Id))
                 && (from == null || x.CreatedAtUtc >= from) && (to == null || x.CreatedAtUtc < to)
-                && (q == null || x.DocumentNo.Contains(q)))
+                && (q == null || x.DocumentNo.ToLower().Contains(q)))
             .OrderByDescending(x => x.Id).Take(MaxRows)
             .Select(x => new
             {
@@ -250,7 +250,7 @@ public class StoreBulkRepository : IStoreBulkRepository
         var rows = await _context.StoreSaleReturns.AsNoTracking()
             .Where(x => x.CompanyId == companyId && (ids == null || ids.Contains(x.Id))
                 && (from == null || x.CreatedAtUtc >= from) && (to == null || x.CreatedAtUtc < to)
-                && (q == null || x.DocumentNo.Contains(q)))
+                && (q == null || x.DocumentNo.ToLower().Contains(q)))
             .OrderByDescending(x => x.Id).Take(MaxRows)
             .Select(x => new { x.Id, x.DocumentNo, x.CreatedAtUtc, x.TotalAmount })
             .ToListAsync(ct);
@@ -264,7 +264,7 @@ public class StoreBulkRepository : IStoreBulkRepository
         var rows = await _context.StorePurchases.AsNoTracking()
             .Where(x => x.CompanyId == companyId && (ids == null || ids.Contains(x.Id))
                 && (from == null || x.PurchaseDate >= from) && (to == null || x.PurchaseDate < to)
-                && (q == null || x.DocumentNo.Contains(q)))
+                && (q == null || x.DocumentNo.ToLower().Contains(q)))
             .OrderByDescending(x => x.Id).Take(MaxRows)
             .Select(x => new
             {
@@ -294,7 +294,7 @@ public class StoreBulkRepository : IStoreBulkRepository
         var rows = await _context.StorePurchaseReturns.AsNoTracking()
             .Where(x => x.CompanyId == companyId && (ids == null || ids.Contains(x.Id))
                 && (from == null || x.CreatedAtUtc >= from) && (to == null || x.CreatedAtUtc < to)
-                && (q == null || x.DocumentNo.Contains(q)))
+                && (q == null || x.DocumentNo.ToLower().Contains(q)))
             .OrderByDescending(x => x.Id).Take(MaxRows)
             .Select(x => new { x.Id, x.DocumentNo, x.CreatedAtUtc, x.Total })
             .ToListAsync(ct);
@@ -308,7 +308,7 @@ public class StoreBulkRepository : IStoreBulkRepository
         var rows = await _context.StoreTransfers.AsNoTracking()
             .Where(x => x.CompanyId == companyId && (ids == null || ids.Contains(x.Id))
                 && (from == null || x.CreatedAtUtc >= from) && (to == null || x.CreatedAtUtc < to)
-                && (q == null || x.DocumentNo.Contains(q)))
+                && (q == null || x.DocumentNo.ToLower().Contains(q)))
             .OrderByDescending(x => x.Id).Take(MaxRows)
             .Select(x => new { x.Id, x.DocumentNo, x.CreatedAtUtc, x.Status, x.ShippedAtUtc })
             .ToListAsync(ct);
@@ -334,7 +334,7 @@ public class StoreBulkRepository : IStoreBulkRepository
         var rows = await _context.StoreInventories.AsNoTracking()
             .Where(x => x.CompanyId == companyId && (ids == null || ids.Contains(x.Id))
                 && (from == null || x.CreatedAtUtc >= from) && (to == null || x.CreatedAtUtc < to)
-                && (q == null || x.DocumentNo.Contains(q)))
+                && (q == null || x.DocumentNo.ToLower().Contains(q)))
             .OrderByDescending(x => x.Id).Take(MaxRows)
             .Select(x => new { x.Id, x.DocumentNo, x.CreatedAtUtc, x.Status })
             .ToListAsync(ct);
@@ -352,7 +352,7 @@ public class StoreBulkRepository : IStoreBulkRepository
         var rows = await _context.StoreExpenses.AsNoTracking()
             .Where(x => x.CompanyId == companyId && (ids == null || ids.Contains(x.Id))
                 && (from == null || x.DocumentDate >= from) && (to == null || x.DocumentDate < to)
-                && (q == null || x.DocumentNo.Contains(q)))
+                && (q == null || x.DocumentNo.ToLower().Contains(q)))
             .OrderByDescending(x => x.Id).Take(MaxRows)
             .Select(x => new { x.Id, x.DocumentNo, x.DocumentDate, x.CancelledAtUtc, Total = x.Lines.Sum(l => l.Amount) })
             .ToListAsync(ct);
@@ -368,7 +368,7 @@ public class StoreBulkRepository : IStoreBulkRepository
         var rows = await _context.StoreCustomerPayments.AsNoTracking()
             .Where(x => x.CompanyId == companyId && (ids == null || ids.Contains(x.Id))
                 && (from == null || x.CreatedAtUtc >= from) && (to == null || x.CreatedAtUtc < to)
-                && (q == null || x.DocumentNo.Contains(q)))
+                && (q == null || x.DocumentNo.ToLower().Contains(q)))
             .OrderByDescending(x => x.Id).Take(MaxRows)
             .Select(x => new { x.Id, x.DocumentNo, x.CreatedAtUtc, x.Amount, x.ReversedAtUtc })
             .ToListAsync(ct);
@@ -384,7 +384,7 @@ public class StoreBulkRepository : IStoreBulkRepository
         var rows = await _context.StoreSupplierPayments.AsNoTracking()
             .Where(x => x.CompanyId == companyId && (ids == null || ids.Contains(x.Id))
                 && (from == null || x.PaymentDate >= from) && (to == null || x.PaymentDate < to)
-                && (q == null || x.DocumentNo.Contains(q)))
+                && (q == null || x.DocumentNo.ToLower().Contains(q)))
             .OrderByDescending(x => x.Id).Take(MaxRows)
             .Select(x => new { x.Id, x.DocumentNo, x.PaymentDate, x.Amount, x.ReversedAtUtc })
             .ToListAsync(ct);
@@ -466,7 +466,7 @@ public class StoreBulkRepository : IStoreBulkRepository
                         .Where(x => x.CompanyId == companyId && x.Id == id), ct);
                     break;
                 default:
-                    throw new InvalidOperationException("This type is never deleted.");
+                    throw new InvalidOperationException("Bu növ silinmir.");
             }
 
             _context.StoreDeletionMarks.RemoveRange(await _context.StoreDeletionMarks

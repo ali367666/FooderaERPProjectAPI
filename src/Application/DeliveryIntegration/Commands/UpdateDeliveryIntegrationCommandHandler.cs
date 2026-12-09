@@ -33,8 +33,16 @@ public class UpdateDeliveryIntegrationCommandHandler : IRequestHandler<UpdateDel
         integration.Name = name;
         integration.Provider = dto.Provider;
         integration.ExternalVenueId = string.IsNullOrWhiteSpace(dto.ExternalVenueId) ? null : dto.ExternalVenueId.Trim();
-        integration.ApiKey = string.IsNullOrWhiteSpace(dto.ApiKey) ? null : dto.ApiKey.Trim();
-        integration.WebhookSecret = string.IsNullOrWhiteSpace(dto.WebhookSecret) ? null : dto.WebhookSecret.Trim();
+        // The saved secrets are never shown, so a blank field means "unchanged"; removing one is an explicit choice.
+        if (dto.ClearApiKey)
+            integration.ApiKey = null;
+        else if (!string.IsNullOrWhiteSpace(dto.ApiKey))
+            integration.ApiKey = dto.ApiKey.Trim();
+
+        if (dto.ClearWebhookSecret)
+            integration.WebhookSecret = null;
+        else if (!string.IsNullOrWhiteSpace(dto.WebhookSecret))
+            integration.WebhookSecret = dto.WebhookSecret.Trim();
         integration.IsActive = dto.IsActive;
 
         _repository.Update(integration);

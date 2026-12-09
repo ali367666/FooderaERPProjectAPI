@@ -34,6 +34,9 @@ public static class ApplicationServiceRegistration
 
         services.AddAutoMapper(cfg => { }, assembly);
         services.AddValidatorsFromAssembly(assembly);
+        // Rules without their own WithMessage answer in Azerbaijani too.
+        ValidatorOptions.LanguageManager = new AzerbaijaniLanguageManager();
+        ValidatorOptions.DisplayNameResolver = (_, member, _) => member is null ? null : AzerbaijaniNames.Field(member.Name);
 
         services.AddMediatR(cfg =>
         {

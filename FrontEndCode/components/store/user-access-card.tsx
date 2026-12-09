@@ -15,6 +15,7 @@ export default function UserAccessCard() {
   const [userId, setUserId] = useState<number | "">("");
   const [selected, setSelected] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
+  const [loadedFor, setLoadedFor] = useState<number | null>(null);
 
   useEffect(() => {
     getUsers().then(setUsers).catch(() => setUsers([]));
@@ -22,19 +23,27 @@ export default function UserAccessCard() {
   }, []);
 
   useEffect(() => {
-    if (userId === "") {
-      setSelected([]);
-      return;
-    }
+    // An empty list means "every branch", so nothing may be saved before this user's own list is here.
+    setSelected([]);
+    setLoadedFor(null);
+    if (userId === "") return;
+    let cancelled = false;
     getStoreUserAccess(userId)
-      .then((a) => setSelected(a.branchIds))
-      .catch(() => setSelected([]));
+      .then((a) => {
+        if (cancelled) return;
+        setSelected(a.branchIds);
+        setLoadedFor(userId);
+      })
+      .catch((e) => !cancelled && toast.error(e instanceof Error ? e.message : "Filial girişi yüklənmədi."));
+    return () => {
+      cancelled = true;
+    };
   }, [userId]);
 
   const toggle = (id: number) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   const save = async () => {
-    if (userId === "") return;
+    if (userId === "" || loadedFor !== userId) return;
     setSaving(true);
     try {
       await saveStoreUserAccess(userId, selected);
@@ -76,7 +85,7 @@ export default function UserAccessCard() {
                 </label>
               ))}
             </div>
-            <Button disabled={saving} onClick={() => void save()}>
+            <Button disabled={saving || loadedFor !== userId} onClick={() => void save()}>
               Yaz
             </Button>
           </>

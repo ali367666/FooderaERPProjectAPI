@@ -1,6 +1,10 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { BranchNote } from "@/components/branch-note";
+import { ofBranchOrShared } from "@/lib/of-branch-or-shared";
 import { ChevronDown, ChevronRight, Download, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { TimeRangeInputs } from "@/components/store/time-range-inputs";
@@ -154,19 +158,30 @@ export function StoreProductFlowReport() {
   const fromQ = withTime(from, fromTime);
   const toQ = withTime(to, toTime);
 
+  const startRequest = useLatestRequest();
+  const { branchId } = useHeaderBranch();
+  const restaurantId = branchId ?? undefined;
+  const branchWarehouses = ofBranchOrShared(warehouses, branchId);
+  // A warehouse picked earlier may belong to another branch than the one picked now.
+  const shownWarehouseId = warehouseId !== "" && branchWarehouses.some((w) => w.id === warehouseId) ? warehouseId : "";
+
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setData(await getStoreProductFlow({ from: fromQ, to: toQ, warehouseId: warehouseId === "" ? null : warehouseId, categoryId: categoryId === "" ? null : categoryId }));
+      const answer = await getStoreProductFlow({ from: fromQ, to: toQ, warehouseId: shownWarehouseId === "" ? null : shownWarehouseId, categoryId: categoryId === "" ? null : categoryId, restaurantId });
+      if (!isLatest()) return;
+      setData(answer);
       setOpen(new Set());
       setLines({});
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Mal axını yüklənmədi.");
       setData(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [fromQ, toQ, warehouseId, categoryId]);
+  }, [fromQ, toQ, shownWarehouseId, categoryId, restaurantId, startRequest]);
 
   useEffect(() => {
     void load();
@@ -237,9 +252,9 @@ export function StoreProductFlowReport() {
     if (lines[key] || open.has(key)) return;
     setLines((prev) => ({ ...prev, [key]: "loading" }));
     try {
-      const wh = view.group === "product" ? (warehouseId === "" ? null : warehouseId) : r.warehouseId;
+      const wh = view.group === "product" ? (shownWarehouseId === "" ? null : shownWarehouseId) : r.warehouseId;
       setLines((prev) => ({ ...prev, [key]: [] }));
-      const result = await getStoreProductFlowLines(r.productId, { from: fromQ, to: toQ, warehouseId: wh });
+      const result = await getStoreProductFlowLines(r.productId, { from: fromQ, to: toQ, warehouseId: wh, restaurantId });
       setLines((prev) => ({ ...prev, [key]: result }));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Hərəkətlər yüklənmədi.");
@@ -315,6 +330,7 @@ export function StoreProductFlowReport() {
           <p className="text-sm text-muted-foreground">
             Hər məhsulun dövrün əvvəlindəki qalığı, nə qədər daxil olub-çıxdığı və son qalığı. Hərəkət növlərini düymələrlə seçin, sətrə basanda hərəkət sənədləri açılır.
           </p>
+          <BranchNote />
         </div>
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" onClick={resetAll}>
@@ -340,9 +356,9 @@ export function StoreProductFlowReport() {
         <TimeRangeInputs idPrefix="pf" fromTime={fromTime} toTime={toTime} onFromTime={setFromTime} onToTime={setToTime} />
         <div className="space-y-1">
           <Label htmlFor="pf-wh">Anbar</Label>
-          <select id="pf-wh" className="h-9 w-44 rounded-md border border-input bg-background px-3 text-sm" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value ? Number(e.target.value) : "")}>
+          <select id="pf-wh" className="h-9 w-44 rounded-md border border-input bg-background px-3 text-sm" value={shownWarehouseId} onChange={(e) => setWarehouseId(e.target.value ? Number(e.target.value) : "")}>
             <option value="">Hamısı</option>
-            {warehouses.map((w) => (
+            {branchWarehouses.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name}
               </option>

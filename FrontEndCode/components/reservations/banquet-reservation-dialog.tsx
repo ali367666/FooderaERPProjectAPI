@@ -13,6 +13,7 @@ import {
   type BanquetTableOption,
 } from "@/lib/services/reservation-service";
 import { getRestaurantSections, type RestaurantSection } from "@/lib/services/restaurant-section-service";
+import { toDateInputValue } from "@/lib/report-period";
 
 type Props = {
   open: boolean;
@@ -22,7 +23,7 @@ type Props = {
   defaultDate: string;
 };
 
-const todayIso = () => new Date().toISOString().split("T")[0];
+const todayIso = () => toDateInputValue(new Date());
 
 /**
  * Books a banquet: pick the branch and the hall, the date and time, then tick the hall's tables that
@@ -163,7 +164,12 @@ export function BanquetReservationDialog({ open, onClose, onCreated, restaurants
               <label className="mb-1 block text-xs text-muted-foreground">Filial *</label>
               <select
                 value={restaurantId}
-                onChange={(e) => setRestaurantId(Number(e.target.value))}
+                onChange={(e) => {
+                  setRestaurantId(Number(e.target.value));
+                  // The hall belongs to the previous branch.
+                  setSections([]);
+                  setSectionId(0);
+                }}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
               >
                 <option value={0}>Seçin...</option>

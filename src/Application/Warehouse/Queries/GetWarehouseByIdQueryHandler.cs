@@ -43,7 +43,7 @@ public class GetWarehouseByIdQueryHandler
             return new BaseResponse<WarehouseResponse>
             {
                 Success = false,
-                Message = "Warehouse not found."
+                Message = "Anbar tapılmadı."
             };
         }
 
@@ -54,7 +54,7 @@ public class GetWarehouseByIdQueryHandler
         return new BaseResponse<WarehouseResponse>
         {
             Success = true,
-            Message = "Warehouse retrieved successfully.",
+            Message = "Anbar tapıldı.",
             Data = response
         };
     }

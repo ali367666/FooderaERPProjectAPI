@@ -1,16 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, Pencil, Plus, Printer, RefreshCw } from "lucide-react";
+import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toApiFormError } from "@/lib/api-error";
 import {
   cancelOrder,
   getOrderCards,
+  getOrderPage,
   getOrderStatusValue,
-  getOrders,
   isOrderPaid,
   payOrder,
   serveOrder,
@@ -25,6 +26,10 @@ import { useDateTimeRange } from "@/components/date-time-range";
 import { DateRangePicker } from "@/components/date-range-picker";
 import { printOrderReceipt } from "@/lib/print-receipt";
 import { cn } from "@/lib/utils";
+import { dateRangeToUtc } from "@/lib/date-range-utc";
+import { promptDialog } from "@/lib/app-dialog";
+
+const PAGE_SIZE = 25;
 
 const STATUS: Record<OrderDto["status"], { label: string; className: string }> = {
   draft: { label: "Qaralama", className: "bg-slate-300/70 text-slate-800 dark:bg-slate-700 dark:text-slate-100" },
@@ -66,25 +71,54 @@ export function OrderListPage() {
   const permissions = usePermissionSet();
   const canCreateOrder = hasPermission("Orders.Create", permissions);
   const [orders, setOrders] = useState<OrderDto[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [cards, setCards] = useState<OrderCards | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pendingById, setPendingById] = useState<Record<number, boolean>>({});
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
 
+  const period = useDateTimeRange();
+  const { selectedRestaurantId: headerBranch } = useSelectedRestaurant();
+
+  // A new date range or branch starts again from the first page.
+  useEffect(() => {
+    setPage(1);
+  }, [period.range, headerBranch]);
+
+  // Only the newest request may fill the table; a slower, older answer is dropped.
+  const requestSeq = useRef(0);
+
   const loadOrders = useCallback(async () => {
+    const seq = ++requestSeq.current;
+    const { fromUtc, toUtc } = dateRangeToUtc(
+      {
+        "range:from": period.range.from,
+        "range:fromTime": period.range.fromTime,
+        "range:to": period.range.to,
+        "range:toTime": period.range.toTime,
+      },
+      "range",
+    );
     try {
       setLoading(true);
       setError(null);
-      const [list, totals] = await Promise.all([getOrders(), getOrderCards().catch(() => null)]);
-      setOrders(list);
+      const [result, totals] = await Promise.all([
+        getOrderPage({ fromUtc, toUtc, page, pageSize: PAGE_SIZE, restaurantId: headerBranch }),
+        getOrderCards(headerBranch).catch(() => null),
+      ]);
+      if (seq !== requestSeq.current) return;
+      setOrders(result.items);
+      setTotalCount(result.totalCount);
       setCards(totals);
     } catch (e) {
+      if (seq !== requestSeq.current) return;
       setError(toApiFormError(e, "Sifarişlər yüklənmədi.").message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  }, []);
+  }, [period.range, page, headerBranch]);
 
   useEffect(() => {
     void loadOrders();
@@ -109,7 +143,7 @@ export function OrderListPage() {
         } else {
           const selected = orders.find((x) => x.id === orderId);
           const total = selected?.totalAmount ?? 0;
-          const paidAmountRaw = window.prompt("Ödənilən məbləğ (nağd)", String(total));
+          const paidAmountRaw = await promptDialog("Ödənilən məbləğ (nağd)", String(total));
           if (!paidAmountRaw) return;
           const paidAmount = Number(paidAmountRaw.replace(",", "."));
           if (!Number.isFinite(paidAmount) || paidAmount <= 0) {
@@ -129,8 +163,9 @@ export function OrderListPage() {
     [loadOrders, orders, askCancelReason],
   );
 
-  const period = useDateTimeRange();
-  const shownOrders = orders.filter((o) => period.matches(o.openedAt));
+  // The server already narrowed the list to the chosen range and the page.
+  const shownOrders = orders;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   const selectedOrder = useMemo(() => orders.find((x) => x.id === selectedOrderId) ?? null, [orders, selectedOrderId]);
 
@@ -236,7 +271,7 @@ export function OrderListPage() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="text-base font-semibold">Sifariş siyahısı</p>
-                      <p className="text-xs font-normal text-muted-foreground">{shownOrders.length} sifariş</p>
+                      <p className="text-xs font-normal text-muted-foreground">{totalCount} sifariş</p>
                     </div>
                   </div>
                 </th>
@@ -332,6 +367,25 @@ export function OrderListPage() {
             </tbody>
           </table>
         </div>
+
+        {totalPages > 1 ? (
+          <div className="flex items-center justify-between border-t px-5 py-3 text-sm text-muted-foreground">
+            <span className="tabular-nums">
+              {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, totalCount)} / {totalCount}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+                Əvvəlki
+              </Button>
+              <span className="tabular-nums">
+                {page} / {totalPages}
+              </span>
+              <Button variant="outline" size="sm" disabled={page >= totalPages || loading} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>
+                Növbəti
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

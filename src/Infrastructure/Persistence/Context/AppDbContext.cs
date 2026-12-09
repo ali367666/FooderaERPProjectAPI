@@ -50,6 +50,7 @@ public class AppDbContext : IdentityDbContext<User, AppRole, int>
     public DbSet<CompanyLicense> CompanyLicenses { get; set; } = null!;
     public DbSet<LicensePayment> LicensePayments { get; set; } = null!;
     public DbSet<TrustedDevice> TrustedDevices { get; set; } = null!;
+    public DbSet<KnownPosTerminal> KnownPosTerminals { get; set; } = null!;
     public DbSet<DeviceRegistrationCode> DeviceRegistrationCodes { get; set; } = null!;
     public DbSet<SaleReturnLine> SaleReturnLines { get; set; } = null!;
     public DbSet<PrinterStationType> PrinterStationTypes { get; set; } = null!;
@@ -122,6 +123,7 @@ public class AppDbContext : IdentityDbContext<User, AppRole, int>
     public DbSet<Domain.Entities.StoreMode.StoreDeletionMark> StoreDeletionMarks { get; set; } = null!;
     public DbSet<Domain.Entities.PlatformContact> PlatformContacts { get; set; } = null!;
     public DbSet<StoreUserBranch> StoreUserBranches { get; set; } = null!;
+    public DbSet<MenuItemBranch> MenuItemBranches { get; set; } = null!;
     public DbSet<StoreBranchPrice> StoreBranchPrices { get; set; } = null!;
     public DbSet<StoreCustomerPayment> StoreCustomerPayments { get; set; } = null!;
 

@@ -38,7 +38,12 @@ export default function PosTakeAwayPage() {
       const tomorrowStartMs = addDays(todayStartMs, 1).getTime();
       const [open, paid, tables] = await Promise.all([
         getActiveTakeAwayOrders(restaurantId),
-        getOrders({ status: "Paid" }),
+        getOrders({
+          status: "Paid",
+          restaurantId,
+          paidFromUtc: new Date(todayStartMs).toISOString(),
+          paidToUtc: new Date(tomorrowStartMs).toISOString(),
+        }),
         getRestaurantTables(),
       ]);
       const takeAwayTableIds = new Set(tables.filter((t) => t.type === RestaurantTableType.TakeAway).map((t) => t.id));

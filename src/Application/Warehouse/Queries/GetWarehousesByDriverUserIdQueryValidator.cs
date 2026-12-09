@@ -8,6 +8,6 @@ public class GetWarehousesByDriverUserIdQueryValidator : AbstractValidator<GetWa
     {
         RuleFor(x => x.DriverUserId)
             .GreaterThan(0)
-            .WithMessage("Driver user id must be greater than 0.");
+            .WithMessage("Sürücü düzgün seçilməyib.");
     }
 }

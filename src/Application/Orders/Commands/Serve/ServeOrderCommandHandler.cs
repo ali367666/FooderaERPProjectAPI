@@ -22,10 +22,10 @@ public class ServeOrderCommandHandler : IRequestHandler<ServeOrderCommand, Order
     {
         var order = await _orderRepository.GetByIdWithLinesAsync(request.OrderId, cancellationToken);
         if (order is null || !_currentUserService.CanAccessCompany(order.CompanyId))
-            throw new NotFoundException("Order not found.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (order.Status != OrderStatus.Ready)
-            throw new BadRequestException("Only ready orders can be served.");
+            throw new BadRequestException("Yalnız hazır sifariş süfrəyə verilə bilər.");
 
         order.Status = OrderStatus.Served;
         foreach (var line in order.Lines.Where(x => x.Status == OrderLineStatus.Ready))
@@ -68,6 +68,7 @@ public class ServeOrderCommandHandler : IRequestHandler<ServeOrderCommand, Order
             TableHourlyRate = order.Table?.HourlyRate,
             TableRentalStartedAt = order.TableRentalStartedAt,
             TableRentalStoppedAt = order.TableRentalStoppedAt,
+            TableRentalPausedAt = order.TableRentalPausedAt,
             TableRentalAmount = order.TableRentalAmount,
             HoldUntilUtc = order.HoldUntilUtc,
             BillPrintedAt = order.BillPrintedAt,

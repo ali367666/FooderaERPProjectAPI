@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -270,26 +271,34 @@ export default function SettingsPage() {
   const [savedForm, setSavedForm] = useState<CompanySettingsInput>(DEFAULTS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const startRequest = useLatestRequest();
+  // An answer that comes back after the company was switched belongs to the other company's form.
+  const companyRef = useRef(selectedCompanyId);
+  companyRef.current = selectedCompanyId;
   const [saving, setSaving] = useState(false);
   const [confirmingField, setConfirmingField] = useState<keyof CompanySettingsInput | null>(null);
   const [uploadingField, setUploadingField] = useState<keyof CompanySettingsInput | null>(null);
 
   useEffect(() => {
+    const isLatest = startRequest();
     (async () => {
       try {
         setLoading(true);
+        setError(null);
         // SuperAdmin editing a specific company (via the "Company filter") sees THAT company's
         // settings — a tenant Admin always gets their own regardless (backend enforces this too).
         const settings = await getCompanySettings(selectedCompanyId ?? undefined);
+        if (!isLatest()) return;
         setForm(settings);
         setSavedForm(settings);
       } catch (err) {
+        if (!isLatest()) return;
         setError(err instanceof Error ? err.message : "Tənzimləmələr yüklənə bilmədi");
       } finally {
-        setLoading(false);
+        if (isLatest()) setLoading(false);
       }
     })();
-  }, [selectedCompanyId]);
+  }, [selectedCompanyId, startRequest]);
 
   useEffect(() => {
     applyTheme(form);
@@ -329,9 +338,10 @@ export default function SettingsPage() {
   const handleImageUpload = async (key: keyof CompanySettingsInput, file: File | undefined) => {
     if (!file) return;
     setUploadingField(key);
+    const company = selectedCompanyId;
     try {
       const url = await uploadFile(file);
-      update(key, url as never);
+      if (companyRef.current === company) update(key, url as never);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Fayl yüklənmədi");
     } finally {
@@ -355,13 +365,18 @@ export default function SettingsPage() {
     </div>
   );
 
+  const save = async () => {
+    const company = selectedCompanyId;
+    const updated = await updateCompanySettings(form, company ?? undefined);
+    if (companyRef.current !== company) return;
+    setForm(updated);
+    setSavedForm(updated);
+  };
+
   const handleSave = async () => {
     setSaving(true);
-    setError(null);
     try {
-      const updated = await updateCompanySettings(form, selectedCompanyId ?? undefined);
-      setForm(updated);
-      setSavedForm(updated);
+      await save();
       toast.success("Tənzimləmələr saxlanıldı.");
     } catch (err) {
       if (err instanceof ApiFormError) {
@@ -382,11 +397,8 @@ export default function SettingsPage() {
 
   const confirmField = async (key: keyof CompanySettingsInput) => {
     setConfirmingField(key);
-    setError(null);
     try {
-      const updated = await updateCompanySettings(form, selectedCompanyId ?? undefined);
-      setForm(updated);
-      setSavedForm(updated);
+      await save();
       toast.success("Dəyişiklik təsdiqləndi.");
     } catch (err) {
       if (err instanceof ApiFormError) {
@@ -437,16 +449,17 @@ export default function SettingsPage() {
     return <div className="p-6 text-sm text-muted-foreground">Yüklənir...</div>;
   }
 
+  // Without the saved settings the form would hold defaults (or another company's values), and saving would write them over the real ones.
+  if (error) {
+    return <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</div>;
+  }
+
   return (
     <div className="space-y-8 pb-10">
       <div>
         <h1 className="text-3xl font-bold text-foreground">Tənzimləmələr</h1>
         <p className="mt-1 text-muted-foreground">Biznesin ümumi ayarları və qəbz dizaynı.</p>
       </div>
-
-      {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</div>
-      )}
 
       {/* Ümumi */}
       <section className="space-y-4 rounded-xl border bg-card p-6">

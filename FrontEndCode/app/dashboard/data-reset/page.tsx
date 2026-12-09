@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ import {
   type CompanyDataCount,
   type CompanyDataSummary,
 } from "@/lib/services/company-data-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const total = (rows: CompanyDataCount[]) => rows.reduce((sum, r) => sum + r.count, 0);
 
@@ -42,13 +44,20 @@ export default function DataResetPage() {
   const [busy, setBusy] = useState(false);
   const [deleted, setDeleted] = useState<CompanyDataCount[] | null>(null);
 
+  const startRequest = useLatestRequest();
+  const pickedRef = useRef(selectedCompanyId);
+  pickedRef.current = selectedCompanyId;
+
   const load = useCallback(async (companyId: number) => {
+    const isLatest = startRequest();
     try {
-      setSummary(await getCompanyDataSummary(companyId));
+      const data = await getCompanyDataSummary(companyId);
+      if (isLatest()) setSummary(data);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Məlumat yüklənmədi.");
     }
-  }, []);
+  }, [startRequest]);
 
   // Another company means starting over: nothing stays ticked or typed.
   useEffect(() => {
@@ -69,16 +78,18 @@ export default function DataResetPage() {
   const reset = async () => {
     if (!current || !ready) return;
     const what = operations && catalogs ? "əməliyyatlar və soraqçalar" : operations ? "əməliyyatlar" : "soraqçalar";
-    if (!window.confirm(`“${current.companyName}” şirkətinin ${what} birdəfəlik silinəcək. Geri qaytarmaq mümkün olmayacaq. Davam edilsin?`))
+    if (!await confirmDialog(`“${current.companyName}” şirkətinin ${what} birdəfəlik silinəcək. Geri qaytarmaq mümkün olmayacaq. Davam edilsin?`))
       return;
     setBusy(true);
     try {
       const result = await resetCompanyData({ companyId: current.companyId, operations, catalogs, confirmName });
+      toast.success("Data sıfırlandı.");
+      // Switched to another company meanwhile: its screen must not show what was deleted from this one.
+      if (pickedRef.current !== current.companyId) return;
       setDeleted(result);
       setOperations(false);
       setCatalogs(false);
       setConfirmName("");
-      toast.success("Data sıfırlandı.");
       await load(current.companyId);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Data sıfırlanmadı.");

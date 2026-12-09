@@ -29,7 +29,7 @@ public class SearchStoreSalesQueryHandler : IRequestHandler<SearchStoreSalesQuer
 
         var (items, total) = await _repository.SearchSalesAsync(
             _currentUser.CompanyId, fromUtc, toUtc, query.ShiftId, query.Status, query.DocumentNo, (page - 1) * pageSize, pageSize,
-            await _access.AllowedBranchesAsync(ct), ct);
+            await _access.BranchScopeAsync(query.RestaurantId, ct), ct);
         var names = await _repository.GetUserNamesAsync(items.Select(s => s.CreatedByUserId).OfType<int>(), ct);
 
         return new StoreSalePageResponse

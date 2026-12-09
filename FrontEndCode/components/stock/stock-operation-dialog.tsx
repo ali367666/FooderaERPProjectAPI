@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { selectable } from "@/lib/selectable";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,7 +54,7 @@ export function StockOperationDialog({
   const pickWarehouse = (k: OperationKind, current: number | ""): number | "" => {
     if (!target) return "";
     const holders = target.warehouses.filter((w) => w.quantity > 0).map((w) => w.warehouseId);
-    const candidates = k === "increase" ? warehouses.map((w) => w.id) : holders;
+    const candidates = k === "increase" ? selectable(warehouses).map((w) => w.id) : holders;
     if (current !== "" && candidates.includes(current)) return current;
     if (preferredWarehouseId != null && candidates.includes(preferredWarehouseId)) return preferredWarehouseId;
     return candidates[0] ?? "";
@@ -73,7 +74,7 @@ export function StockOperationDialog({
   const available = target?.warehouses.find((w) => w.warehouseId === warehouseId)?.quantity ?? 0;
   const unit = target ? (UNIT_LABELS[target.unit] ?? "") : "";
   const options = increase
-    ? warehouses.map((w) => ({ id: w.id, name: w.name }))
+    ? selectable(warehouses).map((w) => ({ id: w.id, name: w.name }))
     : (target?.warehouses ?? []).filter((w) => w.quantity > 0).map((w) => ({ id: w.warehouseId, name: `${w.warehouseName} (${qty(w.quantity)})` }));
 
   const submit = async () => {

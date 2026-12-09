@@ -82,7 +82,7 @@ public class CreateStockPurchaseCommandHandler
                 EntityName = "StockPurchase",
                 EntityId = purchase.Id.ToString(),
                 ActionType = "Create",
-                Message = $"StockPurchase yaradıldı. Id: {purchase.Id}, CounterpartyId: {purchase.CounterpartyId}, Currency: {purchase.Currency}, Rate: {purchase.ExchangeRate}",
+                Message = $"Stok alışı yaradıldı. Id: {purchase.Id}, Konturagent: {purchase.CounterpartyId}, Valyuta: {purchase.Currency}, Məzənnə: {purchase.ExchangeRate}",
                 IsSuccess = true
             }, cancellationToken);
         }

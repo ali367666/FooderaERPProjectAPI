@@ -405,7 +405,7 @@ function LoginForm() {
               Foodera ERP
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Sign in to your account
+              Hesabınıza daxil olun
             </p>
           </div>
 
@@ -428,11 +428,11 @@ function LoginForm() {
 
             <div className="space-y-2">
               <Label htmlFor="login-email" className="text-sm">
-                Email or username
+                Email, istifadəçi adı və ya şirkət kodu
               </Label>
               <Input
                 id="login-email"
-                placeholder="Email or username"
+                placeholder="Email, istifadəçi adı və ya şirkət kodu"
                 autoComplete="username"
                 value={emailOrUserName}
                 onChange={(e) => setEmailOrUserName(e.target.value)}
@@ -443,13 +443,13 @@ function LoginForm() {
 
             <div className="space-y-2">
               <Label htmlFor="login-password" className="text-sm">
-                Password
+                Şifrə
               </Label>
               <div className="relative">
                 <Input
                   id="login-password"
                   type={showPassword ? "text" : "password"}
-                  placeholder="Password"
+                  placeholder="Şifrə"
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -461,7 +461,7 @@ function LoginForm() {
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? "Şifrəni gizlət" : "Şifrəni göstər"}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -478,7 +478,7 @@ function LoginForm() {
                 htmlFor="remember-me"
                 className="cursor-pointer text-sm font-normal text-foreground"
               >
-                Remember me
+                Məni xatırla
               </Label>
             </div>
 
@@ -487,7 +487,7 @@ function LoginForm() {
               disabled={isLoading}
               className="h-10 w-full font-medium"
             >
-              {isLoading ? "Signing in..." : "Login"}
+              {isLoading ? "Daxil olunur..." : "Daxil ol"}
             </Button>
 
             <a

@@ -30,7 +30,7 @@ public class GetAllPositionsQueryHandler
 
         if (companyId <= 0)
         {
-            return BaseResponse<List<PositionResponse>>.Fail("Valid companyId is required.");
+            return BaseResponse<List<PositionResponse>>.Fail("Şirkət seçilməyib.");
         }
 
         var positions = await _positionRepository.GetAllAsync(companyId, cancellationToken);
@@ -50,6 +50,6 @@ public class GetAllPositionsQueryHandler
 
         return BaseResponse<List<PositionResponse>>.Ok(
             response,
-            "Positions retrieved successfully.");
+            "Vəzifələr yükləndi.");
     }
 }

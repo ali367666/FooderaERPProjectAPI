@@ -37,7 +37,7 @@ function ServiceChargeContent() {
     setLoading(true);
     try {
       const restaurantId = getPosTerminalContext()?.restaurantId ?? null;
-      const all = await getOrders();
+      const all = await getOrders({ activeOnly: true, restaurantId });
       setOrders(
         all.filter(
           (o) => isOpen(o) && o.lines.length > 0 && (restaurantId == null || o.restaurantId === restaurantId),

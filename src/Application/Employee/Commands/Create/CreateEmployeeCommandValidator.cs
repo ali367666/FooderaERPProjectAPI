@@ -17,6 +17,6 @@ public class CreateEmployeeCommandValidator : AbstractValidator<CreateEmployeeCo
 
         RuleFor(x => x.Request.HireDate)
             .LessThanOrEqualTo(DateTime.UtcNow)
-            .WithMessage("Hire date cannot be in the future.");
+            .WithMessage("İşə qəbul tarixi gələcəkdə ola bilməz.");
     }
 }

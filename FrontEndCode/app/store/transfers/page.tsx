@@ -4,11 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { selectable } from "@/lib/selectable";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { useStorePermissions as usePermissionSet } from "@/lib/store/use-store-permissions";
 import { formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
@@ -78,16 +80,19 @@ export default function StoreTransfersPage() {
     getWarehouses().then(setWarehouses).catch(() => setWarehouses([]));
   }, []);
 
+  const startRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setList(await getStoreTransfers({ status: statusFilter === "" ? null : statusFilter }));
+      const rows = await getStoreTransfers({ status: statusFilter === "" ? null : statusFilter });
+      if (isLatest()) setList(rows);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Yüklənmədi.");
+      if (isLatest()) toast.error(e instanceof Error ? e.message : "Yüklənmədi.");
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, startRequest]);
 
   useEffect(() => {
     void load();
@@ -321,7 +326,7 @@ export default function StoreTransfersPage() {
                 <Label htmlFor="tr-to">Hara</Label>
                 <select id="tr-to" className={SELECT} value={toId} onChange={(e) => setToId(e.target.value ? Number(e.target.value) : "")}>
                   <option value="">Seçin…</option>
-                  {warehouses.filter((w) => w.id !== fromId).map((w) => (
+                  {selectable(warehouses, toId).filter((w) => w.id !== fromId).map((w) => (
                     <option key={w.id} value={w.id}>
                       {w.name}
                     </option>

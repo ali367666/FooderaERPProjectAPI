@@ -103,6 +103,7 @@ public class GetOrderByIdQueryHandler : IRequestHandler<GetOrderByIdQuery, Order
             TableHourlyRate = order.Table?.HourlyRate,
             TableRentalStartedAt = order.TableRentalStartedAt,
             TableRentalStoppedAt = order.TableRentalStoppedAt,
+            TableRentalPausedAt = order.TableRentalPausedAt,
             TableRentalAmount = order.TableRentalAmount,
             HoldUntilUtc = order.HoldUntilUtc,
             BillPrintedAt = order.BillPrintedAt,

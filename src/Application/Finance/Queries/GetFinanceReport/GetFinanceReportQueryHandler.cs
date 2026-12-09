@@ -113,10 +113,17 @@ public class GetFinanceReportQueryHandler : IRequestHandler<GetFinanceReportQuer
 
     private static List<FinanceNameTotalDto> ByName(IEnumerable<Row> rows, FinanceEntryType type) =>
         rows.Where(r => r.Type == type)
-            .GroupBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(g => new FinanceNameTotalDto { Name = g.Key, Count = g.Count(), Total = g.Sum(r => r.Amount) })
+            .GroupBy(r => NameKey(r.Name))
+            .Select(g => new FinanceNameTotalDto { Name = g.First().Name.Trim(), Count = g.Count(), Total = g.Sum(r => r.Amount) })
             .OrderByDescending(t => t.Total)
             .ToList();
+
+    /// <summary>
+    /// The same name typed with a dotted or dotless i, or in another case, is one name — whatever culture the server runs in
+    /// (the culture decides how "İ" and "I" lower-case, which would split "İcarə" and "icarə").
+    /// </summary>
+    internal static string NameKey(string name) =>
+        name.Trim().Replace('İ', 'i').Replace('I', 'i').Replace('ı', 'i').ToLowerInvariant();
 
     private static List<FinanceBucketDto> Buckets(
         FinanceGranularity granularity, DateTime fromDate, DateTime toDateExclusive, List<FinanceDayDto> days)

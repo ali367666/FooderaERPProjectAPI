@@ -48,6 +48,19 @@ public sealed class DeleteRestaurantCommandHandler
         }
 
         // 🔥 Köhnə məlumatları saxla (audit üçün)
+        // A company with several branches always keeps its head office: hand it to another branch first.
+        if (restaurant.IsHeadOffice)
+        {
+            var branches = await _restaurantRepository.GetByCompanyIdAsync(restaurant.CompanyId, cancellationToken);
+            if (branches.Any(b => b.Id != restaurant.Id))
+                return BaseResponse.Fail("Baş ofisi silmək olmaz — əvvəlcə başqa filialı baş ofis edin.");
+        }
+
+        // Deleting would fail in the database or take its history with it: a branch in use is only deactivated.
+        if (await _restaurantRepository.IsInUseAsync(restaurant.Id, cancellationToken))
+            return BaseResponse.Fail(
+                "Bu filialın məlumatları var (sifariş, işçi, rezervasiya, masa, anbar, növbə, kassa və s.) — silmək olmaz. Onu deaktiv edin.");
+
         var oldName = restaurant.Name;
         var oldCompanyId = restaurant.CompanyId;
 
@@ -62,7 +75,7 @@ public sealed class DeleteRestaurantCommandHandler
                     EntityName = "Restaurant",
                     EntityId = restaurant.Id.ToString(),
                     ActionType = "Delete",
-                    Message = $"Restaurant silindi. Id: {restaurant.Id}, Name: {oldName}, CompanyId: {oldCompanyId}",
+                    Message = $"Filial silindi. Id: {restaurant.Id}, Ad: {oldName}, Şirkət: {oldCompanyId}",
                     IsSuccess = true,
                     UserId = _currentUserService.UserId
                 },

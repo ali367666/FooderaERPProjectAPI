@@ -58,6 +58,7 @@ export function mergeWarehousesForDocument(
         driverFullName: null,
         responsibleEmployeeId: null,
         responsibleEmployeeFullName: null,
+        isActive: true,
       });
     }
   };

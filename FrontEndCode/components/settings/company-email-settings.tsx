@@ -13,6 +13,7 @@ import {
   sendCompanyTestEmail,
   type CompanyEmailSettings as Settings,
 } from "@/lib/services/company-email-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -88,8 +89,8 @@ export function CompanyEmailSettings() {
       "Test məktubu göndərilmədi",
     );
 
-  const remove = () => {
-    if (!window.confirm("Poçt ayarları silinsin? Çekləri e-poçtla göndərmək mümkün olmayacaq.")) return;
+  const remove = async () => {
+    if (!await confirmDialog("Poçt ayarları silinsin? Çekləri e-poçtla göndərmək mümkün olmayacaq.")) return;
     void run(
       "delete",
       async () => {
@@ -113,7 +114,7 @@ export function CompanyEmailSettings() {
             rel="noreferrer"
             className="text-primary underline"
           >
-            App Password
+            Tətbiq parolu (App Password)
           </a>{" "}
           yaradın.
         </p>
@@ -146,7 +147,7 @@ export function CompanyEmailSettings() {
               />
             </div>
             <div>
-              <Label htmlFor="mail-password">App Password</Label>
+              <Label htmlFor="mail-password">Tətbiq parolu (App Password)</Label>
               <Input
                 id="mail-password"
                 type="password"
@@ -159,7 +160,7 @@ export function CompanyEmailSettings() {
               />
             </div>
             <div>
-              <Label htmlFor="mail-sender">Göndərən adı (istəyə görə)</Label>
+              <Label htmlFor="mail-sender">Göndərən adı (istəyə bağlı)</Label>
               <Input
                 id="mail-sender"
                 className="mt-1"

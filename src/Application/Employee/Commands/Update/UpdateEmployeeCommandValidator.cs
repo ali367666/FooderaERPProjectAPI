@@ -8,7 +8,7 @@ public class UpdateEmployeeCommandValidator : AbstractValidator<UpdateEmployeeCo
     {
         RuleFor(x => x.Id)
             .GreaterThan(0)
-            .WithMessage("Id must be greater than 0.");
+            .WithMessage("Qeyd düzgün seçilməyib.");
 
         // The name is one field now: a last name is optional, the first word is enough.
         RuleFor(x => x.Request.FirstName)
@@ -22,13 +22,13 @@ public class UpdateEmployeeCommandValidator : AbstractValidator<UpdateEmployeeCo
         // 0 = no department chosen: allowed only for a company without the Departments module (the handler refuses it otherwise).
         RuleFor(x => x.Request.DepartmentId)
             .GreaterThanOrEqualTo(0)
-            .WithMessage("DepartmentId must not be negative.");
+            .WithMessage("Şöbə düzgün seçilməyib.");
 
         RuleFor(x => x.Request).Must(r => r.PositionId > 0 || r.RoleId is > 0)
             .WithMessage("Vəzifə (rol) seçin.");
 
         RuleFor(x => x.Request.HireDate)
             .LessThanOrEqualTo(DateTime.UtcNow)
-            .WithMessage("Hire date cannot be in the future.");
+            .WithMessage("İşə qəbul tarixi gələcəkdə ola bilməz.");
     }
 }

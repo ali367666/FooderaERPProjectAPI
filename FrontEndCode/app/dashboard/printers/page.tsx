@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { Monitor, Network, Search } from "lucide-react";
 import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +35,7 @@ import {
   updatePrinterStationType,
   type PrinterStationType,
 } from "@/lib/services/printer-station-type-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background";
@@ -115,16 +117,20 @@ export default function PrintersPage() {
     void loadStationTypes();
   }, []);
 
+  // One branch's late answer must not be listed (and then saved) under another.
+  const startListRequest = useLatestRequest();
   const loadPrinters = async (rid: number) => {
+    const isLatest = startListRequest();
     setLoading(true);
     try {
       const data = await getPrinters(rid);
-      setPrinters(data);
+      if (isLatest()) setPrinters(data);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Printerlər yüklənmədi.");
       setPrinters([]);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
 
@@ -182,7 +188,7 @@ export default function PrintersPage() {
   };
 
   const handleDeleteStation = async (s: PrinterStationType) => {
-    if (!window.confirm(`"${s.name}" stansiyasını silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${s.name}" stansiyasını silmək istəyirsiniz?`)) return;
     try {
       await deletePrinterStationType(s.id);
       toast.success("Stansiya silindi.");
@@ -227,7 +233,7 @@ export default function PrintersPage() {
   };
 
   const handleDelete = async (row: PrinterRow) => {
-    if (!window.confirm(`"${row.name}" printerini silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" printerini silmək istəyirsiniz?`)) return;
     try {
       await deletePrinter(row.printerId);
       toast.success("Printer silindi.");

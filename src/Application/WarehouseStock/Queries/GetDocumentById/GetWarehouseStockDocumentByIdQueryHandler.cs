@@ -33,7 +33,7 @@ public class GetWarehouseStockDocumentByIdQueryHandler
         if (document is null || (!_currentUserService.IsSuperAdmin && document.CompanyId != _currentUserService.CompanyId))
         {
             _logger.LogWarning("Warehouse stock document not found. Id: {Id}", request.Id);
-            return BaseResponse<WarehouseStockDocumentDetailResponse>.Fail("Warehouse stock document not found.");
+            return BaseResponse<WarehouseStockDocumentDetailResponse>.Fail("Mədaxil sənədi tapılmadı.");
         }
 
         var response = new WarehouseStockDocumentDetailResponse

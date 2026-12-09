@@ -52,7 +52,7 @@ public class RejectStockPurchaseCommandHandler
                 EntityName = "StockPurchase",
                 EntityId = purchase.Id.ToString(),
                 ActionType = "Reject",
-                Message = $"StockPurchase {purchase.DocumentNo}: Reject. UserId: {_currentUserService.UserId}",
+                Message = $"Stok alışı {purchase.DocumentNo} rədd edildi. İstifadəçi: {_currentUserService.UserId}",
                 IsSuccess = true
             }, cancellationToken);
         }

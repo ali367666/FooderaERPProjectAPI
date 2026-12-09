@@ -50,18 +50,18 @@ export function NotificationsWidget({
     const hours = Math.floor(diff / (1000 * 60 * 60));
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
 
-    if (minutes < 60) return `${minutes}m ago`;
-    if (hours < 24) return `${hours}h ago`;
-    return `${days}d ago`;
+    if (minutes < 60) return `${minutes} dəq əvvəl`;
+    if (hours < 24) return `${hours} saat əvvəl`;
+    return `${days} gün əvvəl`;
   };
 
   return (
     <Card className="p-6 border border-border bg-card">
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-semibold text-foreground">Notifications</h2>
+        <h2 className="text-lg font-semibold text-foreground">Bildirişlər</h2>
         {unreadCount > 0 && (
           <span className="text-xs font-medium bg-red-100 text-red-700 px-2.5 py-0.5 rounded-full">
-            {unreadCount} new
+            {unreadCount} yeni
           </span>
         )}
       </div>
@@ -111,7 +111,7 @@ export function NotificationsWidget({
       {notifications.length === 0 && (
         <div className="text-center py-8">
           <CheckCircle size={32} className="mx-auto text-muted-foreground mb-2 opacity-50" />
-          <p className="text-sm text-muted-foreground">No notifications</p>
+          <p className="text-sm text-muted-foreground">Bildiriş yoxdur</p>
         </div>
       )}
     </Card>

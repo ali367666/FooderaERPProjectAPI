@@ -34,7 +34,6 @@ public static class InfrastructureServiceRegistration
             .AddInterceptors(
                 provider.GetRequiredService<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>(),
                 provider.GetRequiredService<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>()));
-        services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IIdentityAdminService, IdentityAdminService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<ICompanyDefaultsSeeder, Infrastructure.Persistence.Seeds.CompanyDefaultsSeeder>();
@@ -62,6 +61,7 @@ public static class InfrastructureServiceRegistration
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
         })
         .AddEntityFrameworkStores<AppDbContext>()
+        .AddErrorDescriber<Infrastructure.Identity.AzerbaijaniIdentityErrorDescriber>()
         .AddDefaultTokenProviders();
 
         services.AddHttpContextAccessor();
@@ -107,6 +107,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IAuthTokenIssuer, AuthTokenIssuer>();
         services.AddScoped<IOrderPaymentRepository, OrderPaymentRepository>();
         services.AddScoped<IMailActionTokenService, MailActionTokenService>();
+        services.AddSingleton<FileAddress>();
         services.AddScoped<IFileStorageService, MinioFileStorageService>();
         services.AddScoped<IRestaurantSectionRepository, RestaurantSectionRepository>();
         services.AddScoped<IQrMenuRepository, QrMenuRepository>();
@@ -149,7 +150,10 @@ public static class InfrastructureServiceRegistration
         services.Configure<Infrastructure.Options.DeploymentOptions>(configuration.GetSection("Deployment"));
         services.AddSingleton<ILicenseKeyService, LicenseKeyService>();
         services.AddSingleton<IDeploymentInfo, DeploymentInfo>();
+        services.AddScoped<IPublicUrlProvider, PublicUrlProvider>();
         services.AddMemoryCache();
+        services.AddSingleton<IPosLoginThrottle, PosLoginThrottle>();
+        services.AddScoped<IKnownPosTerminalRepository, KnownPosTerminalRepository>();
         services.AddHostedService<LicenseExpiryNotifier>();
         services.AddHostedService<StoreBonusExpiryWorker>();
         services.AddScoped<ICounterpartyRepository, CounterpartyRepository>();

@@ -38,13 +38,13 @@ public class GetRestaurantByIdQueryHandler
         if (restaurant is null || (!_currentUserService.IsSuperAdmin && restaurant.CompanyId != _currentUserService.CompanyId))
         {
             _logger.LogWarning("Restaurant not found. Id: {RestaurantId}", request.Id);
-            return BaseResponse<RestaurantResponse>.Fail("Branch not found");
+            return BaseResponse<RestaurantResponse>.Fail("Filial tapılmadı.");
         }
 
         var response = _mapper.Map<RestaurantResponse>(restaurant);
 
         _logger.LogInformation("Restaurant found. Id: {RestaurantId}", request.Id);
 
-        return BaseResponse<RestaurantResponse>.Ok(response, "Restaurant retrieved successfully");
+        return BaseResponse<RestaurantResponse>.Ok(response, "Filial tapıldı.");
     }
 }

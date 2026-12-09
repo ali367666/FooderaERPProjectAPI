@@ -72,7 +72,7 @@ public class ChangeReceiptPaymentCommandHandler : IRequestHandler<ChangeReceiptP
             ActionType = "ReceiptPaymentChanged",
             OldValues = JsonSerializer.Serialize(new { Method = oldMethod?.ToString(), BankId = oldBank }),
             NewValues = JsonSerializer.Serialize(new { Method = method.ToString(), BankId = bank?.Id, PaymentId = target?.Id }),
-            Message = $"Qəbz {order.ReceiptNumber}: ödəniş üsulu {oldMethod} → {method}. Səbəb: {dto.Reason.Trim()}",
+            Message = $"Qəbz {order.ReceiptNumber}: ödəniş üsulu {AzerbaijaniNames.Value(oldMethod)} → {AzerbaijaniNames.Value(method)}. Səbəb: {dto.Reason.Trim()}",
             UserId = _user.UserId,
             CompanyId = order.CompanyId,
         }, ct);

@@ -15,6 +15,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { api } from "@/lib/api";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
 import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
@@ -29,6 +31,7 @@ import {
   type DeliveryIntegration,
   type DeliveryProviderValue,
 } from "@/lib/services/delivery-integration-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background";
@@ -44,6 +47,8 @@ type DeliveryIntegrationRow = {
 
 export default function DeliveryIntegrationsPage() {
   const { selectedRestaurantId } = useSelectedRestaurant();
+  const { selectedCompanyId } = useSelectedCompany();
+  const startRequest = useLatestRequest();
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [restaurantId, setRestaurantId] = useState<string>("");
   const [integrations, setIntegrations] = useState<DeliveryIntegration[]>([]);
@@ -57,42 +62,58 @@ export default function DeliveryIntegrationsPage() {
   const [externalVenueId, setExternalVenueId] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
+  // Saved secrets are never sent to the browser: the fields stay empty, a blank one keeps the saved value.
+  const [savedApiKeyHint, setSavedApiKeyHint] = useState<string | null>(null);
+  const [savedSecretHint, setSavedSecretHint] = useState<string | null>(null);
+  const [clearApiKey, setClearApiKey] = useState(false);
+  const [clearWebhookSecret, setClearWebhookSecret] = useState(false);
   const [isActive, setIsActive] = useState(true);
 
   useEffect(() => {
+    let gone = false;
     (async () => {
       try {
         const rs = await getRestaurants();
+        if (gone) return;
         setRestaurants(rs);
         // Follow the top "Filial filter" (Data Seçimi) when one is picked — otherwise default to
         // the first branch, same as before.
         if (selectedRestaurantId != null && rs.some((r) => r.id === selectedRestaurantId)) {
           setRestaurantId(String(selectedRestaurantId));
-        } else if (rs.length > 0) {
-          setRestaurantId(String(rs[0].id));
+        } else {
+          setRestaurantId(rs.length > 0 ? String(rs[0].id) : "");
         }
       } catch {
+        if (gone) return;
         setRestaurants([]);
+        setRestaurantId("");
       }
     })();
-  }, [selectedRestaurantId]);
+    return () => {
+      gone = true;
+    };
+  }, [selectedRestaurantId, selectedCompanyId]);
 
   const loadIntegrations = async (rid: number) => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
       const data = await getDeliveryIntegrations(rid);
+      if (!isLatest()) return;
       setIntegrations(data);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Çatdırılma inteqrasiyaları yüklənmədi.");
       setIntegrations([]);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
 
   useEffect(() => {
     const rid = Number(restaurantId);
     if (!Number.isFinite(rid) || rid <= 0) {
+      startRequest();
       setIntegrations([]);
       setLoading(false);
       return;
@@ -107,6 +128,10 @@ export default function DeliveryIntegrationsPage() {
     setExternalVenueId("");
     setApiKey("");
     setWebhookSecret("");
+    setSavedApiKeyHint(null);
+    setSavedSecretHint(null);
+    setClearApiKey(false);
+    setClearWebhookSecret(false);
     setIsActive(true);
   };
 
@@ -122,14 +147,18 @@ export default function DeliveryIntegrationsPage() {
     setName(target.name);
     setProvider(String(target.provider));
     setExternalVenueId(target.externalVenueId ?? "");
-    setApiKey(target.apiKey ?? "");
-    setWebhookSecret(target.webhookSecret ?? "");
+    setApiKey("");
+    setWebhookSecret("");
+    setSavedApiKeyHint(target.hasApiKey ? target.apiKeyHint ?? "••••" : null);
+    setSavedSecretHint(target.hasWebhookSecret ? target.webhookSecretHint ?? "••••" : null);
+    setClearApiKey(false);
+    setClearWebhookSecret(false);
     setIsActive(target.isActive);
     setDialogOpen(true);
   };
 
   const handleDelete = async (row: DeliveryIntegrationRow) => {
-    if (!window.confirm(`"${row.name}" inteqrasiyasını silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" inteqrasiyasını silmək istəyirsiniz?`)) return;
     try {
       await deleteDeliveryIntegration(row.integrationId);
       toast.success("İnteqrasiya silindi.");
@@ -155,6 +184,8 @@ export default function DeliveryIntegrationsPage() {
         externalVenueId: externalVenueId.trim() || null,
         apiKey: apiKey.trim() || null,
         webhookSecret: webhookSecret.trim() || null,
+        clearApiKey: editingId != null && clearApiKey,
+        clearWebhookSecret: editingId != null && clearWebhookSecret,
         isActive,
       };
       if (editingId == null) {
@@ -306,9 +337,16 @@ export default function DeliveryIntegrationsPage() {
                   id="di-apikey"
                   className="mt-1"
                   value={apiKey}
+                  disabled={clearApiKey}
                   onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="Platformadan alınan açar (opsional)"
+                  placeholder={savedApiKeyHint ? `Saxlanılıb (${savedApiKeyHint}) — dəyişmək üçün yenisini yazın` : "Platformadan alınan açar (opsional)"}
                 />
+                {savedApiKeyHint && (
+                  <div className="mt-1 flex items-center gap-2">
+                    <Checkbox id="di-clear-apikey" checked={clearApiKey} onCheckedChange={(v) => setClearApiKey(v === true)} />
+                    <Label htmlFor="di-clear-apikey" className="text-xs font-normal">Saxlanılmış açarı sil</Label>
+                  </div>
+                )}
               </div>
               <div>
                 <Label htmlFor="di-secret">Webhook sirri (HMAC secret)</Label>
@@ -316,9 +354,16 @@ export default function DeliveryIntegrationsPage() {
                   id="di-secret"
                   className="mt-1"
                   value={webhookSecret}
+                  disabled={clearWebhookSecret}
                   onChange={(e) => setWebhookSecret(e.target.value)}
-                  placeholder="Platformadan alınan webhook açarı (opsional)"
+                  placeholder={savedSecretHint ? `Saxlanılıb (${savedSecretHint}) — dəyişmək üçün yenisini yazın` : "Platformadan alınan webhook açarı (opsional)"}
                 />
+                {savedSecretHint && (
+                  <div className="mt-1 flex items-center gap-2">
+                    <Checkbox id="di-clear-secret" checked={clearWebhookSecret} onCheckedChange={(v) => setClearWebhookSecret(v === true)} />
+                    <Label htmlFor="di-clear-secret" className="text-xs font-normal">Saxlanılmış sirri sil</Label>
+                  </div>
+                )}
               </div>
               {webhookUrl && (
                 <div>

@@ -24,7 +24,7 @@ public class UsersController : ControllerBase
     public async Task<IActionResult> GetAll([FromQuery] int? companyId, CancellationToken cancellationToken)
     {
         var list = await _identityAdminService.GetUsersAsync(companyId, cancellationToken);
-        return Ok(BaseResponse<List<UserListItemDto>>.Ok(list, "Users loaded."));
+        return Ok(BaseResponse<List<UserListItemDto>>.Ok(list, "İstifadəçilər yükləndi."));
     }
 
     [Authorize(Policy = AppPermissions.UserView)]
@@ -33,7 +33,7 @@ public class UsersController : ControllerBase
     {
         var user = await _identityAdminService.GetUserByIdAsync(id, cancellationToken);
         if (user is null)
-            return NotFound(BaseResponse<UserDetailDto>.Fail("User was not found."));
+            return NotFound(BaseResponse<UserDetailDto>.Fail("İstifadəçi tapılmadı."));
         return Ok(BaseResponse<UserDetailDto>.Ok(user));
     }
 
@@ -46,10 +46,10 @@ public class UsersController : ControllerBase
         {
             if (result.FieldErrors is { Count: > 0 })
                 return BadRequest(new { success = false, message = result.Error, errors = result.FieldErrors });
-            return BadRequest(BaseResponse.Fail(result.Error ?? "Could not create user."));
+            return BadRequest(BaseResponse.Fail(result.Error ?? "İstifadəçi yaradılmadı."));
         }
 
-        return Ok(BaseResponse<int>.Ok(result.UserId!.Value, "User created successfully."));
+        return Ok(BaseResponse<int>.Ok(result.UserId!.Value, "İstifadəçi yaradıldı."));
     }
 
     [Authorize(Policy = AppPermissions.UserUpdate)]
@@ -61,10 +61,10 @@ public class UsersController : ControllerBase
         {
             if (result.FieldErrors is { Count: > 0 })
                 return BadRequest(new { success = false, message = result.Error, errors = result.FieldErrors });
-            return BadRequest(BaseResponse.Fail(result.Error ?? "Could not update user."));
+            return BadRequest(BaseResponse.Fail(result.Error ?? "İstifadəçi yenilənmədi."));
         }
 
-        return Ok(BaseResponse.Ok("User updated successfully."));
+        return Ok(BaseResponse.Ok("İstifadəçi yeniləndi."));
     }
 
     [Authorize(Policy = AppPermissions.UserDelete)]
@@ -73,7 +73,7 @@ public class UsersController : ControllerBase
     {
         var result = await _identityAdminService.DeleteUserAsync(id, cancellationToken);
         if (!result.Ok)
-            return BadRequest(BaseResponse.Fail(result.Error ?? "Could not delete user."));
-        return Ok(BaseResponse.Ok("User deleted successfully."));
+            return BadRequest(BaseResponse.Fail(result.Error ?? "İstifadəçi silinmədi."));
+        return Ok(BaseResponse.Ok("İstifadəçi silindi."));
     }
 }

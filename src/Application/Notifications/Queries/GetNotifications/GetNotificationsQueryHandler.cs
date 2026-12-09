@@ -27,7 +27,7 @@ public class GetNotificationsQueryHandler
     {
         var userId = _currentUserService.UserId;
         if (userId <= 0)
-            return BaseResponse<List<NotificationResponse>>.Fail("Invalid user context.");
+            return BaseResponse<List<NotificationResponse>>.Fail("İstifadəçi müəyyən edilmədi. Yenidən daxil olun.");
 
         var items = request.CompanyId is > 0
             ? await _notificationRepository.GetByUserIdAsync(userId, request.CompanyId.Value, cancellationToken)

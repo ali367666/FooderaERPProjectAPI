@@ -49,5 +49,7 @@ public class MenuItemResponse
     public bool IsSet { get; set; }
 
     public int? StockItemId { get; set; }
+
+    public List<int> RestaurantIds { get; set; } = new();
     public string? StockItemName { get; set; }
 }

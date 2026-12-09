@@ -84,7 +84,7 @@ public class PositionsController : ControllerBase
             effectiveCompanyId = parsedCompanyId;
 
         if (effectiveCompanyId is null || effectiveCompanyId <= 0)
-            return BadRequest(BaseResponse<List<PositionResponse>>.Fail("Valid companyId is required."));
+            return BadRequest(BaseResponse<List<PositionResponse>>.Fail("Şirkət seçilməyib."));
 
         var result = await _mediator.Send(new GetAllPositionsQuery(effectiveCompanyId.Value));
 

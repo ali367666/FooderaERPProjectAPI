@@ -274,18 +274,3 @@ public class StoreStockFlowIntegrationTests
         Assert.Equal(9m, Stock(WhA));
     }
 }
-
-/// <summary>EF InMemory does not generate SQL Server row versions; this gives new balances one so the code under test can save them.</summary>
-public sealed class InMemoryAppDbContext : AppDbContext
-{
-    public InMemoryAppDbContext(DbContextOptions<AppDbContext> options) : base(options)
-    {
-    }
-
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
-    {
-        foreach (var e in ChangeTracker.Entries<StoreStockBalance>().Where(e => e.State == EntityState.Added && e.Entity.RowVersion is null))
-            e.Entity.RowVersion = new byte[8];
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
-    }
-}

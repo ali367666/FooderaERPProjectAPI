@@ -60,7 +60,7 @@ public class DeleteEmployeeCommandHandler
                 return new BaseResponse
                 {
                     Success = false,
-                    Message = "Employee not found."
+                    Message = "İşçi tapılmadı."
                 };
             }
 
@@ -94,7 +94,7 @@ public class DeleteEmployeeCommandHandler
                         ActionType = "Delete",
                         OldValues = oldValues,
                         NewValues = null,
-                        Message = $"Employee silindi. Id: {employee.Id}, AdSoyad: {employee.FirstName} {employee.LastName}, CompanyId: {employee.CompanyId}",
+                        Message = $"İşçi silindi. Id: {employee.Id}, Ad və soyad: {employee.FirstName} {employee.LastName}, Şirkət: {employee.CompanyId}",
                         IsSuccess = true
                     },
                     cancellationToken);
@@ -119,7 +119,7 @@ public class DeleteEmployeeCommandHandler
             return new BaseResponse
             {
                 Success = true,
-                Message = "Employee deleted successfully."
+                Message = "İşçi silindi."
             };
         }
         catch (Exception ex)

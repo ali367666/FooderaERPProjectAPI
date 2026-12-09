@@ -15,6 +15,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { getRestaurants, type Restaurant } from "@/lib/services/restaurant-service";
 import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
 import {
@@ -30,6 +32,7 @@ import {
 } from "@/lib/services/restaurant-table-service";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { confirmDialog } from "@/lib/app-dialog";
 
 function StatCard({ label, value, dot }: { label: string; value: React.ReactNode; dot?: "green" | "red" }) {
   return (
@@ -61,6 +64,8 @@ type StationRow = {
 
 export default function CabinetStationsPage() {
   const { selectedRestaurantId } = useSelectedRestaurant();
+  const { selectedCompanyId } = useSelectedCompany();
+  const startRequest = useLatestRequest();
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [restaurantId, setRestaurantId] = useState<string>("");
   const [stations, setStations] = useState<RestaurantTable[]>([]);
@@ -78,24 +83,32 @@ export default function CabinetStationsPage() {
   const [isActive, setIsActive] = useState(true);
 
   useEffect(() => {
+    let gone = false;
     (async () => {
       try {
         const rs = await getRestaurants();
+        if (gone) return;
         setRestaurants(rs);
         // Follow the top "Filial filter" (Data Seçimi) when one is picked — otherwise default to
         // the first branch, same as before.
         if (selectedRestaurantId != null && rs.some((r) => r.id === selectedRestaurantId)) {
           setRestaurantId(String(selectedRestaurantId));
-        } else if (rs.length > 0) {
-          setRestaurantId(String(rs[0].id));
+        } else {
+          setRestaurantId(rs.length > 0 ? String(rs[0].id) : "");
         }
       } catch {
+        if (gone) return;
         setRestaurants([]);
+        setRestaurantId("");
       }
     })();
-  }, [selectedRestaurantId]);
+    return () => {
+      gone = true;
+    };
+  }, [selectedRestaurantId, selectedCompanyId]);
 
   const loadStations = async (rid: number) => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
       // The cards are the branch's cabins counted on the server.
@@ -103,19 +116,22 @@ export default function CabinetStationsPage() {
         getRestaurantTables(),
         getTableCards(rid, RestaurantTableType.Kabinet).catch(() => null),
       ]);
+      if (!isLatest()) return;
       setStations(all.filter((t) => t.restaurantId === rid && t.type === RestaurantTableType.Kabinet));
       setCards(totals);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Stansiyalar yüklənmədi.");
       setStations([]);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
 
   useEffect(() => {
     const rid = Number(restaurantId);
     if (!Number.isFinite(rid) || rid <= 0) {
+      startRequest();
       setStations([]);
       setLoading(false);
       return;
@@ -152,7 +168,7 @@ export default function CabinetStationsPage() {
   };
 
   const handleDelete = async (row: StationRow) => {
-    if (!window.confirm(`"${row.name}" stansiyasını silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" stansiyasını silmək istəyirsiniz?`)) return;
     try {
       await deleteRestaurantTable(row.stationId);
       toast.success("Stansiya silindi.");

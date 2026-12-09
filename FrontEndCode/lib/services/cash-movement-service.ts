@@ -158,6 +158,15 @@ export async function createCashExpenseCategory(name: string): Promise<CashExpen
   }
 }
 
+/** Movements keep the name they were written with, so a category can be removed at any time. */
+export async function deleteCashExpenseCategory(id: number): Promise<void> {
+  try {
+    await api.delete(`/CashMovements/categories/${id}`);
+  } catch (error) {
+    throw toApiFormError(error, "Kateqoriya silinmədi.");
+  }
+}
+
 /** Stores the receipt / document of a movement (JPG, PNG, WEBP or PDF, up to 5MB) and returns its address. */
 export async function uploadCashAttachment(file: File): Promise<string> {
   try {

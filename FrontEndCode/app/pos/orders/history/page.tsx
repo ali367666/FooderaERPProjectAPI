@@ -26,6 +26,7 @@ import { getPosTerminalContext, type PosTerminalContext } from "@/lib/pos-termin
 import { useHasPermission } from "@/hooks/use-auth-permissions";
 import { PosEmpty, PosPage, PosPageLoading, PosTileGrid, posTileClass } from "@/components/pos/pos-page";
 import { PosDateRangeFilter, formatRange, todayRange, type PosDateRange } from "@/components/pos/pos-date-range-filter";
+import { confirmDialog } from "@/lib/app-dialog";
 
 export default function PosOrderHistoryPage() {
   const [terminal, setTerminal] = useState<PosTerminalContext | null | undefined>(undefined);
@@ -102,7 +103,7 @@ export default function PosOrderHistoryPage() {
   };
 
   const handleDelete = async (order: ReceiptListItemDto) => {
-    if (!window.confirm(`${order.orderNumber} nömrəli qəbzi silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`${order.orderNumber} nömrəli qəbzi silmək istəyirsiniz?`)) return;
     setBusyId(order.id);
     try {
       await deleteOrder(order.id);

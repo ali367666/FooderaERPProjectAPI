@@ -33,13 +33,13 @@ public class StartKitchenOrderLineCommandHandler
             cancellationToken);
 
         if (orderLine is null)
-            throw new NotFoundException("Kitchen order line was not found.");
+            throw new NotFoundException("Mətbəx sifarişinin sətri tapılmadı.");
 
         if (orderLine.PreparationType != PreparationType.Kitchen)
-            throw new BadRequestException("This order line is not a kitchen item.");
+            throw new BadRequestException("Bu sətir mətbəx məhsulu deyil.");
 
         if (orderLine.Status != OrderLineStatus.Pending)
-            throw new BadRequestException("Only pending kitchen lines can be accepted.");
+            throw new BadRequestException("Yalnız gözləyən mətbəx sətirləri qəbul edilə bilər.");
 
         orderLine.Status = OrderLineStatus.InPreparation;
         orderLine.KitchenStartedAtUtc = DateTime.UtcNow;

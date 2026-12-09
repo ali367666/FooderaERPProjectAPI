@@ -36,7 +36,7 @@ public class RestaurantSectionRepository : IRestaurantSectionRepository
     public async Task<bool> ExistsByNameAsync(int restaurantId, string name, int? excludeId, CancellationToken cancellationToken)
     {
         return await _context.RestaurantSections
-            .AnyAsync(x => x.RestaurantId == restaurantId && x.Name == name && (excludeId == null || x.Id != excludeId), cancellationToken);
+            .AnyAsync(x => x.RestaurantId == restaurantId && x.Name.ToLower() == name.ToLower() && (excludeId == null || x.Id != excludeId), cancellationToken);
     }
 
     public void Update(RestaurantSection section) => _context.RestaurantSections.Update(section);

@@ -10,5 +10,9 @@ public class UpdateDeliveryIntegrationRequest
     public string? ExternalVenueId { get; set; }
     public string? ApiKey { get; set; }
     public string? WebhookSecret { get; set; }
+
+    /// <summary>A blank key or secret keeps the saved one; these remove it.</summary>
+    public bool ClearApiKey { get; set; }
+    public bool ClearWebhookSecret { get; set; }
     public bool IsActive { get; set; } = true;
 }

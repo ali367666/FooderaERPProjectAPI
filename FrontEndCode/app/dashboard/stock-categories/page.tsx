@@ -28,6 +28,7 @@ import { ApiFormError, getFieldErrorMessage, type FieldErrors } from "@/lib/api-
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { filterBySelectedCompany } from "@/lib/company-scope-utils";
 import { SuperAdminOnly } from "@/components/super-admin-only";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 type CategoryRow = {
   id: string;
@@ -73,7 +74,7 @@ export default function StockCategoriesPage() {
       setCategories(catData);
       if (!companyId) setCompanyId(defaultFormCompanyId(companies, scopeCompanyId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load stock categories.");
+      setError(err instanceof Error ? err.message : "Anbar kateqoriyaları yüklənmədi.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -110,7 +111,7 @@ export default function StockCategoriesPage() {
         description: c.description?.trim() || "—",
         companyId: c.companyId,
         isActive: c.isActive,
-        statusLabel: c.isActive ? "Active" : "Inactive",
+        statusLabel: c.isActive ? "Aktiv" : "Passiv",
       })),
     [categories],
   );
@@ -142,7 +143,7 @@ export default function StockCategoriesPage() {
       },
       {
         id: "name",
-        label: "Category Name",
+        label: "Kateqoriya adı",
         ui: "text",
         match: (row, get) => {
           const q = get("name").trim().toLowerCase();
@@ -176,8 +177,8 @@ export default function StockCategoriesPage() {
         </span>
       ),
     },
-    { key: "name" as const, label: "Category Name" },
-    { key: "description" as const, label: "Description" },
+    { key: "name" as const, label: "Kateqoriya adı" },
+    { key: "description" as const, label: "Təsvir" },
     {
       key: "statusLabel" as const,
       label: "Status",
@@ -225,22 +226,22 @@ export default function StockCategoriesPage() {
       setIsEditMode(true);
       setIsDialogOpen(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to load category.";
+      const message = err instanceof Error ? err.message : "Kateqoriya yüklənmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
   const handleDelete = async (row: CategoryRow) => {
-    if (!window.confirm(`Delete stock category "${row.name}"?`)) return;
+    if (!await confirmDialog(`"${row.name}" kateqoriyasını silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteStockCategory(row.categoryId);
       await loadData(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to delete.";
+      const message = err instanceof Error ? err.message : "Silinmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
@@ -248,11 +249,11 @@ export default function StockCategoriesPage() {
     const trimmed = name.trim();
     const comp = Number(companyId);
     if (!trimmed) {
-      window.alert("Category name is required.");
+      void alertDialog("Kateqoriya adı vacibdir.");
       return;
     }
     if (!Number.isFinite(comp) || comp <= 0) {
-      window.alert("Company is required.");
+      void alertDialog("Şirkət vacibdir.");
       return;
     }
     const parentRaw = parentId.trim();
@@ -260,11 +261,11 @@ export default function StockCategoriesPage() {
     if (parentRaw) {
       const p = Number(parentRaw);
       if (!Number.isFinite(p) || p <= 0) {
-        window.alert("Invalid parent category.");
+        void alertDialog("Ana kateqoriya yanlışdır.");
         return;
       }
       if (isEditMode && editingId != null && p === editingId) {
-        window.alert("A category cannot be its own parent.");
+        void alertDialog("Kateqoriya özünün ana kateqoriyası ola bilməz.");
         return;
       }
       parent = p;
@@ -292,23 +293,23 @@ export default function StockCategoriesPage() {
       await loadData(true);
     } catch (err) {
       if (err instanceof ApiFormError) setFieldErrors(err.fieldErrors);
-      const message = err instanceof Error ? err.message : "Save failed.";
+      const message = err instanceof Error ? err.message : "Yadda saxlanılmadı.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading stock categories...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Anbar kateqoriyaları yüklənir...</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Stock Categories</h1>
-        <p className="text-muted-foreground mt-1">Organize stock items into categories per company.</p>
+        <h1 className="text-3xl font-bold text-foreground">Anbar kateqoriyaları</h1>
+        <p className="text-muted-foreground mt-1">Anbar məhsullarını şirkət üzrə kateqoriyalara bölün.</p>
       </div>
 
       {error && (
@@ -325,12 +326,12 @@ export default function StockCategoriesPage() {
         <AdvancedTableFilters defs={filterDefs} data={scopedRows}>
           {(filtered) => (
             <DataTable
-              title="Stock Category List"
+              title="Anbar kateqoriyalarının siyahısı"
               columns={columns}
               data={filtered}
               idSortKey="categoryId"
               searchableFields={["name", "description", "statusLabel", "id"]}
-              searchPlaceholder="Search categories..."
+              searchPlaceholder="Axtar..."
               onAdd={handleAdd}
               onEdit={handleEdit}
               onDelete={handleDelete}
@@ -340,31 +341,39 @@ export default function StockCategoriesPage() {
 
         <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{isEditMode ? "Edit Stock Category" : "Add Stock Category"}</DialogTitle>
-            <DialogDescription>Define the category name, company, and optional parent.</DialogDescription>
+            <DialogTitle>{isEditMode ? "Anbar kateqoriyasını redaktə et" : "Anbar kateqoriyası əlavə et"}</DialogTitle>
+            <DialogDescription>Kateqoriyanın adını, şirkətini və istəyə bağlı ana kateqoriyasını təyin edin.</DialogDescription>
           </DialogHeader>
 
           <div className="grid grid-cols-1 gap-4">
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Category Name</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Kateqoriya adı</label>
               <Input value={name} onChange={(e) => setName(e.target.value)} />
               {getFieldErrorMessage(fieldErrors, "name") && (
                 <p className="mt-1 text-xs text-red-600">{getFieldErrorMessage(fieldErrors, "name")}</p>
               )}
             </div>
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Description</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Təsvir</label>
               <Input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Optional"
+                placeholder="İstəyə bağlı"
               />
             </div>
             <SuperAdminOnly>
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Company</label>
-              <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={selectClass}>
-                <option value="">Select company</option>
+              <label className="mb-2 block text-sm font-medium text-foreground">Şirkət</label>
+              <select
+                value={companyId}
+                onChange={(e) => {
+                  setCompanyId(e.target.value);
+                  // The parent category belongs to the company that was chosen before.
+                  setParentId("");
+                }}
+                className={selectClass}
+              >
+                <option value="">Şirkət seçin</option>
                 {companiesForForm.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
@@ -377,9 +386,9 @@ export default function StockCategoriesPage() {
             </div>
             </SuperAdminOnly>
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Parent category (optional)</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Ana kateqoriya (istəyə bağlı)</label>
               <select value={parentId} onChange={(e) => setParentId(e.target.value)} className={selectClass}>
-                <option value="">None (root)</option>
+                <option value="">Yoxdur (əsas kateqoriya)</option>
                 {parentOptionsForForm.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
@@ -394,7 +403,7 @@ export default function StockCategoriesPage() {
                 onCheckedChange={(v) => setIsActive(v === true)}
               />
               <label htmlFor="cat-active" className="text-sm font-medium text-foreground cursor-pointer">
-                Active
+                Aktiv
               </label>
             </div>
           </div>
@@ -408,10 +417,10 @@ export default function StockCategoriesPage() {
               }}
               disabled={isSubmitting}
             >
-              Cancel
+              Ləğv et
             </Button>
             <Button onClick={handleSave} disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : "Save"}
+              {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
             </Button>
           </div>
         </DialogContent>

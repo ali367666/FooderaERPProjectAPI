@@ -32,7 +32,6 @@ public class SaveStoreCustomerCommandHandler : StoreCustomersHandlerBase, IReque
         else
         {
             customer = new StoreCustomer { CompanyId = companyId, Code = Guid.NewGuid().ToString("N")[..20], CreatedByUserId = _currentUser.UserId };
-            await _customers.AddCustomerAsync(customer, ct);
         }
 
         var code = string.IsNullOrWhiteSpace(dto.Code) ? null : dto.Code.Trim();
@@ -59,6 +58,10 @@ public class SaveStoreCustomerCommandHandler : StoreCustomersHandlerBase, IReque
         customer.IsActive = dto.IsActive;
         if (code is not null)
             customer.Code = code;
+
+        // Added only now that every check has passed, so a refused card is never left half-built in the context.
+        if (command.Id is null)
+            await _customers.AddCustomerAsync(customer, ct);
 
         await _customers.SaveChangesAsync(ct);
         if (command.Id is null && code is null)

@@ -64,6 +64,19 @@ public sealed class UpdateRestaurantCommandHandler
             return BaseResponse.Fail("Şirkət tapılmadı.");
         }
 
+        if (restaurant.IsHeadOffice)
+        {
+            if (dto.CompanyId != restaurant.CompanyId)
+                return BaseResponse.Fail("Baş ofis başqa şirkətə köçürülə bilməz — əvvəlcə başqa filialı baş ofis edin.");
+
+            if (dto.IsActive == false)
+            {
+                var branches = await _restaurantRepository.GetByCompanyIdAsync(restaurant.CompanyId, cancellationToken);
+                if (branches.Any(b => b.Id != restaurant.Id))
+                    return BaseResponse.Fail("Baş ofisi deaktiv etmək olmaz — əvvəlcə başqa filialı baş ofis edin.");
+            }
+        }
+
         var duplicateNameExists = await _restaurantRepository.ExistsAsync(
             x => x.Id != request.Id &&
                  x.CompanyId == dto.CompanyId &&
@@ -107,7 +120,7 @@ public sealed class UpdateRestaurantCommandHandler
                     EntityName = "Restaurant",
                     EntityId = restaurant.Id.ToString(),
                     ActionType = "Update",
-                    Message = $"Restaurant yeniləndi. Id: {restaurant.Id}, OldName: {oldName}, NewName: {restaurant.Name}, OldDescription: {oldDescription}, NewDescription: {restaurant.Description}, OldAddress: {oldAddress}, NewAddress: {restaurant.Address}, OldPhone: {oldPhone}, NewPhone: {restaurant.Phone}, OldEmail: {oldEmail}, NewEmail: {restaurant.Email}, OldCompanyId: {oldCompanyId}, NewCompanyId: {restaurant.CompanyId}",
+                    Message = $"Filial yeniləndi. Id: {restaurant.Id}, Köhnə ad: {oldName}, Yeni ad: {restaurant.Name}, Köhnə təsvir: {oldDescription}, Yeni təsvir: {restaurant.Description}, Köhnə ünvan: {oldAddress}, Yeni ünvan: {restaurant.Address}, Köhnə telefon: {oldPhone}, Yeni telefon: {restaurant.Phone}, Köhnə e-poçt: {oldEmail}, Yeni e-poçt: {restaurant.Email}, Köhnə şirkət: {oldCompanyId}, Yeni şirkət: {restaurant.CompanyId}",
                     IsSuccess = true,
                     UserId = _currentUserService.UserId
                 },

@@ -1,4 +1,6 @@
-﻿using Application.Common.Interfaces.Abstracts.Repositories;
+using Application.Common.Helpers;
+using Application.Common.Interfaces;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
 using Application.Common.Models;
 using Application.Common.Responce;
@@ -14,12 +16,15 @@ public class DeleteStockRequestCommandHandler
     private readonly IStockRequestRepository _stockRequestRepository;
     private readonly IAuditLogService _auditLogService;
     private readonly ILogger<DeleteStockRequestCommandHandler> _logger;
+    private readonly ICurrentUserService _currentUserService;
 
     public DeleteStockRequestCommandHandler(
         IStockRequestRepository stockRequestRepository,
         IAuditLogService auditLogService,
-        ILogger<DeleteStockRequestCommandHandler> logger)
+        ILogger<DeleteStockRequestCommandHandler> logger,
+        ICurrentUserService currentUserService)
     {
+        _currentUserService = currentUserService;
         _stockRequestRepository = stockRequestRepository;
         _auditLogService = auditLogService;
         _logger = logger;
@@ -36,7 +41,7 @@ public class DeleteStockRequestCommandHandler
         var stockRequest = await _stockRequestRepository
             .GetByIdWithLinesAsync(request.Id, cancellationToken);
 
-        if (stockRequest is null)
+        if (stockRequest is null || !_currentUserService.CanAccessCompany(stockRequest.CompanyId))
         {
             _logger.LogWarning(
                 "Stock request silinmədi. StockRequest tapılmadı. StockRequestId: {StockRequestId}",
@@ -45,7 +50,7 @@ public class DeleteStockRequestCommandHandler
             return new BaseResponse
             {
                 Success = false,
-                Message = "Stock request tapılmadı."
+                Message = "Anbar sorğusu tapılmadı."
             };
         }
 
@@ -59,7 +64,7 @@ public class DeleteStockRequestCommandHandler
             return new BaseResponse
             {
                 Success = false,
-                Message = "Yalnız Draft statusunda olan request silinə bilər."
+                Message = "Yalnız qaralama sorğu silinə bilər."
             };
         }
 
@@ -81,7 +86,7 @@ public class DeleteStockRequestCommandHandler
                     EntityName = "StockRequest",
                     EntityId = stockRequest.Id.ToString(),
                     ActionType = "Delete",
-                    Message = $"StockRequest silindi. Id: {stockRequest.Id}, CompanyId: {oldCompanyId}, RequestingWarehouseId: {oldRequestingWarehouseId}, SupplyingWarehouseId: {oldSupplyingWarehouseId}, Status: {oldStatus}, Note: {oldNote}, LineCount: {oldLineCount}",
+                    Message = $"Anbar sorğusu silindi. Id: {stockRequest.Id}, Şirkət: {oldCompanyId}, Sorğu edən anbar: {oldRequestingWarehouseId}, Təchiz edən anbar: {oldSupplyingWarehouseId}, Status: {AzerbaijaniNames.Value(oldStatus)}, Qeyd: {oldNote}, Sətir sayı: {oldLineCount}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -105,7 +110,7 @@ public class DeleteStockRequestCommandHandler
         return new BaseResponse
         {
             Success = true,
-            Message = "Stock request uğurla silindi."
+            Message = "Anbar sorğusu uğurla silindi."
         };
     }
 }

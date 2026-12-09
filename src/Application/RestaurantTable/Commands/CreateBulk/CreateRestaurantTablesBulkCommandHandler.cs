@@ -37,6 +37,9 @@ public class CreateRestaurantTablesBulkCommandHandler
     {
         var dto = command.Request;
         var companyId = _currentUser.CompanyId;
+        // the SuperAdmin acts in the branch's company even when no company is picked in the dashboard filter
+        if (_currentUser.IsSuperAdmin)
+            companyId = await _tables.GetRestaurantCompanyIdAsync(dto.RestaurantId, cancellationToken) ?? companyId;
         var sectionId = dto.SectionId is > 0 ? dto.SectionId : null;
 
         if (!await _tables.RestaurantExistsAsync(companyId, dto.RestaurantId, cancellationToken))
@@ -86,7 +89,7 @@ public class CreateRestaurantTablesBulkCommandHandler
                     EntityName = "RestaurantTable",
                     EntityId = dto.RestaurantId.ToString(),
                     ActionType = "Create",
-                    Message = $"{names.Count} masa birdən yaradıldı. RestaurantId: {dto.RestaurantId}, {names[0]} - {names[^1]}",
+                    Message = $"{names.Count} masa birdən yaradıldı. Filial: {dto.RestaurantId}, {names[0]} - {names[^1]}",
                     IsSuccess = true
                 },
                 cancellationToken);

@@ -1,6 +1,8 @@
 using Application.Counterparty.Dtos.Response;
 using Application.Counterparty.Queries.GetCounterpartyCards;
 using Application.Counterparty.Commands;
+using Application.Counterparty.Commands.PayCounterpartyDebt;
+using Application.Counterparty.Dtos.Request;
 using Application.Counterparty.Dtos;
 using Application.Counterparty.Queries;
 using Domain.Constants;
@@ -89,6 +91,14 @@ public class CounterpartiesController : ControllerBase
         var result = await _mediator.Send(new AdjustCounterpartyDebtCommand(id, request));
         return Ok(result);
     }
+
+    /// <summary>A debt paid at the cash desk: lowers the debt and puts the money into the branch's till in one step.</summary>
+    [Authorize(Policy = AppPermissions.CounterpartyUpdate)]
+    [Authorize(Policy = AppPermissions.CashRegisterManage)]
+    [HttpPost("{id:int}/pay-debt")]
+    public async Task<ActionResult<CounterpartyResponse>> PayDebt(
+        int id, [FromBody] PayCounterpartyDebtRequest request, CancellationToken ct)
+        => Ok(await _mediator.Send(new PayCounterpartyDebtCommand(id, request), ct));
 
     [Authorize(Policy = AppPermissions.CounterpartyView)]
     [HttpGet("summary")]

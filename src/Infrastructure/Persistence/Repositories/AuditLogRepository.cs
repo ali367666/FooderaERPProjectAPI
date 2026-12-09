@@ -32,13 +32,13 @@ public class AuditLogRepository : IAuditLogRepository
             query = query.Where(x => x.CompanyId == companyId.Value);
 
         if (!string.IsNullOrWhiteSpace(entityName))
-            query = query.Where(x => x.EntityName.Contains(entityName));
+            query = query.Where(x => x.EntityName.ToLower().Contains(entityName.ToLower()));
 
         if (!string.IsNullOrWhiteSpace(entityId))
-            query = query.Where(x => x.EntityId.Contains(entityId));
+            query = query.Where(x => x.EntityId.ToLower().Contains(entityId.ToLower()));
 
         if (!string.IsNullOrWhiteSpace(actionType))
-            query = query.Where(x => x.ActionType.Contains(actionType));
+            query = query.Where(x => x.ActionType.ToLower().Contains(actionType.ToLower()));
 
         if (userId.HasValue)
             query = query.Where(x => x.UserId == userId.Value);
@@ -75,19 +75,19 @@ public class AuditLogRepository : IAuditLogRepository
 
         if (!string.IsNullOrWhiteSpace(filter.User))
         {
-            var user = filter.User.Trim();
+            var user = filter.User.Trim().ToLower();
             query = query.Where(x => x.User != null
-                && (x.User.FullName.Contains(user) || (x.User.Email != null && x.User.Email.Contains(user))));
+                && (x.User.FullName.ToLower().Contains(user) || (x.User.Email != null && x.User.Email.ToLower().Contains(user))));
         }
 
         if (!string.IsNullOrWhiteSpace(filter.ActionType))
-            query = query.Where(x => x.ActionType.Contains(filter.ActionType.Trim()));
+            query = query.Where(x => x.ActionType.ToLower().Contains(filter.ActionType.Trim().ToLower()));
 
         if (!string.IsNullOrWhiteSpace(filter.EntityName))
-            query = query.Where(x => x.EntityName.Contains(filter.EntityName.Trim()));
+            query = query.Where(x => x.EntityName.ToLower().Contains(filter.EntityName.Trim().ToLower()));
 
         if (!string.IsNullOrWhiteSpace(filter.EntityId))
-            query = query.Where(x => x.EntityId.Contains(filter.EntityId.Trim()));
+            query = query.Where(x => x.EntityId.ToLower().Contains(filter.EntityId.Trim().ToLower()));
 
         if (filter.UserId.HasValue)
             query = query.Where(x => x.UserId == filter.UserId.Value);
@@ -120,16 +120,16 @@ public class AuditLogRepository : IAuditLogRepository
         if (string.IsNullOrWhiteSpace(search))
             return query;
 
-        var s = search.Trim();
+        var s = search.Trim().ToLower();
         return query.Where(x =>
-            (x.Message != null && x.Message.Contains(s)) ||
-            (x.EntityName != null && x.EntityName.Contains(s)) ||
-            (x.EntityId != null && x.EntityId.Contains(s)) ||
-            (x.ActionType != null && x.ActionType.Contains(s)) ||
-            (x.OldValues != null && x.OldValues.Contains(s)) ||
-            (x.NewValues != null && x.NewValues.Contains(s)) ||
-            (x.User != null && x.User.FullName != null && x.User.FullName.Contains(s)) ||
-            (x.User != null && x.User.Email != null && x.User.Email.Contains(s)));
+            (x.Message != null && x.Message.ToLower().Contains(s)) ||
+            (x.EntityName != null && x.EntityName.ToLower().Contains(s)) ||
+            (x.EntityId != null && x.EntityId.ToLower().Contains(s)) ||
+            (x.ActionType != null && x.ActionType.ToLower().Contains(s)) ||
+            (x.OldValues != null && x.OldValues.ToLower().Contains(s)) ||
+            (x.NewValues != null && x.NewValues.ToLower().Contains(s)) ||
+            (x.User != null && x.User.FullName != null && x.User.FullName.ToLower().Contains(s)) ||
+            (x.User != null && x.User.Email != null && x.User.Email.ToLower().Contains(s)));
     }
 
     public async Task<AuditLog?> GetByIdAsync(long id, CancellationToken cancellationToken)

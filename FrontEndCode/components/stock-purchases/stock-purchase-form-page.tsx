@@ -14,6 +14,7 @@ import {
 import { StockPurchaseMasterForm } from "./stock-purchase-master-form";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { toApiFormError } from "@/lib/api-error";
+import { Button } from "@/components/ui/button";
 import { PurchaseWaitInfo } from "@/components/purchase-wait-info";
 import { StockPurchaseStatus } from "@/lib/services/stock-purchase-service";
 
@@ -35,7 +36,7 @@ export function StockPurchaseFormPage({ id, mode }: Props) {
         const data = await getStockPurchaseById(id);
         setPurchase(data);
       } catch (e) {
-        toast.error(toApiFormError(e, "Failed to load purchase").message);
+        toast.error(toApiFormError(e, "Alış yüklənmədi").message);
       } finally {
         setLoading(false);
       }
@@ -45,21 +46,33 @@ export function StockPurchaseFormPage({ id, mode }: Props) {
   const companyId = purchase?.companyId ?? selectedCompanyId ?? 0;
   const readOnly = mode === "view";
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (loading) return <p className="text-sm text-muted-foreground">Yüklənir…</p>;
+
+  // Without the document an empty form would be shown, and saving it would write over what is there.
+  if (id != null && !purchase) {
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-destructive">Sənəd yüklənmədi.</p>
+        <Button type="button" variant="outline" onClick={() => router.push("/dashboard/stock-purchases")}>
+          Siyahıya qayıt
+        </Button>
+      </div>
+    );
+  }
 
   async function handleSave(payload: CreateStockPurchasePayload | UpdateStockPurchasePayload) {
     if (id == null) {
       const newId = await createStockPurchase(payload as CreateStockPurchasePayload);
-      toast.success("Stock purchase created");
+      toast.success("Alış yaradıldı");
       router.push(`/dashboard/stock-purchases/${newId}?mode=view`);
     } else {
       await updateStockPurchase(id, payload as UpdateStockPurchasePayload);
-      toast.success("Stock purchase updated");
+      toast.success("Alış yeniləndi");
       router.push(`/dashboard/stock-purchases/${id}?mode=view`);
     }
   }
 
-  const title = mode === "create" ? "New Stock Purchase" : mode === "edit" ? "Edit Stock Purchase" : `Stock Purchase — ${purchase?.documentNo}`;
+  const title = mode === "create" ? "Yeni alış" : mode === "edit" ? "Alışı redaktə et" : `Alış — ${purchase?.documentNo}`;
 
   return (
     <div className="space-y-6">

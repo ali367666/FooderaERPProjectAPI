@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
@@ -38,6 +39,9 @@ public class CreateRestaurantTableCommandHandler
     {
         var dto = request.Request;
         var companyId = _currentUserService.CompanyId;
+        // the SuperAdmin acts in the branch's company even when no company is picked in the dashboard filter
+        if (_currentUserService.IsSuperAdmin)
+            companyId = await _restaurantTableRepository.GetRestaurantCompanyIdAsync(dto.RestaurantId, cancellationToken) ?? companyId;
         var trimmedName = dto.Name.Trim();
 
         _logger.LogInformation(
@@ -113,7 +117,7 @@ public class CreateRestaurantTableCommandHandler
                     EntityName = "RestaurantTable",
                     EntityId = table.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"RestaurantTable yaradıldı. Id: {table.Id}, RestaurantId: {table.RestaurantId}, Name: {table.Name}, Capacity: {table.Capacity}, IsActive: {table.IsActive}, IsOccupied: {table.IsOccupied}",
+                    Message = $"Masa yaradıldı. Id: {table.Id}, Filial: {table.RestaurantId}, Ad: {table.Name}, Tutum: {table.Capacity}, Aktiv: {AzerbaijaniNames.Value(table.IsActive)}, Dolu: {AzerbaijaniNames.Value(table.IsOccupied)}",
                     IsSuccess = true
                 },
                 cancellationToken);

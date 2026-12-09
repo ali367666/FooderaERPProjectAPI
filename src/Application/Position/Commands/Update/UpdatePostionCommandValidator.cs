@@ -8,17 +8,17 @@ public class UpdatePositionCommandValidator : AbstractValidator<UpdatePositionCo
     {
         RuleFor(x => x.Id)
             .GreaterThan(0)
-            .WithMessage("Id must be greater than 0.");
+            .WithMessage("Qeyd düzgün seçilməyib.");
 
         // 0 = no department chosen: allowed only for a company without the Departments module (the handler refuses it otherwise).
         RuleFor(x => x.Request.DepartmentId)
             .GreaterThanOrEqualTo(0)
-            .WithMessage("DepartmentId must not be negative.");
+            .WithMessage("Şöbə düzgün seçilməyib.");
 
         RuleFor(x => x.Request.Name)
             .NotEmpty()
-            .WithMessage("Position name is required.")
+            .WithMessage("Vəzifənin adını daxil edin.")
             .MaximumLength(100)
-            .WithMessage("Position name cannot exceed 100 characters.");
+            .WithMessage("Vəzifənin adı 100 simvoldan uzun ola bilməz.");
     }
 }

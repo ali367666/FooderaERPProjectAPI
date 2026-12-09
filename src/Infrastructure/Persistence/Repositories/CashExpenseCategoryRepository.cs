@@ -24,7 +24,7 @@ public class CashExpenseCategoryRepository : ICashExpenseCategoryRepository
         => _context.CashExpenseCategories.FirstOrDefaultAsync(c => c.Id == id && c.CompanyId == companyId, cancellationToken);
 
     public Task<bool> NameExistsAsync(int companyId, string name, CancellationToken cancellationToken)
-        => _context.CashExpenseCategories.AnyAsync(c => c.CompanyId == companyId && c.Name == name, cancellationToken);
+        => _context.CashExpenseCategories.AnyAsync(c => c.CompanyId == companyId && c.Name.ToLower() == name.ToLower(), cancellationToken);
 
     public async Task AddAsync(CashExpenseCategory category, CancellationToken cancellationToken)
         => await _context.CashExpenseCategories.AddAsync(category, cancellationToken);

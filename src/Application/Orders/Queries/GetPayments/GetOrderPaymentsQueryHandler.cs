@@ -27,7 +27,7 @@ public class GetOrderPaymentsQueryHandler : IRequestHandler<GetOrderPaymentsQuer
     {
         var order = await _orderRepository.GetByIdWithLinesAsync(request.OrderId, _currentUserService.CompanyId, cancellationToken);
         if (order is null)
-            throw new NotFoundException("Order not found.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         var payments = await _paymentRepository.GetByOrderIdAsync(order.Id, cancellationToken);
         var lines = OrderPaymentMath.ActiveLines(order);

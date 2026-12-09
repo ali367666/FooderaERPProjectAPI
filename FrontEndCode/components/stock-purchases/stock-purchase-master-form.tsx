@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { selectable } from "@/lib/selectable";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -24,6 +25,7 @@ import { getStockItemsForAllCompanies } from "@/lib/services/stock-item-service"
 import { NewStockItemButton } from "@/components/stock/new-stock-item-button";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { toApiFormError } from "@/lib/api-error";
+import { localIsoDate } from "@/lib/reservation-rules";
 
 type LineState = {
   key: string;
@@ -48,10 +50,11 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
   const [currency, setCurrency] = useState<PurchaseCurrencyValue>(initial?.currency ?? PurchaseCurrency.AZN);
   const [exchangeRate, setExchangeRate] = useState(String(initial?.exchangeRate ?? 1));
   const [purchaseDate, setPurchaseDate] = useState(
-    initial?.purchaseDate ? initial.purchaseDate.slice(0, 10) : new Date().toISOString().slice(0, 10)
+    initial?.purchaseDate ? initial.purchaseDate.slice(0, 10) : localIsoDate()
   );
   const [warehouseId, setWarehouseId] = useState<number | "">(initial?.warehouseId ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
+  const [supplierInvoiceNo, setSupplierInvoiceNo] = useState(initial?.supplierInvoiceNo ?? "");
   const [lines, setLines] = useState<LineState[]>(
     initial?.lines.map((l) => ({
       key: String(l.id),
@@ -62,9 +65,9 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
     })) ?? []
   );
 
-  const [warehouses, setWarehouses] = useState<{ id: number; name: string }[]>([]);
+  const [warehouses, setWarehouses] = useState<{ id: number; name: string; isActive?: boolean }[]>([]);
   const [counterparties, setCounterparties] = useState<{ id: number; name: string }[]>([]);
-  const [stockItems, setStockItems] = useState<{ id: number; name: string }[]>([]);
+  const [stockItems, setStockItems] = useState<{ id: number; name: string; isActive?: boolean }[]>([]);
   const [fetchingRate, setFetchingRate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -171,9 +174,12 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
     for (const l of lines) {
       if (!l.stockItemId) errs.push("Bütün sətirlərdə məhsul seçilməlidir.");
       if (!(parseFloat(l.quantity) > 0)) errs.push("Miqdar 0-dan böyük olmalıdır.");
+      // A free item is typed as 0; an empty field is a price that was forgotten.
+      if (l.unitPriceForeign.trim() === "") errs.push("Qiymət yazılmalıdır.");
       if (parseFloat(l.unitPriceForeign) < 0) errs.push("Qiymət mənfi ola bilməz.");
     }
-    if (errs.length) { setErrors(errs); return; }
+    if (!(parseFloat(exchangeRate) > 0)) errs.push("Məzənnə 0-dan böyük olmalıdır.");
+    if (errs.length) { setErrors([...new Set(errs)]); return; }
     setErrors([]);
     setSaving(true);
     try {
@@ -185,6 +191,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
         purchaseDate: new Date(purchaseDate).toISOString(),
         warehouseId: Number(warehouseId),
         note: note.trim() || null,
+        supplierInvoiceNo: supplierInvoiceNo.trim() || null,
         lines: lines.map((l) => ({
           id: l.key.startsWith("new-") ? undefined : Number(l.key),
           stockItemId: Number(l.stockItemId),
@@ -194,7 +201,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
       };
       await onSave(payload);
     } catch (e) {
-      toast.error(toApiFormError(e, "Save failed").message);
+      toast.error(toApiFormError(e, "Yadda saxlamaq alınmadı").message);
     } finally {
       setSaving(false);
     }
@@ -225,16 +232,27 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
         </div>
 
         <div className="space-y-1.5">
-          <Label>Purchase Date *</Label>
+          <Label htmlFor="supplier-invoice-no">Təchizatçının qaimə №</Label>
+          <Input
+            id="supplier-invoice-no"
+            maxLength={100}
+            value={supplierInvoiceNo}
+            onChange={(e) => setSupplierInvoiceNo(e.target.value)}
+            disabled={readOnly}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label>Alış tarixi *</Label>
           <Input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} disabled={readOnly} />
         </div>
 
         <div className="space-y-1.5">
-          <Label>Warehouse *</Label>
+          <Label>Anbar *</Label>
           <Select value={String(warehouseId)} onValueChange={(v) => setWarehouseId(Number(v))} disabled={readOnly}>
             <SelectTrigger><SelectValue placeholder="Anbar seçin" /></SelectTrigger>
             <SelectContent>
-              {warehouses.map((w) => (
+              {selectable(warehouses, warehouseId).map((w) => (
                 <SelectItem key={w.id} value={String(w.id)}>{w.name}</SelectItem>
               ))}
             </SelectContent>
@@ -242,7 +260,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
         </div>
 
         <div className="space-y-1.5">
-          <Label>Currency</Label>
+          <Label>Valyuta</Label>
           <Select value={String(currency)} onValueChange={(v) => setCurrency(Number(v) as PurchaseCurrencyValue)} disabled={readOnly}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -254,7 +272,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
         </div>
 
         <div className="space-y-1.5">
-          <Label>Exchange Rate (1 {currencyCode} = ? AZN)</Label>
+          <Label>Məzənnə (1 {currencyCode} = ? AZN)</Label>
           <div className="flex gap-2">
             <Input
               type="number"
@@ -281,24 +299,24 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
             onCheckedChange={(v) => setIsImport(v === true)}
             disabled={readOnly}
           />
-          <Label htmlFor="isImport">Import (xarici alış)</Label>
+          <Label htmlFor="isImport">İdxal (xarici alış)</Label>
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <Label>Note</Label>
+        <Label>Qeyd</Label>
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} disabled={readOnly} rows={2} placeholder="Qeyd..." />
       </div>
 
       {/* Lines */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="font-medium">Purchase Lines</h3>
+          <h3 className="font-medium">Alış sətirləri</h3>
           {!readOnly && (
             <div className="flex gap-2">
               <NewStockItemButton companyId={companyId} onCreated={addCreatedItem} />
               <Button type="button" variant="outline" size="sm" onClick={addLine}>
-                <Plus className="h-4 w-4 mr-1" /> Add line
+                <Plus className="h-4 w-4 mr-1" /> Sətir əlavə et
               </Button>
             </div>
           )}
@@ -308,13 +326,13 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/40">
-                <th className="text-left py-2 px-3 font-medium">Stock Item</th>
-                <th className="text-right py-2 px-3 font-medium">Qty</th>
-                <th className="text-right py-2 px-3 font-medium">Unit Price ({currencyCode})</th>
-                <th className="text-right py-2 px-3 font-medium">Exchange Rate</th>
-                <th className="text-right py-2 px-3 font-medium">Unit Price (AZN)</th>
-                <th className="text-right py-2 px-3 font-medium">Total ({currencyCode})</th>
-                <th className="text-right py-2 px-3 font-medium">Total (AZN)</th>
+                <th className="text-left py-2 px-3 font-medium">Məhsul</th>
+                <th className="text-right py-2 px-3 font-medium">Miqdar</th>
+                <th className="text-right py-2 px-3 font-medium">Vahid qiyməti ({currencyCode})</th>
+                <th className="text-right py-2 px-3 font-medium">Məzənnə</th>
+                <th className="text-right py-2 px-3 font-medium">Vahid qiyməti (AZN)</th>
+                <th className="text-right py-2 px-3 font-medium">Cəmi ({currencyCode})</th>
+                <th className="text-right py-2 px-3 font-medium">Cəmi (AZN)</th>
                 {!readOnly && <th className="w-10" />}
               </tr>
             </thead>
@@ -322,7 +340,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
               {lines.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-6 text-center text-muted-foreground text-sm">
-                    Sətir yoxdur. &quot;Add line&quot; ilə əlavə edin.
+                    Sətir yoxdur. &quot;Sətir əlavə et&quot; ilə əlavə edin.
                   </td>
                 </tr>
               ) : (
@@ -342,7 +360,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
                           >
                             <SelectTrigger className="h-8 min-w-[160px]"><SelectValue placeholder="Seçin" /></SelectTrigger>
                             <SelectContent>
-                              {stockItems.map((s) => (
+                              {selectable(stockItems, l.stockItemId).map((s) => (
                                 <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
                               ))}
                             </SelectContent>
@@ -385,7 +403,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
             {lines.length > 0 && (
               <tfoot>
                 <tr className="border-t border-border bg-muted/20 font-medium">
-                  <td colSpan={5} className="py-2 px-3 text-right">Total:</td>
+                  <td colSpan={5} className="py-2 px-3 text-right">Cəmi:</td>
                   <td className="py-2 px-3 text-right tabular-nums">{totalForeign.toFixed(2)} {currencyCode}</td>
                   <td className="py-2 px-3 text-right tabular-nums">{totalAzn.toFixed(2)} ₼</td>
                   {!readOnly && <td />}
@@ -398,11 +416,11 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
 
       {/* Actions */}
       <div className="flex justify-end gap-3">
-        <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
+        <Button type="button" variant="outline" onClick={onCancel}>Ləğv et</Button>
         {!readOnly && (
           <Button type="submit" disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Save
+            Yadda saxla
           </Button>
         )}
       </div>

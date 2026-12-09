@@ -11,6 +11,7 @@ import {
   CalendarPlus,
   Lock,
   LogOut,
+  PartyPopper,
   Receipt,
   RefreshCw,
   SearchX,
@@ -57,6 +58,7 @@ import { getRestaurantSections, type RestaurantSection } from "@/lib/services/re
 import { getReservations, type ReservationDto } from "@/lib/services/reservation-service";
 import { NewReservationDialog } from "@/components/pos/new-reservation-dialog";
 import { ReservationActionsDialog } from "@/components/pos/reservation-actions-dialog";
+import { WalkInBanquetDialog } from "@/components/pos/walk-in-banquet-dialog";
 import { isReservationExpired, localIsoDate, reservationEndMs, reservationStartMs } from "@/lib/reservation-rules";
 import { useHasPermission, usePermissionSet } from "@/hooks/use-auth-permissions";
 import { ANY_POS_REPORT_PERMISSION } from "@/lib/pos-reports";
@@ -165,6 +167,7 @@ export default function PosTablesPage() {
   const [guestCountInput, setGuestCountInput] = useState("");
   const [currentEmployeeId, setCurrentEmployeeId] = useState<number | null>(null);
   const [todayReservations, setTodayReservations] = useState<ReservationDto[]>([]);
+  const [banquetOpen, setBanquetOpen] = useState(false);
   const [deliveryDialogOpen, setDeliveryDialogOpen] = useState(false);
   const [deliveryAddressInput, setDeliveryAddressInput] = useState("");
   const [deliveryPhoneInput, setDeliveryPhoneInput] = useState("");
@@ -251,13 +254,16 @@ export default function PosTablesPage() {
     setLoading(true);
     setError(null);
     try {
-      const [allTables, allOrders] = await Promise.all([getRestaurantTables(), getOrders()]);
+      const [allTables, allOrders] = await Promise.all([getRestaurantTables(),
+        getOrders({ activeOnly: true, restaurantId: terminal.restaurantId }),
+      ]);
       const restaurantTables = allTables.filter(
         (t) => !terminal.restaurantId || t.restaurantId === terminal.restaurantId,
       );
       const merged: TableWithOrder[] = restaurantTables.map((t) => {
+        // A banquet is one bill on several tables: each of them is taken, not only the first.
         const activeOrder =
-          allOrders.find((o) => o.tableId === t.id && isActiveStatus(o.status)) ?? null;
+          allOrders.find((o) => (o.tableId === t.id || o.banquetTableIds?.includes(t.id)) && isActiveStatus(o.status)) ?? null;
         return { ...t, activeOrder };
       });
       setTables(merged);
@@ -315,10 +321,14 @@ export default function PosTablesPage() {
     }
   }, [todayReservations, now, branding]);
 
+  /** A banquet holds all of its tables, an ordinary reservation just its one. */
+  const holdsTable = (r: ReservationDto, tableId: number) =>
+    r.tableId === tableId || (r.banquetTables?.some((t) => t.id === tableId) ?? false);
+
   /** The reservation that stands for the table on the tables screen: an expired one first, else the soonest. */
   const findTableReservation = (tableId: number): ReservationDto | null => {
     const nowMs = Date.now();
-    const mine = todayReservations.filter((r) => r.tableId === tableId);
+    const mine = todayReservations.filter((r) => holdsTable(r, tableId));
     return (
       mine.find((r) => isReservationExpired(r, nowMs)) ??
       [...mine].sort((x, y) => reservationStartMs(x) - reservationStartMs(y))[0] ??
@@ -338,7 +348,7 @@ export default function PosTablesPage() {
     const nowMs = Date.now();
     const before = reservationBlockMinutes > 0 ? reservationBlockMinutes : 30;
     for (const r of todayReservations) {
-      if (r.tableId !== tableId) continue;
+      if (!holdsTable(r, tableId)) continue;
       if (r.status !== "Pending" && r.status !== "Confirmed") continue;
       const start = reservationStartMs(r);
       if (!Number.isFinite(start)) continue;
@@ -442,6 +452,12 @@ export default function PosTablesPage() {
     const canOverrideOwnership = branding?.singleWaiterMode === true ? false : canViewAllTables;
     if (!canOverrideOwnership && currentEmployeeId != null && order.waiterId !== currentEmployeeId) {
       toast.error("Bu masa başqa ofisiantə aiddir.");
+      return;
+    }
+    // The room's time is only added up when the clock stops: the cashier has to see that sum before taking it.
+    if (order.tableRentalStartedAt != null && order.tableRentalStoppedAt == null) {
+      toast.info(`${table.name}: vaxt hesabı açıqdır — ödənişi sifariş ekranından edin.`);
+      router.push(`/pos/order/${order.id}`);
       return;
     }
     if (order.lines.length === 0) {
@@ -949,6 +965,9 @@ export default function PosTablesPage() {
             onClick={startWaiterChange}
           />
         )}
+        {canQuickSale && !!terminal?.restaurantId && (
+          <ActionButton icon={PartyPopper} label="Banket aç" disabled={modeBusy} onClick={() => setBanquetOpen(true)} />
+        )}
         {canQuickSale && (
           <ActionButton
             icon={ShoppingBag}
@@ -1067,6 +1086,14 @@ export default function PosTablesPage() {
           const table = tables.find((t) => t.id === done.tableId);
           if (table && !table.activeOrder) proceedToOpenTable(table);
         }}
+        onBanquetOpened={(orderId) => router.push(`/pos/order/${orderId}`)}
+      />
+
+      <WalkInBanquetDialog
+        open={banquetOpen}
+        restaurantId={terminal?.restaurantId ?? 0}
+        onClose={() => setBanquetOpen(false)}
+        onOpened={(orderId) => router.push(`/pos/order/${orderId}`)}
       />
 
       <Dialog open={deliveryDialogOpen} onOpenChange={(o) => !o && setDeliveryDialogOpen(false)}>

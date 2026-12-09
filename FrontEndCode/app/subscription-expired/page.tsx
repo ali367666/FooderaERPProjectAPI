@@ -3,13 +3,15 @@
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { clearStoredAuth } from "@/lib/auth-client";
 
 function Content() {
   const archived = useSearchParams().get("reason") === "archived";
 
   const logout = () => {
+    // Only the sign-in goes: the till stays registered and set up for whoever signs in next.
     try {
-      localStorage.clear();
+      clearStoredAuth();
     } catch {}
     window.location.href = "/login";
   };

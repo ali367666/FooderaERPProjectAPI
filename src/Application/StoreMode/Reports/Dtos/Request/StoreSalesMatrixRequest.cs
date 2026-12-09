@@ -8,6 +8,8 @@ public class StoreSalesMatrixRequest
 {
     public DateTime From { get; set; }
     public DateTime To { get; set; }
+    /// <summary>One branch only; empty = every branch the user may see.</summary>
+    public int? RestaurantId { get; set; }
     public List<string> GroupBy { get; set; } = new();
     public List<int>? CustomerIds { get; set; }
     public List<int>? RegisterIds { get; set; }

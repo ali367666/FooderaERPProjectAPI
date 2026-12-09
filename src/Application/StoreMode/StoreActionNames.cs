@@ -1,0 +1,63 @@
+namespace Application.StoreMode;
+
+/// <summary>What the audit log calls each store command (the command's name without "Command").</summary>
+public static class StoreActionNames
+{
+    private static readonly Dictionary<string, string> Names = new(StringComparer.Ordinal)
+    {
+        ["SaveStoreUserAccess"] = "istifadəçinin icazələri yadda saxlanıldı",
+        ["CheckStoreApproval"] = "menecer təsdiqi yoxlanıldı",
+        ["CancelStoreBulkDocuments"] = "sənədlər toplu ləğv edildi",
+        ["DeleteStoreMarkedItems"] = "işarələnmiş qeydlər silindi",
+        ["MarkStoreBulkItems"] = "qeydlər toplu işarələndi",
+        ["AddStoreCashMovement"] = "kassa mədaxil/məxarici yazıldı",
+        ["CancelStoreExpense"] = "xərc ləğv edildi",
+        ["CloseStoreShift"] = "növbə bağlandı",
+        ["CreateStoreExpense"] = "xərc yazıldı",
+        ["OpenStoreShift"] = "növbə açıldı",
+        ["ReopenStoreShift"] = "növbə yenidən açıldı",
+        ["SaveStoreExpenseItem"] = "xərc maddəsi yadda saxlanıldı",
+        ["SaveStoreRegister"] = "kassa yadda saxlanıldı",
+        ["ImportStoreProducts"] = "məhsullar fayldan yükləndi",
+        ["SaveStoreCategory"] = "kateqoriya yadda saxlanıldı",
+        ["SaveStoreProduct"] = "məhsul yadda saxlanıldı",
+        ["SetStoreProductsBonus"] = "məhsulların bonusu dəyişdirildi",
+        ["CorrectStoreSale"] = "satışa düzəliş edildi",
+        ["ReopenStorePurchase"] = "alış yenidən açıldı",
+        ["AdjustStoreBonus"] = "bonus balansı düzəldildi",
+        ["CreateStoreCustomerPayment"] = "müştəridən ödəniş qəbul edildi",
+        ["SaveStoreCustomer"] = "müştəri yadda saxlanıldı",
+        ["DiscardStoreHeldSale"] = "saxlanmış satış silindi",
+        ["HoldStoreSale"] = "satış saxlanıldı",
+        ["ResumeStoreHeldSale"] = "saxlanmış satış davam etdirildi",
+        ["SaveStoreQuickSlot"] = "sürətli düymə yadda saxlanıldı",
+        ["RetryStoreFiscal"] = "fiskal çek təkrar göndərildi",
+        ["SaveStoreBranchPrices"] = "filial qiymətləri yadda saxlanıldı",
+        ["CreateStoreExchange"] = "dəyişdirmə edildi",
+        ["CreateStoreReturn"] = "qaytarma edildi",
+        ["CancelStoreSale"] = "satış ləğv edildi",
+        ["CreateStoreSale"] = "satış edildi",
+        ["AdjustStoreStock"] = "anbar qalığı düzəldildi",
+        ["UpdateStoreSettings"] = "mağaza tənzimləmələri dəyişdirildi",
+        ["PushStoreSync"] = "oflayn satışlar sinxronlaşdırıldı",
+        ["CancelStorePurchase"] = "alış ləğv edildi",
+        ["ConfirmStorePurchase"] = "alış təsdiq edildi",
+        ["CreateStoreSupplierPayment"] = "təchizatçıya ödəniş edildi",
+        ["ReturnStorePurchase"] = "təchizatçıya mal qaytarıldı",
+        ["ReverseStoreCustomerPayment"] = "müştəri ödənişi geri qaytarıldı",
+        ["ReverseStoreSupplierPayment"] = "təchizatçı ödənişi geri qaytarıldı",
+        ["SaveStorePurchase"] = "alış yadda saxlanıldı",
+        ["SaveStoreSupplier"] = "təchizatçı yadda saxlanıldı",
+        ["CancelStoreInventory"] = "inventarizasiya ləğv edildi",
+        ["CancelStoreTransfer"] = "yerdəyişmə ləğv edildi",
+        ["ConfirmStoreInventory"] = "inventarizasiya təsdiq edildi",
+        ["ReceiveStoreTransfer"] = "yerdəyişmə qəbul edildi",
+        ["SaveStoreInventoryCounts"] = "inventarizasiya sayımı yadda saxlanıldı",
+        ["SaveStoreTransfer"] = "yerdəyişmə yadda saxlanıldı",
+        ["ShipStoreTransfer"] = "yerdəyişmə yola salındı",
+        ["StartStoreInventory"] = "inventarizasiya başladıldı",
+        ["SubmitStoreTransfer"] = "yerdəyişmə təsdiqə göndərildi",
+    };
+
+    public static string Of(string action) => Names.GetValueOrDefault(action, action);
+}

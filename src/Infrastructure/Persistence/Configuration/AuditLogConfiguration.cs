@@ -43,6 +43,8 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         builder.HasIndex(x => x.CompanyId);
         builder.HasIndex(x => x.UserId);
         builder.HasIndex(x => x.CreatedAtUtc);
+        // The log page is always one company, newest first.
+        builder.HasIndex(x => new { x.CompanyId, x.CreatedAtUtc });
 
         builder.HasOne(x => x.User)
             .WithMany()

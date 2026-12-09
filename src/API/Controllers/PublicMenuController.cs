@@ -1,3 +1,5 @@
+using API.Extensions;
+using Microsoft.AspNetCore.RateLimiting;
 using Application.PublicMenu.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -8,6 +10,7 @@ namespace WebApi.Controllers;
 [Route("api/public-menu")]
 [ApiController]
 [AllowAnonymous]
+[EnableRateLimiting(RateLimitingExtensions.Public)]
 public class PublicMenuController : ControllerBase
 {
     private readonly IMediator _mediator;

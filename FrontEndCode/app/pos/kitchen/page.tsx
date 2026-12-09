@@ -63,7 +63,6 @@ export default function PosKitchenPage() {
     return () => window.clearInterval(id);
   }, []);
 
-  const canManage = useHasPermission("Kitchen.StartPreparing") || useHasPermission("Kitchen.MarkReady");
   const canStart = useHasPermission("Kitchen.StartPreparing");
   const canMarkReady = useHasPermission("Kitchen.MarkReady");
 
@@ -80,7 +79,6 @@ export default function PosKitchenPage() {
 
   const load = useCallback(async () => {
     if (!terminal?.restaurantId) return;
-    setLoading(true);
     setError(null);
     try {
       const data = await getKitchenOrders(terminal.restaurantId);
@@ -178,7 +176,7 @@ export default function PosKitchenPage() {
                       Gözlədə — {Math.ceil((new Date(line.holdUntilUtc).getTime() - now) / 60000)} dəq sonra
                     </p>
                   )}
-                  {canManage && line.kitchenStatus === "Pending" && canStart && (
+                  {line.kitchenStatus === "Pending" && canStart && (
                     <Button
                       size="sm"
                       variant="secondary"
@@ -189,7 +187,7 @@ export default function PosKitchenPage() {
                       Başla
                     </Button>
                   )}
-                  {canManage && line.kitchenStatus === "InPreparation" && canMarkReady && (
+                  {line.kitchenStatus === "InPreparation" && canMarkReady && (
                     <Button
                       size="sm"
                       variant="secondary"

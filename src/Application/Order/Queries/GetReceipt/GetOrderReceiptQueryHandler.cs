@@ -31,7 +31,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
     {
         var order = await _orderRepository.GetByIdAsync(request.OrderId, _currentUserService.CompanyId, cancellationToken);
         if (order is null)
-            throw new NotFoundException("Order not found.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         var settings = await _companySettingsRepository.GetByCompanyIdAsync(_currentUserService.CompanyId, cancellationToken);
         var groupQuantities = settings?.PrintGroupQuantities ?? true;
@@ -48,9 +48,9 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
         if (request.PaymentId is { } paymentId)
         {
             var payment = await _paymentRepository.GetByIdAsync(paymentId, order.Id, cancellationToken)
-                ?? throw new NotFoundException("Payment not found.");
+                ?? throw new NotFoundException("Ödəniş tapılmadı.");
             var allPayments = await _paymentRepository.GetByOrderIdAsync(order.Id, cancellationToken);
-            return BuildPaymentReceipt(order, payment, allPayments, payment.IsFiscal ? defaultVatPercent : null, payment.IsFiscal);
+            return BuildPaymentReceipt(order, payment, allPayments, payment.IsFiscal ? defaultVatPercent : null, payment.IsFiscal, groupQuantities);
         }
 
         // Only a sale rung through the fiscal register carries VAT on its receipt.
@@ -127,7 +127,8 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
         Domain.Entities.OrderPayment payment,
         List<Domain.Entities.OrderPayment> allPayments,
         decimal? defaultVatPercent,
-        bool isFiscal)
+        bool isFiscal,
+        bool groupQuantities)
     {
         // Items paid by guests before this one come first, marked "paid"; the total counts only this payment.
         var earlier = allPayments
@@ -171,6 +172,21 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
         }
 
         var lines = earlier.Concat(own).ToList();
+        if (groupQuantities)
+            lines = lines
+                .GroupBy(l => (l.MenuItemName, l.MenuCategoryId, l.UnitPrice, l.IsGift, l.PaidEarlier))
+                .Select(g => new OrderReceiptLineResponse
+                {
+                    MenuItemName = g.Key.MenuItemName,
+                    MenuCategoryId = g.Key.MenuCategoryId,
+                    UnitPrice = g.Key.UnitPrice,
+                    IsGift = g.Key.IsGift,
+                    PaidEarlier = g.Key.PaidEarlier,
+                    Quantity = g.Sum(l => l.Quantity),
+                    LineTotal = g.Sum(l => l.LineTotal),
+                    VatAmount = g.Sum(l => l.VatAmount)
+                })
+                .ToList();
         var service = payment.ServiceChargeAmount ?? 0;
 
         return new OrderReceiptResponse

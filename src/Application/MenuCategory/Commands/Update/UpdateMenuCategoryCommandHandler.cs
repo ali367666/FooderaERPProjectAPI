@@ -117,7 +117,7 @@ public class UpdateMenuCategoryCommandHandler
                     ActionType = "Update",
                     OldValues = oldValues,
                     NewValues = newValues,
-                    Message = $"MenuCategory yeniləndi. Id: {entity.Id}, Ad: {entity.Name}, CompanyId: {entity.CompanyId}",
+                    Message = $"Menyu kateqoriyası yeniləndi. Id: {entity.Id}, Ad: {entity.Name}, Şirkət: {entity.CompanyId}",
                     IsSuccess = true
                 },
                 cancellationToken);

@@ -43,6 +43,13 @@ export function SaleCorrection({ sale, onCorrected }: { sale: StoreSale; onCorre
   }, 0);
 
   const save = async () => {
+    // A blank or mistyped quantity would otherwise count as 0 and silently remove the line.
+    const isNumber = (v: string) => v.trim() !== "" && Number(v.replace(",", ".")) >= 0;
+    const badLine = sale.lines.some((l) => !isNumber(qty[l.lineId] ?? "") || !isNumber(price[l.lineId] ?? ""));
+    if (badLine || [cash, card].some((v) => v.trim() !== "" && !isNumber(v))) {
+      toast.error("Miqdar, qiymət və ödəniş 0 və ya müsbət rəqəm olmalıdır.");
+      return;
+    }
     if (!reason.trim()) {
       toast.error("Düzəlişin səbəbini yazın.");
       return;

@@ -47,12 +47,12 @@ function formatAzn(val: number): string {
 
 function StatusBadge({ status }: { status: number }) {
   const map: Record<number, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
-    [StockPurchaseStatus.Draft]:     { label: "Draft",     variant: "secondary" },
-    [StockPurchaseStatus.Pending]:   { label: "Pending",   variant: "default" },
-    [StockPurchaseStatus.Approved]:  { label: "Approved",  variant: "default" },
-    [StockPurchaseStatus.Completed]: { label: "Completed", variant: "default" },
-    [StockPurchaseStatus.Rejected]:  { label: "Rejected",  variant: "destructive" },
-    [StockPurchaseStatus.Cancelled]: { label: "Cancelled", variant: "outline" },
+    [StockPurchaseStatus.Draft]:     { label: "Qaralama",     variant: "secondary" },
+    [StockPurchaseStatus.Pending]:   { label: "Gözləmədə",   variant: "default" },
+    [StockPurchaseStatus.Approved]:  { label: "Təsdiqlənib",  variant: "default" },
+    [StockPurchaseStatus.Completed]: { label: "Tamamlanıb", variant: "default" },
+    [StockPurchaseStatus.Rejected]:  { label: "Rədd edilib",  variant: "destructive" },
+    [StockPurchaseStatus.Cancelled]: { label: "Ləğv edilib", variant: "outline" },
   };
   const info = map[status] ?? { label: String(status), variant: "outline" };
   return <Badge variant={info.variant}>{info.label}</Badge>;
@@ -106,7 +106,7 @@ export function StockPurchaseListPage() {
       const data = await getStockPurchases();
       setItems(data);
     } catch (e) {
-      setError(toApiFormError(e, "Failed to load stock purchases").message);
+      setError(toApiFormError(e, "Alışlar yüklənmədi").message);
     } finally {
       setLoading(false);
     }
@@ -144,11 +144,11 @@ export function StockPurchaseListPage() {
 
   const filterDefs = useMemo<TableFilterDef<ListRow>[]>(() => {
     const statusOpts = [
-      { value: String(StockPurchaseStatus.Draft),     label: "Draft" },
-      { value: String(StockPurchaseStatus.Pending),   label: "Pending" },
-      { value: String(StockPurchaseStatus.Completed), label: "Completed" },
-      { value: String(StockPurchaseStatus.Rejected),  label: "Rejected" },
-      { value: String(StockPurchaseStatus.Cancelled), label: "Cancelled" },
+      { value: String(StockPurchaseStatus.Draft),     label: "Qaralama" },
+      { value: String(StockPurchaseStatus.Pending),   label: "Gözləmədə" },
+      { value: String(StockPurchaseStatus.Completed), label: "Tamamlanıb" },
+      { value: String(StockPurchaseStatus.Rejected),  label: "Rədd edilib" },
+      { value: String(StockPurchaseStatus.Cancelled), label: "Ləğv edilib" },
     ];
     const companyOpts = [...companies]
       .sort((a, b) => a.name.localeCompare(b.name))
@@ -159,12 +159,12 @@ export function StockPurchaseListPage() {
         match: (row, get) => { const v = get("status"); return !v || String(row.status) === v; },
       },
       {
-        id: "company", label: "Company", ui: "select", options: companyOpts,
+        id: "company", label: "Şirkət", ui: "select", options: companyOpts,
         match: (row, get) => { const v = get("company"); return !v || String(row.raw.companyId) === v; },
       },
       {
-        id: "import", label: "Source", ui: "select",
-        options: [{ value: "true", label: "Import (xarici)" }, { value: "false", label: "Local (daxili)" }],
+        id: "import", label: "Mənbə", ui: "select",
+        options: [{ value: "true", label: "İdxal (xarici)" }, { value: "false", label: "Yerli (daxili)" }],
         match: (row, get) => {
           const v = get("import");
           return !v || String(row.isImport) === v;
@@ -187,14 +187,14 @@ export function StockPurchaseListPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Stock Purchases</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Alışlar</h1>
           <p className="text-muted-foreground text-sm mt-1">
             Baş ofis tərəfindən daxili və ya xarici mal alışları. Xarici alışlar CBAR məzənnəsi ilə AZN-ə çevrilir.
           </p>
         </div>
         <Button onClick={() => router.push("/dashboard/stock-purchases/new")}>
           <Plus className="h-4 w-4 mr-2" />
-          New purchase
+          Yeni alış
         </Button>
       </div>
 
@@ -202,10 +202,11 @@ export function StockPurchaseListPage() {
         <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div>
       ) : null}
 
-      {loading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+      {/* Only the first load hides the table: a reload after an action must not throw the chosen filters away. */}
+      {loading && items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Yüklənir…</p>
       ) : (
-        <AdvancedTableFilters defs={filterDefs} data={scopedRows} title="Filters">
+        <AdvancedTableFilters defs={filterDefs} data={scopedRows} title="Filtrlər">
           {(filtered) => {
             const searched = filtered.filter((row) => {
               const q = search.trim().toLowerCase();
@@ -239,14 +240,14 @@ export function StockPurchaseListPage() {
                 <ListSelectionSync visibleRowIds={sorted.map((r) => r.id)} setSelectedRowId={setSelectedRowId} />
                 <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
                   <Input
-                    placeholder="Search document, supplier, warehouse…"
+                    placeholder="Sənəd, təchizatçı, anbar üzrə axtar…"
                     value={search}
                     onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                     className="max-w-md"
                   />
                   <Button type="button" variant="outline" size="sm"
                     onClick={() => { setSortDesc((d) => !d); setPage(1); }}>
-                    Sort: {sortDesc ? "Newest first" : "Oldest first"}
+                    Sıralama: {sortDesc ? "Əvvəlcə yenilər" : "Əvvəlcə köhnələr"}
                   </Button>
                 </div>
 
@@ -255,39 +256,39 @@ export function StockPurchaseListPage() {
                   selectedSummary={selectedRow?.documentNo}
                   actions={[
                     {
-                      id: "view", label: "View", icon: Eye, enabled: hasSelection,
+                      id: "view", label: "Bax", icon: Eye, enabled: hasSelection,
                       onClick: () => selectedRow && router.push(`/dashboard/stock-purchases/${selectedRow.numericId}?mode=view`),
                     },
                     {
-                      id: "edit", label: "Edit", icon: Pencil, enabled: canEdit,
-                      disabledReason: !canEdit ? "Only draft purchases can be edited." : undefined,
+                      id: "edit", label: "Redaktə et", icon: Pencil, enabled: canEdit,
+                      disabledReason: !canEdit ? "Yalnız qaralama alışlar redaktə edilə bilər." : undefined,
                       onClick: () => selectedRow && canEdit && router.push(`/dashboard/stock-purchases/${selectedRow.numericId}?mode=edit`),
                     },
                     {
-                      id: "delete", label: "Delete", icon: Trash2, variant: "destructive", enabled: canDelete,
-                      disabledReason: !canDelete ? "Only draft purchases can be deleted." : undefined,
+                      id: "delete", label: "Sil", icon: Trash2, variant: "destructive", enabled: canDelete,
+                      disabledReason: !canDelete ? "Yalnız qaralama alışlar silinə bilər." : undefined,
                       onClick: () => selectedRow && canDelete && setDeleteTarget(selectedRow),
                     },
                     {
-                      id: "submit", label: "Submit", icon: Send, enabled: canSubmit,
-                      disabledReason: !canSubmit ? "Only draft purchases can be submitted." : undefined,
+                      id: "submit", label: "Göndər", icon: Send, enabled: canSubmit,
+                      disabledReason: !canSubmit ? "Yalnız qaralama alışlar göndərilə bilər." : undefined,
                       onClick: async () => {
                         if (!selectedRow || !canSubmit) return;
                         try {
                           await submitStockPurchase(selectedRow.numericId);
-                          toast.success("Submitted for approval");
+                          toast.success("Təsdiqə göndərildi");
                           void load();
-                        } catch (err) { toast.error(toApiFormError(err, "Submit failed").message); }
+                        } catch (err) { toast.error(toApiFormError(err, "Göndərmə alınmadı").message); }
                       },
                     },
                     {
-                      id: "approve", label: "Approve", icon: Check, enabled: canApprove,
-                      disabledReason: !canApprove ? "Only pending purchases can be approved." : undefined,
+                      id: "approve", label: "Təsdiqlə", icon: Check, enabled: canApprove,
+                      disabledReason: !canApprove ? "Yalnız gözləmədə olan alışlar təsdiqlənə bilər." : undefined,
                       onClick: () => selectedRow && canApprove && setWorkflowConfirm({ kind: "approve", numericId: selectedRow.numericId }),
                     },
                     {
-                      id: "reject", label: "Reject", icon: X, variant: "outline", enabled: canReject,
-                      disabledReason: !canReject ? "Only pending purchases can be rejected." : undefined,
+                      id: "reject", label: "Rədd et", icon: X, variant: "outline", enabled: canReject,
+                      disabledReason: !canReject ? "Yalnız gözləmədə olan alışlar rədd edilə bilər." : undefined,
                       onClick: () => selectedRow && canReject && setWorkflowConfirm({ kind: "reject", numericId: selectedRow.numericId }),
                     },
                     {
@@ -322,18 +323,18 @@ export function StockPurchaseListPage() {
                   <table className="w-full text-sm leading-[1.2] [&_td]:align-top [&_th]:align-top">
                     <thead>
                       <tr className="border-b border-border bg-muted/40">
-                        <th className="w-[1%] py-2 px-3 font-medium" aria-label="Select" />
-                        <th className="text-left py-2 px-3 font-medium">Document</th>
-                        <th className="text-left py-2 px-3 font-medium">Date</th>
+                        <th className="w-[1%] py-2 px-3 font-medium" aria-label="Seç" />
+                        <th className="text-left py-2 px-3 font-medium">Sənəd</th>
+                        <th className="text-left py-2 px-3 font-medium">Tarix</th>
                         <th className="text-left py-2 px-3 font-medium">Konturagent</th>
-                        <th className="text-left py-2 px-3 font-medium">Source</th>
-                        <th className="text-left py-2 px-3 font-medium">Currency</th>
-                        <th className="text-right py-2 px-3 font-medium">Exchange Rate</th>
-                        <th className="text-right py-2 px-3 font-medium">Total (foreign)</th>
-                        <th className="text-right py-2 px-3 font-medium">Total (AZN)</th>
+                        <th className="text-left py-2 px-3 font-medium">Mənbə</th>
+                        <th className="text-left py-2 px-3 font-medium">Valyuta</th>
+                        <th className="text-right py-2 px-3 font-medium">Məzənnə</th>
+                        <th className="text-right py-2 px-3 font-medium">Cəmi (xarici valyuta)</th>
+                        <th className="text-right py-2 px-3 font-medium">Cəmi (AZN)</th>
                         <th className="text-right py-2 px-3 font-medium">Ödənilən</th>
                         <th className="text-right py-2 px-3 font-medium">Qalan borc</th>
-                        <th className="text-left py-2 px-3 font-medium">Warehouse</th>
+                        <th className="text-left py-2 px-3 font-medium">Anbar</th>
                         <th className="text-left py-2 px-3 font-medium">Status</th>
                         <th className="text-left py-2 px-3 font-medium">Gözləmə / OK</th>
                       </tr>
@@ -342,7 +343,7 @@ export function StockPurchaseListPage() {
                       {slice.length === 0 ? (
                         <tr>
                           <td colSpan={14} className="py-10 text-center text-muted-foreground">
-                            No purchases match your filters.
+                            Filtrlərə uyğun alış tapılmadı.
                           </td>
                         </tr>
                       ) : (
@@ -363,7 +364,7 @@ export function StockPurchaseListPage() {
                                 <Checkbox
                                   checked={rowSelected}
                                   onCheckedChange={(checked) => setSelectedRowId(checked === true ? row.id : null)}
-                                  aria-label={`Select ${row.documentNo}`}
+                                  aria-label={`${row.documentNo} seç`}
                                 />
                               </td>
                               <td className="py-2 px-3 font-mono text-xs">{row.documentNo}</td>
@@ -371,7 +372,7 @@ export function StockPurchaseListPage() {
                               <td className="py-2 px-3">{row.counterpartyName}</td>
                               <td className="py-2 px-3">
                                 <Badge variant={row.isImport ? "default" : "secondary"}>
-                                  {row.isImport ? "Import" : "Local"}
+                                  {row.isImport ? "İdxal" : "Yerli"}
                                 </Badge>
                               </td>
                               <td className="py-2 px-3 font-medium">{row.currencyCode}</td>
@@ -422,14 +423,14 @@ export function StockPurchaseListPage() {
                 {totalPages > 1 ? (
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
                     <span>
-                      Showing {(current - 1) * ITEMS_PER_PAGE + 1}–
-                      {Math.min(current * ITEMS_PER_PAGE, sorted.length)} of {sorted.length}
+                      Göstərilir: {(current - 1) * ITEMS_PER_PAGE + 1}–
+                      {Math.min(current * ITEMS_PER_PAGE, sorted.length)} / {sorted.length}
                     </span>
                     <div className="flex gap-2">
                       <Button type="button" variant="outline" size="sm" disabled={current <= 1}
-                        onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</Button>
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}>Əvvəlki</Button>
                       <Button type="button" variant="outline" size="sm" disabled={current >= totalPages}
-                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>Next</Button>
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>Növbəti</Button>
                     </div>
                   </div>
                 ) : null}
@@ -452,6 +453,12 @@ export function StockPurchaseListPage() {
             onSubmit={async (e) => {
               e.preventDefault();
               if (!returnTarget) return;
+              // A mistyped quantity must not be skipped silently while the other lines go through.
+              const mistyped = returnTarget.lines.find((l) => !(Number((returnQty[l.id] ?? "").replace(",", ".")) >= 0));
+              if (mistyped) {
+                toast.error(`"${mistyped.stockItemName}" üçün miqdar düzgün deyil.`);
+                return;
+              }
               const lines = returnTarget.lines
                 .map((l) => ({ stockPurchaseLineId: l.id, quantity: Number((returnQty[l.id] ?? "").replace(",", ".")) }))
                 .filter((l) => Number.isFinite(l.quantity) && l.quantity > 0);
@@ -597,19 +604,19 @@ export function StockPurchaseListPage() {
       <ConfirmDialog
         open={deleteTarget != null}
         onOpenChange={(o) => !o && setDeleteTarget(null)}
-        title="Delete stock purchase?"
-        description="Bu draft sənədi silinəcək."
-        confirmLabel="Delete"
+        title="Alış silinsin?"
+        description="Bu qaralama sənəd silinəcək."
+        confirmLabel="Sil"
         destructive
         onConfirm={async () => {
           if (!deleteTarget) return;
           try {
             await deleteStockPurchase(deleteTarget.numericId);
-            toast.success("Deleted");
+            toast.success("Silindi");
             setDeleteTarget(null);
             setSelectedRowId(null);
             void load();
-          } catch (e) { toast.error(toApiFormError(e, "Delete failed").message); }
+          } catch (e) { toast.error(toApiFormError(e, "Silmək alınmadı").message); }
         }}
       />
 
@@ -617,9 +624,9 @@ export function StockPurchaseListPage() {
         open={workflowConfirm != null}
         onOpenChange={(o) => !o && setWorkflowConfirm(null)}
         title={
-          workflowConfirm?.kind === "approve" ? "Approve purchase?"
+          workflowConfirm?.kind === "approve" ? "Alış təsdiqlənsin?"
           : workflowConfirm?.kind === "cancel" ? "Alış ləğv edilsin?"
-          : "Reject purchase?"
+          : "Alış rədd edilsin?"
         }
         description={
           workflowConfirm?.kind === "approve"
@@ -629,21 +636,21 @@ export function StockPurchaseListPage() {
               : "Alış rədd ediləcək."
         }
         confirmLabel={
-          workflowConfirm?.kind === "approve" ? "Approve"
+          workflowConfirm?.kind === "approve" ? "Təsdiqlə"
           : workflowConfirm?.kind === "cancel" ? "Ləğv et"
-          : "Reject"
+          : "Rədd et"
         }
         destructive={workflowConfirm?.kind === "reject" || workflowConfirm?.kind === "cancel"}
         onConfirm={async () => {
           if (!workflowConfirm) return;
           const { kind, numericId } = workflowConfirm;
           try {
-            if (kind === "approve") { await approveStockPurchase(numericId); toast.success("Approved"); }
+            if (kind === "approve") { await approveStockPurchase(numericId); toast.success("Təsdiqləndi"); }
             else if (kind === "cancel") { toast.success((await cancelStockPurchase(numericId)) ?? "Ləğv edildi"); }
-            else { await rejectStockPurchase(numericId); toast.success("Rejected"); }
+            else { await rejectStockPurchase(numericId); toast.success("Rədd edildi"); }
             setWorkflowConfirm(null);
             void load();
-          } catch (e) { toast.error(toApiFormError(e, kind === "approve" ? "Approve failed" : kind === "cancel" ? "Ləğv alınmadı" : "Reject failed").message); }
+          } catch (e) { toast.error(toApiFormError(e, kind === "approve" ? "Təsdiqləmə alınmadı" : kind === "cancel" ? "Ləğv alınmadı" : "Rədd etmə alınmadı").message); }
         }}
       />
     </div>

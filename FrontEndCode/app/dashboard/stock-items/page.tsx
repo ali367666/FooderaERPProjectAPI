@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { ofBranchOrShared } from "@/lib/of-branch-or-shared";
 import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
@@ -40,6 +42,7 @@ import { ApiFormError, getFieldErrorMessage, type FieldErrors } from "@/lib/api-
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { filterBySelectedCompany } from "@/lib/company-scope-utils";
 import { SuperAdminOnly } from "@/components/super-admin-only";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 type StockItemRow = {
   id: string;
@@ -87,6 +90,8 @@ export default function StockItemsPage() {
   const [barcode, setBarcode] = useState("");
   // The last barcode looked up, so a scanner's Enter followed by a blur asks once.
   const lastLookedUp = useRef("");
+  // Goes up each time the form is cleared, so a late answer is not put into another record's form.
+  const formRef = useRef(0);
   const [salePrice, setSalePrice] = useState("");
   const [type, setType] = useState<string>(String(StockItemType.RawMaterial));
   const [unit, setUnit] = useState<string>(String(UnitOfMeasure.Piece));
@@ -100,14 +105,17 @@ export default function StockItemsPage() {
     const code = barcode.trim();
     if (isEditMode || code.length < 6 || lastLookedUp.current === code) return;
     lastLookedUp.current = code;
+    const form = formRef.current;
     try {
       const found = await lookupStockItemBarcode(code, Number(companyId) || null);
-      if (!found.found) return;
+      if (form !== formRef.current || !found.found) return;
       if (found.existsInCompany) {
         toast.warning(`Bu barkodla məhsul artıq var: ${found.name}`);
         return;
       }
-      if (found.name && !name.trim()) setName(found.name);
+      // A name typed while the answer was on its way stays.
+      const knownName = found.name;
+      if (knownName) setName((typed) => (typed.trim() ? typed : knownName));
       if (found.type != null) setType(String(found.type));
       if (found.unit != null) setUnit(String(found.unit));
       toast.success("Məhsul məlumatı sistem bazasından gətirildi — yoxlayın.");
@@ -138,7 +146,7 @@ export default function StockItemsPage() {
       setRestaurants(restaurantData);
       if (!companyId) setCompanyId(defaultFormCompanyId(companies, scopeCompanyId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load stock items.");
+      setError(err instanceof Error ? err.message : "Məhsullar yüklənmədi.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -170,6 +178,12 @@ export default function StockItemsPage() {
     return restaurants;
   }, [restaurants, companyId, scopeCompanyId]);
 
+  // The form offers the categories of the company it will save to.
+  const categoriesForForm = useMemo(() => {
+    const cid = Number(companyId);
+    return cid > 0 ? categories.filter((c) => c.companyId === cid) : categoriesScoped;
+  }, [categories, categoriesScoped, companyId]);
+
   const sortedCategoryOptions = useMemo(
     () =>
       [...categoriesScoped]
@@ -186,21 +200,23 @@ export default function StockItemsPage() {
   const selectedId = Number(searchParams.get("selectedId") ?? "");
   const hasSelectedId = Number.isFinite(selectedId) && selectedId > 0;
 
+  const { branchId } = useHeaderBranch();
+
   const rows: StockItemRow[] = useMemo(
     () =>
-      items.map((item) => ({
+      ofBranchOrShared(items, branchId).map((item) => ({
         id: String(item.id),
         stockItemId: item.id,
         name: item.name,
         unitLabel: unitLabel(item.unit),
         categoryId: item.categoryId,
-        categoryName: item.categoryName || `Category #${item.categoryId}`,
+        categoryName: item.categoryName || `Kateqoriya #${item.categoryId}`,
         companyId: item.companyId,
         description: "—",
         isActive: true,
-        statusLabel: "Active",
+        statusLabel: "Aktiv",
       })),
-    [items],
+    [items, branchId],
   );
 
   const scopedRows = useMemo(() => {
@@ -225,7 +241,7 @@ export default function StockItemsPage() {
       },
       {
         id: "name",
-        label: "Name",
+        label: "Ad",
         ui: "text",
         match: (row, get) => {
           const q = get("name").trim().toLowerCase();
@@ -235,7 +251,7 @@ export default function StockItemsPage() {
       },
       {
         id: "unit",
-        label: "Unit",
+        label: "Ölçü vahidi",
         ui: "select",
         options: unitFilterOptions,
         match: (row, get) => {
@@ -246,7 +262,7 @@ export default function StockItemsPage() {
       },
       {
         id: "category",
-        label: "Category",
+        label: "Kateqoriya",
         ui: "select",
         options: sortedCategoryOptions,
         match: (row, get) => {
@@ -280,10 +296,10 @@ export default function StockItemsPage() {
         </span>
       ),
     },
-    { key: "name" as const, label: "Stock Item Name" },
-    { key: "categoryName" as const, label: "Stock Category" },
-    { key: "unitLabel" as const, label: "Unit" },
-    { key: "description" as const, label: "Description" },
+    { key: "name" as const, label: "Məhsulun adı" },
+    { key: "categoryName" as const, label: "Anbar kateqoriyası" },
+    { key: "unitLabel" as const, label: "Ölçü vahidi" },
+    { key: "description" as const, label: "Təsvir" },
     {
       key: "statusLabel" as const,
       label: "Status",
@@ -294,6 +310,7 @@ export default function StockItemsPage() {
   ];
 
   const resetForm = () => {
+    formRef.current += 1;
     setName("");
     setBarcode("");
     setSalePrice("");
@@ -329,22 +346,22 @@ export default function StockItemsPage() {
       setIsEditMode(true);
       setIsDialogOpen(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to load stock item.";
+      const message = err instanceof Error ? err.message : "Məhsul yüklənmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
   const handleDelete = async (row: StockItemRow) => {
-    if (!window.confirm(`Delete stock item "${row.name}"?`)) return;
+    if (!await confirmDialog(`"${row.name}" məhsulunu silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteStockItem(row.stockItemId);
       await loadData(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to delete.";
+      const message = err instanceof Error ? err.message : "Silinmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
@@ -355,15 +372,15 @@ export default function StockItemsPage() {
     const t = Number(type) as StockItemTypeValue;
     const u = Number(unit) as UnitOfMeasureValue;
     if (!trimmed) {
-      window.alert("Name is required.");
+      void alertDialog("Ad vacibdir.");
       return;
     }
     if (!Number.isFinite(cat) || cat <= 0) {
-      window.alert("Category is required.");
+      void alertDialog("Kateqoriya vacibdir.");
       return;
     }
     if (!Number.isFinite(comp) || comp <= 0) {
-      window.alert("Company is required.");
+      void alertDialog("Şirkət vacibdir.");
       return;
     }
 
@@ -392,24 +409,24 @@ export default function StockItemsPage() {
       await loadData(true);
     } catch (err) {
       if (err instanceof ApiFormError) setFieldErrors(err.fieldErrors);
-      const message = err instanceof Error ? err.message : "Save failed.";
+      const message = err instanceof Error ? err.message : "Yadda saxlanılmadı.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading stock items...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Məhsullar yüklənir...</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Stock Items</h1>
+        <h1 className="text-3xl font-bold text-foreground">Anbar məhsulları</h1>
         <p className="text-muted-foreground mt-1">
-          Master data for inventory items, stock categories, and units of measure.
+          Anbar məhsulları, kateqoriyalar və ölçü vahidləri üzrə əsas məlumatlar.
         </p>
       </div>
 
@@ -427,12 +444,12 @@ export default function StockItemsPage() {
         <AdvancedTableFilters defs={filterDefs} data={scopedRows}>
           {(filtered) => (
             <DataTable
-              title="Stock Item List"
+              title="Məhsulların siyahısı"
               columns={columns}
               data={filtered}
               idSortKey="stockItemId"
               searchableFields={["name", "categoryName", "unitLabel", "description", "id"]}
-              searchPlaceholder="Search stock items..."
+              searchPlaceholder="Axtar..."
               onAdd={handleAdd}
               onEdit={handleEdit}
               onDelete={handleDelete}
@@ -442,13 +459,13 @@ export default function StockItemsPage() {
 
         <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{isEditMode ? "Edit Stock Item" : "Add Stock Item"}</DialogTitle>
-            <DialogDescription>Define the item, unit, and category for stock tracking.</DialogDescription>
+            <DialogTitle>{isEditMode ? "Məhsulu redaktə et" : "Məhsul əlavə et"}</DialogTitle>
+            <DialogDescription>Anbar uçotu üçün məhsulun adını, ölçü vahidini və kateqoriyasını təyin edin.</DialogDescription>
           </DialogHeader>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-foreground">Barcode</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Barkod</label>
               <Input
                 value={barcode}
                 onChange={(e) => {
@@ -468,7 +485,7 @@ export default function StockItemsPage() {
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-foreground">Name</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Ad</label>
               <Input value={name} onChange={(e) => setName(e.target.value)} />
               {getFieldErrorMessage(fieldErrors, "name") && (
                 <p className="mt-1 text-xs text-red-600">{getFieldErrorMessage(fieldErrors, "name")}</p>
@@ -482,14 +499,14 @@ export default function StockItemsPage() {
                 step="0.01"
                 value={salePrice}
                 onChange={(e) => setSalePrice(e.target.value)}
-                placeholder="Optional"
+                placeholder="İstəyə bağlı"
               />
               <p className="mt-1 text-xs text-muted-foreground">
                 Bu məhsula bağlı menyu maddəsinin Dəzgah qiyməti boşdursa, POS-da bu qiymət işlədilir.
               </p>
             </div>
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Type</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Növ</label>
               <select value={type} onChange={(e) => setType(e.target.value)} className={selectClass}>
                 {TYPE_OPTIONS.map((opt) => (
                   <option key={opt} value={String(opt)}>
@@ -499,7 +516,7 @@ export default function StockItemsPage() {
               </select>
             </div>
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Unit</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Ölçü vahidi</label>
               <select value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
                 {UNIT_OPTIONS.map((opt) => (
                   <option key={opt} value={String(opt)}>
@@ -509,13 +526,13 @@ export default function StockItemsPage() {
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-foreground">Category</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Kateqoriya</label>
               <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={selectClass}>
-                <option value="">Select category</option>
-                {categoriesScoped.map((c) => (
+                <option value="">Kateqoriya seçin</option>
+                {categoriesForForm.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
-                    {!c.isActive ? " (inactive)" : ""}
+                    {!c.isActive ? " (passiv)" : ""}
                   </option>
                 ))}
               </select>
@@ -525,9 +542,18 @@ export default function StockItemsPage() {
             </div>
             <SuperAdminOnly>
             <div className="sm:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-foreground">Company</label>
-              <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={selectClass}>
-                <option value="">Select company</option>
+              <label className="mb-2 block text-sm font-medium text-foreground">Şirkət</label>
+              <select
+                value={companyId}
+                onChange={(e) => {
+                  setCompanyId(e.target.value);
+                  // The category and branch belong to the company that was chosen before.
+                  setCategoryId("");
+                  setRestaurantId("");
+                }}
+                className={selectClass}
+              >
+                <option value="">Şirkət seçin</option>
                 {companiesForForm.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
@@ -540,9 +566,9 @@ export default function StockItemsPage() {
             </div>
             </SuperAdminOnly>
             <div className="sm:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-foreground">Branch (optional)</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Filial (istəyə bağlı)</label>
               <select value={restaurantId} onChange={(e) => setRestaurantId(e.target.value)} className={selectClass}>
-                <option value="">None</option>
+                <option value="">Yoxdur</option>
                 {restaurantsForForm.map((r) => (
                   <option key={r.id} value={String(r.id)}>
                     {r.name}
@@ -561,10 +587,10 @@ export default function StockItemsPage() {
               }}
               disabled={isSubmitting}
             >
-              Cancel
+              Ləğv et
             </Button>
             <Button onClick={handleSave} disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : "Save"}
+              {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
             </Button>
           </div>
         </DialogContent>

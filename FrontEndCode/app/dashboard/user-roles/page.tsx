@@ -16,6 +16,8 @@ import {
 } from "@/lib/services/user-role-service";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { confirmDialog } from "@/lib/app-dialog";
 
 type Row = UserRoleRow & { id: string };
 
@@ -46,7 +48,10 @@ export default function UserRolesPage() {
   const [selRoleId, setSelRoleId] = useState("");
   const [assigning, setAssigning] = useState(false);
 
+  const startRequest = useLatestRequest();
+
   const loadAll = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -55,14 +60,20 @@ export default function UserRolesPage() {
         getUsers(selectedCompanyId != null && selectedCompanyId > 0 ? selectedCompanyId : undefined),
         getRoles(),
       ]);
+      if (!isLatest()) return;
       setMappings(m);
       setUsers(u);
       setRoles(r);
     } catch (e) {
-      setError(friendlyError(e, "Məlumat yüklənmədi."));
+      if (isLatest()) setError(friendlyError(e, "Məlumat yüklənmədi."));
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
+  }, [selectedCompanyId, startRequest]);
+
+  // A user picked from another company's list is no longer shown, so it must not stay picked.
+  useEffect(() => {
+    setSelUserId("");
   }, [selectedCompanyId]);
 
   useEffect(() => {
@@ -160,7 +171,7 @@ export default function UserRolesPage() {
   };
 
   const handleRemove = async (row: Row) => {
-    if (!window.confirm(`${row.userFullName} istifadəçisindən "${row.roleName}" rolu silinsin?`)) return;
+    if (!await confirmDialog(`${row.userFullName} istifadəçisindən "${row.roleName}" rolu silinsin?`)) return;
     try {
       await removeUserRole(row.userId, row.roleId);
       toast.success("Rol silindi.");

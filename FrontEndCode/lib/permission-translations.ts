@@ -182,6 +182,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   "Pos.ChangePrice": "Satış qiymətini dəyiş (yalnız qaldırmaq)",
   "Pos.LowerPrice": "Satış qiymətini aşağı sal",
   "Pos.ZReport": "Z-hesabatı",
+  "Pos.OpenShift": "Növbə aç",
   "Pos.PrintReceipt": "Qəbz çap et",
   "Pos.OverridePrice": "Qalıcı qiymətə müdaxilə et",
   "Pos.ChangeDepartment": "Şöbəni dəyiş",

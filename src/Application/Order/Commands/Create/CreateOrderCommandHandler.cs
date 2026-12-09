@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
@@ -153,7 +154,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Ord
                     EntityName = "Order",
                     EntityId = order.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"Order yaradıldı. Id: {order.Id}, OrderNumber: {order.OrderNumber}, RestaurantId: {order.RestaurantId}, TableId: {order.TableId}, WaiterId: {order.WaiterId}, Status: {order.Status}",
+                    Message = $"Sifariş yaradıldı. Id: {order.Id}, Sifariş nömrəsi: {order.OrderNumber}, Filial: {order.RestaurantId}, Masa: {order.TableId}, Ofisiant: {order.WaiterId}, Status: {AzerbaijaniNames.Value(order.Status)}",
                     IsSuccess = true
                 },
                 cancellationToken);

@@ -43,7 +43,7 @@ public class PatchStockItemCommandHandler
         if (stockItem is null || !_currentUserService.CanAccessCompany(stockItem.CompanyId))
         {
             _logger.LogWarning("Stock item not found. Id: {Id}", request.Id);
-            return BaseResponse.Fail("Stock item not found.");
+            return BaseResponse.Fail("Stok məhsulu tapılmadı.");
         }
 
         if (request.Request.CategoryId.HasValue)
@@ -59,8 +59,16 @@ public class PatchStockItemCommandHandler
                     "Stock category not found. CategoryId: {CategoryId}",
                     request.Request.CategoryId.Value);
 
-                return BaseResponse.Fail("Stock category not found.");
+                return BaseResponse.Fail("Stok kateqoriyası tapılmadı.");
             }
+        }
+
+        // A changed barcode must not collide with another product of the company (creating checks it too).
+        if (!string.IsNullOrWhiteSpace(request.Request.Barcode)
+            && request.Request.Barcode != stockItem.Barcode
+            && await _stockItemRepository.BarcodeExistsAsync(request.Request.Barcode, stockItem.CompanyId, cancellationToken))
+        {
+            return BaseResponse.Fail("Bu barkod şirkətdə artıq mövcuddur.");
         }
 
         var oldName = stockItem.Name;
@@ -102,7 +110,7 @@ public class PatchStockItemCommandHandler
                     EntityName = "StockItem",
                     EntityId = stockItem.Id.ToString(),
                     ActionType = "Patch",
-                    Message = $"StockItem patch olundu. Id: {stockItem.Id}, OldName: {oldName}, NewName: {stockItem.Name}, OldBarcode: {oldBarcode}, NewBarcode: {stockItem.Barcode}, OldType: {oldType}, NewType: {stockItem.Type}, OldUnit: {oldUnit}, NewUnit: {stockItem.Unit}, OldCategoryId: {oldCategoryId}, NewCategoryId: {stockItem.CategoryId}",
+                    Message = $"Stok məhsulu yeniləndi. Id: {stockItem.Id}, Köhnə ad: {oldName}, Yeni ad: {stockItem.Name}, Köhnə barkod: {oldBarcode}, Yeni barkod: {stockItem.Barcode}, Köhnə növ: {AzerbaijaniNames.Value(oldType)}, Yeni növ: {AzerbaijaniNames.Value(stockItem.Type)}, Köhnə ölçü vahidi: {AzerbaijaniNames.Value(oldUnit)}, Yeni ölçü vahidi: {AzerbaijaniNames.Value(stockItem.Unit)}, Köhnə kateqoriya: {oldCategoryId}, Yeni kateqoriya: {stockItem.CategoryId}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -121,6 +129,6 @@ public class PatchStockItemCommandHandler
 
         _logger.LogInformation("Stock item patched successfully. Id: {Id}", stockItem.Id);
 
-        return BaseResponse.Ok("Stock item patched successfully.");
+        return BaseResponse.Ok("Stok məhsulu yeniləndi.");
     }
 }

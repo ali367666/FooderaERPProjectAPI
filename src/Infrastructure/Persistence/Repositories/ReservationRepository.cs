@@ -93,6 +93,44 @@ public class ReservationRepository : IReservationRepository
             .FirstOrDefault();
     }
 
+    public async Task<Dictionary<int, Reservation>> FindOverlappingForTablesAsync(
+        int companyId, IReadOnlyCollection<int> tableIds, DateTime start, int durationMinutes, int? excludeReservationId, CancellationToken ct)
+    {
+        var result = new Dictionary<int, Reservation>();
+        if (tableIds.Count == 0)
+            return result;
+
+        var end = start.AddMinutes(durationMinutes);
+        var from = start.Date.AddDays(-1);
+        var to = start.Date.AddDays(1);
+        var ids = tableIds.ToList();
+
+        var candidates = await _context.Reservations
+            .AsNoTracking()
+            .Include(r => r.BanquetTables)
+            .Where(r => r.CompanyId == companyId
+                && ((r.TableId != null && ids.Contains(r.TableId.Value)) || r.BanquetTables.Any(b => ids.Contains(b.TableId)))
+                && r.Id != excludeReservationId
+                && (r.Status == ReservationStatus.Pending || r.Status == ReservationStatus.Confirmed)
+                && r.ReservationDate >= from
+                && r.ReservationDate <= to)
+            .ToListAsync(ct);
+
+        foreach (var x in candidates
+                     .Select(r => new { Reservation = r, Start = r.ReservationDate.Date + r.ReservationTime })
+                     .Where(x => x.Start < end && start < x.Start.AddMinutes(x.Reservation.DurationMinutes))
+                     .OrderBy(x => x.Start))
+        {
+            var own = x.Reservation.BanquetTables.Select(b => b.TableId);
+            if (x.Reservation.TableId is { } single)
+                own = own.Append(single);
+            foreach (var tableId in own.Where(ids.Contains))
+                result.TryAdd(tableId, x.Reservation);
+        }
+
+        return result;
+    }
+
     public async Task AddAsync(Reservation reservation, CancellationToken ct)
         => await _context.Reservations.AddAsync(reservation, ct);
 

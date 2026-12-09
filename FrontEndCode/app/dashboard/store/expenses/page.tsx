@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Printer, Settings2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import ReversePaymentDialog from "@/components/store/reverse-payment-dialog";
 import { TimeRangeInputs, useTimeRangeEnabled } from "@/components/store/time-range-inputs";
 import { Badge } from "@/components/ui/badge";
@@ -87,11 +88,13 @@ export default function StoreExpensesPage() {
     return () => clearTimeout(t);
   }, [codeInput]);
 
+  const startRequest = useLatestRequest();
+
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setList(
-        await getStoreExpenses({
+      const answer = await getStoreExpenses({
           from: timesOn ? withTime(from, fromTime) : from,
           to: timesOn ? withTime(to, toTime) : to,
           registerId: registerId === "" ? null : registerId,
@@ -99,14 +102,17 @@ export default function StoreExpensesPage() {
           payee,
           code: code || undefined,
           includeCancelled: showCancelled,
-        }),
-      );
+      });
+      if (isLatest()) setList(answer);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Xərclər yüklənmədi.");
+      // The totals of the previous filters must not stay under the new ones.
+      setList(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [from, to, fromTime, toTime, timesOn, registerId, itemId, payee, code, showCancelled]);
+  }, [from, to, fromTime, toTime, timesOn, registerId, itemId, payee, code, showCancelled, startRequest]);
 
   useEffect(() => {
     void load();

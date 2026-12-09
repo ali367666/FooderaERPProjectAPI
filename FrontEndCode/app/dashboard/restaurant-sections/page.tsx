@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ import {
   type RestaurantTable,
   type RestaurantTableTypeValue,
 } from "@/lib/services/restaurant-table-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 function tableTypeLabel(type: RestaurantTable["type"]): string {
   if (type === RestaurantTableType.Kabinet) return "Kabinet";
@@ -85,16 +87,20 @@ export default function RestaurantSectionsPage() {
     })();
   }, [selectedRestaurantId]);
 
+  // One branch's late answer must not be listed (and then saved) under another.
+  const startListRequest = useLatestRequest();
   const loadSections = async (rid: number) => {
+    const isLatest = startListRequest();
     setLoading(true);
     try {
       const data = await getRestaurantSections(rid);
-      setSections(data);
+      if (isLatest()) setSections(data);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Bölmələr yüklənmədi.");
       setSections([]);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
 
@@ -131,6 +137,10 @@ export default function RestaurantSectionsPage() {
     setIsActive(target.isActive);
     setIsBanquet(target.isBanquet);
     setType(target.type);
+    // The ticks of a section opened before must never be applied to this one.
+    setTables([]);
+    setSelectedTableIds([]);
+    setInitialTableIds([]);
     try {
       const rid = Number(restaurantId);
       const allTables = await getRestaurantTables();
@@ -146,7 +156,7 @@ export default function RestaurantSectionsPage() {
   };
 
   const handleDelete = async (row: SectionRow) => {
-    if (!window.confirm(`"${row.name}" bölməsini silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" bölməsini silmək istəyirsiniz?`)) return;
     try {
       await deleteRestaurantSection(row.sectionId);
       toast.success("Bölmə silindi.");

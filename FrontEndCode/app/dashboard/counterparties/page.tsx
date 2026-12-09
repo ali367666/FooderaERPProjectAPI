@@ -29,6 +29,7 @@ import {
   getCounterpartyCategories,
   type CounterpartyCategory,
 } from "@/lib/services/counterparty-category-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const FIXED_CATEGORY_ORDER = [
   "tədarükçü",
@@ -155,7 +156,7 @@ export default function CounterpartiesPage() {
     const question = next
       ? `"${selected.name}" yenidən aktiv edilsin?`
       : `"${selected.name}" passiv edilsin? Siyahılarda görünməyəcək, sonra yenidən aktiv etmək olar.`;
-    if (!window.confirm(question)) return;
+    if (!await confirmDialog(question)) return;
     try {
       await updateCounterparty(selected.id, {
         name: selected.name,
@@ -175,7 +176,7 @@ export default function CounterpartiesPage() {
       toast.error("Sabit bank silinə bilməz.");
       return;
     }
-    if (!window.confirm(`"${row.name}" konturagentini silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" konturagentini silmək istəyirsiniz?`)) return;
     try {
       await deleteCounterparty(row.counterpartyId);
       toast.success("Konturagent silindi.");
@@ -247,7 +248,7 @@ export default function CounterpartiesPage() {
 
   const proceedToDebtConfirm = () => {
     const amount = Number(debtInput);
-    if (!Number.isFinite(amount)) {
+    if (debtInput.trim() === "" || !Number.isFinite(amount)) {
       toast.error("Məbləğ düzgün deyil.");
       return;
     }
@@ -358,7 +359,8 @@ export default function CounterpartiesPage() {
     },
   ];
 
-  if (loading) {
+  // Only the first load takes the page away: a reload would lose the filters and close the debt window.
+  if (loading && list.length === 0) {
     return <div className="p-6 text-sm text-muted-foreground">Yüklənir…</div>;
   }
 
@@ -511,7 +513,7 @@ export default function CounterpartiesPage() {
               </div>
               <div>
                 <Label htmlFor="cp-phone">Telefon</Label>
-                <Input id="cp-phone" className="mt-1" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="Opsional" />
+                <Input id="cp-phone" className="mt-1" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="İstəyə bağlı" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-md border p-3">

@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
-import { assertApiSuccess, readBaseResponseList } from "@/lib/api-base-response";
+import { assertApiSuccess, readBaseResponseData, readBaseResponseList } from "@/lib/api-base-response";
+import { readPagedResult, type PagedResult } from "@/lib/paged-result";
 import { ApiFormError, toApiFormError } from "@/lib/api-error";
 import { resolveCompanyId } from "@/lib/resolve-company-id";
 import { fetchListsPerCompany } from "@/lib/company-scope-utils";
@@ -54,13 +55,19 @@ function normalizeRow(item: unknown): StockMovementRow | null {
   };
 }
 
-export async function searchStockMovements(search: string | undefined, companyId?: number): Promise<StockMovementRow[]> {
+/** `fromUtc` keeps only the movements from that moment on (the dashboard needs a few days, not the whole history). */
+export async function searchStockMovements(
+  search: string | undefined,
+  companyId?: number,
+  fromUtc?: string,
+): Promise<StockMovementRow[]> {
   try {
     const cid = companyId ?? resolveCompanyId();
     const response = await api.get<unknown>("/StockMovements/search", {
       params: {
         companyId: cid,
         search: search?.trim() || undefined,
+        fromUtc: fromUtc || undefined,
       },
     });
     assertApiSuccess(response.data);
@@ -76,6 +83,37 @@ export async function searchStockMovements(search: string | undefined, companyId
 export async function searchStockMovementsForAllCompanies(
   companyIds: number[],
   search?: string,
+  fromUtc?: string,
 ): Promise<StockMovementRow[]> {
-  return fetchListsPerCompany(companyIds, (id) => searchStockMovements(search, id));
+  return fetchListsPerCompany(companyIds, (id) => searchStockMovements(search, id, fromUtc));
+}
+
+export type StockMovementPageQuery = {
+  /** A company id; with null the SuperAdmin gets every company. */
+  companyId: number | null;
+  search?: string;
+  fromUtc?: string;
+  toUtc?: string;
+  page: number;
+  pageSize: number;
+};
+
+/** One page of the movements, newest first; the server searches, filters and counts. */
+export async function getStockMovementPage(query: StockMovementPageQuery): Promise<PagedResult<StockMovementRow>> {
+  try {
+    const response = await api.get<unknown>("/StockMovements/paged", {
+      params: {
+        companyId: query.companyId ?? 0,
+        search: query.search?.trim() || undefined,
+        fromUtc: query.fromUtc || undefined,
+        toUtc: query.toUtc || undefined,
+        page: query.page,
+        pageSize: query.pageSize,
+      },
+    });
+    assertApiSuccess(response.data);
+    return readPagedResult(readBaseResponseData<unknown>(response.data), normalizeRow, query.page, query.pageSize);
+  } catch (error) {
+    throw toApiFormError(error, "Failed to fetch stock movements");
+  }
 }

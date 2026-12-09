@@ -1,6 +1,7 @@
 "use client";
 
 import { Label } from "@/components/ui/label";
+import { selectable } from "@/lib/selectable";
 import { Textarea } from "@/components/ui/textarea";
 import { FILTER_SELECT_CLASS } from "@/components/advanced-table-filters";
 import type { Company } from "@/lib/services/company-service";
@@ -60,14 +61,14 @@ export function StockRequestMasterForm({
         <StockRequestStatusBadge status={status} />
         {status !== StockRequestStatus.Draft ? (
           <span className="text-xs text-muted-foreground">
-            Workflow controls the status. Edit is only allowed in Draft.
+            Status iş axını ilə idarə olunur. Redaktə yalnız qaralama halında mümkündür.
           </span>
         ) : null}
       </div>
 
       {showCompany ? (
       <div className="space-y-2 sm:col-span-2">
-        <Label htmlFor="sr-company">Company</Label>
+        <Label htmlFor="sr-company">Şirkət</Label>
         <select
           id="sr-company"
           className={selectCls}
@@ -75,7 +76,7 @@ export function StockRequestMasterForm({
           onChange={(e) => onCompanyIdChange(e.target.value)}
           disabled={readOnly}
         >
-          <option value="">Select company…</option>
+          <option value="">Şirkət seçin…</option>
           {companyOptions.map((c) => (
             <option key={c.id} value={String(c.id)}>
               {c.name}
@@ -87,7 +88,7 @@ export function StockRequestMasterForm({
       ) : null}
 
       <div className="space-y-2">
-        <Label htmlFor="sr-req-wh">Requesting warehouse</Label>
+        <Label htmlFor="sr-req-wh">Sorğu edən anbar</Label>
         <select
           id="sr-req-wh"
           className={selectCls}
@@ -95,8 +96,8 @@ export function StockRequestMasterForm({
           onChange={(e) => onRequestingWarehouseIdChange(e.target.value)}
           disabled={readOnly || !companyId}
         >
-          <option value="">{companyId ? "Select warehouse…" : "Select company first"}</option>
-          {whOptions.map((w) => (
+          <option value="">{companyId ? "Anbar seçin…" : "Əvvəlcə şirkət seçin"}</option>
+          {selectable(whOptions, requestingWarehouseId).map((w) => (
             <option key={w.id} value={String(w.id)}>
               {w.name}
             </option>
@@ -108,7 +109,7 @@ export function StockRequestMasterForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="sr-sup-wh">Supplying warehouse</Label>
+        <Label htmlFor="sr-sup-wh">Təchiz edən anbar</Label>
         <select
           id="sr-sup-wh"
           className={selectCls}
@@ -116,7 +117,7 @@ export function StockRequestMasterForm({
           onChange={(e) => onSupplyingWarehouseIdChange(e.target.value)}
           disabled={readOnly || !companyId}
         >
-          <option value="">{companyId ? "Select warehouse…" : "Select company first"}</option>
+          <option value="">{companyId ? "Anbar seçin…" : "Əvvəlcə şirkət seçin"}</option>
           {whOptions.map((w) => (
             <option key={w.id} value={String(w.id)}>
               {w.name}
@@ -133,14 +134,14 @@ export function StockRequestMasterForm({
       ) : null}
 
       <div className="space-y-2 sm:col-span-2">
-        <Label htmlFor="sr-note">Description / note</Label>
+        <Label htmlFor="sr-note">Təsvir / qeyd</Label>
         <Textarea
           id="sr-note"
           value={note}
           onChange={(e) => onNoteChange(e.target.value)}
           disabled={readOnly}
           rows={3}
-          placeholder="Optional notes for approvers…"
+          placeholder="Təsdiqləyənlər üçün qeyd (istəyə bağlı)…"
           className="resize-y min-h-[80px]"
         />
       </div>

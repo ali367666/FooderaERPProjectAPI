@@ -5,12 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CheckCircle, XCircle, Eye, Clock } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 interface PendingApprovalsWidgetProps {
   approvals: DashboardPendingApproval[];
-  onApprove?: (approval: DashboardPendingApproval) => void;
-  onReject?: (approval: DashboardPendingApproval) => void;
+  onApprove?: (approval: DashboardPendingApproval) => void | Promise<unknown>;
+  onReject?: (approval: DashboardPendingApproval) => void | Promise<unknown>;
   actionsDisabled?: boolean;
 }
 
@@ -21,9 +21,9 @@ const typeColors = {
 };
 
 const typeLabels = {
-  stock_request: 'Stock Request',
-  warehouse_transfer: 'Warehouse Transfer',
-  order: 'Order',
+  stock_request: 'Stok sorğusu',
+  warehouse_transfer: 'Anbar transferi',
+  order: 'Sifariş',
 };
 
 export function PendingApprovalsWidget({
@@ -34,9 +34,21 @@ export function PendingApprovalsWidget({
 }: PendingApprovalsWidgetProps) {
   const [actions, setActions] = useState<{ [key: string]: string }>({});
 
+  // One decision at a time per row: a second click while the first is being saved is ignored.
+  const sending = useRef(new Set<string>());
+  const send = async (approval: DashboardPendingApproval, action: (a: DashboardPendingApproval) => void | Promise<unknown>) => {
+    if (sending.current.has(approval.id)) return;
+    sending.current.add(approval.id);
+    try {
+      await action(approval);
+    } finally {
+      sending.current.delete(approval.id);
+    }
+  };
+
   const handleApprove = (approval: DashboardPendingApproval) => {
     if (onApprove && approval.actionable !== false) {
-      onApprove(approval);
+      void send(approval, onApprove);
       return;
     }
     const id = approval.id;
@@ -45,7 +57,7 @@ export function PendingApprovalsWidget({
 
   const handleReject = (approval: DashboardPendingApproval) => {
     if (onReject && approval.actionable !== false) {
-      onReject(approval);
+      void send(approval, onReject);
       return;
     }
     const id = approval.id;
@@ -72,10 +84,10 @@ export function PendingApprovalsWidget({
     const hours = Math.floor(diff / (1000 * 60 * 60));
     if (hours < 1) {
       const mins = Math.floor(diff / (1000 * 60));
-      return `${mins}m ago`;
+      return `${mins} dəq əvvəl`;
     }
     if (hours < 24) {
-      return `${hours}h ago`;
+      return `${hours} saat əvvəl`;
     }
     return date.toLocaleDateString();
   };
@@ -89,10 +101,10 @@ export function PendingApprovalsWidget({
           <div>
             <CardTitle className="flex items-center gap-2">
               <Clock className="w-5 h-5 text-primary" />
-              Pending Approvals
+              Təsdiq gözləyənlər
             </CardTitle>
             <CardDescription>
-              {pendingCount} approval{pendingCount !== 1 ? 's' : ''} waiting for action
+              {pendingCount} sorğu təsdiq gözləyir
             </CardDescription>
           </div>
           {pendingCount > 0 && (
@@ -105,7 +117,7 @@ export function PendingApprovalsWidget({
       <CardContent>
         {approvals.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
-            <p>No pending approvals</p>
+            <p>Təsdiq gözləyən yoxdur</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -131,12 +143,12 @@ export function PendingApprovalsWidget({
                       </div>
                       <h4 className="font-medium truncate">{approval.title}</h4>
                       <p className="text-sm text-muted-foreground mt-1">
-                        Created by <span className="font-medium">{approval.createdBy}</span>
+                        Yaradan: <span className="font-medium">{approval.createdBy}</span>
                       </p>
                       {approval.items && (
                         <p className="text-sm text-muted-foreground mt-1">
-                          Items: {approval.items}
-                          {approval.quantity && ` (${approval.quantity} units)`}
+                          Mallar: {approval.items}
+                          {approval.quantity && ` (${approval.quantity} ədəd)`}
                         </p>
                       )}
                     </div>
@@ -149,7 +161,7 @@ export function PendingApprovalsWidget({
                         className="text-green-600 hover:text-green-700 hover:bg-green-50"
                       >
                         <CheckCircle className="w-4 h-4 mr-1" />
-                        Approve
+                        Təsdiqlə
                       </Button>
                       <Button
                         size="sm"
@@ -159,7 +171,7 @@ export function PendingApprovalsWidget({
                         className="text-red-600 hover:text-red-700 hover:bg-red-50"
                       >
                         <XCircle className="w-4 h-4 mr-1" />
-                        Reject
+                        Rədd et
                       </Button>
                       <Button
                         size="sm"

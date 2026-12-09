@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Notifications;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts;
@@ -55,13 +56,13 @@ public class ApproveStockRequestCommandHandler
             request.Id,
             cancellationToken);
 
-        if (entity is null || !_currentUserService.CanAccessCompany(entity.CompanyId))
+        if (entity is null || (!request.ByMailLink && !_currentUserService.CanAccessCompany(entity.CompanyId)))
         {
             _logger.LogWarning(
                 "Stock request approve olunmadı. Tapılmadı. StockRequestId: {StockRequestId}",
                 request.Id);
 
-            return BaseResponse.Fail("Stock request not found.");
+            return BaseResponse.Fail("Anbar sorğusu tapılmadı.");
         }
 
         if (entity.Status != StockRequestStatus.Submitted)
@@ -71,7 +72,7 @@ public class ApproveStockRequestCommandHandler
                 request.Id,
                 entity.Status);
 
-            return BaseResponse.Fail("Only submitted requests can be approved.");
+            return BaseResponse.Fail("Yalnız göndərilmiş sorğu təsdiq edilə bilər.");
         }
 
         var oldStatus = entity.Status;
@@ -89,7 +90,7 @@ public class ApproveStockRequestCommandHandler
                     EntityName = "StockRequest",
                     EntityId = entity.Id.ToString(),
                     ActionType = "Approve",
-                    Message = $"StockRequest approve olundu. Id: {entity.Id}, OldStatus: {oldStatus}, NewStatus: {entity.Status}",
+                    Message = $"Anbar sorğusu təsdiq edildi. Id: {entity.Id}, Köhnə status: {AzerbaijaniNames.Value(oldStatus)}, Yeni status: {AzerbaijaniNames.Value(entity.Status)}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -166,6 +167,6 @@ public class ApproveStockRequestCommandHandler
             $"SR-{entity.Id:D5} nömrəli sorğu təsdiqləndi.",
             "StockRequest", entity.Id, cancellationToken);
 
-        return BaseResponse.Ok("Stock request approved successfully.");
+        return BaseResponse.Ok("Anbar sorğusu təsdiq edildi.");
     }
 }

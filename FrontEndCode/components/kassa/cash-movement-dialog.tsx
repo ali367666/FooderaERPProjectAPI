@@ -13,11 +13,13 @@ import {
   CashMovementType,
   createCashExpenseCategory,
   createCashMovement,
+  deleteCashExpenseCategory,
   getCashExpenseCategories,
   uploadCashAttachment,
   type CashExpenseCategory,
   type CashMovementTypeValue,
 } from "@/lib/services/cash-movement-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const QUICK_AMOUNTS = [50, 100, 200, 500];
 const NEW_CATEGORY = "__new__";
@@ -85,6 +87,19 @@ export function CashMovementDialog({
       toast.error(e instanceof Error ? e.message : "Kateqoriya əlavə olunmadı.");
     } finally {
       setAddingCategory(false);
+    }
+  };
+
+  const chosenCategory = categories.find((c) => c.name === category);
+
+  const removeCategory = async () => {
+    if (!chosenCategory || !await confirmDialog(`"${chosenCategory.name}" kateqoriyası silinsin?`)) return;
+    try {
+      await deleteCashExpenseCategory(chosenCategory.id);
+      setCategories((list) => list.filter((c) => c.id !== chosenCategory.id));
+      setCategory("");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Kateqoriya silinmədi.");
     }
   };
 
@@ -166,6 +181,15 @@ export function CashMovementDialog({
                   </SelectItem>
                 </SelectContent>
               </Select>
+              {chosenCategory && (
+                <button
+                  type="button"
+                  className="text-xs text-muted-foreground underline-offset-2 hover:text-destructive hover:underline"
+                  onClick={() => void removeCategory()}
+                >
+                  Kateqoriyanı sil
+                </button>
+              )}
               {category === NEW_CATEGORY && (
                 <div className="flex gap-2">
                   <Input

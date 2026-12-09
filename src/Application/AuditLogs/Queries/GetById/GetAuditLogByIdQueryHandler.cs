@@ -27,7 +27,7 @@ public class GetAuditLogByIdQueryHandler
     {
         var x = await _auditLogRepository.GetByIdAsync(request.Id, cancellationToken);
         if (x == null || (!_currentUserService.IsSuperAdmin && x.CompanyId != _currentUserService.CompanyId))
-            return BaseResponse<AuditLogResponse>.Fail("Audit log not found.");
+            return BaseResponse<AuditLogResponse>.Fail("Audit qeydi tapılmadı.");
 
         return BaseResponse<AuditLogResponse>.Ok(AuditLogUserMapper.ToResponse(x));
     }

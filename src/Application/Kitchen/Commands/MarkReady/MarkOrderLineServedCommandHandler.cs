@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using Application.Common.Helpers;
+using System.Text.Json;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
@@ -141,7 +142,7 @@ public class MarkOrderLineServedCommandHandler
                     ActionType = "Serve",
                     OldValues = oldOrderLineValues,
                     NewValues = newOrderLineValues,
-                    Message = $"OrderLine servis edildi. OrderLineId: {orderLine.Id}, OrderId: {orderLine.OrderId}, YeniStatus: {orderLine.Status}",
+                    Message = $"Sifariş sətri süfrəyə verildi. Sətir: {orderLine.Id}, Sifariş: {orderLine.OrderId}, Yeni status: {AzerbaijaniNames.Value(orderLine.Status)}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -156,7 +157,7 @@ public class MarkOrderLineServedCommandHandler
                         ActionType = "StatusUpdate",
                         OldValues = oldOrderValues,
                         NewValues = newOrderValues,
-                        Message = $"Order status yeniləndi. OrderId: {order.Id}, KöhnəStatus: {oldOrderStatus}, YeniStatus: {order.Status}",
+                        Message = $"Sifarişin statusu yeniləndi. Sifariş: {order.Id}, Köhnə status: {AzerbaijaniNames.Value(oldOrderStatus)}, Yeni status: {AzerbaijaniNames.Value(order.Status)}",
                         IsSuccess = true
                     },
                     cancellationToken);

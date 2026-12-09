@@ -94,6 +94,9 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
             throw new Exception("MenuItem tapılmadı.");
         }
 
+        if (!menuItem.IsSoldIn(order.RestaurantId))
+            throw new BadRequestException("Bu məhsul bu filialın menyusunda yoxdur.");
+
         var oldOrderValues = JsonSerializer.Serialize(new
         {
             order.Id,
@@ -137,7 +140,8 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
 
         if (menuItem.IsSet && menuItem.SetComponents.Count > 0)
         {
-            foreach (var component in menuItem.SetComponents)
+            // What this branch does not sell is not part of the set here.
+            foreach (var component in menuItem.SetComponents.Where(c => c.ComponentMenuItem.IsSoldIn(order.RestaurantId)))
             {
                 var childQuantity = component.Quantity * request.Request.Quantity;
                 var childLine = new OrderLine
@@ -199,7 +203,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
                     EntityId = orderLine.Id.ToString(),
                     ActionType = "Create",
                     NewValues = newOrderLineValues,
-                    Message = $"OrderLine əlavə edildi. OrderLineId: {orderLine.Id}, OrderId: {orderLine.OrderId}, MenuItem: {menuItem.Name}, Say: {orderLine.Quantity}, PreparationType: {orderLine.PreparationType}, Status: {orderLine.Status}",
+                    Message = $"Sifarişə sətir əlavə edildi. Sətir: {orderLine.Id}, Sifariş: {orderLine.OrderId}, Məhsul: {menuItem.Name}, Say: {orderLine.Quantity}, Hazırlanma növü: {AzerbaijaniNames.Value(orderLine.PreparationType)}, Status: {AzerbaijaniNames.Value(orderLine.Status)}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -212,7 +216,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
                     ActionType = "Update",
                     OldValues = oldOrderValues,
                     NewValues = newOrderValues,
-                    Message = $"Order yeniləndi. OrderId: {order.Id}, TotalAmount: {order.TotalAmount}, Status: {order.Status}",
+                    Message = $"Sifariş yeniləndi. Sifariş: {order.Id}, Ümumi məbləğ: {order.TotalAmount}, Status: {AzerbaijaniNames.Value(order.Status)}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -274,6 +278,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
             TableHourlyRate = updatedOrder.Table?.HourlyRate,
             TableRentalStartedAt = updatedOrder.TableRentalStartedAt,
             TableRentalStoppedAt = updatedOrder.TableRentalStoppedAt,
+            TableRentalPausedAt = updatedOrder.TableRentalPausedAt,
             TableRentalAmount = updatedOrder.TableRentalAmount,
             HoldUntilUtc = updatedOrder.HoldUntilUtc,
             BillPrintedAt = updatedOrder.BillPrintedAt,

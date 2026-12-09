@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces;
+﻿using Application.Common.Helpers;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
 using Application.Common.Models;
@@ -11,6 +12,7 @@ public class DeleteRestaurantTableCommandHandler : IRequestHandler<DeleteRestaur
 {
     private readonly IRestaurantTableRepository _restaurantTableRepository;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IOrderRepository _orderRepository;
     private readonly IAuditLogService _auditLogService;
     private readonly ILogger<DeleteRestaurantTableCommandHandler> _logger;
 
@@ -18,10 +20,12 @@ public class DeleteRestaurantTableCommandHandler : IRequestHandler<DeleteRestaur
         IRestaurantTableRepository restaurantTableRepository,
         ICurrentUserService currentUserService,
         IAuditLogService auditLogService,
-        ILogger<DeleteRestaurantTableCommandHandler> logger)
+        ILogger<DeleteRestaurantTableCommandHandler> logger,
+        IOrderRepository orderRepository)
     {
         _restaurantTableRepository = restaurantTableRepository;
         _currentUserService = currentUserService;
+        _orderRepository = orderRepository;
         _auditLogService = auditLogService;
         _logger = logger;
     }
@@ -50,7 +54,8 @@ public class DeleteRestaurantTableCommandHandler : IRequestHandler<DeleteRestaur
             throw new Exception("Masa tapılmadı.");
         }
 
-        if (table.IsOccupied)
+        if (await _orderRepository.HasOpenOrderForTableAsync(table.Id, companyId, cancellationToken))
+
         {
             _logger.LogWarning(
                 "RestaurantTable silinmədi. Masa doludur. TableId: {TableId}, CompanyId: {CompanyId}",
@@ -77,7 +82,7 @@ public class DeleteRestaurantTableCommandHandler : IRequestHandler<DeleteRestaur
                     EntityName = "RestaurantTable",
                     EntityId = request.Id.ToString(),
                     ActionType = "Delete",
-                    Message = $"RestaurantTable silindi. Id: {request.Id}, RestaurantId: {oldRestaurantId}, Name: {oldName}, Capacity: {oldCapacity}, IsActive: {oldIsActive}, IsOccupied: {oldIsOccupied}",
+                    Message = $"Masa silindi. Id: {request.Id}, Filial: {oldRestaurantId}, Ad: {oldName}, Tutum: {oldCapacity}, Aktiv: {AzerbaijaniNames.Value(oldIsActive)}, Dolu: {AzerbaijaniNames.Value(oldIsOccupied)}",
                     IsSuccess = true
                 },
                 cancellationToken);

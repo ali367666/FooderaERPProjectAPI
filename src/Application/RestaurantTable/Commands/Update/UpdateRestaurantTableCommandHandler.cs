@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
@@ -37,6 +38,9 @@ public class UpdateRestaurantTableCommandHandler
     {
         var companyId = _currentUserService.CompanyId;
         var dto = request.Request;
+        // the SuperAdmin acts in the branch's company even when no company is picked in the dashboard filter
+        if (_currentUserService.IsSuperAdmin)
+            companyId = await _restaurantTableRepository.GetRestaurantCompanyIdAsync(dto.RestaurantId, cancellationToken) ?? companyId;
         var trimmedName = dto.Name.Trim();
 
         _logger.LogInformation(
@@ -133,11 +137,11 @@ public class UpdateRestaurantTableCommandHandler
                     EntityName = "RestaurantTable",
                     EntityId = table.Id.ToString(),
                     ActionType = "Update",
-                    Message = $"RestaurantTable yeniləndi. Id: {table.Id}, " +
-                              $"OldName: {oldName}, NewName: {table.Name}, " +
-                              $"OldRestaurantId: {oldRestaurantId}, NewRestaurantId: {table.RestaurantId}, " +
-                              $"OldCapacity: {oldCapacity}, NewCapacity: {table.Capacity}, " +
-                              $"OldIsActive: {oldIsActive}, NewIsActive: {table.IsActive}",
+                    Message = $"Masa yeniləndi. Id: {table.Id}, " +
+                              $"Köhnə ad: {oldName}, Yeni ad: {table.Name}, " +
+                              $"Köhnə filial: {oldRestaurantId}, Yeni filial: {table.RestaurantId}, " +
+                              $"Köhnə tutum: {oldCapacity}, Yeni tutum: {table.Capacity}, " +
+                              $"Köhnə aktiv: {AzerbaijaniNames.Value(oldIsActive)}, Yeni aktiv: {AzerbaijaniNames.Value(table.IsActive)}",
                     IsSuccess = true
                 },
                 cancellationToken);

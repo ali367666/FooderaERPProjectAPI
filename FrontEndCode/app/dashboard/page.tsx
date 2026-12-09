@@ -24,6 +24,8 @@ import {
   Cell,
 } from 'recharts';
 import { Calendar, TrendingUp, Package, AlertTriangle } from 'lucide-react';
+import { toast } from 'sonner';
+import { toDateInputValue } from '@/lib/report-period';
 import { useSelectedCompany } from '@/contexts/selected-company-context';
 import { resolveCompanyId } from '@/lib/resolve-company-id';
 import { getWarehouses } from '@/lib/services/warehouse-service';
@@ -90,7 +92,30 @@ const EMPTY_DASHBOARD_DATA: DashboardData = {
   topItemsByStock: [],
 };
 
+const STATUS_LABELS_AZ: Record<string, string> = {
+  open: 'Açıq',
+  pending: 'Gözləmədə',
+  draft: 'Qaralama',
+  submitted: 'Göndərilib',
+  approved: 'Təsdiqlənib',
+  rejected: 'Rədd edilib',
+  cancelled: 'Ləğv edilib',
+  canceled: 'Ləğv edilib',
+  completed: 'Tamamlanıb',
+  fulfilled: 'İcra edilib',
+  inprogress: 'İcrada',
+  preparing: 'Hazırlanır',
+  ready: 'Hazırdır',
+  served: 'Verilib',
+  paid: 'Ödənilib',
+  closed: 'Bağlanıb',
+  delivered: 'Çatdırılıb',
+  confirmed: 'Təsdiqlənib',
+};
+
 function formatStatusLabel(status: string): string {
+  const key = status.replace(/[\s_-]/g, '').toLowerCase();
+  if (STATUS_LABELS_AZ[key]) return STATUS_LABELS_AZ[key];
   return status
     .replace(/_/g, ' ')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -130,6 +155,11 @@ export default function DashboardPage() {
           return;
         }
 
+        const movementsFrom = new Date();
+        movementsFrom.setHours(0, 0, 0, 0);
+        movementsFrom.setDate(movementsFrom.getDate() - (days - 1));
+        const movementsFromUtc = movementsFrom.toISOString();
+
         const [
           warehouses,
           warehouseStocks,
@@ -143,9 +173,11 @@ export default function DashboardPage() {
           searchWarehouseStockBalancesForAllCompanies(companyIds),
           getStockItemsForAllCompanies(companyIds),
           getAllStockCategoriesForAllCompanies(companyIds),
-          searchStockMovementsForAllCompanies(companyIds),
+          // Only the days the dashboard shows; the whole movement history is not needed here.
+          searchStockMovementsForAllCompanies(companyIds, undefined, movementsFromUtc),
           getStockRequests(),
-          getOrders(),
+          // The orders of the shown days; the dashboard does not need the whole history.
+          getOrders({ openedFromUtc: movementsFromUtc }),
         ]);
 
         const filtered = buildDashboardData({
@@ -165,7 +197,7 @@ export default function DashboardPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to fetch dashboard summary');
+          setError(err instanceof Error ? err.message : 'İdarə paneli məlumatları yüklənmədi');
           setDashboardData(EMPTY_DASHBOARD_DATA);
         }
       } finally {
@@ -181,6 +213,18 @@ export default function DashboardPage() {
       cancelled = true;
     };
   }, [days, reloadToken, selectedCompanyId, companies]);
+
+  const decide = async (approval: DashboardPendingApproval, action: (id: number) => Promise<unknown>) => {
+    const id = Number(approval.id.split('-').pop());
+    if (approval.type !== 'stock_request' || !Number.isFinite(id)) return;
+    try {
+      await action(id);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Sorğu yerinə yetirilmədi.');
+    }
+    // Also after a failure: somebody else may have decided it already.
+    setReloadToken((value) => value + 1);
+  };
 
   const stockMovementData = useMemo(() =>
       dashboardData.stockMovementsByDay.map((item) => ({
@@ -245,9 +289,9 @@ export default function DashboardPage() {
       <StoreDashboardOverview />
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Operations Dashboard</h1>
+          <h1 className="text-3xl font-bold">Əməliyyatlar paneli</h1>
           <p className="text-muted-foreground mt-1">
-            Real-time ERP system overview and workflow management
+            ERP sisteminin real vaxt icmalı və iş axınlarının idarə edilməsi
           </p>
         </div>
         <div className="flex gap-2">
@@ -258,14 +302,14 @@ export default function DashboardPage() {
             className="gap-2"
           >
             <Calendar className="w-4 h-4" />
-            Last 7 days
+            Son 7 gün
           </Button>
           <Button
             variant={timeFilter === '30d' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setTimeFilter('30d')}
           >
-            Last 30 days
+            Son 30 gün
           </Button>
         </div>
       </div>
@@ -273,27 +317,27 @@ export default function DashboardPage() {
       {loading ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            Loading dashboard data...
+            İdarə paneli məlumatları yüklənir...
           </CardContent>
         </Card>
       ) : error ? (
         <Card>
           <CardHeader>
-            <CardTitle>Unable to load dashboard</CardTitle>
+            <CardTitle>İdarə paneli yüklənmədi</CardTitle>
             <CardDescription>{error}</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button onClick={() => setReloadToken((value) => value + 1)}>Retry</Button>
+            <Button onClick={() => setReloadToken((value) => value + 1)}>Yenidən cəhd et</Button>
           </CardContent>
         </Card>
       ) : isEmpty ? (
         <Card>
           <CardHeader>
-            <CardTitle>No dashboard data available</CardTitle>
+            <CardTitle>İdarə paneli üçün məlumat yoxdur</CardTitle>
             <CardDescription>
               {selectedCompanyId == null
-                ? 'No dashboard activity was found for the selected date range.'
-                : 'This company has no dashboard data for the selected date range.'}
+                ? 'Seçilmiş tarix aralığında heç bir fəaliyyət tapılmadı.'
+                : 'Seçilmiş tarix aralığında bu şirkət üçün məlumat yoxdur.'}
             </CardDescription>
           </CardHeader>
         </Card>
@@ -301,28 +345,28 @@ export default function DashboardPage() {
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <SummaryCard
-              title="Pending Approvals"
+              title="Təsdiq gözləyənlər"
               value={dashboardData.pendingApprovalsCount}
               icon={AlertTriangle}
-              description="Require action"
+              description="Əməliyyat tələb edir"
             />
             <SummaryCard
-              title="Critical Alerts"
+              title="Kritik xəbərdarlıqlar"
               value={dashboardData.criticalAlertsCount}
               icon={AlertTriangle}
-              description="Inventory at risk"
+              description="Risk altında olan ehtiyat"
             />
             <SummaryCard
-              title="Inventory Status"
+              title="Ehtiyat vəziyyəti"
               value={`${dashboardData.inventoryInStockCount}/${dashboardData.totalInventoryItemsCount}`}
               icon={Package}
-              description="Items in stock"
+              description="Stokda olan mallar"
             />
             <SummaryCard
-              title="Low Stock"
+              title="Az qalan stok"
               value={dashboardData.lowStockCount}
               icon={TrendingUp}
-              description="Monitoring inventory"
+              description="Ehtiyata nəzarət"
             />
           </div>
 
@@ -330,20 +374,8 @@ export default function DashboardPage() {
             <div className="lg:col-span-2">
               <PendingApprovalsWidget
                 approvals={dashboardData.pendingApprovals}
-                onApprove={async (approval) => {
-                  if (approval.type === 'stock_request') {
-                    const id = Number(approval.id.split('-').pop());
-                    if (Number.isFinite(id)) await approveStockRequest(id);
-                  }
-                  setReloadToken((value) => value + 1);
-                }}
-                onReject={async (approval) => {
-                  if (approval.type === 'stock_request') {
-                    const id = Number(approval.id.split('-').pop());
-                    if (Number.isFinite(id)) await rejectStockRequest(id);
-                  }
-                  setReloadToken((value) => value + 1);
-                }}
+                onApprove={(approval) => decide(approval, approveStockRequest)}
+                onReject={(approval) => decide(approval, rejectStockRequest)}
               />
             </div>
 
@@ -364,15 +396,15 @@ export default function DashboardPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <TrendingUp className="w-5 h-5 text-primary" />
-                  Stock Movements
+                  Stok hərəkətləri
                 </CardTitle>
                 <CardDescription>
-                  {timeFilter === '7d' ? 'Last 7 days' : 'Last 30 days'} - Received vs Issued
+                  {timeFilter === '7d' ? 'Son 7 gün' : 'Son 30 gün'} - Mədaxil və məxaric
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 {stockMovementData.length === 0 ? (
-                  renderEmptyChart('No stock movement data for this period')
+                  renderEmptyChart('Bu dövr üçün stok hərəkəti yoxdur')
                 ) : (
                   <ResponsiveContainer width="100%" height={300}>
                     <LineChart data={stockMovementData}>
@@ -391,7 +423,7 @@ export default function DashboardPage() {
                         dataKey="received"
                         stroke="#0f3d2e"
                         strokeWidth={2}
-                        name="Stock Received"
+                        name="Mədaxil"
                         dot={{ fill: '#0f3d2e', r: 4 }}
                       />
                       <Line
@@ -399,7 +431,7 @@ export default function DashboardPage() {
                         dataKey="issued"
                         stroke="#d97706"
                         strokeWidth={2}
-                        name="Stock Issued"
+                        name="Məxaric"
                         dot={{ fill: '#d97706', r: 4 }}
                       />
                     </LineChart>
@@ -412,15 +444,15 @@ export default function DashboardPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Package className="w-5 h-5 text-primary" />
-                  Order Status Distribution
+                  Sifarişlərin status üzrə bölgüsü
                 </CardTitle>
                 <CardDescription>
-                  Current status of all orders in system
+                  Sistemdəki bütün sifarişlərin cari statusu
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 {orderStatusData.length === 0 ? (
-                  renderEmptyChart('No orders found for this period')
+                  renderEmptyChart('Bu dövr üçün sifariş tapılmadı')
                 ) : (
                   <div className="flex items-center justify-center">
                     <ResponsiveContainer width="100%" height={300}>
@@ -456,15 +488,15 @@ export default function DashboardPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Package className="w-5 h-5 text-primary" />
-                  Inventory by Category
+                  Kateqoriyalar üzrə ehtiyat
                 </CardTitle>
                 <CardDescription>
-                  Distribution of items across categories
+                  Malların kateqoriyalar üzrə bölgüsü
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 {inventoryByCategoryData.length === 0 ? (
-                  renderEmptyChart('No inventory category data available')
+                  renderEmptyChart('Kateqoriyalar üzrə ehtiyat məlumatı yoxdur')
                 ) : (
                   <ResponsiveContainer width="100%" height={300}>
                     <PieChart>
@@ -498,16 +530,16 @@ export default function DashboardPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <TrendingUp className="w-5 h-5 text-primary" />
-                  Top Items by Stock
+                  Stoku ən çox olan mallar
                 </CardTitle>
                 <CardDescription>
-                  Highest inventory levels across all items
+                  Bütün mallar arasında ən yüksək ehtiyat səviyyəsi
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 {dashboardData.topItemsByStock.length === 0 ? (
                   <div className="py-8 text-center text-muted-foreground">
-                    No inventory items available
+                    Ehtiyatda mal yoxdur
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -626,8 +658,8 @@ function buildDashboardData(input: {
       .map((request) => ({
         id: `stock-request-${request.id}`,
         type: 'stock_request' as const,
-        title: `Stock Request #${request.id}`,
-        createdBy: request.requestingWarehouseName || 'Warehouse',
+        title: `Stok sorğusu #${request.id}`,
+        createdBy: request.requestingWarehouseName || 'Anbar',
         status: 'pending' as const,
         createdAt: request.createdAtUtc ?? new Date().toISOString(),
         items: request.lines.slice(0, 3).map((line) => line.stockItemName).join(', ') || null,
@@ -639,8 +671,8 @@ function buildDashboardData(input: {
       .map((order) => ({
         id: `order-${order.id}`,
         type: 'order' as const,
-        title: `Order ${order.orderNumber}`,
-        createdBy: order.waiterName ?? 'Order workflow',
+        title: `Sifariş ${order.orderNumber}`,
+        createdBy: order.waiterName ?? 'Sifariş axını',
         status: 'pending' as const,
         createdAt: order.openedAt,
         items: null,
@@ -661,25 +693,25 @@ function buildDashboardData(input: {
         const qty = u ? `${movement.quantity} ${u}` : String(movement.quantity);
         return `${movement.stockItemName} - ${qty}`;
       })(),
-      user: movement.warehouseName || movement.fromWarehouseName || movement.toWarehouseName || 'System',
+      user: movement.warehouseName || movement.fromWarehouseName || movement.toWarehouseName || 'Sistem',
       timestamp: movement.movementDate,
       status: 'completed' as const,
     })),
     ...visibleOrders.map((order) => ({
       id: `order-${order.id}`,
       type: 'order_update' as const,
-      description: `Order ${order.orderNumber} ${formatStatusLabel(order.status)}`,
-      details: order.restaurantName ?? 'Restaurant order',
-      user: order.waiterName ?? 'System',
+      description: `Sifariş ${order.orderNumber} ${formatStatusLabel(order.status)}`,
+      details: order.restaurantName ?? 'Restoran sifarişi',
+      user: order.waiterName ?? 'Sistem',
       timestamp: order.openedAt,
       status: (order.status === 'paid' || order.status === 'served' ? 'completed' : 'in_progress') as DashboardRecentActivity['status'],
     })),
     ...visibleStockRequests.map((request) => ({
       id: `stock-request-${request.id}`,
       type: 'approval' as const,
-      description: `Stock Request #${request.id} ${formatStatusLabel(String(request.status))}`,
+      description: `Stok sorğusu #${request.id} ${formatStatusLabel(String(request.status))}`,
       details: `${request.requestingWarehouseName} -> ${request.supplyingWarehouseName}`,
-      user: request.requestingWarehouseName || 'System',
+      user: request.requestingWarehouseName || 'Sistem',
       timestamp: request.createdAtUtc ?? new Date().toISOString(),
       status: (request.status === StockRequestStatus.Approved ? 'completed' : 'pending') as DashboardRecentActivity['status'],
     })),
@@ -690,9 +722,10 @@ function buildDashboardData(input: {
   const stockMovementsByDay = Array.from({ length: days }, (_, index) => {
     const date = new Date(rangeStart);
     date.setDate(rangeStart.getDate() + index);
-    const dateKey = date.toISOString().split('T')[0];
+    // The user's own calendar day on both sides: the UTC date of a local midnight is the day before east of Greenwich.
+    const dateKey = toDateInputValue(date);
     const dayRows = visibleStockMovements.filter(
-      (movement) => movement.movementDate.split('T')[0] === dateKey,
+      (movement) => toDateInputValue(new Date(movement.movementDate)) === dateKey,
     );
     return {
       date: date.toISOString(),
@@ -722,8 +755,8 @@ function buildDashboardData(input: {
     visibleWarehouseStocks.reduce<Record<string, number>>((acc, stock) => {
       const stockItem = stockItemById.get(stock.stockItemId);
       const categoryName = stockItem
-        ? categoryById.get(stockItem.categoryId)?.name ?? stockItem.categoryName ?? 'Uncategorized'
-        : 'Uncategorized';
+        ? categoryById.get(stockItem.categoryId)?.name ?? stockItem.categoryName ?? 'Kateqoriyasız'
+        : 'Kateqoriyasız';
       acc[categoryName] = (acc[categoryName] ?? 0) + stock.quantity;
       return acc;
     }, {}),

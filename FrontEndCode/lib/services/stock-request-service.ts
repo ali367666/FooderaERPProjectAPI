@@ -198,6 +198,16 @@ export async function submitStockRequest(id: number): Promise<void> {
   }
 }
 
+/** Takes a submitted request back to a draft, so that it can be corrected. */
+export async function recallStockRequest(id: number): Promise<void> {
+  try {
+    const response = await api.post<unknown>(`/StockRequests/${id}/recall`);
+    assertApiSuccess(response.data);
+  } catch (error) {
+    throw toApiFormError(error, "Failed to recall stock request");
+  }
+}
+
 export async function approveStockRequest(id: number): Promise<void> {
   try {
     const response = await api.post<unknown>(`/StockRequests/${id}/approve`);

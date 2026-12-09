@@ -9,18 +9,18 @@ public class CreateWarehouseStockDocumentCommandValidator : AbstractValidator<Cr
     {
         RuleFor(x => x.Request.WarehouseId)
             .GreaterThan(0)
-            .WithMessage("Warehouse is required.");
+            .WithMessage("Anbarı seçin.");
 
         RuleFor(x => x.Request.Lines)
             .NotEmpty()
-            .WithMessage("At least one line is required.");
+            .WithMessage("Ən azı bir sətir əlavə edin.");
 
         RuleForEach(x => x.Request.Lines)
             .ChildRules(line =>
             {
-                line.RuleFor(l => l.StockItemId).GreaterThan(0).WithMessage("Stock item is required.");
-                line.RuleFor(l => l.Quantity).GreaterThan(0).WithMessage("Quantity must be greater than zero.");
-                line.RuleFor(l => l.UnitId).GreaterThan(0).WithMessage("Unit is required.");
+                line.RuleFor(l => l.StockItemId).GreaterThan(0).WithMessage("Stok məhsulunu seçin.");
+                line.RuleFor(l => l.Quantity).GreaterThan(0).WithMessage("Miqdar 0-dan böyük olmalıdır.");
+                line.RuleFor(l => l.UnitId).GreaterThan(0).WithMessage("Ölçü vahidini seçin.");
             });
     }
 }

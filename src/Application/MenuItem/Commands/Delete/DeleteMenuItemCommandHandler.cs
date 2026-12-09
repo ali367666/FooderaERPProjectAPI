@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using Application.Common.Helpers;
+using System.Text.Json;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -85,7 +86,7 @@ public class DeleteMenuItemCommandHandler
                     ActionType = "Delete",
                     OldValues = oldValues,
                     NewValues = null,
-                    Message = $"MenuItem silindi. Id: {entity.Id}, Ad: {entity.Name}, MenuCategoryId: {entity.MenuCategoryId}, PreparationType: {entity.PreparationType}, CompanyId: {entity.CompanyId}",
+                    Message = $"Menyu məhsulu silindi. Id: {entity.Id}, Ad: {entity.Name}, Menyu kateqoriyası: {entity.MenuCategoryId}, Hazırlanma növü: {AzerbaijaniNames.Value(entity.PreparationType)}, Şirkət: {entity.CompanyId}",
                     IsSuccess = true
                 },
                 cancellationToken);

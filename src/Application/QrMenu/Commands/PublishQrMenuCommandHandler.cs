@@ -36,10 +36,13 @@ public class PublishQrMenuCommandHandler : IRequestHandler<PublishQrMenuCommand,
     {
         var companyId = _currentUserService.CompanyId;
         var restaurant = await _restaurantRepository.GetByIdAsync(request.RestaurantId, cancellationToken);
-        if (restaurant is null || restaurant.CompanyId != companyId)
+        if (restaurant is null || !_currentUserService.CanAccessCompany(restaurant.CompanyId))
             throw new NotFoundException("Filial tapılmadı.");
 
-        var categories = await _menuBuilder.BuildCategoriesAsync(companyId, cancellationToken);
+        // the SuperAdmin in the all-companies view has no company of their own: the branch decides it
+        companyId = restaurant.CompanyId;
+
+        var categories = await _menuBuilder.BuildCategoriesAsync(companyId, cancellationToken, request.RestaurantId);
         var json = JsonSerializer.Serialize(categories);
         var hash = _menuBuilder.ComputeHash(categories);
 

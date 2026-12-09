@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ import { getCompanySettingsBranding } from "@/lib/services/company-settings-serv
 import { getCompanyIdFromToken } from "@/lib/jwt-permissions";
 import { getStoredToken } from "@/lib/auth-client";
 import { SuperAdminOnly } from "@/components/super-admin-only";
+import { confirmDialog } from "@/lib/app-dialog";
 
 type RoleRow = {
   id: string;
@@ -69,6 +71,9 @@ export default function RolesPage() {
   const [permissions, setPermissions] = useState<PermissionDto[]>([]);
   const [selectedPermissionIds, setSelectedPermissionIds] = useState<Set<number>>(new Set());
   const [permissionsLoading, setPermissionsLoading] = useState(false);
+  // Without the role's own list on screen, saving would write somebody else's ticks (or none) over it.
+  const [permissionsFailed, setPermissionsFailed] = useState(false);
+  const startPermissionsRequest = useLatestRequest();
 
   useEffect(() => {
     getPermissions()
@@ -124,7 +129,7 @@ export default function RolesPage() {
             : await getRoles();
       setList(data);
     } catch (e) {
-      setError(friendlyError(e, "Failed to load roles."));
+      setError(friendlyError(e, "Rollar yüklənmədi."));
       setList([]);
     } finally {
       setLoading(false);
@@ -143,6 +148,9 @@ export default function RolesPage() {
     setRequiresRotatingPin(false);
     setFieldErrors({});
     setSelectedPermissionIds(new Set());
+    startPermissionsRequest();
+    setPermissionsLoading(false);
+    setPermissionsFailed(false);
   };
 
   const companyNameById = useMemo(
@@ -177,7 +185,7 @@ export default function RolesPage() {
       },
       {
         id: "name",
-        label: "Role name",
+        label: "Rol adı",
         ui: "text",
         match: (row, get) => {
           const q = get("name").trim().toLowerCase();
@@ -197,8 +205,8 @@ export default function RolesPage() {
 
   const columns = [
     { key: "roleId" as const, label: "ID" },
-    { key: "name" as const, label: "Role name" },
-    { key: "companyName" as const, label: "Company" },
+    { key: "name" as const, label: "Rol adı" },
+    { key: "companyName" as const, label: "Şirkət" },
   ];
 
   const handleAdd = () => {
@@ -219,37 +227,42 @@ export default function RolesPage() {
     setRequiresRotatingPin(r.requiresRotatingPin);
     setFieldErrors({});
     setDialogOpen(true);
+    setSelectedPermissionIds(new Set());
+    setPermissionsFailed(false);
     setPermissionsLoading(true);
+    const isLatest = startPermissionsRequest();
     try {
       const ids = await getRolePermissionIds(r.id);
-      setSelectedPermissionIds(new Set(ids));
-    } catch {
-      setSelectedPermissionIds(new Set());
+      if (isLatest()) setSelectedPermissionIds(new Set(ids));
+    } catch (e) {
+      if (!isLatest()) return;
+      setPermissionsFailed(true);
+      toast.error(friendlyError(e, "Rolun icazələri yüklənmədi. Pəncərəni bağlayıb yenidən açın."));
     } finally {
-      setPermissionsLoading(false);
+      if (isLatest()) setPermissionsLoading(false);
     }
   };
 
   const handleDelete = async (row: RoleRow) => {
-    if (!window.confirm(`Delete role "${row.name}"?`)) return;
+    if (!await confirmDialog(`"${row.name}" rolu silinsin?`)) return;
     try {
       await deleteRoleApi(row.roleId);
-      toast.success("Role deleted.");
+      toast.success("Rol silindi.");
       await loadRoles();
     } catch (e) {
-      toast.error(friendlyError(e, "Could not delete role."));
+      toast.error(friendlyError(e, "Rol silinmədi."));
     }
   };
 
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      toast.error("Role name is required.");
+      toast.error("Rol adı tələb olunur.");
       return;
     }
     const parsedCompanyId = Number(formCompanyId);
     if (editingId == null && (!Number.isFinite(parsedCompanyId) || parsedCompanyId <= 0)) {
-      toast.error("Company selection is required.");
+      toast.error("Şirkət seçilməlidir.");
       return;
     }
     setSaving(true);
@@ -276,7 +289,7 @@ export default function RolesPage() {
   };
 
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading roles…</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Rollar yüklənir…</div>;
   }
 
   return (
@@ -302,11 +315,11 @@ export default function RolesPage() {
         <AdvancedTableFilters defs={filterDefs} data={rows}>
           {(filtered) => (
             <DataTable
-              title="Role list"
+              title="Rol siyahısı"
               columns={columns}
               data={filtered}
               idSortKey="roleId"
-              searchPlaceholder="Search roles…"
+              searchPlaceholder="Rol axtar…"
               searchableFields={["name", "id", "companyName"]}
               onAdd={handleAdd}
               onEdit={handleEdit}
@@ -345,7 +358,7 @@ export default function RolesPage() {
           {companies.length > 0 && !editingGlobalRole && (
             <SuperAdminOnly>
             <div className="mt-4">
-              <Label htmlFor="role-company">Company</Label>
+              <Label htmlFor="role-company">Şirkət</Label>
               {editingId != null ? (
                 <p className="mt-1 text-sm text-muted-foreground">
                   {companyNameById.get(Number(formCompanyId)) || `#${formCompanyId}`}
@@ -357,7 +370,7 @@ export default function RolesPage() {
                   value={formCompanyId}
                   onChange={(e) => setFormCompanyId(e.target.value)}
                 >
-                  <option value="">Select company</option>
+                  <option value="">Şirkət seçin</option>
                   {companies.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -405,7 +418,7 @@ export default function RolesPage() {
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
               Ləğv et
             </Button>
-            <Button onClick={() => void handleSave()} disabled={saving || permissionsLoading}>
+            <Button onClick={() => void handleSave()} disabled={saving || permissionsLoading || permissionsFailed}>
               {saving ? "Saxlanılır…" : "Saxla"}
             </Button>
           </div>

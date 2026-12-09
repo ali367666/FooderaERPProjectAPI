@@ -162,7 +162,8 @@ function ReceiptSheet({
   };
 
   const send = async () => {
-    if (!row) return;
+    // Enter reaches this even while the button is disabled, so the guard is here too.
+    if (!row || sending) return;
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
       toast.error("Düzgün e-poçt ünvanı yazın.");
       return;
@@ -328,7 +329,7 @@ function ReceiptSheet({
 }
 
 /** "Satış çekləri": the period's paid receipts, filtered and paged on the server; a click opens the receipt on the right. */
-export function ReceiptsReport({ range, inPos }: { range: { from: Date; to: Date } | null; inPos: boolean }) {
+export function ReceiptsReport({ range, inPos, restaurantId }: { range: { from: Date; to: Date } | null; inPos: boolean; restaurantId?: number | null }) {
   const PAGE_SIZE = 50;
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -389,6 +390,7 @@ export function ReceiptsReport({ range, inPos }: { range: { from: Date; to: Date
   const filterKey = JSON.stringify({
     from: range?.from.toISOString(),
     to: range?.to.toISOString(),
+    restaurantId,
     search,
     table,
     payment,
@@ -413,6 +415,7 @@ export function ReceiptsReport({ range, inPos }: { range: { from: Date; to: Date
     searchSalesReceipts({
       from: range.from,
       to: range.to,
+      restaurantId,
       search,
       tableId: table === "all" ? null : Number(table),
       waiterId: waiter === "all" ? null : Number(waiter),

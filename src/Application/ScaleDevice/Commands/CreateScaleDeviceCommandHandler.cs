@@ -10,11 +10,14 @@ namespace Application.ScaleDevice.Commands;
 public class CreateScaleDeviceCommandHandler : IRequestHandler<CreateScaleDeviceCommand, ScaleDeviceResponse>
 {
     private readonly IScaleDeviceRepository _repository;
+    private readonly IRestaurantRepository _restaurantRepository;
     private readonly ICurrentUserService _currentUserService;
 
-    public CreateScaleDeviceCommandHandler(IScaleDeviceRepository repository, ICurrentUserService currentUserService)
+    public CreateScaleDeviceCommandHandler(
+        IScaleDeviceRepository repository, IRestaurantRepository restaurantRepository, ICurrentUserService currentUserService)
     {
         _repository = repository;
+        _restaurantRepository = restaurantRepository;
         _currentUserService = currentUserService;
     }
 
@@ -25,6 +28,13 @@ public class CreateScaleDeviceCommandHandler : IRequestHandler<CreateScaleDevice
 
         ScaleSettingsRule.EnsureValid(
             dto.ExportColumns, dto.ExportDelimiter, dto.ExportExtension, dto.ReadHost, dto.ReadPort, dto.ReadPattern);
+
+        var restaurant = await _restaurantRepository.GetByIdAsync(dto.RestaurantId, cancellationToken);
+        if (restaurant is null || !_currentUserService.CanAccessCompany(restaurant.CompanyId))
+            throw new NotFoundException("Filial tapılmadı.");
+
+        // the SuperAdmin in the all-companies view has no company of their own: the branch decides it
+        companyId = restaurant.CompanyId;
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(dto.RestaurantId, name, null, cancellationToken))

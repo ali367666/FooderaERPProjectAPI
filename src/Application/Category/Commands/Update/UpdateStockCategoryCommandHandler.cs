@@ -58,7 +58,7 @@ public class UpdateStockCategoryCommandHandler
                 "UpdateStockCategoryCommand failed. Category not found. Id: {Id}",
                 request.Id);
 
-            return BaseResponse<CreateStockCategoryResponse>.Fail("Stock category not found.");
+            return BaseResponse<CreateStockCategoryResponse>.Fail("Stok kateqoriyası tapılmadı.");
         }
 
         var companyExists = await _companyRepository.ExistsAsync(dto.CompanyId, cancellationToken);
@@ -68,7 +68,7 @@ public class UpdateStockCategoryCommandHandler
                 "UpdateStockCategoryCommand failed. Company not found. CompanyId: {CompanyId}",
                 dto.CompanyId);
 
-            return BaseResponse<CreateStockCategoryResponse>.Fail("Company not found.");
+            return BaseResponse<CreateStockCategoryResponse>.Fail("Şirkət tapılmadı.");
         }
 
         var normalizedName = dto.Name.Trim();
@@ -85,7 +85,7 @@ public class UpdateStockCategoryCommandHandler
                 normalizedName,
                 dto.CompanyId);
 
-            return BaseResponse<CreateStockCategoryResponse>.Fail("Category name already exists for this company.");
+            return BaseResponse<CreateStockCategoryResponse>.Fail("Bu adda kateqoriya şirkətdə artıq mövcuddur.");
         }
 
         if (dto.ParentId.HasValue)
@@ -101,7 +101,7 @@ public class UpdateStockCategoryCommandHandler
                     "UpdateStockCategoryCommand failed. Parent category not found. ParentId: {ParentId}",
                     dto.ParentId.Value);
 
-                return BaseResponse<CreateStockCategoryResponse>.Fail("Parent category not found.");
+                return BaseResponse<CreateStockCategoryResponse>.Fail("Üst kateqoriya tapılmadı.");
             }
 
             if (parentCategory.CompanyId != dto.CompanyId)
@@ -111,7 +111,19 @@ public class UpdateStockCategoryCommandHandler
                     dto.ParentId.Value,
                     dto.CompanyId);
 
-                return BaseResponse<CreateStockCategoryResponse>.Fail("Parent category does not belong to the selected company.");
+                return BaseResponse<CreateStockCategoryResponse>.Fail("Üst kateqoriya seçilmiş şirkətə aid deyil.");
+            }
+
+            // The new parent must not sit below the category itself, or the tree would turn into a loop.
+            var seen = new HashSet<int> { stockCategory.Id };
+            for (var ancestor = parentCategory; ancestor is not null;)
+            {
+                if (!seen.Add(ancestor.Id))
+                    return BaseResponse<CreateStockCategoryResponse>.Fail("Kateqoriya öz alt kateqoriyasının altına köçürülə bilməz.");
+
+                ancestor = ancestor.ParentId is { } parentId
+                    ? await _stockCategoryRepository.GetByIdAsync(parentId, cancellationToken)
+                    : null;
             }
         }
 
@@ -150,7 +162,7 @@ public class UpdateStockCategoryCommandHandler
                 ActionType = "Update",
                 OldValues = oldValues,
                 NewValues = newValues,
-                Message = $"Stock category update edildi. Id: {stockCategory.Id}, Ad: {stockCategory.Name}",
+                Message = $"Stok kateqoriyası yeniləndi. Id: {stockCategory.Id}, Ad: {stockCategory.Name}",
                 IsSuccess = true
             },
             cancellationToken);
@@ -164,6 +176,6 @@ public class UpdateStockCategoryCommandHandler
 
         return BaseResponse<CreateStockCategoryResponse>.Ok(
             response,
-            "Stock category updated successfully.");
+            "Stok kateqoriyası yeniləndi.");
     }
 }

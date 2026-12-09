@@ -39,7 +39,15 @@ public class DeleteStockItemCommandHandler
         if (stockItem is null || !_currentUserService.CanAccessCompany(stockItem.CompanyId))
         {
             _logger.LogWarning("Stock item not found. Id: {Id}", request.Id);
-            return BaseResponse.Fail("Stock item not found.");
+            return BaseResponse.Fail("Stok məhsulu tapılmadı.");
+        }
+
+        // Deleting would either fail in the database or take stock history with it: an item in use is only deactivated.
+        if (await _stockItemRepository.IsInUseAsync(stockItem.Id, cancellationToken))
+        {
+            _logger.LogWarning("Stock item in use, not deleted. Id: {Id}", request.Id);
+            return BaseResponse.Fail(
+                "Bu stok maddəsi istifadə olunur (stok hərəkətləri, qalıq, resept, alış, sorğu və ya menyu məhsulu ilə bağlıdır) — silmək olmaz. Onu deaktiv edin.");
         }
 
         var oldName = stockItem.Name;
@@ -58,7 +66,7 @@ public class DeleteStockItemCommandHandler
                     EntityName = "StockItem",
                     EntityId = stockItem.Id.ToString(),
                     ActionType = "Delete",
-                    Message = $"StockItem silindi. Id: {stockItem.Id}, Name: {oldName}, CompanyId: {oldCompanyId}, CategoryId: {oldCategoryId}, Barcode: {oldBarcode}",
+                    Message = $"Stok məhsulu silindi. Id: {stockItem.Id}, Ad: {oldName}, Şirkət: {oldCompanyId}, Kateqoriya: {oldCategoryId}, Barkod: {oldBarcode}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -77,6 +85,6 @@ public class DeleteStockItemCommandHandler
 
         _logger.LogInformation("Stock item deleted successfully. Id: {Id}", request.Id);
 
-        return BaseResponse.Ok("Stock item deleted successfully.");
+        return BaseResponse.Ok("Stok məhsulu silindi.");
     }
 }

@@ -39,7 +39,7 @@ public class GetStockItemByIdQueryHandler
         if (stockItem is null || (!_currentUserService.IsSuperAdmin && stockItem.CompanyId != _currentUserService.CompanyId))
         {
             _logger.LogWarning("Stock item not found. Id: {Id}", request.Id);
-            return BaseResponse<StockItemResponse>.Fail("Stock item not found.");
+            return BaseResponse<StockItemResponse>.Fail("Stok məhsulu tapılmadı.");
         }
 
         var response = _mapper.Map<StockItemResponse>(stockItem);

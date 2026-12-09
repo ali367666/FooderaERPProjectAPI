@@ -118,6 +118,7 @@ export type CreateStockPurchasePayload = {
   purchaseDate: string;
   warehouseId: number;
   note?: string | null;
+  supplierInvoiceNo?: string | null;
   lines: { stockItemId: number; quantity: number; unitPriceForeign: number }[];
 };
 
@@ -129,6 +130,7 @@ export type UpdateStockPurchasePayload = {
   purchaseDate: string;
   warehouseId: number;
   note?: string | null;
+  supplierInvoiceNo?: string | null;
   lines: { id?: number | null; stockItemId: number; quantity: number; unitPriceForeign: number }[];
 };
 

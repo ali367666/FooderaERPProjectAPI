@@ -63,6 +63,6 @@ public class GetAllRestaurantsQueryHandler
 
         _logger.LogInformation("Retrieved {Count} restaurants", response.Count);
 
-        return BaseResponse<List<RestaurantResponse>>.Ok(response, "Restaurants retrieved successfully");
+        return BaseResponse<List<RestaurantResponse>>.Ok(response, "Filiallar yükləndi.");
     }
 }

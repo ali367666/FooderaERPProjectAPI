@@ -169,7 +169,7 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
                     ActionType = "Delete",
                     OldValues = oldOrderLineValues,
                     NewValues = null,
-                    Message = $"OrderLine silindi. OrderLineId: {line.Id}, OrderId: {line.OrderId}, MenuItemId: {line.MenuItemId}, Məbləğ: {line.LineTotal}",
+                    Message = $"Sifariş sətri silindi. Sətir: {line.Id}, Sifariş: {line.OrderId}, Məhsul: {line.MenuItemId}, Məbləğ: {line.LineTotal}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -182,7 +182,7 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
                     ActionType = "Update",
                     OldValues = oldOrderValues,
                     NewValues = newOrderValues,
-                    Message = $"Order total yeniləndi. OrderId: {order.Id}, YeniTotalAmount: {order.TotalAmount}",
+                    Message = $"Sifarişin cəmi yeniləndi. Sifariş: {order.Id}, Yeni ümumi məbləğ: {order.TotalAmount}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -245,6 +245,7 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
             TableHourlyRate = updatedOrder.Table?.HourlyRate,
             TableRentalStartedAt = updatedOrder.TableRentalStartedAt,
             TableRentalStoppedAt = updatedOrder.TableRentalStoppedAt,
+            TableRentalPausedAt = updatedOrder.TableRentalPausedAt,
             TableRentalAmount = updatedOrder.TableRentalAmount,
             HoldUntilUtc = updatedOrder.HoldUntilUtc,
             BillPrintedAt = updatedOrder.BillPrintedAt,

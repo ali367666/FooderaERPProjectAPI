@@ -110,7 +110,7 @@ public sealed class DeleteDepartmentCommandHandler
                         ActionType = "Delete",
                         OldValues = oldValues,
                         NewValues = null,
-                        Message = $"Department silindi. Id: {department.Id}, Ad: {department.Name}, CompanyId: {department.CompanyId}",
+                        Message = $"Şöbə silindi. Id: {department.Id}, Ad: {department.Name}, Şirkət: {department.CompanyId}",
                         IsSuccess = true
                     },
                     cancellationToken);

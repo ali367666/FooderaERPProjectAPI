@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { getCompanies, getCompanyPaymentBanks, setCompanyKitchenApproval, setCompanyPaymentBanks, setCompanyStoreCostMethod, type PaymentBankStatus, setCompanyModules, setCompanySalesLock, setCompanyStoreCorrections, type Company, type CompanyModules } from "@/lib/services/company-service";
 import { getCompanySettingsBranding } from "@/lib/services/company-settings-service";
 import { useIsSuperAdmin } from "@/hooks/use-auth-permissions";
+import { confirmDialog } from "@/lib/app-dialog";
 
 type Row = { company: Company; modules: CompanyModules | null; salesLocked: boolean; corrections: boolean; kitchenRequired: boolean; costMethod: number; banks: PaymentBankStatus[] };
 
@@ -126,7 +127,7 @@ export default function ModesPage() {
       : method === 0
         ? `${row.company.name}: ${label} (orta maya) qaytarılsın? Maya qatları silinəcək.`
         : `${row.company.name}: ${label} seçilsin? Mövcud qatlar saxlanılır, yalnız sıra dəyişir.`;
-    if (!window.confirm(warning)) return;
+    if (!await confirmDialog(warning)) return;
     setSaving(row.company.id);
     try {
       const message = await setCompanyStoreCostMethod(row.company.id, method);

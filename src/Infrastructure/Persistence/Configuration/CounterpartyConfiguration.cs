@@ -29,7 +29,9 @@ public class CounterpartyConfiguration : IEntityTypeConfiguration<Counterparty>
 
         builder.Property(x => x.CurrentDebtAmount)
             .HasColumnType("decimal(18,2)")
-            .HasDefaultValue(0);
+            .HasDefaultValue(0)
+            // Two changes made at the same moment must not overwrite each other: the second one is refused.
+            .IsConcurrencyToken();
 
         builder.HasOne(x => x.Category)
             .WithMany()

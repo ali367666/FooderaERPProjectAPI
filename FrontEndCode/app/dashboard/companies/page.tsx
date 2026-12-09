@@ -3,6 +3,7 @@
 import { Archive, ArchiveRestore, KeyRound } from "lucide-react";
 import { LicenseDialog } from "@/components/companies/license-dialog";
 import { useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +33,7 @@ import {
 import { getCompanySettingsBranding } from "@/lib/services/company-settings-service";
 import { ApiFormError, getFieldErrorMessage, type FieldErrors } from "@/lib/api-error";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 const MODULE_FIELDS: Array<{ key: keyof CompanyModules; label: string }> = [
   { key: "moduleFilial", label: "Filial" },
@@ -88,17 +90,14 @@ type CompanyFormState = {
   taxNumber: string;
   taxOfficeCode: string;
   country: string;
-  ownerFullName: string;
-  ownerUserName: string;
-  ownerEmail: string;
-  ownerPassword: string;
+  ownerCode: string;
   openingDeposit: string;
 };
 
 const COUNTRY_OPTIONS = [
-  { value: 1, label: "Azerbaijan", code: "AZE" },
-  { value: 2, label: "Turkey", code: "TUR" },
-  { value: 3, label: "Germany", code: "GER" },
+  { value: 1, label: "Azərbaycan", code: "AZE" },
+  { value: 2, label: "Türkiyə", code: "TUR" },
+  { value: 3, label: "Almaniya", code: "GER" },
   { value: 4, label: "USA", code: "USA" },
 ] as const;
 
@@ -128,10 +127,7 @@ function emptyCompanyForm(): CompanyFormState {
     taxNumber: "",
     taxOfficeCode: "",
     country: "",
-    ownerFullName: "",
-    ownerUserName: "",
-    ownerEmail: "",
-    ownerPassword: "",
+    ownerCode: "",
     openingDeposit: "",
   };
 }
@@ -147,6 +143,9 @@ export default function CompaniesPage() {
   const [form, setForm] = useState<CompanyFormState>(emptyCompanyForm);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [modules, setModules] = useState<CompanyModules>(emptyCompanyModules);
+  // The module ticks are written only when they are this company's own: not while loading, not after a failed load.
+  const [modulesState, setModulesState] = useState<"ready" | "loading" | "failed">("ready");
+  const startModulesRequest = useLatestRequest();
   const [licenseCompany, setLicenseCompany] = useState<{ id: number; name: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CompanyRow | null>(null);
   const [deleteText, setDeleteText] = useState("");
@@ -159,7 +158,7 @@ export default function CompaniesPage() {
       const data = await getCompanies(true);
       setCompanies(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load companies.");
+      setError(err instanceof Error ? err.message : "Şirkətlər yüklənmədi.");
       throw err;
     } finally {
       if (!silent) setLoading(false);
@@ -176,7 +175,7 @@ export default function CompaniesPage() {
         if (isMounted) setCompanies(data);
       } catch (err) {
         if (isMounted) {
-          setError(err instanceof Error ? err.message : "Failed to load companies.");
+          setError(err instanceof Error ? err.message : "Şirkətlər yüklənmədi.");
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -358,7 +357,7 @@ export default function CompaniesPage() {
     const text = row.isArchived
       ? `"${row.name}" şirkəti bərpa olunsun? İşçiləri yenidən daxil ola biləcək.`
       : `"${row.name}" şirkəti dayandırılsın? Heç kim (işçilər, POS) daxil ola bilməyəcək, data saxlanılacaq. İstədiyiniz vaxt bərpa edə bilərsiniz.`;
-    if (!window.confirm(text)) return;
+    if (!await confirmDialog(text)) return;
     try {
       setError(null);
       await setCompanyArchived(row.companyId, !row.isArchived);
@@ -367,13 +366,15 @@ export default function CompaniesPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to change the company's state.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
   const handleAdd = () => {
     setForm(emptyCompanyForm());
     setModules(emptyCompanyModules());
+    startModulesRequest();
+    setModulesState("ready");
     setFieldErrors({});
     setIsEditMode(false);
     setIsDialogOpen(true);
@@ -400,10 +401,15 @@ export default function CompaniesPage() {
       });
       setFieldErrors({});
       setIsEditMode(true);
+      setModules(emptyCompanyModules());
+      setModulesState("loading");
       setIsDialogOpen(true);
 
+      const isLatest = startModulesRequest();
       try {
         const branding = await getCompanySettingsBranding(company.id);
+        if (!isLatest()) return;
+        setModulesState("ready");
         setModules({
           moduleFilial: branding.moduleFilial,
           moduleAnbar: branding.moduleAnbar,
@@ -418,18 +424,18 @@ export default function CompaniesPage() {
           moduleDepartment: branding.moduleDepartment,
         });
       } catch {
-        setModules(emptyCompanyModules());
+        if (isLatest()) setModulesState("failed");
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to load company details.";
+      const message = err instanceof Error ? err.message : "Şirkət məlumatları yüklənmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
   const handleDelete = async (row: CompanyRow) => {
     if (!row.isArchived) {
-      window.alert("Şirkəti silmək üçün əvvəlcə onu «Dayandır» edin. Dayandırılmış şirkət silinə bilər.");
+      void alertDialog("Şirkəti silmək üçün əvvəlcə onu «Dayandır» edin. Dayandırılmış şirkət silinə bilər.");
       return;
     }
     setDeleteText("");
@@ -446,7 +452,10 @@ export default function CompaniesPage() {
       await loadCompanies(true);
       await reloadCompanies();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete company.");
+      const message = err instanceof Error ? err.message : "Şirkət silinmədi.";
+      setError(message);
+      // The message on the page is hidden behind the delete window.
+      void alertDialog(message);
     } finally {
       setDeleting(false);
     }
@@ -459,41 +468,41 @@ export default function CompaniesPage() {
     const taxOfficeCode = form.taxOfficeCode.trim();
 
     if (!code || !name || !taxNumber || !taxOfficeCode) {
-      const msg = "Company code, company name, tax number and tax office code are required.";
+      const msg = "Şirkət kodu, şirkətin adı, VÖEN və vergi orqanının kodu tələb olunur.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
     const selectedCountry = Number(form.country);
     if (!Number.isFinite(selectedCountry) || selectedCountry <= 0) {
-      const msg = "Country selection is required.";
+      const msg = "Ölkə seçilməlidir.";
       setError(msg);
       setFieldErrors((prev) => ({ ...prev, country: [msg] }));
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
-    if (
-      !isEditMode &&
-      (!form.ownerFullName.trim() || !form.ownerUserName.trim() || !form.ownerEmail.trim() || !form.ownerPassword)
-    ) {
-      const msg = "Şirkət SuperAdmin-inin ad, istifadəçi adı, email və kodu tələb olunur.";
+    if (!isEditMode && !/^\d{6,20}$/.test(form.ownerCode.trim())) {
+      const msg = "Şirkət SuperAdmin-inin kodu 6-20 rəqəm olmalıdır.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
+
+    // While editing, an emptied field is sent as "" so it is cleared; left out, the server would keep the old text.
+    const optional = (value: string) => value.trim() || (isEditMode ? "" : undefined);
 
     const payload: CompanyMutationInput = {
       companyCode: code,
       name,
-      description: form.description.trim() || undefined,
-      address: form.address.trim() || undefined,
+      description: optional(form.description),
+      address: optional(form.address),
       taxNumber: form.taxNumber.trim() || undefined,
       taxOfficeCode: form.taxOfficeCode.trim() || undefined,
-      email: form.email.trim() || undefined,
-      primaryPhoneNumber: form.primaryPhoneNumber.trim() || undefined,
-      secondaryPhoneNumber: form.secondaryPhoneNumber.trim() || undefined,
+      email: optional(form.email),
+      primaryPhoneNumber: optional(form.primaryPhoneNumber),
+      secondaryPhoneNumber: optional(form.secondaryPhoneNumber),
       country: selectedCountry,
     };
 
@@ -509,16 +518,20 @@ export default function CompaniesPage() {
       } else {
         companyId = await createCompany({
           ...payload,
-          ownerFullName: form.ownerFullName.trim(),
-          ownerUserName: form.ownerUserName.trim(),
-          ownerEmail: form.ownerEmail.trim(),
-          ownerPassword: form.ownerPassword,
+          ownerCode: form.ownerCode.trim(),
           openingDepositAmount: openingDepositAmount > 0 ? openingDepositAmount : null,
         });
+        // The company exists now: if the modules fail, saving again must not create a second one.
+        if (companyId) {
+          setForm((f) => ({ ...f, id: companyId ?? null }));
+          setIsEditMode(true);
+        }
       }
 
-      if (companyId) {
+      if (companyId && modulesState === "ready") {
         await setCompanyModules(companyId, modules);
+      } else if (modulesState === "failed") {
+        void alertDialog("Şirkətin modulları yüklənmədiyi üçün onlar dəyişdirilmədi.");
       }
 
       setIsDialogOpen(false);
@@ -531,12 +544,12 @@ export default function CompaniesPage() {
       const message =
         err instanceof Error
           ? err.message
-          : "Company save failed due to an unexpected error.";
+          : "Gözlənilməz xəta: şirkət yadda saxlanılmadı.";
       if (err instanceof ApiFormError) {
         setFieldErrors(err.fieldErrors);
       }
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -589,19 +602,19 @@ export default function CompaniesPage() {
 
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{isEditMode ? "Edit Company" : "Add Company"}</DialogTitle>
-            <DialogDescription>Enter company details and save changes.</DialogDescription>
+            <DialogTitle>{isEditMode ? "Şirkəti redaktə et" : "Şirkət əlavə et"}</DialogTitle>
+            <DialogDescription>Şirkətin məlumatlarını daxil edin və dəyişiklikləri yadda saxlayın.</DialogDescription>
           </DialogHeader>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Company Code
+                Şirkət kodu
               </label>
               <Input
                 value={form.companyCode}
                 onChange={(e) => setForm((f) => ({ ...f, companyCode: e.target.value }))}
-                placeholder="Enter company code"
+                placeholder="Şirkət kodunu daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "companycode") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -612,12 +625,12 @@ export default function CompaniesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Company Name
+                Şirkətin adı
               </label>
               <Input
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder="Enter company name"
+                placeholder="Şirkətin adını daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "name") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -631,7 +644,7 @@ export default function CompaniesPage() {
               <Input
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                placeholder="Enter email"
+                placeholder="Email daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "email") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -642,14 +655,14 @@ export default function CompaniesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Primary Phone
+                Əsas telefon
               </label>
               <Input
                 value={form.primaryPhoneNumber}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, primaryPhoneNumber: e.target.value }))
                 }
-                placeholder="Enter primary phone"
+                placeholder="Əsas telefonu daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "primaryphonenumber") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -660,14 +673,14 @@ export default function CompaniesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Secondary Phone
+                Əlavə telefon
               </label>
               <Input
                 value={form.secondaryPhoneNumber}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, secondaryPhoneNumber: e.target.value }))
                 }
-                placeholder="Enter secondary phone"
+                placeholder="Əlavə telefonu daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "secondaryphonenumber") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -678,12 +691,12 @@ export default function CompaniesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Tax Number
+                VÖEN
               </label>
               <Input
                 value={form.taxNumber}
                 onChange={(e) => setForm((f) => ({ ...f, taxNumber: e.target.value }))}
-                placeholder="Enter tax number"
+                placeholder="VÖEN daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "taxnumber") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -694,12 +707,12 @@ export default function CompaniesPage() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Tax Office Code
+                Vergi orqanının kodu
               </label>
               <Input
                 value={form.taxOfficeCode}
                 onChange={(e) => setForm((f) => ({ ...f, taxOfficeCode: e.target.value }))}
-                placeholder="Enter tax office code"
+                placeholder="Vergi orqanının kodunu daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "taxofficecode") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -709,13 +722,13 @@ export default function CompaniesPage() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Country</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Ölkə</label>
               <select
                 value={form.country}
                 onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
               >
-                <option value="">Select country</option>
+                <option value="">Ölkə seçin</option>
                 {COUNTRY_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -730,11 +743,11 @@ export default function CompaniesPage() {
             </div>
 
             <div className="md:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-foreground">Address</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Ünvan</label>
               <Input
                 value={form.address}
                 onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-                placeholder="Enter address"
+                placeholder="Ünvan daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "address") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -745,12 +758,12 @@ export default function CompaniesPage() {
 
             <div className="md:col-span-2">
               <label className="mb-2 block text-sm font-medium text-foreground">
-                Description
+                Təsvir
               </label>
               <Input
                 value={form.description}
                 onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                placeholder="Enter description"
+                placeholder="Təsvir daxil edin"
               />
               {getFieldErrorMessage(fieldErrors, "description") && (
                 <p className="mt-1 text-xs text-red-600">
@@ -765,31 +778,21 @@ export default function CompaniesPage() {
               <div>
                 <Label className="block">Şirkət SuperAdmin-i</Label>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Şirkətin baş hesabı — şirkətlə birlikdə yaradılır. İcazələrini yalnız siz idarə edirsiniz.
+                  Platforma komandasının hesabı: giriş ekranında şirkət kodu və bu kodla daxil olunur. Şirkətin işçiləri onu görmür.
                 </p>
               </div>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {(
-                  [
-                    { key: "ownerFullName", label: "Ad Soyad", type: "text", field: "ownerfullname" },
-                    { key: "ownerUserName", label: "İstifadəçi adı", type: "text", field: "ownerusername" },
-                    { key: "ownerEmail", label: "Email", type: "email", field: "owneremail" },
-                    { key: "ownerPassword", label: "Kod (giriş şifrəsi, rəqəm)", type: "password", field: "ownerpassword" },
-                  ] as const
-                ).map((f) => (
-                  <div key={f.key}>
-                    <label className="mb-2 block text-sm font-medium text-foreground">{f.label}</label>
-                    <Input
-                      type={f.type}
-                      value={form[f.key]}
-                      onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                      autoComplete={f.type === "password" ? "new-password" : "off"}
-                    />
-                    {getFieldErrorMessage(fieldErrors, f.field) && (
-                      <p className="mt-1 text-xs text-red-600">{getFieldErrorMessage(fieldErrors, f.field)}</p>
-                    )}
-                  </div>
-                ))}
+              <div>
+                <label className="mb-2 block text-sm font-medium text-foreground">Kod (6-20 rəqəm)</label>
+                <Input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  value={form.ownerCode}
+                  onChange={(e) => setForm((prev) => ({ ...prev, ownerCode: e.target.value }))}
+                />
+                {getFieldErrorMessage(fieldErrors, "ownercode") && (
+                  <p className="mt-1 text-xs text-red-600">{getFieldErrorMessage(fieldErrors, "ownercode")}</p>
+                )}
               </div>
               <div>
                 <label className="mb-2 block text-sm font-medium text-foreground">Başlanğıc depozit (AZN)</label>
@@ -857,10 +860,10 @@ export default function CompaniesPage() {
               }}
               disabled={isSubmitting}
             >
-              Cancel
+              Ləğv et
             </Button>
-            <Button onClick={handleSave} disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : "Save"}
+            <Button onClick={handleSave} disabled={isSubmitting || modulesState === "loading"}>
+              {isSubmitting ? "Saxlanılır..." : "Yadda saxla"}
             </Button>
           </div>
         </DialogContent>

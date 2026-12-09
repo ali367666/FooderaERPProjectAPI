@@ -20,6 +20,7 @@ import {
   type BulkRecord,
   type BulkResult,
 } from "@/lib/services/store-bulk-service";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const selectClass = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
 const keyOf = (r: { type: number; id: number }) => `${r.type}:${r.id}`;
@@ -125,10 +126,10 @@ export default function StoreBulkPage() {
     }
     if (
       operation === "delete" &&
-      !window.confirm(`${marked.length} işarələnmiş obyekt bazadan birdəfəlik silinəcək. Geri qaytarmaq mümkün olmayacaq. Davam edilsin?`)
+      !await confirmDialog(`${marked.length} işarələnmiş obyekt bazadan birdəfəlik silinəcək. Geri qaytarmaq mümkün olmayacaq. Davam edilsin?`)
     )
       return;
-    if (operation === "cancel" && !window.confirm(`${chosen.length} sənəd ləğv ediləcək. Davam edilsin?`)) return;
+    if (operation === "cancel" && !await confirmDialog(`${chosen.length} sənəd ləğv ediləcək. Davam edilsin?`)) return;
 
     setBusy(true);
     try {
@@ -143,7 +144,8 @@ export default function StoreBulkPage() {
       const failed = done.filter((r) => !r.success).length;
       if (failed > 0) toast.warning(`${done.length - failed} yerinə yetirildi, ${failed} alınmadı — səbəblər aşağıdadır.`);
       else toast.success(`${done.length} obyekt üzrə yerinə yetirildi.`);
-      await load();
+      // The work is done by now: a failed refresh is not a failed operation.
+      await load().catch(() => toast.warning("Siyahı yenilənmədi — yenidən axtarın."));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Əməliyyat alınmadı.");
     } finally {

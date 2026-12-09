@@ -7,10 +7,10 @@ public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
     public LoginCommandValidator()
     {
         RuleFor(x => x.Request.EmailOrUserName)
-            .NotEmpty().WithMessage("Email or username is required")
+            .NotEmpty().WithMessage("İstifadəçi adını daxil edin.")
             .MaximumLength(100);
 
         RuleFor(x => x.Request.Password)
-            .NotEmpty().WithMessage("Password is required");
+            .NotEmpty().WithMessage("Parolu daxil edin.");
     }
 }

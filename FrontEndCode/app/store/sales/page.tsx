@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useStoreApproval } from "@/components/store/approval";
 import { SaleCorrection } from "@/components/store/sale-correction";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { useStorePermissions } from "@/lib/store/use-store-permissions";
 import { formatCurrency } from "@/lib/format-currency";
 import { toDateInputValue, withTime } from "@/lib/report-period";
@@ -51,7 +52,9 @@ export default function StoreSalesPage() {
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
 
+  const startRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
       const res = await searchStoreSales({
@@ -62,14 +65,15 @@ export default function StoreSalesPage() {
         page,
         pageSize: PAGE_SIZE,
       });
+      if (!isLatest()) return;
       setItems(res.items);
       setTotal(res.total);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Satışlar yüklənmədi.");
+      if (isLatest()) toast.error(e instanceof Error ? e.message : "Satışlar yüklənmədi.");
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [from, to, fromTime, toTime, timesOn, documentNo, status, page]);
+  }, [from, to, fromTime, toTime, timesOn, documentNo, status, page, startRequest]);
 
   useEffect(() => {
     const t = setTimeout(() => void load(), 250);

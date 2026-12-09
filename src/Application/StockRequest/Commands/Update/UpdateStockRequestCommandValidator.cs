@@ -17,7 +17,7 @@ public class UpdateStockRequestCommandValidator : AbstractValidator<UpdateStockR
 
         RuleFor(x => x.Request)
             .Must(x => x.RequestingWarehouseId != x.SupplyingWarehouseId)
-            .WithMessage("Requesting warehouse and supplying warehouse cannot be the same.");
+            .WithMessage("Sorğu edən və təchiz edən anbar eyni ola bilməz.");
 
         RuleForEach(x => x.Request.Lines).ChildRules(line =>
         {

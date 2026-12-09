@@ -63,7 +63,7 @@ public class CreateStockItemCommandHandler
                 "Stock category not found. CategoryId: {CategoryId}",
                 request.Request.CategoryId);
 
-            return BaseResponse<int>.Fail("Stock category not found.");
+            return BaseResponse<int>.Fail("Stok kateqoriyası tapılmadı.");
         }
 
         if (request.Request.RestaurantId.HasValue)
@@ -78,7 +78,7 @@ public class CreateStockItemCommandHandler
                     "Restaurant not found. RestaurantId: {RestaurantId}",
                     request.Request.RestaurantId.Value);
 
-                return BaseResponse<int>.Fail("Branch not found.");
+                return BaseResponse<int>.Fail("Filial tapılmadı.");
             }
         }
 
@@ -96,7 +96,7 @@ public class CreateStockItemCommandHandler
                     request.Request.Barcode,
                     request.Request.CompanyId);
 
-                return BaseResponse<int>.Fail("Barcode already exists for this company.");
+                return BaseResponse<int>.Fail("Bu barkod şirkətdə artıq mövcuddur.");
             }
         }
 
@@ -126,7 +126,7 @@ public class CreateStockItemCommandHandler
                     EntityName = "StockItem",
                     EntityId = stockItem.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"StockItem yaradıldı. Id: {stockItem.Id}, Name: {stockItem.Name}, CompanyId: {stockItem.CompanyId}, CategoryId: {stockItem.CategoryId},Barcode: {stockItem.Barcode}",
+                    Message = $"Stok məhsulu yaradıldı. Id: {stockItem.Id}, Ad: {stockItem.Name}, Şirkət: {stockItem.CompanyId}, Kateqoriya: {stockItem.CategoryId},Barkod: {stockItem.Barcode}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -147,6 +147,6 @@ public class CreateStockItemCommandHandler
             "Stock item created successfully. Id: {Id}",
             stockItem.Id);
 
-        return BaseResponse<int>.Ok(stockItem.Id, "Stock item created successfully.");
+        return BaseResponse<int>.Ok(stockItem.Id, "Stok məhsulu yaradıldı.");
     }
 }

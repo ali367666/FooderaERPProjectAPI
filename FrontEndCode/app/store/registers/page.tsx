@@ -50,6 +50,7 @@ export default function StoreRegistersPage() {
   const [bonusEarn, setBonusEarn] = useState("0");
   const [bonusMax, setBonusMax] = useState("50");
   const [bonusExpiry, setBonusExpiry] = useState("0");
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -90,6 +91,7 @@ export default function StoreRegistersPage() {
           setBonusEarn(String(s.bonusEarnPercent));
           setBonusMax(String(s.bonusMaxPaymentPercent));
           setBonusExpiry(String(s.bonusExpiryDays));
+          setSettingsLoaded(true);
         })
         .catch(() => undefined);
     } catch (e) {
@@ -134,6 +136,11 @@ export default function StoreRegistersPage() {
   };
 
   const saveSettings = async () => {
+    // What is on screen would be the defaults, and saving them would overwrite the company's rules.
+    if (!settingsLoaded) {
+      toast.error("Qaydalar yüklənməyib — səhifəni yeniləyin.");
+      return;
+    }
     const limit = Number(maxDiscount.replace(",", "."));
     const earn = Number(bonusEarn.replace(",", "."));
     const max = Number(bonusMax.replace(",", "."));

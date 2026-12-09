@@ -17,8 +17,11 @@ export type DeliveryIntegration = {
   name: string;
   provider: DeliveryProviderValue;
   externalVenueId: string | null;
-  apiKey: string | null;
-  webhookSecret: string | null;
+  /** The server never sends the secrets back — only whether one is saved and its last characters. */
+  hasApiKey: boolean;
+  apiKeyHint: string | null;
+  hasWebhookSecret: boolean;
+  webhookSecretHint: string | null;
   isActive: boolean;
 };
 
@@ -63,8 +66,10 @@ function normalize(item: unknown): DeliveryIntegration | null {
     name: String(pick(raw, "name", "Name") ?? ""),
     provider: normalizeProvider(pick(raw, "provider", "Provider")),
     externalVenueId: (pick(raw, "externalVenueId", "ExternalVenueId") as string | null | undefined) ?? null,
-    apiKey: (pick(raw, "apiKey", "ApiKey") as string | null | undefined) ?? null,
-    webhookSecret: (pick(raw, "webhookSecret", "WebhookSecret") as string | null | undefined) ?? null,
+    hasApiKey: Boolean(pick(raw, "hasApiKey", "HasApiKey") ?? false),
+    apiKeyHint: (pick(raw, "apiKeyHint", "ApiKeyHint") as string | null | undefined) ?? null,
+    hasWebhookSecret: Boolean(pick(raw, "hasWebhookSecret", "HasWebhookSecret") ?? false),
+    webhookSecretHint: (pick(raw, "webhookSecretHint", "WebhookSecretHint") as string | null | undefined) ?? null,
     isActive: Boolean(pick(raw, "isActive", "IsActive") ?? true),
   };
 }
@@ -76,6 +81,9 @@ export type DeliveryIntegrationInput = {
   externalVenueId: string | null;
   apiKey: string | null;
   webhookSecret: string | null;
+  /** Update only: a blank key/secret keeps the saved one, these remove it. */
+  clearApiKey?: boolean;
+  clearWebhookSecret?: boolean;
   isActive: boolean;
 };
 

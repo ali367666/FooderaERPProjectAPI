@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
+import { selectable } from "@/lib/selectable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table";
@@ -59,6 +60,10 @@ import { usePermissionSet, useHasPermission } from "@/hooks/use-auth-permissions
 import { AppPermissions } from "@/lib/app-permissions";
 import { useRouter } from "next/navigation";
 import { useCompanyStoreMode } from "@/hooks/use-company-store-mode";
+import { useOptionalSelectedRestaurant } from "@/contexts/selected-restaurant-context";
+import { BranchNote } from "@/components/branch-note";
+import { soldInBranch } from "@/lib/sold-in-branch";
+import { alertDialog, confirmDialog } from "@/lib/app-dialog";
 
 type MenuItemRow = {
   id: string;
@@ -77,6 +82,7 @@ type MenuItemRow = {
   isActive: boolean;
   statusLabel: string;
   weightCode: string | null;
+  branchesLabel: string;
 };
 
 const selectClass =
@@ -100,6 +106,11 @@ export default function MenuItemsPage() {
   const canUpdate = permissions.has(AppPermissions.MenuItemUpdate);
   const canDelete = permissions.has(AppPermissions.MenuItemDelete);
   const canOverridePrice = useHasPermission("Pos.OverridePrice");
+
+  const header = useOptionalSelectedRestaurant();
+  const headerBranchId = header?.selectedRestaurantId ?? null;
+  const branches = useMemo(() => header?.restaurants ?? [], [header?.restaurants]);
+  const [branchIds, setBranchIds] = useState<number[]>([]);
 
   const [items, setItems] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<MenuCategory[]>([]);
@@ -136,6 +147,8 @@ export default function MenuItemsPage() {
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  // Goes up each time the form is cleared, so a late answer is not put into another record's form.
+  const formRef = useRef(0);
   const [menuCategoryId, setMenuCategoryId] = useState("");
   const [preparationType, setPreparationType] = useState<string>(String(PreparationType.Kitchen));
   const [itemTypeId, setItemTypeId] = useState("");
@@ -180,6 +193,11 @@ export default function MenuItemsPage() {
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryParentId, setNewCategoryParentId] = useState("");
   const [isCategorySubmitting, setIsCategorySubmitting] = useState(false);
+
+  // Inline item type creation
+  const [isItemTypeDialogOpen, setIsItemTypeDialogOpen] = useState(false);
+  const [newDialogItemTypeName, setNewDialogItemTypeName] = useState("");
+  const [isItemTypeSubmitting, setIsItemTypeSubmitting] = useState(false);
 
   const loadData = async (silent = false) => {
     try {
@@ -232,14 +250,14 @@ export default function MenuItemsPage() {
   }, []);
 
   const handleBulkResetWeightCodes = async () => {
-    if (!window.confirm("Bütün çəki (kq/qram) məhsullarının çəki kodu sıfırlansın?")) return;
+    if (!await confirmDialog("Bütün çəki (kq/qram) məhsullarının çəki kodu sıfırlansın?")) return;
     setBulkResetBusy(true);
     try {
       const count = await bulkResetWeightCodes();
-      window.alert(`${count} məhsulun çəki kodu sıfırlandı.`);
+      void alertDialog(`${count} məhsulun çəki kodu sıfırlandı.`);
       await loadData(true);
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Çəki kodları sıfırlanmadı.");
+      void alertDialog(err instanceof Error ? err.message : "Çəki kodları sıfırlanmadı.");
     } finally {
       setBulkResetBusy(false);
     }
@@ -254,7 +272,7 @@ export default function MenuItemsPage() {
       setNewItemTypeName("");
       await loadItemTypes();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Növ əlavə olunmadı.");
+      void alertDialog(err instanceof Error ? err.message : "Növ əlavə olunmadı.");
     } finally {
       setSavingItemType(false);
     }
@@ -274,19 +292,19 @@ export default function MenuItemsPage() {
       setEditingItemTypeId(null);
       await loadItemTypes();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Növ yenilənmədi.");
+      void alertDialog(err instanceof Error ? err.message : "Növ yenilənmədi.");
     } finally {
       setSavingItemType(false);
     }
   };
 
   const handleDeleteItemType = async (t: MenuItemTypeOption) => {
-    if (!window.confirm(`"${t.name}" növünü silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${t.name}" növünü silmək istəyirsiniz?`)) return;
     try {
       await deleteMenuItemType(t.id);
       await loadItemTypes();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Növ silinmədi.");
+      void alertDialog(err instanceof Error ? err.message : "Növ silinmədi.");
     }
   };
 
@@ -300,7 +318,7 @@ export default function MenuItemsPage() {
 
   const rows: MenuItemRow[] = useMemo(
     () =>
-      items.map((item) => ({
+      items.filter((item) => soldInBranch(item, headerBranchId)).map((item) => ({
         id: String(item.id),
         itemId: item.id,
         name: item.name,
@@ -317,8 +335,11 @@ export default function MenuItemsPage() {
         weightCode: isWeightSold(item) ? item.weightCode : null,
         isActive: item.isActive,
         statusLabel: item.isActive ? "Aktiv" : "Passiv",
+        branchesLabel: item.restaurantIds?.length
+          ? item.restaurantIds.map((id) => branches.find((b) => b.id === id)?.name ?? `#${id}`).join(", ")
+          : "Hamısı",
       })),
-    [items],
+    [items, headerBranchId, branches],
   );
 
   const preparationFilterOptions = useMemo(
@@ -439,6 +460,7 @@ export default function MenuItemsPage() {
     { key: "priceDisplay" as const, label: "Qiymət" },
     { key: "portion" as const, label: "Porsiya" },
     { key: "preparationLabel" as const, label: "Hazırlanma" },
+    ...(branches.length > 1 ? [{ key: "branchesLabel" as const, label: "Filiallar" }] : []),
     {
       key: "isSet" as const,
       label: "SET",
@@ -470,6 +492,8 @@ export default function MenuItemsPage() {
   };
 
   const resetForm = () => {
+    formRef.current += 1;
+    setUploadingImage(false);
     setName("");
     setDescription("");
     setImageUrl(null);
@@ -510,6 +534,7 @@ export default function MenuItemsPage() {
 
     setStockItemId("");
     setStockInfo(null);
+    setBranchIds([]);
 
     setEditingId(null);
     setFieldErrors({});
@@ -524,6 +549,8 @@ export default function MenuItemsPage() {
   const handleAdd = () => {
     if (!canCreate) return;
     resetForm();
+    // Added while one branch is picked at the top: it starts on that branch's menu only.
+    setBranchIds(headerBranchId != null && branches.length > 1 ? [headerBranchId] : []);
     setIsDialogOpen(true);
   };
 
@@ -578,13 +605,16 @@ export default function MenuItemsPage() {
         setSetComponents([]);
       }
 
+      setBranchIds(item.restaurantIds ?? []);
+
       setStockItemId(item.stockItemId ? String(item.stockItemId) : "");
       setStockInfo(null);
       setStockInfoLoading(true);
+      const form = formRef.current;
       getMenuItemStockInfo(item.id)
-        .then(setStockInfo)
-        .catch(() => setStockInfo(null))
-        .finally(() => setStockInfoLoading(false));
+        .then((info) => form === formRef.current && setStockInfo(info))
+        .catch(() => form === formRef.current && setStockInfo(null))
+        .finally(() => form === formRef.current && setStockInfoLoading(false));
 
       setFieldErrors({});
       setIsEditMode(true);
@@ -592,13 +622,13 @@ export default function MenuItemsPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Menyu elementi yüklənmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     }
   };
 
   const handleDelete = async (row: MenuItemRow) => {
     if (!canDelete) return;
-    if (!window.confirm(`"${row.name}" menyu elementini silmək istəyirsiniz?`)) return;
+    if (!await confirmDialog(`"${row.name}" menyu elementini silmək istəyirsiniz?`)) return;
     try {
       setError(null);
       await deleteMenuItem(row.itemId);
@@ -606,7 +636,24 @@ export default function MenuItemsPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Menyu elementi silinmədi.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
+    }
+  };
+
+  const handleCreateItemType = async () => {
+    const trimmed = newDialogItemTypeName.trim();
+    if (!trimmed) return;
+    try {
+      setIsItemTypeSubmitting(true);
+      const created = await createMenuItemType({ name: trimmed, isActive: true });
+      await loadItemTypes();
+      setItemTypeId(String(created.id));
+      setNewDialogItemTypeName("");
+      setIsItemTypeDialogOpen(false);
+    } catch (err) {
+      void alertDialog(err instanceof Error ? err.message : "Növ əlavə olunmadı.");
+    } finally {
+      setIsItemTypeSubmitting(false);
     }
   };
 
@@ -628,7 +675,7 @@ export default function MenuItemsPage() {
       setIsCategoryDialogOpen(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Kateqoriya yaradılmadı.";
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsCategorySubmitting(false);
     }
@@ -642,26 +689,27 @@ export default function MenuItemsPage() {
     if (!trimmedName) {
       const msg = "Məhsulun adı vacibdir.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
     if (!Number.isFinite(categoryId) || categoryId <= 0) {
       const msg = "Kateqoriya vacibdir.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
-    if (!Number.isFinite(priceNum) || priceNum < 0) {
+    // An empty field is not "free of charge".
+    if (price.trim() === "" || !Number.isFinite(priceNum) || priceNum < 0) {
       const msg = "Düzgün qiymət yazın.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
     const itemTypeIdNum = Number(itemTypeId);
     if (!Number.isFinite(itemTypeIdNum) || itemTypeIdNum <= 0) {
       const msg = "Məhsul növü vacibdir.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
@@ -671,7 +719,7 @@ export default function MenuItemsPage() {
     if (!prepOk) {
       const msg = "Hazırlanma növünü seçin.";
       setError(msg);
-      window.alert(msg);
+      void alertDialog(msg);
       return;
     }
 
@@ -715,6 +763,9 @@ export default function MenuItemsPage() {
       setComponents: isSet ? setComponents : [],
 
       stockItemId: stockItemId ? Number(stockItemId) : null,
+
+      // A branch deleted since the dish was saved is dropped. While the branch list is not here yet, nothing is touched.
+      restaurantIds: branches.length ? branchIds.filter((id) => branches.some((b) => b.id === id)) : undefined,
     };
 
     try {
@@ -740,14 +791,14 @@ export default function MenuItemsPage() {
       const message =
         err instanceof Error ? err.message : "Gözlənilməz xəta səbəbindən yadda saxlanılmadı.";
       setError(message);
-      window.alert(message);
+      void alertDialog(message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   if (loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading menu items...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Menyu elementləri yüklənir...</div>;
   }
 
   return (
@@ -843,6 +894,8 @@ export default function MenuItemsPage() {
         </div>
       )}
 
+      <BranchNote />
+
       <Dialog
         open={isDialogOpen}
         onOpenChange={(open) => {
@@ -879,7 +932,7 @@ export default function MenuItemsPage() {
           <DialogHeader>
             <DialogTitle>{isEditMode ? "Menyu elementini redaktə et" : "Menyu elementi əlavə et"}</DialogTitle>
             <DialogDescription>
-              Set the item&apos;s general info, prices, and POS behaviour.
+              Məhsulun ümumi məlumatlarını, qiymətlərini və POS-dakı davranışını təyin edin.
             </DialogDescription>
           </DialogHeader>
 
@@ -919,14 +972,16 @@ export default function MenuItemsPage() {
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
+                      const form = formRef.current;
                       setUploadingImage(true);
                       try {
                         const url = await uploadFile(file);
-                        setImageUrl(url);
+                        // The window may by now be showing another product.
+                        if (form === formRef.current) setImageUrl(url);
                       } catch (err) {
-                        window.alert(err instanceof Error ? err.message : "Şəkil yüklənmədi");
+                        void alertDialog(err instanceof Error ? err.message : "Şəkil yüklənmədi");
                       } finally {
-                        setUploadingImage(false);
+                        if (form === formRef.current) setUploadingImage(false);
                       }
                     }}
                   />
@@ -970,7 +1025,16 @@ export default function MenuItemsPage() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-foreground">Məhsul növü</label>
+                  <label className="mb-2 flex items-center justify-between text-sm font-medium text-foreground">
+                    Məhsul növü
+                    <button
+                      type="button"
+                      onClick={() => setIsItemTypeDialogOpen(true)}
+                      className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      <Plus className="h-3 w-3" /> Yeni
+                    </button>
+                  </label>
                   <select
                     value={itemTypeId}
                     onChange={(e) => setItemTypeId(e.target.value)}
@@ -985,7 +1049,7 @@ export default function MenuItemsPage() {
                   </select>
                   {itemTypes.length === 0 && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Əvvəlcə yuxarıdakı "Məhsul növləri" bölümündən bir növ yaradın.
+                      Hələ növ yoxdur — «Yeni» ilə yaradın.
                     </p>
                   )}
                 </div>
@@ -1099,6 +1163,28 @@ export default function MenuItemsPage() {
                   placeholder="İstəyə bağlı"
                 />
               </div>
+
+              {branches.length > 1 && (
+                <div>
+                  <p className="mb-1 text-sm font-medium text-foreground">Filiallar</p>
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Heç biri seçilməyibsə, yemək bütün filiallarda satılır.
+                  </p>
+                  <div className="flex flex-wrap gap-x-4 gap-y-2">
+                    {branches.map((b) => (
+                      <label key={b.id} className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={branchIds.includes(b.id)}
+                          onCheckedChange={(v) =>
+                            setBranchIds((prev) => (v === true ? [...prev, b.id] : prev.filter((id) => id !== b.id)))
+                          }
+                        />
+                        {b.name}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
             </TabsContent>
 
             <TabsContent value="prices" className="space-y-4 pt-2">
@@ -1286,7 +1372,7 @@ export default function MenuItemsPage() {
                   className={selectClass}
                 >
                   <option value="">Yoxdur (bağlama)</option>
-                  {stockItems.map((s) => (
+                  {selectable(stockItems, stockItemId).map((s) => (
                     <option key={s.id} value={String(s.id)}>
                       {s.name}
                     </option>
@@ -1345,7 +1431,7 @@ export default function MenuItemsPage() {
                     stockInfo?.stockItemId == null &&
                     (stockInfo?.recipeMakeablePortions.length ?? 0) === 0 && (
                       <p className="text-sm text-muted-foreground">
-                        Bu məhsul üçün nə birbaşa anbar əlaqəsi, nə də resept var — Menu Item Recipe bölümündən resept
+                        Bu məhsul üçün nə birbaşa anbar əlaqəsi, nə də resept var — Menyu reseptləri bölməsindən resept
                         əlavə edə bilərsiniz.
                       </p>
                     )}
@@ -1365,7 +1451,7 @@ export default function MenuItemsPage() {
             >
               Ləğv et
             </Button>
-            <Button onClick={handleSave} disabled={isSubmitting}>
+            <Button onClick={handleSave} disabled={isSubmitting || uploadingImage}>
               {isSubmitting ? "Saxlanılır…" : "Yadda saxla"}
             </Button>
           </div>
@@ -1418,6 +1504,39 @@ export default function MenuItemsPage() {
             </Button>
             <Button onClick={handleCreateCategory} disabled={isCategorySubmitting || !newCategoryName.trim()}>
               {isCategorySubmitting ? "Saxlanılır…" : "Yarat"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={isItemTypeDialogOpen}
+        onOpenChange={(open) => {
+          setIsItemTypeDialogOpen(open);
+          if (!open) setNewDialogItemTypeName("");
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Yeni məhsul növü</DialogTitle>
+            <DialogDescription>Bu formadan çıxmadan tez bir növ yaradın.</DialogDescription>
+          </DialogHeader>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-foreground">Ad</label>
+            <Input
+              value={newDialogItemTypeName}
+              onChange={(e) => setNewDialogItemTypeName(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void handleCreateItemType()}
+              placeholder="Növün adı"
+              autoFocus
+            />
+          </div>
+          <div className="mt-4 flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setIsItemTypeDialogOpen(false)} disabled={isItemTypeSubmitting}>
+              Ləğv et
+            </Button>
+            <Button onClick={handleCreateItemType} disabled={isItemTypeSubmitting || !newDialogItemTypeName.trim()}>
+              {isItemTypeSubmitting ? "Saxlanılır…" : "Yarat"}
             </Button>
           </div>
         </DialogContent>

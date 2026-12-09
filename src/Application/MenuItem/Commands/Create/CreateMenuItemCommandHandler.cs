@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -100,6 +101,10 @@ public class CreateMenuItemCommandHandler
             throw new NotFoundException("Məhsul növü tapılmadı.");
         }
 
+        var branchIds = request.Request.RestaurantIds.Distinct().ToList();
+        if (branchIds.Count > 0 && !await _menuItemRepository.AreCompanyBranchesAsync(companyId, branchIds, cancellationToken))
+            throw new BadRequestException("Filial tapılmadı.");
+
         var entity = new MenuItem
         {
             Name = normalizedName,
@@ -143,6 +148,9 @@ public class CreateMenuItemCommandHandler
             StockItemId = request.Request.StockItemId
         };
 
+        foreach (var restaurantId in branchIds)
+            entity.Branches.Add(new MenuItemBranch { CompanyId = companyId, RestaurantId = restaurantId });
+
         if (entity.IsSet)
         {
             foreach (var c in request.Request.SetComponents.DistinctBy(x => x.ComponentMenuItemId))
@@ -174,7 +182,7 @@ public class CreateMenuItemCommandHandler
                     EntityName = "MenuItem",
                     EntityId = entity.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"MenuItem yaradıldı. Id: {entity.Id}, Ad: {entity.Name}, MenuCategoryId: {entity.MenuCategoryId}, PreparationType: {entity.PreparationType}, CompanyId: {entity.CompanyId}",
+                    Message = $"Menyu məhsulu yaradıldı. Id: {entity.Id}, Ad: {entity.Name}, Menyu kateqoriyası: {entity.MenuCategoryId}, Hazırlanma növü: {AzerbaijaniNames.Value(entity.PreparationType)}, Şirkət: {entity.CompanyId}",
                     IsSuccess = true
                 },
                 cancellationToken);

@@ -5,4 +5,5 @@ using MediatR;
 
 namespace Application.Analytics.Queries;
 
-public record GetSalesReportQuery(DateTime From, DateTime To) : IRequest<SalesReportResponse>;
+/// <param name="RestaurantId">One branch of the company; all of them when empty.</param>
+public record GetSalesReportQuery(DateTime From, DateTime To, int? RestaurantId = null) : IRequest<SalesReportResponse>;

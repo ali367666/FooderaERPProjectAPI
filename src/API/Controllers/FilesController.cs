@@ -23,6 +23,7 @@ public class FilesController : ControllerBase
         _fileStorageService = fileStorageService;
     }
 
+    [Authorize(Policy = API.Extensions.AuthorizationExtensions.FileUploadPolicy)]
     [HttpPost("upload")]
     public async Task<IActionResult> Upload(IFormFile file, CancellationToken cancellationToken)
     {

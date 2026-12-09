@@ -26,7 +26,7 @@ export default function PosOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      const all = await getOrders();
+      const all = await getOrders({ activeOnly: true, restaurantId: terminal?.restaurantId });
       const active = all
         .filter((o) => isActiveOrderStatus(o.status))
         .filter((o) => !terminal?.restaurantId || o.restaurantId === terminal.restaurantId)

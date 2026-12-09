@@ -40,19 +40,20 @@ public class DeletePositionCommandHandler
             companyId,
             _currentUserService.UserId);
 
-        if (companyId <= 0)
+        // As when editing: the SuperAdmin works on any company's position, everyone else only on their own.
+        var isSuperAdmin = _currentUserService.IsSuperAdmin;
+        if (!isSuperAdmin && companyId <= 0)
         {
             _logger.LogWarning(
                 "Delete Position rejected: invalid or missing company context (CompanyId={CompanyId}).",
                 companyId);
 
-            return BaseResponse.Fail("Company context is required.");
+            return BaseResponse.Fail("Şirkət seçilməyib.");
         }
 
-        var position = await _positionRepository.GetByIdAsync(
-            request.Id,
-            companyId,
-            cancellationToken);
+        var position = isSuperAdmin
+            ? await _positionRepository.GetByIdAsync(request.Id, cancellationToken)
+            : await _positionRepository.GetByIdAsync(request.Id, companyId, cancellationToken);
 
         _logger.LogInformation(
             "DEBUG Delete -> RequestId={RequestId}, UserCompanyId={UserCompanyId}, FoundPositionId={FoundPositionId}",
@@ -67,7 +68,7 @@ public class DeletePositionCommandHandler
                 request.Id,
                 companyId);
 
-            return BaseResponse.Fail("Position not found.");
+            return BaseResponse.Fail("Vəzifə tapılmadı.");
         }
 
         var hasEmployees = await _positionRepository.HasAnyEmployeeAsync(
@@ -81,7 +82,7 @@ public class DeletePositionCommandHandler
                 position.Id,
                 companyId);
 
-            return BaseResponse.Fail("This position cannot be deleted because it is assigned to one or more employees.");
+            return BaseResponse.Fail("Bu vəzifəni silmək olmaz, çünki işçilərə təyin edilib.");
         }
 
         _positionRepository.Delete(position);
@@ -95,7 +96,7 @@ public class DeletePositionCommandHandler
                     EntityName = "Position",
                     EntityId = position.Id.ToString(),
                     ActionType = "Delete",
-                    Message = $"Position deleted. Id: {position.Id}, Name: {position.Name}, DepartmentId: {position.DepartmentId}",
+                    Message = $"Vəzifə silindi. Id: {position.Id}, Ad: {position.Name}, Şöbə: {position.DepartmentId}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -117,6 +118,6 @@ public class DeletePositionCommandHandler
             position.Id,
             companyId);
 
-        return BaseResponse.Ok("Position deleted successfully.");
+        return BaseResponse.Ok("Vəzifə silindi.");
     }
 }

@@ -9,40 +9,40 @@ public class UpdateWarehouseCommandValidator : AbstractValidator<UpdateWarehouse
     {
         RuleFor(x => x.Id)
             .GreaterThan(0)
-            .WithMessage("Warehouse id must be greater than 0.");
+            .WithMessage("Anbar seçilməyib.");
 
         RuleFor(x => x.Request.Name)
             .NotEmpty()
-            .WithMessage("Warehouse name is required.")
+            .WithMessage("Anbarın adını daxil edin.")
             .MaximumLength(100)
-            .WithMessage("Warehouse name must not exceed 100 characters.");
+            .WithMessage("Anbarın adı 100 simvoldan uzun ola bilməz.");
 
         RuleFor(x => x.Request.CompanyId)
             .GreaterThan(0)
-            .WithMessage("CompanyId must be greater than 0.");
+            .WithMessage("Şirkət seçilməyib.");
 
         RuleFor(x => x.Request.Type)
             .IsInEnum()
-            .WithMessage("Invalid warehouse type.");
+            .WithMessage("Anbarın növü düzgün deyil.");
 
         RuleFor(x => x.Request)
             .Must(x => !(x.Type == WarehouseType.Restaurant && x.RestaurantId is null))
-            .WithMessage("RestaurantId is required when warehouse type is Restaurant.");
+            .WithMessage("Filial anbarı üçün filial seçin.");
 
         RuleFor(x => x.Request)
             .Must(x => !(x.Type == WarehouseType.Vehicle && x.DriverUserId is null))
-            .WithMessage("DriverUserId is required when warehouse type is Vehicle.");
+            .WithMessage("Maşın anbarı üçün sürücü seçin.");
 
         RuleFor(x => x.Request)
             .Must(x => !(x.Type == WarehouseType.HeadOffice && (x.RestaurantId.HasValue || x.DriverUserId.HasValue)))
-            .WithMessage("Main warehouse cannot have RestaurantId or DriverUserId.");
+            .WithMessage("Əsas anbara filial və ya sürücü bağlanmır.");
 
         RuleFor(x => x.Request)
             .Must(x => !(x.Type == WarehouseType.Restaurant && x.DriverUserId.HasValue))
-            .WithMessage("Restaurant warehouse cannot have DriverUserId.");
+            .WithMessage("Filial anbarına sürücü bağlanmır.");
 
         RuleFor(x => x.Request)
             .Must(x => !(x.Type == WarehouseType.Vehicle && x.RestaurantId.HasValue))
-            .WithMessage("Vehicle warehouse cannot have RestaurantId.");
+            .WithMessage("Maşın anbarına filial bağlanmır.");
     }
 }

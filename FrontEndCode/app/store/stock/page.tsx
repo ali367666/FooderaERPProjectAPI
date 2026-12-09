@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { useStorePermissions as usePermissionSet } from "@/lib/store/use-store-permissions";
 import { formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
@@ -77,28 +78,31 @@ export default function StoreStockPage() {
     getWarehouses().then(setWarehouses).catch(() => setWarehouses([]));
   }, []);
 
+  const startRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
       if (tab === "balances") {
-        setBalances(await getStoreStock({ warehouseId: warehouseId === "" ? null : warehouseId, q: q.trim() || undefined, lowOnly }));
+        const rows = await getStoreStock({ warehouseId: warehouseId === "" ? null : warehouseId, q: q.trim() || undefined, lowOnly });
+        if (isLatest()) setBalances(rows);
       } else if (tab === "serials") {
-        setSerials(
-          await searchStoreSerials({
-            q: q.trim() || undefined,
-            warehouseId: warehouseId === "" ? null : warehouseId,
-            status: serialStatus === "" ? null : serialStatus,
-          }),
-        );
+        const units = await searchStoreSerials({
+          q: q.trim() || undefined,
+          warehouseId: warehouseId === "" ? null : warehouseId,
+          status: serialStatus === "" ? null : serialStatus,
+        });
+        if (isLatest()) setSerials(units);
       } else {
-        setMovements(await getStoreMovements({ warehouseId: warehouseId === "" ? null : warehouseId }));
+        const rows = await getStoreMovements({ warehouseId: warehouseId === "" ? null : warehouseId });
+        if (isLatest()) setMovements(rows);
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Yüklənmədi.");
+      if (isLatest()) toast.error(e instanceof Error ? e.message : "Yüklənmədi.");
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [tab, warehouseId, q, lowOnly, serialStatus]);
+  }, [tab, warehouseId, q, lowOnly, serialStatus, startRequest]);
 
   useEffect(() => {
     const t = setTimeout(() => void load(), 250);

@@ -9,6 +9,9 @@ public interface IRestaurantRepository
     Task AddAsync(Domain.Entities.Restaurant restaurant, CancellationToken cancellationToken);
     void Update(Domain.Entities.Restaurant restaurant);
     void Delete(Domain.Entities.Restaurant restaurant);
+
+    /// <summary>True when the branch carries business data (orders, staff, reservations, tables, warehouses, shifts, cash, finance, sales, users).</summary>
+    Task<bool> IsInUseAsync(int restaurantId, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 
     Task<Domain.Entities.Restaurant?> GetByIdAsync(int id, CancellationToken cancellationToken);

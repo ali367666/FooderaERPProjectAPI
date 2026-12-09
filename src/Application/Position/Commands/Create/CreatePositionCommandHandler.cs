@@ -51,6 +51,9 @@ public class CreatePositionCommandHandler
             departmentId,
             companyId);
 
+        if (!await _positionRepository.DepartmentExistsAsync(departmentId, companyId, cancellationToken))
+            return BaseResponse<int>.Fail("Şöbə tapılmadı.");
+
         var exists = await _positionRepository.ExistsByNameAsync(
             companyId,
             departmentId,
@@ -68,7 +71,7 @@ public class CreatePositionCommandHandler
             return new BaseResponse<int>
             {
                 Success = false,
-                Message = "Position with this name already exists in the department."
+                Message = "Bu adda vəzifə şöbədə artıq mövcuddur."
             };
         }
 
@@ -90,7 +93,7 @@ public class CreatePositionCommandHandler
                     EntityName = "Position",
                     EntityId = position.Id.ToString(),
                     ActionType = "Create",
-                    Message = $"Position yaradıldı. Id: {position.Id}, Name: {position.Name}, DepartmentId: {position.DepartmentId}",
+                    Message = $"Vəzifə yaradıldı. Id: {position.Id}, Ad: {position.Name}, Şöbə: {position.DepartmentId}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -115,7 +118,7 @@ public class CreatePositionCommandHandler
         return new BaseResponse<int>
         {
             Success = true,
-            Message = "Position created successfully.",
+            Message = "Vəzifə yaradıldı.",
             Data = position.Id
         };
     }

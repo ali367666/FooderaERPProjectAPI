@@ -32,16 +32,17 @@ public class GetAvailableTablesForReservationQueryHandler
         var start = r.ReservationDate.Date + r.ReservationTime;
         var tables = await _tableRepo.GetAllByRestaurantAsync(companyId, r.RestaurantId, cancellationToken);
 
-        var result = new List<RestaurantTableResponse>();
-        foreach (var t in tables)
-        {
-            if (!t.IsActive || t.Id == r.TableId
-                || t.Type is RestaurantTableType.Delivery or RestaurantTableType.TakeAway)
-                continue;
+        var candidates = tables
+            .Where(t => t.IsActive && t.Id != r.TableId
+                && t.Type is not (RestaurantTableType.Delivery or RestaurantTableType.TakeAway))
+            .ToList();
+        var clashes = await _repo.FindOverlappingForTablesAsync(
+            companyId, candidates.Select(t => t.Id).ToList(), start, r.DurationMinutes, r.Id, cancellationToken);
 
-            var clash = await _repo.FindOverlappingAsync(
-                companyId, t.Id, start, r.DurationMinutes, r.Id, cancellationToken);
-            if (clash is not null)
+        var result = new List<RestaurantTableResponse>();
+        foreach (var t in candidates)
+        {
+            if (clashes.ContainsKey(t.Id))
                 continue;
 
             result.Add(new RestaurantTableResponse

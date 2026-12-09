@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using API.Extensions;
 using Application.Company.Commands.Create;
 using Application.Company.Commands.Delete;
 using Application.Company.Commands.Update;
@@ -25,6 +27,7 @@ public class CompanyController(IMediator mediator) : BaseController(mediator)
         return response.Success ? Ok(response) : BadRequest(response);
     }
 
+    [EnableRateLimiting(RateLimitingExtensions.Public)]
     [AllowAnonymous]
     [HttpGet("lookup/{companyCode}")]
     public async Task<IActionResult> LookupByCode(

@@ -41,8 +41,17 @@ public class HoldStoreSaleCommandHandler : StoreExtrasHandlerBase, IRequestHandl
                 throw new BadRequestException("Səbətdəki məhsullardan biri tapılmadı.");
             if (line.Quantity <= 0)
                 throw new BadRequestException("Miqdar 0-dan böyük olmalıdır.");
-            total += Math.Round(line.Quantity * p.EffectivePrice(DateTime.UtcNow), 2, MidpointRounding.AwayFromZero) - line.DiscountAmount;
+            if (line.OverridePrice < 0)
+                throw new BadRequestException("Qiymət mənfi ola bilməz.");
+            var price = line.OverridePrice ?? p.EffectivePrice(DateTime.UtcNow);
+            total += Math.Round(line.Quantity * price, 2, MidpointRounding.AwayFromZero) - line.DiscountAmount;
         }
+
+        if (dto.GeneralDiscount < 0)
+            throw new BadRequestException("Endirim mənfi ola bilməz.");
+        total -= dto.GeneralDiscountIsPercent
+            ? total * Math.Min(dto.GeneralDiscount, 100) / 100
+            : Math.Min(dto.GeneralDiscount, total);
 
         var held = new StoreHeldSale
         {
@@ -50,7 +59,12 @@ public class HoldStoreSaleCommandHandler : StoreExtrasHandlerBase, IRequestHandl
             StoreCashRegisterId = register.Id,
             CashierUserId = userId,
             Title = string.IsNullOrWhiteSpace(dto.Title) ? null : dto.Title.Trim(),
-            CartJson = JsonSerializer.Serialize(dto.Lines),
+            CartJson = JsonSerializer.Serialize(new HeldCart
+            {
+                Lines = dto.Lines,
+                GeneralDiscount = dto.GeneralDiscount,
+                GeneralDiscountIsPercent = dto.GeneralDiscountIsPercent,
+            }),
             ItemCount = dto.Lines.Count,
             Total = Math.Round(total, 2, MidpointRounding.AwayFromZero),
             CreatedByUserId = userId,

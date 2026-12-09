@@ -28,10 +28,13 @@ public sealed class BanquetTableChecker : IBanquetTableChecker
         if (ids.Count == 0)
             throw new BadRequestException("Banket üçün ən azı bir masa seçin.");
 
+        var branchTables = (await _tableRepository.GetForSearchAsync(companyId, restaurantId, cancellationToken))
+            .ToDictionary(t => t.Id);
+
         var tables = new List<Domain.Entities.RestaurantTable>();
         foreach (var id in ids)
         {
-            var table = await _tableRepository.GetByIdAsync(id, companyId, cancellationToken);
+            branchTables.TryGetValue(id, out var table);
             if (table is null || table.RestaurantId != restaurantId || !table.IsActive
                 || table.Type is RestaurantTableType.Delivery or RestaurantTableType.TakeAway)
                 throw new BadRequestException("Seçilmiş masalardan biri bu filial üçün tapılmadı.");
@@ -69,6 +72,25 @@ public sealed class BanquetTableChecker : IBanquetTableChecker
             return "Dolu: bu masada açıq sifariş var.";
 
         return null;
+    }
+
+    public async Task<Dictionary<int, string>> GetReasonsAsync(
+        int companyId, IReadOnlyCollection<Domain.Entities.RestaurantTable> tables, DateTime? start, int durationMinutes,
+        CancellationToken cancellationToken)
+    {
+        var ids = tables.Select(t => t.Id).ToList();
+
+        if (start is { } at)
+        {
+            var clashes = await _reservationRepository.FindOverlappingForTablesAsync(
+                companyId, ids, at, durationMinutes, null, cancellationToken);
+            return clashes.ToDictionary(
+                c => c.Key,
+                c => $"Rezerv: {c.Value.ReservationTime:hh\\:mm} üçün {c.Value.GuestName} adına.");
+        }
+
+        var busy = await _orderRepository.GetTableIdsWithOpenOrderAsync(ids, companyId, cancellationToken);
+        return busy.ToDictionary(id => id, _ => "Dolu: bu masada açıq sifariş var.");
     }
 
     public async Task<string?> GetBookedReasonAsync(

@@ -48,6 +48,6 @@ public class SearchWarehousesQueryHandler
 
         return BaseResponse<List<WarehouseResponse>>.Ok(
             response,
-            "Warehouses retrieved successfully.");
+            "Anbarlar yükləndi.");
     }
 }

@@ -24,7 +24,7 @@ public class StoreExpenseRepository : IStoreExpenseRepository
         => _context.StoreExpenseItems.FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId, ct);
 
     public Task<bool> ItemNameExistsAsync(int companyId, string name, int? exceptId, CancellationToken ct)
-        => _context.StoreExpenseItems.AnyAsync(x => x.CompanyId == companyId && x.Name == name && (exceptId == null || x.Id != exceptId), ct);
+        => _context.StoreExpenseItems.AnyAsync(x => x.CompanyId == companyId && x.Name.ToLower() == name.ToLower() && (exceptId == null || x.Id != exceptId), ct);
 
     public async Task AddItemAsync(StoreExpenseItem item, CancellationToken ct)
         => await _context.StoreExpenseItems.AddAsync(item, ct);

@@ -57,7 +57,7 @@ public class CreateStockCategoryCommandHandler
                 "CreateStockCategoryCommand failed. Company not found. CompanyId: {CompanyId}",
                 dto.CompanyId);
 
-            return BaseResponse<CreateStockCategoryResponse>.Fail("Company not found.");
+            return BaseResponse<CreateStockCategoryResponse>.Fail("Şirkət tapılmadı.");
         }
 
         var normalizedName = dto.Name.Trim();
@@ -74,7 +74,7 @@ public class CreateStockCategoryCommandHandler
                 normalizedName,
                 dto.CompanyId);
 
-            return BaseResponse<CreateStockCategoryResponse>.Fail("Category name already exists for this company.");
+            return BaseResponse<CreateStockCategoryResponse>.Fail("Bu adda kateqoriya şirkətdə artıq mövcuddur.");
         }
 
         Domain.Entities.WarehouseAndStock.StockCategory? parentCategory = null;
@@ -91,7 +91,7 @@ public class CreateStockCategoryCommandHandler
                     "CreateStockCategoryCommand failed. Parent category not found. ParentId: {ParentId}",
                     dto.ParentId.Value);
 
-                return BaseResponse<CreateStockCategoryResponse>.Fail("Parent category not found.");
+                return BaseResponse<CreateStockCategoryResponse>.Fail("Üst kateqoriya tapılmadı.");
             }
 
             if (parentCategory.CompanyId != dto.CompanyId)
@@ -101,7 +101,7 @@ public class CreateStockCategoryCommandHandler
                     dto.ParentId.Value,
                     dto.CompanyId);
 
-                return BaseResponse<CreateStockCategoryResponse>.Fail("Parent category does not belong to the selected company.");
+                return BaseResponse<CreateStockCategoryResponse>.Fail("Üst kateqoriya seçilmiş şirkətə aid deyil.");
             }
         }
 
@@ -143,7 +143,7 @@ public class CreateStockCategoryCommandHandler
             var response = _mapper.Map<CreateStockCategoryResponse>(stockCategory);
             return BaseResponse<CreateStockCategoryResponse>.Ok(
                 response,
-                "Stock category created successfully.");
+                "Stok kateqoriyası yaradıldı.");
         }
         catch (Exception ex)
         {

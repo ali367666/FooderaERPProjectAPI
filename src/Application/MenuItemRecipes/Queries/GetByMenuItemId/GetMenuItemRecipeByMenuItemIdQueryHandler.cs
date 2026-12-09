@@ -29,7 +29,7 @@ public class GetMenuItemRecipeByMenuItemIdQueryHandler
         var companyId = _currentUserService.CompanyId;
         var menuItem = await _menuItemRepository.GetByIdAsync(request.MenuItemId, companyId, cancellationToken);
         if (menuItem is null)
-            throw new Exception("Menu item not found.");
+            throw new Exception("Menyu məhsulu tapılmadı.");
 
         var rows = await _menuItemRecipeRepository.GetByMenuItemIdAsync(companyId, request.MenuItemId, cancellationToken);
         return new MenuItemRecipeResponse

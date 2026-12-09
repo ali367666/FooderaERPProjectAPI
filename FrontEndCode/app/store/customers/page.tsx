@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import ReversePaymentDialog from "@/components/store/reverse-payment-dialog";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { useStorePermissions as usePermissionSet } from "@/lib/store/use-store-permissions";
 import { formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
@@ -63,16 +64,19 @@ export default function StoreCustomersPage() {
   const [bonusAmount, setBonusAmount] = useState("");
   const [bonusReason, setBonusReason] = useState("");
 
+  const startRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setCustomers(await searchStoreCustomers(q.trim(), true));
+      const found = await searchStoreCustomers(q.trim(), true);
+      if (isLatest()) setCustomers(found);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Müştərilər yüklənmədi.");
+      if (isLatest()) toast.error(e instanceof Error ? e.message : "Müştərilər yüklənmədi.");
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [q]);
+  }, [q, startRequest]);
 
   useEffect(() => {
     const t = setTimeout(() => void load(), 250);

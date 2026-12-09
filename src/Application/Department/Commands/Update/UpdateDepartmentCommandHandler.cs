@@ -131,7 +131,7 @@ public sealed class UpdateDepartmentCommandHandler
                         ActionType = "Update",
                         OldValues = oldValues,
                         NewValues = newValues,
-                        Message = $"Department yeniləndi. Id: {department.Id}, Ad: {department.Name}, CompanyId: {department.CompanyId}",
+                        Message = $"Şöbə yeniləndi. Id: {department.Id}, Ad: {department.Name}, Şirkət: {department.CompanyId}",
                         IsSuccess = true
                     },
                     cancellationToken);

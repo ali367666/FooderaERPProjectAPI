@@ -8,24 +8,24 @@ public class CreateWarehouseCommandValidator : AbstractValidator<CreateWarehouse
     public CreateWarehouseCommandValidator()
     {
         RuleFor(x => x.Request.Name)
-            .NotEmpty().WithMessage("Warehouse name is required.")
-            .MaximumLength(100).WithMessage("Warehouse name must not exceed 100 characters.");
+            .NotEmpty().WithMessage("Anbarın adını daxil edin.")
+            .MaximumLength(100).WithMessage("Anbarın adı 100 simvoldan uzun ola bilməz.");
 
         RuleFor(x => x.Request.CompanyId)
-            .GreaterThan(0).WithMessage("Valid company id is required.");
+            .GreaterThan(0).WithMessage("Şirkət seçilməyib.");
 
         RuleFor(x => x.Request.Type)
-            .IsInEnum().WithMessage("Warehouse type is invalid.");
+            .IsInEnum().WithMessage("Anbarın növü düzgün deyil.");
 
         RuleFor(x => x.Request.RestaurantId)
             .NotNull()
             .When(x => x.Request.Type == WarehouseType.Restaurant)
-            .WithMessage("RestaurantId is required for restaurant warehouse.");
+            .WithMessage("Filial anbarı üçün filial seçin.");
 
         RuleFor(x => x.Request.DriverUserId)
             .NotNull()
             .When(x => x.Request.Type == WarehouseType.Vehicle)
-            .WithMessage("DriverUserId is required for vehicle warehouse.");
+            .WithMessage("Maşın anbarı üçün sürücü seçin.");
 
         RuleFor(x => x.Request)
             .Must(request =>
@@ -42,6 +42,6 @@ public class CreateWarehouseCommandValidator : AbstractValidator<CreateWarehouse
 
                     _ => false
                 })
-            .WithMessage("Warehouse type does not match related entity configuration.");
+            .WithMessage("Anbarın növü seçilən bağlantıya uyğun deyil.");
     }
 }

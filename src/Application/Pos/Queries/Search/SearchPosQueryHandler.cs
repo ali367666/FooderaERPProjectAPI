@@ -51,8 +51,9 @@ public class SearchPosQueryHandler : IRequestHandler<SearchPosQuery, PosSearchRe
         var activeOrders = await _orderRepository.GetActiveForTablesAsync(
             companyId, allTables.Keys.ToList(), cancellationToken);
         var latestOrderByTable = activeOrders
-            .GroupBy(o => o.TableId)
-            .ToDictionary(g => g.Key, g => g.First());
+            .SelectMany(o => o.BanquetTables.Select(b => b.TableId).Append(o.TableId).Distinct(), (o, tableId) => new { o, tableId })
+            .GroupBy(x => x.tableId)
+            .ToDictionary(g => g.Key, g => g.First().o);
 
         bool Matches(string haystack) => words.All(w => haystack.Contains(w, StringComparison.Ordinal));
         static string Join(params string?[] parts) =>

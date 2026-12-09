@@ -41,6 +41,7 @@ import { TouchNumpad } from "@/components/pos/touch-numpad";
 import { AmountCalculator, cashStatus } from "@/components/pos/amount-keypad";
 import { getCurrentEmployeeId } from "@/lib/pos-session";
 import { useHasPermission } from "@/hooks/use-auth-permissions";
+import { soldInBranch } from "@/lib/sold-in-branch";
 import {
   getCompanySettingsBranding,
   type CompanySettingsBranding,
@@ -142,7 +143,7 @@ export default function QuickSalePage() {
       ]);
       const activeCats = cats.filter((c) => c.isActive);
       setCategories(activeCats);
-      setItems(mi.filter((i) => i.isActive && !i.isTimeBased));
+      setItems(mi.filter((i) => i.isActive && !i.isTimeBased && soldInBranch(i, terminal?.restaurantId)));
       setBranding(brand);
       setOutOfStockIds(avail);
       setPrinters(printerList.filter((p) => p.isActive));

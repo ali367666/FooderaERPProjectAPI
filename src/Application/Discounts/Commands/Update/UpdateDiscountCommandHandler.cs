@@ -38,6 +38,9 @@ public class UpdateDiscountCommandHandler : IRequestHandler<UpdateDiscountComman
         if (type == DiscountType.Percentage && dto.Value > 100)
             throw new Exception("Faiz endirimi 100-dən çox ola bilməz.");
 
+        if (dto.EndDate.Date < dto.StartDate.Date)
+            throw new Exception("Bitmə tarixi başlama tarixindən əvvəl ola bilməz.");
+
         discount.Code = code;
         discount.Name = dto.Name.Trim();
         discount.Type = type;

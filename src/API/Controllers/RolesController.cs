@@ -24,7 +24,7 @@ public class RolesController : ControllerBase
     public async Task<IActionResult> GetAll([FromQuery] int? companyId, CancellationToken cancellationToken)
     {
         var list = await _identityAdminService.GetRolesAsync(companyId, cancellationToken);
-        return Ok(BaseResponse<List<RoleListItemDto>>.Ok(list, "Roles loaded."));
+        return Ok(BaseResponse<List<RoleListItemDto>>.Ok(list, "Rollar yükləndi."));
     }
 
     [Authorize(Policy = AppPermissions.RoleView)]
@@ -33,7 +33,7 @@ public class RolesController : ControllerBase
     {
         var role = await _identityAdminService.GetRoleByIdAsync(id, cancellationToken);
         if (role is null)
-            return NotFound(BaseResponse<RoleListItemDto>.Fail("Role was not found."));
+            return NotFound(BaseResponse<RoleListItemDto>.Fail("Rol tapılmadı."));
         return Ok(BaseResponse<RoleListItemDto>.Ok(role));
     }
 
@@ -43,8 +43,8 @@ public class RolesController : ControllerBase
     {
         var result = await _identityAdminService.CreateRoleAsync(request, cancellationToken);
         if (!result.Ok)
-            return BadRequest(BaseResponse.Fail(result.Error ?? "Could not create role."));
-        return Ok(BaseResponse<int>.Ok(result.RoleId!.Value, "Role created successfully."));
+            return BadRequest(BaseResponse.Fail(result.Error ?? "Rol yaradılmadı."));
+        return Ok(BaseResponse<int>.Ok(result.RoleId!.Value, "Rol yaradıldı."));
     }
 
     [Authorize(Policy = AppPermissions.RoleUpdate)]
@@ -53,8 +53,8 @@ public class RolesController : ControllerBase
     {
         var result = await _identityAdminService.UpdateRoleAsync(id, request, cancellationToken);
         if (!result.Ok)
-            return BadRequest(BaseResponse.Fail(result.Error ?? "Could not update role."));
-        return Ok(BaseResponse.Ok("Role updated successfully."));
+            return BadRequest(BaseResponse.Fail(result.Error ?? "Rol yenilənmədi."));
+        return Ok(BaseResponse.Ok("Rol yeniləndi."));
     }
 
     [Authorize(Policy = AppPermissions.RoleDelete)]
@@ -63,8 +63,8 @@ public class RolesController : ControllerBase
     {
         var result = await _identityAdminService.DeleteRoleAsync(id, cancellationToken);
         if (!result.Ok)
-            return BadRequest(BaseResponse.Fail(result.Error ?? "Could not delete role."));
-        return Ok(BaseResponse.Ok("Role deleted successfully."));
+            return BadRequest(BaseResponse.Fail(result.Error ?? "Rol silinmədi."));
+        return Ok(BaseResponse.Ok("Rol silindi."));
     }
 
     [Authorize(Policy = AppPermissions.RoleView)]
@@ -72,7 +72,7 @@ public class RolesController : ControllerBase
     public async Task<IActionResult> GetRolePermissions([FromRoute] int roleId, CancellationToken cancellationToken)
     {
         var ids = await _identityAdminService.GetRolePermissionIdsAsync(roleId, cancellationToken);
-        return Ok(BaseResponse<List<int>>.Ok(ids, "Role permissions loaded."));
+        return Ok(BaseResponse<List<int>>.Ok(ids, "Rolun icazələri yükləndi."));
     }
 
     [Authorize(Policy = AppPermissions.UserRoleManage)]
@@ -84,7 +84,7 @@ public class RolesController : ControllerBase
     {
         var result = await _identityAdminService.UpdateRolePermissionsAsync(roleId, request.PermissionIds, cancellationToken);
         if (!result.Ok)
-            return BadRequest(BaseResponse.Fail(result.Error ?? "Could not update role permissions."));
-        return Ok(BaseResponse.Ok("Role permissions updated successfully."));
+            return BadRequest(BaseResponse.Fail(result.Error ?? "Rolun icazələri yenilənmədi."));
+        return Ok(BaseResponse.Ok("Rolun icazələri yeniləndi."));
     }
 }

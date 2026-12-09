@@ -23,7 +23,7 @@ public class GetStoreStockSummaryQueryHandler : StoreReportsHandlerBase, IReques
     {
         var (fromUtc, toUtc) = Bounds(q.From, q.To);
         if (q.WarehouseId is { } wid) await _access.EnsureWarehouseAsync(wid, ct);
-        var allowed = await _access.AllowedWarehousesAsync(ct);
+        var allowed = await _access.WarehouseScopeAsync(q.RestaurantId, ct);
         var rows = await _reports.GetStockSummaryAsync(_currentUser.CompanyId, fromUtc, toUtc, q.WarehouseId, allowed?.ToList(), q.CategoryId, ct);
 
         StoreStockSummaryRowResponse Sum(IEnumerable<StoreStockSummaryRowResponse> items)

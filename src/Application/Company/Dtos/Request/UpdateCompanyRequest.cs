@@ -11,4 +11,7 @@ public class UpdateCompanyRequest
     public string? TaxNumber { get; set; }
     public string? TaxOfficeCode { get; set; }
     public Country? Country { get; set; }
+    public string? PrimaryPhoneNumber { get; set; }
+    public string? SecondaryPhoneNumber { get; set; }
+    public string? Email { get; set; }
 }

@@ -49,6 +49,15 @@ export function SelectedRestaurantProvider({ children }: { children: ReactNode }
     }
   }, [selectedCompanyId]);
 
+  // A branch belongs to one company. It is dropped while rendering, not in an effect, so that no page ever sees the new
+  // company together with the previous company's branch.
+  const [branchCompanyId, setBranchCompanyId] = useState(effectiveCompanyId);
+  if (branchCompanyId !== effectiveCompanyId) {
+    setBranchCompanyId(effectiveCompanyId);
+    setSelectedRestaurantIdState(null);
+    if (typeof window !== "undefined") localStorage.removeItem(STORAGE_KEY);
+  }
+
   const reloadRestaurants = useCallback(async () => {
     try {
       setRestaurantsLoading(true);
@@ -110,6 +119,11 @@ export function SelectedRestaurantProvider({ children }: { children: ReactNode }
   return (
     <SelectedRestaurantContext.Provider value={value}>{children}</SelectedRestaurantContext.Provider>
   );
+}
+
+/** For screens that also live outside the dashboard (the store app), where there is no branch picker: null there. */
+export function useOptionalSelectedRestaurant(): SelectedRestaurantContextValue | null {
+  return useContext(SelectedRestaurantContext);
 }
 
 export function useSelectedRestaurant(): SelectedRestaurantContextValue {

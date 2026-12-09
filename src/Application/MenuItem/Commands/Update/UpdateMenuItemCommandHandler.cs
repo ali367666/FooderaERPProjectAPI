@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using System.Text.Json;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
@@ -105,6 +106,10 @@ public class UpdateMenuItemCommandHandler
             throw new BadRequestException("Bu adda menu məhsulu artıq mövcuddur.");
         }
 
+        var branchIds = request.Request.RestaurantIds?.Distinct().ToList();
+        if (branchIds is { Count: > 0 } && !await _menuItemRepository.AreCompanyBranchesAsync(companyId, branchIds, cancellationToken))
+            throw new BadRequestException("Filial tapılmadı.");
+
         var oldValues = JsonSerializer.Serialize(new
         {
             entity.Id,
@@ -180,6 +185,15 @@ public class UpdateMenuItemCommandHandler
         entity.IsSet = request.Request.IsSet;
         entity.StockItemId = request.Request.StockItemId;
 
+        if (branchIds is not null)
+        {
+            // Only what changed: the rows that stay are not deleted and inserted again.
+            foreach (var gone in entity.Branches.Where(b => !branchIds.Contains(b.RestaurantId)).ToList())
+                entity.Branches.Remove(gone);
+            foreach (var added in branchIds.Where(id => entity.Branches.All(b => b.RestaurantId != id)).ToList())
+                entity.Branches.Add(new Domain.Entities.MenuItemBranch { CompanyId = companyId, MenuItemId = entity.Id, RestaurantId = added });
+        }
+
         _menuItemRepository.Update(entity);
         await _menuItemRepository.SaveChangesAsync(cancellationToken);
 
@@ -229,7 +243,7 @@ public class UpdateMenuItemCommandHandler
                     ActionType = "Update",
                     OldValues = oldValues,
                     NewValues = newValues,
-                    Message = $"MenuItem yeniləndi. Id: {entity.Id}, Ad: {entity.Name}, MenuCategoryId: {entity.MenuCategoryId}, PreparationType: {entity.PreparationType}, CompanyId: {entity.CompanyId}",
+                    Message = $"Menyu məhsulu yeniləndi. Id: {entity.Id}, Ad: {entity.Name}, Menyu kateqoriyası: {entity.MenuCategoryId}, Hazırlanma növü: {AzerbaijaniNames.Value(entity.PreparationType)}, Şirkət: {entity.CompanyId}",
                     IsSuccess = true
                 },
                 cancellationToken);

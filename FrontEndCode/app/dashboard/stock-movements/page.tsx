@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { AdvancedTableFilters, matchesDateTimeRange, type TableFilterDef } from "@/components/advanced-table-filters";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { DataTable } from "@/components/data-table";
 import {
-  searchStockMovementsForAllCompanies,
+  getStockMovementPage,
   type StockMovementRow,
 } from "@/lib/services/stock-movement-service";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
-import { filterBySelectedCompany } from "@/lib/company-scope-utils";
+import { useDebounced } from "@/hooks/use-debounced";
+import { dateRangeToUtc } from "@/lib/date-range-utc";
 import { formatUnit } from "@/lib/format-unit";
+
+const PAGE_SIZE = 25;
 
 type Row = Omit<StockMovementRow, "id"> & {
   id: string;
@@ -32,34 +35,53 @@ function formatMovementDate(iso: string): string {
 }
 
 export default function StockMovementsPage() {
-  const { companies, companiesLoading, selectedCompanyId: scopeCompanyId } = useSelectedCompany();
+  const { companiesLoading, selectedCompanyId: scopeCompanyId } = useSelectedCompany();
   const [movements, setMovements] = useState<StockMovementRow[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [filterState, setFilterState] = useState<Record<string, string>>({});
 
-  const loadData = async (silent = false) => {
-    if (companies.length === 0) {
-      setMovements([]);
-      setLoading(false);
-      return;
-    }
+  // The server searches, filters and pages; typing waits a moment so every key does not send a request.
+  const debouncedSearch = useDebounced(search, 350);
+  const debouncedFilters = useDebounced(filterState, 350);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, debouncedFilters, scopeCompanyId]);
+
+  // Only the newest request may fill the table; a slower, older answer is dropped.
+  const requestSeq = useRef(0);
+
+  const loadData = useCallback(async () => {
+    const seq = ++requestSeq.current;
     try {
-      if (!silent) setLoading(true);
+      setLoading(true);
       setError(null);
-      const ids = companies.map((c) => c.id);
-      const rows = await searchStockMovementsForAllCompanies(ids);
-      setMovements(rows);
+      const result = await getStockMovementPage({
+        companyId: scopeCompanyId,
+        search: debouncedSearch,
+        ...dateRangeToUtc(debouncedFilters, "date"),
+        page,
+        pageSize: PAGE_SIZE,
+      });
+      if (seq !== requestSeq.current) return;
+      setMovements(result.items);
+      setTotalCount(result.totalCount);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load stock movements.");
+      if (seq !== requestSeq.current) return;
+      setError(err instanceof Error ? err.message : "Anbar hərəkətləri yüklənmədi.");
     } finally {
-      if (!silent) setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  };
+  }, [scopeCompanyId, debouncedSearch, debouncedFilters, page]);
 
   useEffect(() => {
     if (companiesLoading) return;
     void loadData();
-  }, [companiesLoading, companies]);
+  }, [companiesLoading, loadData]);
 
   const rows: Row[] = useMemo(
     () =>
@@ -78,11 +100,7 @@ export default function StockMovementsPage() {
     [movements],
   );
 
-  const scopedRows = useMemo(
-    () => filterBySelectedCompany(rows, scopeCompanyId, (r) => r.companyId || null),
-    [rows, scopeCompanyId],
-  );
-
+  // The server filters (see getStockMovementPage), so the definition only describes the field.
   const filterDefs = useMemo<TableFilterDef<Row>[]>(
     () => [
       {
@@ -90,39 +108,36 @@ export default function StockMovementsPage() {
         label: "Tarix və saat",
         ui: "dateRange",
         gridClassName: "min-w-[260px] max-w-full flex-[2_1_360px]",
-        match: (row, get) => {
-          const iso = row.movementDate;
-          return matchesDateTimeRange(iso ? Date.parse(iso) : 0, get, "date");
-        },
+        match: () => true,
       },
     ],
     [],
   );
 
   const columns = [
-    { key: "documentDisplay" as const, label: "Document no." },
-    { key: "stockItemName" as const, label: "Stock item" },
-    { key: "fromDisplay" as const, label: "From warehouse" },
-    { key: "toDisplay" as const, label: "To warehouse" },
-    { key: "quantityDisplay" as const, label: "Quantity" },
-    { key: "movementType" as const, label: "Movement type" },
-    { key: "dateDisplay" as const, label: "Date" },
+    { key: "documentDisplay" as const, label: "Sənəd nömrəsi" },
+    { key: "stockItemName" as const, label: "Məhsul" },
+    { key: "fromDisplay" as const, label: "Çıxan anbar" },
+    { key: "toDisplay" as const, label: "Daxil olan anbar" },
+    { key: "quantityDisplay" as const, label: "Miqdar" },
+    { key: "movementType" as const, label: "Hərəkət növü" },
+    { key: "dateDisplay" as const, label: "Tarix" },
   ];
 
-  if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading stock movements…</div>;
+  if (companiesLoading) {
+    return <div className="p-6 text-sm text-muted-foreground">Anbar hərəkətləri yüklənir…</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Stock movements</h1>
+        <h1 className="text-3xl font-bold text-foreground">Anbar hərəkətləri</h1>
         <p className="text-muted-foreground mt-1">
-          Transaction history (transfers, stock entries). Current balances are on{" "}
+          Əməliyyat tarixçəsi (transferlər, mədaxillər). Cari qalıqlara{" "}
           <Link className="text-primary underline" href="/dashboard/warehouse-stocks">
-            Warehouse stock balances
-          </Link>
-          .
+            Anbar qalıqları
+          </Link>{" "}
+          səhifəsində baxın.
         </p>
       </div>
 
@@ -130,23 +145,23 @@ export default function StockMovementsPage() {
         <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</div>
       )}
 
-      <AdvancedTableFilters defs={filterDefs} data={scopedRows}>
-        {(filtered) => (
+      {/* The filter bar stays mounted while a page loads, so what was typed in it is kept. */}
+      <AdvancedTableFilters defs={filterDefs} data={rows} serverSide onStateChange={setFilterState}>
+        {(pageRows) => (
           <DataTable
-            title="Movement history"
+            title="Hərəkət tarixçəsi"
             columns={columns}
-            data={filtered}
-            idSortKey="id"
-            searchableFields={[
-              "documentDisplay",
-              "stockItemName",
-              "fromDisplay",
-              "toDisplay",
-              "movementType",
-              "sourceType",
-              "warehouseName",
-            ]}
-            searchPlaceholder="Search document, item, warehouse…"
+            data={pageRows}
+            searchPlaceholder="Sənəd, məhsul, anbar axtar…"
+            emptyText={loading ? "Anbar hərəkətləri yüklənir…" : undefined}
+            serverPaging={{
+              page,
+              pageSize: PAGE_SIZE,
+              totalCount,
+              onPageChange: setPage,
+              search,
+              onSearchChange: setSearch,
+            }}
           />
         )}
       </AdvancedTableFilters>

@@ -23,17 +23,17 @@ export function PendingActionsWidget({ actions }: PendingActionsWidgetProps) {
     const diff = date.getTime() - now.getTime();
     const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
     
-    if (days === 0) return "Today";
-    if (days === 1) return "Tomorrow";
-    return `${days} days`;
+    if (days === 0) return "Bu gün";
+    if (days === 1) return "Sabah";
+    return `${days} gün`;
   };
 
   return (
     <Card className="p-6 border border-border bg-card">
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-semibold text-foreground">Pending Actions</h2>
+        <h2 className="text-lg font-semibold text-foreground">Gözləyən əməliyyatlar</h2>
         <span className="text-xs font-medium bg-accent/20 text-accent px-2.5 py-0.5 rounded-full">
-          {actions.length} items
+          {actions.length} element
         </span>
       </div>
 
@@ -60,7 +60,7 @@ export function PendingActionsWidget({ actions }: PendingActionsWidgetProps) {
                 <div className="flex items-center gap-2 mt-2">
                   <Clock size={12} className="text-muted-foreground" />
                   <span className="text-xs text-muted-foreground">
-                    Due: {formatTime(action.dueDate)}
+                    Son tarix: {formatTime(action.dueDate)}
                   </span>
                 </div>
               </div>
@@ -69,7 +69,7 @@ export function PendingActionsWidget({ actions }: PendingActionsWidgetProps) {
                 size="sm"
                 className="text-xs shrink-0 hover:bg-primary/10 text-primary"
               >
-                Act
+                İcra et
               </Button>
             </div>
           );
@@ -79,7 +79,7 @@ export function PendingActionsWidget({ actions }: PendingActionsWidgetProps) {
       {actions.length === 0 && (
         <div className="text-center py-8">
           <CheckCircle size={32} className="mx-auto text-emerald-500 mb-2" />
-          <p className="text-sm text-muted-foreground">All caught up!</p>
+          <p className="text-sm text-muted-foreground">Hər şey tamamlanıb!</p>
         </div>
       )}
     </Card>

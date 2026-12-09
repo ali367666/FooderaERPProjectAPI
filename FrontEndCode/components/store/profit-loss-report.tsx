@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/hooks/use-latest-request";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { BranchNote } from "@/components/branch-note";
 import Link from "next/link";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
@@ -42,17 +45,25 @@ export function StoreProfitLossReport() {
   const [data, setData] = useState<StoreProfitLoss | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const startRequest = useLatestRequest();
+
+  const { branchId } = useHeaderBranch();
+
   const load = useCallback(async () => {
+    const isLatest = startRequest();
     setLoading(true);
     try {
-      setData(await getStoreProfitLoss({ from: withTime(from, fromTime), to: withTime(to, toTime) }));
+      const answer = await getStoreProfitLoss({ from: withTime(from, fromTime), to: withTime(to, toTime), restaurantId: branchId ?? undefined });
+      if (!isLatest()) return;
+      setData(answer);
     } catch (e) {
+      if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Hesabat yüklənmədi.");
       setData(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [from, to, fromTime, toTime]);
+  }, [from, to, fromTime, toTime, branchId, startRequest]);
 
   useEffect(() => {
     void load();
@@ -97,6 +108,7 @@ export function StoreProfitLossReport() {
         <div>
           <h1 className="text-2xl font-bold">Dövr nəticəsi</h1>
           <p className="text-sm text-muted-foreground">Satışdan təmiz gəlirə qədər addım-addım: dövriyyə, maya dəyəri, mənfəət, xərclər və nəticə.</p>
+          <BranchNote />
         </div>
         <Button variant="outline" size="sm" disabled={!data} onClick={exportCsv}>
           <Download className="mr-1 h-4 w-4" />

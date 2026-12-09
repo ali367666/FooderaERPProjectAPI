@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { ofBranchOrShared } from "@/lib/of-branch-or-shared";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +40,7 @@ import { useIsSuperAdmin } from "@/hooks/use-auth-permissions";
 import { useCompanyStoreMode } from "@/hooks/use-company-store-mode";
 import { toast } from "sonner";
 import { SuperAdminOnly } from "@/components/super-admin-only";
+import { confirmDialog } from "@/lib/app-dialog";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background";
@@ -65,7 +68,7 @@ type UserRow = {
 function formatEmployeeName(e: Employee): string {
   const n = e.fullName?.trim();
   if (n) return n;
-  return `${e.firstName} ${e.lastName}`.trim() || `Employee #${e.id}`;
+  return `${e.firstName} ${e.lastName}`.trim() || `İşçi #${e.id}`;
 }
 
 function friendlyError(err: unknown, fallback: string): string {
@@ -132,7 +135,7 @@ export default function UsersPage() {
       );
       setList(data);
     } catch (e) {
-      setError(friendlyError(e, "Failed to load users."));
+      setError(friendlyError(e, "İstifadəçilər yüklənmədi."));
       setList([]);
     } finally {
       setLoading(false);
@@ -302,10 +305,13 @@ export default function UsersPage() {
       setWorkplaceType(String(u.workplaceType || 1));
       setRestaurantId(u.restaurantId != null ? String(u.restaurantId) : "");
       setWarehouseId(u.warehouseId != null ? String(u.warehouseId) : "");
+      // Nothing of the user opened before may be matched against this one: not their ticks, not their company's roles.
+      setSelectedRoleIds([]);
+      setRoles([]);
       setPendingRoleNames(u.roles);
       setDialogOpen(true);
     } catch (e) {
-      toast.error(friendlyError(e, "Could not load user."));
+      toast.error(friendlyError(e, "İstifadəçi yüklənmədi."));
     }
   };
 
@@ -314,13 +320,13 @@ export default function UsersPage() {
       toast.error("Bu hesabı yalnız platforma SuperAdmin-i silə bilər.");
       return;
     }
-    if (!window.confirm(`Delete user "${row.fullName}"?`)) return;
+    if (!await confirmDialog(`"${row.fullName}" istifadəçisi silinsin?`)) return;
     try {
       await deleteUserApi(row.userId);
-      toast.success("User deleted.");
+      toast.success("İstifadəçi silindi.");
       await loadUsers();
     } catch (e) {
-      toast.error(friendlyError(e, "Could not delete user."));
+      toast.error(friendlyError(e, "İstifadəçi silinmədi."));
     }
   };
 
@@ -331,7 +337,7 @@ export default function UsersPage() {
       return;
     }
     if (!Number.isFinite(comp) || comp <= 0) {
-      toast.error("Company is required.");
+      toast.error("Şirkət seçilməlidir.");
       return;
     }
     if (code.trim() && !(storeMode ? /^[A-Za-z0-9]{1,450}$/ : /^\d{1,20}$/).test(code.trim())) {
@@ -343,7 +349,12 @@ export default function UsersPage() {
       return;
     }
     if (!canAccessAdminPanel && workplaceType === "2" && !restaurantId) {
-      toast.error("Branch is required for a branch-scoped user.");
+      toast.error("Filiala bağlı istifadəçi üçün filial seçilməlidir.");
+      return;
+    }
+    // The user's roles are matched once the company's list arrives; saving before that would take them away.
+    if (pendingRoleNames && pendingRoleNames.length > 0) {
+      toast.error("Rollar hələ yüklənməyib. Bir az gözləyin və ya pəncərəni yenidən açın.");
       return;
     }
     setSaving(true);
@@ -370,21 +381,21 @@ export default function UsersPage() {
       };
       if (editingId == null) {
         await createUser(payload);
-        toast.success("User created.");
+        toast.success("İstifadəçi yaradıldı.");
       } else {
         await updateUser(editingId, {
           ...payload,
           // Only the SuperAdmin accounts still sign in with a real password.
           password: editingProtected ? password.trim() || undefined : undefined,
         });
-        toast.success("User updated.");
+        toast.success("İstifadəçi yeniləndi.");
       }
       setDialogOpen(false);
       resetForm();
       await loadUsers();
     } catch (e) {
       if (e instanceof ApiFormError) setFieldErrors(e.fieldErrors);
-      toast.error(friendlyError(e, "Save failed."));
+      toast.error(friendlyError(e, "Yadda saxlanılmadı."));
     } finally {
       setSaving(false);
     }
@@ -392,9 +403,27 @@ export default function UsersPage() {
 
   const employeeById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
 
+  // The department and position columns come from the linked employee, so the list needs them from the start.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const loaded = await getEmployees();
+        if (!cancelled) setEmployees(loaded ?? []);
+      } catch {
+        // Without the right to see employees the two columns stay empty.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [list]);
+
+  const { branchId } = useHeaderBranch();
+
   const rows: UserRow[] = useMemo(
     () =>
-      list.map((u) => {
+      ofBranchOrShared(list, branchId).map((u) => {
         const emp = u.linkedEmployeeId != null ? employeeById.get(u.linkedEmployeeId) : undefined;
         return {
           id: String(u.id),
@@ -405,8 +434,8 @@ export default function UsersPage() {
           rolesLabel: u.roles.length ? u.roles.map(roleDisplayName).join(", ") : "—",
           isActive: u.isActive,
           companyId: u.companyId,
-          companyName: u.companyName || companyNameById.get(u.companyId) || `Company #${u.companyId}`,
-          statusLabel: u.isActive ? "Active" : "Inactive",
+          companyName: u.companyName || companyNameById.get(u.companyId) || `Şirkət #${u.companyId}`,
+          statusLabel: u.isActive ? "Aktiv" : "Passiv",
           protectedAccount: isProtectedAccount(u.roles),
           departmentId: emp?.departmentId || null,
           departmentName: emp?.departmentName || "—",
@@ -414,7 +443,7 @@ export default function UsersPage() {
           positionName: emp?.positionName || "—",
         };
       }),
-    [list, companyNameById, employeeById],
+    [list, companyNameById, employeeById, branchId],
   );
 
   const departmentOptions = useMemo(
@@ -548,13 +577,13 @@ export default function UsersPage() {
   ];
 
   if (companiesLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading users…</div>;
+    return <div className="p-6 text-sm text-muted-foreground">İstifadəçilər yüklənir…</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Istifadəçilər</h1>
+        <h1 className="text-3xl font-bold text-foreground">İstifadəçilər</h1>
         <p className="text-muted-foreground mt-1">Tətbiq istifadəçilərini, giriş imkanlarını və şirkət təyinatını idarə edin.</p>
       </div>
 
@@ -572,11 +601,11 @@ export default function UsersPage() {
         <AdvancedTableFilters defs={filterDefs} data={scopedRows}>
           {(filtered) => (
             <DataTable
-              title="User list"
+              title="İstifadəçi siyahısı"
               columns={columns}
               data={filtered}
               idSortKey="userId"
-              searchPlaceholder="Search users…"
+              searchPlaceholder="İstifadəçi axtar…"
               searchableFields={["fullName", "userName", "rolesLabel", "departmentName", "positionName", "companyName", "id"]}
               onAdd={handleAdd}
               onEdit={handleEdit}
@@ -587,8 +616,8 @@ export default function UsersPage() {
 
         <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingId != null ? "Edit user" : "Add user"}</DialogTitle>
-            <DialogDescription>Assign credentials, company, and optional employee link.</DialogDescription>
+            <DialogTitle>{editingId != null ? "İstifadəçini redaktə et" : "İstifadəçi əlavə et"}</DialogTitle>
+            <DialogDescription>Giriş məlumatlarını, şirkəti və istəyə bağlı işçi əlaqəsini təyin edin.</DialogDescription>
           </DialogHeader>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -624,7 +653,7 @@ export default function UsersPage() {
               </div>
             )}
             <div className="sm:col-span-2">
-              <Label htmlFor="u-phone">Phone</Label>
+              <Label htmlFor="u-phone">Telefon</Label>
               <Input
                 id="u-phone"
                 className="mt-1"
@@ -634,7 +663,7 @@ export default function UsersPage() {
             </div>
             <SuperAdminOnly>
               <div className="sm:col-span-2">
-                <Label htmlFor="u-company">Company</Label>
+                <Label htmlFor="u-company">Şirkət</Label>
                 <select
                   id="u-company"
                   className={selectClass + " mt-1"}
@@ -645,9 +674,12 @@ export default function UsersPage() {
                     // Roles are company-specific — a role checked for the previous company is
                     // meaningless (and silently dropped) once the target company changes.
                     setSelectedRoleIds([]);
+                    setPendingRoleNames(null);
+                    setRestaurantId("");
+                    setWarehouseId("");
                   }}
                 >
-                  <option value="">Select company</option>
+                  <option value="">Şirkət seçin</option>
                   {companiesForForm.map((c) => (
                     <option key={c.id} value={String(c.id)}>
                       {c.name}
@@ -660,7 +692,7 @@ export default function UsersPage() {
             {!canAccessAdminPanel && (
             <>
             <div>
-              <Label htmlFor="u-workplace">Workplace</Label>
+              <Label htmlFor="u-workplace">İş yeri</Label>
               <select
                 id="u-workplace"
                 className={selectClass + " mt-1"}
@@ -670,13 +702,13 @@ export default function UsersPage() {
                   if (e.target.value !== "2") setRestaurantId("");
                 }}
               >
-                <option value="1">Head office</option>
-                <option value="2">Branch</option>
+                <option value="1">Baş ofis</option>
+                <option value="2">Filial</option>
               </select>
             </div>
             {workplaceType === "2" && (
               <div>
-                <Label htmlFor="u-restaurant">Branch</Label>
+                <Label htmlFor="u-restaurant">Filial</Label>
                 <select
                   id="u-restaurant"
                   className={selectClass + " mt-1"}
@@ -684,7 +716,7 @@ export default function UsersPage() {
                   onChange={(e) => setRestaurantId(e.target.value)}
                   disabled={restLoading}
                 >
-                  <option value="">{restLoading ? "Loading…" : restaurantsForCompany.length === 0 ? "Bu şirkətdə filial yoxdur" : "Select a branch"}</option>
+                  <option value="">{restLoading ? "Yüklənir…" : restaurantsForCompany.length === 0 ? "Bu şirkətdə filial yoxdur" : "Filial seçin"}</option>
                   {restaurantsForCompany.map((r) => (
                     <option key={r.id} value={String(r.id)}>
                       {r.name}
@@ -702,7 +734,7 @@ export default function UsersPage() {
                 onCheckedChange={(v) => setIsActive(v === true)}
               />
               <Label htmlFor="u-active" className="text-sm font-normal">
-                Account active
+                Hesab aktivdir
               </Label>
             </div>
             <div>
@@ -712,7 +744,7 @@ export default function UsersPage() {
                 className="mt-1"
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(storeMode ? /[^A-Za-z0-9]/g : /\D/g, "").slice(0, storeMode ? 450 : 20))}
-                placeholder={storeMode ? "Kodu yazın və ya kartı oxudun" : "e.g. 0002"}
+                placeholder={storeMode ? "Kodu yazın və ya kartı oxudun" : "məs. 0002"}
                 inputMode={storeMode ? "text" : "numeric"}
                 maxLength={storeMode ? 450 : 20}
                 autoComplete="off"
@@ -727,13 +759,13 @@ export default function UsersPage() {
               )}
             </div>
             <div>
-              <Label htmlFor="u-rfid">RFID card id</Label>
+              <Label htmlFor="u-rfid">RFID kart ID-si</Label>
               <Input
                 id="u-rfid"
                 className="mt-1"
                 value={rfidCardId}
                 onChange={(e) => setRfidCardId(e.target.value)}
-                placeholder="Optional"
+                placeholder="İstəyə bağlı"
                 autoComplete="off"
               />
               {getFieldErrorMessage(fieldErrors, "rfidCardId") && (
@@ -771,7 +803,7 @@ export default function UsersPage() {
               )}
             </div>
             <div className="sm:col-span-2">
-              <Label htmlFor="u-emp">Linked employee (optional)</Label>
+              <Label htmlFor="u-emp">Bağlı işçi (istəyə bağlı)</Label>
               <select
                 id="u-emp"
                 className={selectClass + " mt-1"}
@@ -779,7 +811,7 @@ export default function UsersPage() {
                 onChange={(e) => setEmployeeId(e.target.value)}
                 disabled={empLoading}
               >
-                <option value="">{empLoading ? "Loading…" : "None"}</option>
+                <option value="">{empLoading ? "Yüklənir…" : "Yoxdur"}</option>
                 {employeesForCompany
                   .slice()
                   .sort((a, b) => formatEmployeeName(a).localeCompare(formatEmployeeName(b)))
@@ -799,7 +831,7 @@ export default function UsersPage() {
                 onChange={(e) => setWarehouseId(e.target.value)}
                 disabled={warehousesLoading}
               >
-                <option value="">{warehousesLoading ? "Loading…" : "Yoxdur"}</option>
+                <option value="">{warehousesLoading ? "Yüklənir…" : "Yoxdur"}</option>
                 {warehousesForCompany.map((w) => (
                   <option key={w.id} value={String(w.id)}>
                     {w.name}
@@ -816,7 +848,7 @@ export default function UsersPage() {
                 onChange={(e) => setSelectedRoleIds(e.target.value ? [Number(e.target.value)] : [])}
                 disabled={rolesLoading}
               >
-                <option value="">{rolesLoading ? "Loading…" : roles.length === 0 ? "Rol tapılmadı" : "Rol seçin"}</option>
+                <option value="">{rolesLoading ? "Yüklənir…" : roles.length === 0 ? "Rol tapılmadı" : "Rol seçin"}</option>
                 {roles
                   // The company's own SuperAdmin role is given when the company is created, never picked here (it stays visible only on an account that already has it).
                   .filter((r) => r.companyId !== null || selectedRoleIds.includes(r.id))
@@ -831,10 +863,10 @@ export default function UsersPage() {
 
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
-              Cancel
+              Ləğv et
             </Button>
             <Button onClick={() => void handleSave()} disabled={saving}>
-              {saving ? "Saving…" : "Save"}
+              {saving ? "Saxlanılır…" : "Yadda saxla"}
             </Button>
           </div>
         </DialogContent>
