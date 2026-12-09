@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { DocumentHeader } from "@/components/documents/document-header";
+import { selectable } from "@/lib/selectable";
 import { MasterFormCard } from "@/components/documents/master-form-card";
 import { DetailLinesCard } from "@/components/documents/detail-lines-card";
 import { ConfirmDialog } from "@/components/documents/confirm-dialog";
@@ -323,7 +324,7 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
             disabled={isApproved}
           >
             <option value="">Anbar seçin</option>
-            {warehousesScoped.map((w) => (
+            {selectable(warehousesScoped, warehouseId).map((w) => (
               <option key={w.id} value={String(w.id)}>
                 {w.name}
               </option>
@@ -367,7 +368,7 @@ export function WarehouseStockDocumentFormPage({ variant }: { variant: Variant }
                       disabled={isApproved}
                     >
                       <option value="">Məhsul seçin</option>
-                      {itemChoices.map((s) => (
+                      {selectable(itemChoices, line.stockItemId).map((s) => (
                         <option key={s.id} value={String(s.id)}>
                           {s.name}
                         </option>

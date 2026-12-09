@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { selectable } from "@/lib/selectable";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -325,7 +326,7 @@ export default function StoreTransfersPage() {
                 <Label htmlFor="tr-to">Hara</Label>
                 <select id="tr-to" className={SELECT} value={toId} onChange={(e) => setToId(e.target.value ? Number(e.target.value) : "")}>
                   <option value="">Seçin…</option>
-                  {warehouses.filter((w) => w.id !== fromId).map((w) => (
+                  {selectable(warehouses, toId).filter((w) => w.id !== fromId).map((w) => (
                     <option key={w.id} value={w.id}>
                       {w.name}
                     </option>

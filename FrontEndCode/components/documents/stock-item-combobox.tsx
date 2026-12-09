@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { selectable } from "@/lib/selectable";
 import {
   Command,
   CommandEmpty,
@@ -56,7 +57,7 @@ export function StockItemCombobox({
           <CommandList>
             <CommandEmpty>Məhsul tapılmadı.</CommandEmpty>
             <CommandGroup>
-              {items.map((item) => (
+              {selectable(items, value).map((item) => (
                 <CommandItem
                   key={item.id}
                   value={`${item.id} ${item.name} ${item.barcode ?? ""}`}

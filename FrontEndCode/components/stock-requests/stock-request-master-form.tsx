@@ -1,6 +1,7 @@
 "use client";
 
 import { Label } from "@/components/ui/label";
+import { selectable } from "@/lib/selectable";
 import { Textarea } from "@/components/ui/textarea";
 import { FILTER_SELECT_CLASS } from "@/components/advanced-table-filters";
 import type { Company } from "@/lib/services/company-service";
@@ -96,7 +97,7 @@ export function StockRequestMasterForm({
           disabled={readOnly || !companyId}
         >
           <option value="">{companyId ? "Anbar seçin…" : "Əvvəlcə şirkət seçin"}</option>
-          {whOptions.map((w) => (
+          {selectable(whOptions, requestingWarehouseId).map((w) => (
             <option key={w.id} value={String(w.id)}>
               {w.name}
             </option>

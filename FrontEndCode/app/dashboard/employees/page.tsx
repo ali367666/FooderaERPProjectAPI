@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { selectable } from "@/lib/selectable";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,7 @@ import { accessFromUser, buildUserInput, emptyAccess, validateAccess, type Emplo
 import { createUser, getUserById, updateUser, type AppUser } from "@/lib/services/user-admin-service";
 import { getWarehouses, type Warehouse } from "@/lib/services/warehouse-service";
 import { alertDialog, confirmDialog } from "@/lib/app-dialog";
+import { toDateInputValue } from "@/lib/report-period";
 
 type EmployeeRow = {
   accountLabel: string;
@@ -79,7 +81,7 @@ type EmployeeFormState = {
 };
 
 function emptyEmployeeForm(): EmployeeFormState {
-  const today = new Date().toISOString().split("T")[0] ?? "";
+  const today = toDateInputValue(new Date());
   return {
     id: null,
     fullName: "",
@@ -909,7 +911,7 @@ export default function EmployeesPage() {
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
                 >
                   <option value="">Şöbə seçin</option>
-                  {departmentsForForm.map((department) => (
+                  {selectable(departmentsForForm, form.departmentId).map((department) => (
                     <option key={department.id} value={department.id}>
                       {department.name}
                     </option>

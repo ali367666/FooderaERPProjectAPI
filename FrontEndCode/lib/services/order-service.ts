@@ -124,6 +124,8 @@ export type OrderDto = {
   isDelivery: boolean;
   /** Banquet order (opened in a banquet hall): banquet-menu products only, at banquet prices, prices locked. */
   isBanquet: boolean;
+  /** Every table of a banquet bill; empty for an ordinary one. */
+  banquetTableIds?: number[];
   deliveryAddress: string | null;
   deliveryPhone: string | null;
   deliveryDriverEmployeeId: number | null;
@@ -347,6 +349,9 @@ function normalizeOrder(raw: unknown): OrderDto | null {
     isBillLocked: Boolean(pick(o, "isBillLocked", "IsBillLocked") ?? false),
     isDelivery: Boolean(pick(o, "isDelivery", "IsDelivery") ?? false),
     isBanquet: Boolean(pick(o, "isBanquet", "IsBanquet") ?? false),
+    banquetTableIds: ((pick(o, "banquetTables", "BanquetTables") as Record<string, unknown>[] | undefined) ?? []).map((t) =>
+      Number(pick(t, "id", "Id")),
+    ),
     deliveryAddress: (pick(o, "deliveryAddress", "DeliveryAddress") as string | null | undefined) ?? null,
     deliveryPhone: (pick(o, "deliveryPhone", "DeliveryPhone") as string | null | undefined) ?? null,
     deliveryDriverEmployeeId: (() => {

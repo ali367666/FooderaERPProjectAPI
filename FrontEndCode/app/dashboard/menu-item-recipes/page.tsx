@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useRef } from "react";
 import { useHeaderBranch } from "@/hooks/use-header-branch";
+import { selectable } from "@/lib/selectable";
 import { soldInBranch } from "@/lib/sold-in-branch";
 import { useLatestRequest } from "@/hooks/use-latest-request";
 import { Button } from "@/components/ui/button";
@@ -229,7 +230,7 @@ export default function MenuItemRecipesPage() {
                     onChange={(e) => updateLine(index, { stockItemId: e.target.value })}
                   >
                     <option value="">Xammal seçin</option>
-                    {stockItems.map((x) => (
+                    {selectable(stockItems, line.stockItemId).map((x) => (
                       <option key={x.id} value={x.id}>
                         {x.name} ({unitLabel(x.unit)})
                       </option>

@@ -11,6 +11,7 @@ import {
   CalendarPlus,
   Lock,
   LogOut,
+  PartyPopper,
   Receipt,
   RefreshCw,
   SearchX,
@@ -57,6 +58,7 @@ import { getRestaurantSections, type RestaurantSection } from "@/lib/services/re
 import { getReservations, type ReservationDto } from "@/lib/services/reservation-service";
 import { NewReservationDialog } from "@/components/pos/new-reservation-dialog";
 import { ReservationActionsDialog } from "@/components/pos/reservation-actions-dialog";
+import { WalkInBanquetDialog } from "@/components/pos/walk-in-banquet-dialog";
 import { isReservationExpired, localIsoDate, reservationEndMs, reservationStartMs } from "@/lib/reservation-rules";
 import { useHasPermission, usePermissionSet } from "@/hooks/use-auth-permissions";
 import { ANY_POS_REPORT_PERMISSION } from "@/lib/pos-reports";
@@ -165,6 +167,7 @@ export default function PosTablesPage() {
   const [guestCountInput, setGuestCountInput] = useState("");
   const [currentEmployeeId, setCurrentEmployeeId] = useState<number | null>(null);
   const [todayReservations, setTodayReservations] = useState<ReservationDto[]>([]);
+  const [banquetOpen, setBanquetOpen] = useState(false);
   const [deliveryDialogOpen, setDeliveryDialogOpen] = useState(false);
   const [deliveryAddressInput, setDeliveryAddressInput] = useState("");
   const [deliveryPhoneInput, setDeliveryPhoneInput] = useState("");
@@ -258,8 +261,9 @@ export default function PosTablesPage() {
         (t) => !terminal.restaurantId || t.restaurantId === terminal.restaurantId,
       );
       const merged: TableWithOrder[] = restaurantTables.map((t) => {
+        // A banquet is one bill on several tables: each of them is taken, not only the first.
         const activeOrder =
-          allOrders.find((o) => o.tableId === t.id && isActiveStatus(o.status)) ?? null;
+          allOrders.find((o) => (o.tableId === t.id || o.banquetTableIds?.includes(t.id)) && isActiveStatus(o.status)) ?? null;
         return { ...t, activeOrder };
       });
       setTables(merged);
@@ -961,6 +965,9 @@ export default function PosTablesPage() {
             onClick={startWaiterChange}
           />
         )}
+        {canQuickSale && !!terminal?.restaurantId && (
+          <ActionButton icon={PartyPopper} label="Banket aç" disabled={modeBusy} onClick={() => setBanquetOpen(true)} />
+        )}
         {canQuickSale && (
           <ActionButton
             icon={ShoppingBag}
@@ -1080,6 +1087,13 @@ export default function PosTablesPage() {
           if (table && !table.activeOrder) proceedToOpenTable(table);
         }}
         onBanquetOpened={(orderId) => router.push(`/pos/order/${orderId}`)}
+      />
+
+      <WalkInBanquetDialog
+        open={banquetOpen}
+        restaurantId={terminal?.restaurantId ?? 0}
+        onClose={() => setBanquetOpen(false)}
+        onOpened={(orderId) => router.push(`/pos/order/${orderId}`)}
       />
 
       <Dialog open={deliveryDialogOpen} onOpenChange={(o) => !o && setDeliveryDialogOpen(false)}>

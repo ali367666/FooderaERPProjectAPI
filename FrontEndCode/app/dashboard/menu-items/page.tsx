@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AdvancedTableFilters, type TableFilterDef } from "@/components/advanced-table-filters";
+import { selectable } from "@/lib/selectable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table";
@@ -1371,7 +1372,7 @@ export default function MenuItemsPage() {
                   className={selectClass}
                 >
                   <option value="">Yoxdur (bağlama)</option>
-                  {stockItems.map((s) => (
+                  {selectable(stockItems, stockItemId).map((s) => (
                     <option key={s.id} value={String(s.id)}>
                       {s.name}
                     </option>

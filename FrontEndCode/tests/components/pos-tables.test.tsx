@@ -177,3 +177,27 @@ describe("paying from the tables screen", () => {
     expect(printReceiptForOrder).not.toHaveBeenCalled();
   });
 });
+
+describe("banquet on the tables screen", () => {
+  it("every table of a banquet bill is taken, and opens that bill", async () => {
+    vi.mocked(orders.getOrders).mockResolvedValue([order({ isBanquet: true, banquetTableIds: [1, 2] })] as never);
+    await show();
+
+    await tapTable("Masa 2");
+
+    expect(router.push).toHaveBeenCalledWith("/pos/order/90");
+  });
+
+  it("offers a walk-in banquet to those who may open orders", async () => {
+    access.permissions = new Set(["Orders.Create"]);
+    await show();
+
+    expect(button("Banket aç")).toBeTruthy();
+  });
+
+  it("does not offer it without that right", async () => {
+    await show();
+
+    expect(screen.queryByRole("button", { name: "Banket aç" })).toBeNull();
+  });
+});

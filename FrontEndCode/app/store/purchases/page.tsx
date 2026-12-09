@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { selectable } from "@/lib/selectable";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -549,7 +550,7 @@ export default function StorePurchasesPage() {
                 <Label htmlFor="pe-wh">Anbar</Label>
                 <select id="pe-wh" className={SELECT} value={warehouseId} onChange={(e) => setWarehouseId(e.target.value ? Number(e.target.value) : "")}>
                   <option value="">Seçin…</option>
-                  {warehouses.map((w) => (
+                  {selectable(warehouses, warehouseId).map((w) => (
                     <option key={w.id} value={w.id}>
                       {w.name}
                     </option>

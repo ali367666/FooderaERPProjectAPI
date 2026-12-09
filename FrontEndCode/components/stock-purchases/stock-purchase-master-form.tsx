@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { selectable } from "@/lib/selectable";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -64,9 +65,9 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
     })) ?? []
   );
 
-  const [warehouses, setWarehouses] = useState<{ id: number; name: string }[]>([]);
+  const [warehouses, setWarehouses] = useState<{ id: number; name: string; isActive?: boolean }[]>([]);
   const [counterparties, setCounterparties] = useState<{ id: number; name: string }[]>([]);
-  const [stockItems, setStockItems] = useState<{ id: number; name: string }[]>([]);
+  const [stockItems, setStockItems] = useState<{ id: number; name: string; isActive?: boolean }[]>([]);
   const [fetchingRate, setFetchingRate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -251,7 +252,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
           <Select value={String(warehouseId)} onValueChange={(v) => setWarehouseId(Number(v))} disabled={readOnly}>
             <SelectTrigger><SelectValue placeholder="Anbar seçin" /></SelectTrigger>
             <SelectContent>
-              {warehouses.map((w) => (
+              {selectable(warehouses, warehouseId).map((w) => (
                 <SelectItem key={w.id} value={String(w.id)}>{w.name}</SelectItem>
               ))}
             </SelectContent>
@@ -359,7 +360,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
                           >
                             <SelectTrigger className="h-8 min-w-[160px]"><SelectValue placeholder="Seçin" /></SelectTrigger>
                             <SelectContent>
-                              {stockItems.map((s) => (
+                              {selectable(stockItems, l.stockItemId).map((s) => (
                                 <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
                               ))}
                             </SelectContent>

@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useLatestRequest } from "@/hooks/use-latest-request";
+import { selectable } from "@/lib/selectable";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -441,7 +442,7 @@ export default function StockAssetsPage() {
               <Label htmlFor="op-wh">Anbar</Label>
               <select id="op-wh" className={SELECT_CLASS} value={warehouseId} onChange={(e) => setWarehouseId(e.target.value ? Number(e.target.value) : "")}>
                 <option value="">Seçin</option>
-                {(op.increase ? warehouses.map((w) => ({ id: w.id, name: w.name })) : (target?.warehouses ?? []).map((w) => ({ id: w.warehouseId, name: `${w.warehouseName} (${qty(w.quantity)})` }))).map((w) => (
+                {(op.increase ? selectable(warehouses).map((w) => ({ id: w.id, name: w.name })) : (target?.warehouses ?? []).map((w) => ({ id: w.warehouseId, name: `${w.warehouseName} (${qty(w.quantity)})` }))).map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name}
                   </option>

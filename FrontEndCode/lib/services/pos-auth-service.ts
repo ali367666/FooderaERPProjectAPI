@@ -130,9 +130,27 @@ function normalizePosLoginResult(item: unknown): PosLoginResult | null {
   };
 }
 
+const TERMINAL_ID_KEY = "posTerminalId";
+
+/** An id this device keeps for itself, so wrong codes typed here do not close the sign-in of the other terminals. */
+function posTerminalId(): string | undefined {
+  // Without storage (blocked by the browser) the sign-in must still work, just without an id.
+  try {
+    let id = localStorage.getItem(TERMINAL_ID_KEY);
+    if (!id) {
+      // Not crypto.randomUUID: terminals may open the site over plain http, where it does not exist.
+      id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+      localStorage.setItem(TERMINAL_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function posLogin(payload: PosLoginPayload): Promise<PosLoginResult> {
   try {
-    const response = await api.post<ApiResponse<unknown>>("/Auth/pos-login", payload);
+    const response = await api.post<ApiResponse<unknown>>("/Auth/pos-login", { ...payload, terminalId: posTerminalId() });
     const data = response.data;
     if (data?.success === false || !data?.data) {
       throw new Error(data?.message || "Invalid code or card");

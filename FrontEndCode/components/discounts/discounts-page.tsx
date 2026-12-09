@@ -10,6 +10,7 @@ import { toApiFormError } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { toDateInputValue } from "@/lib/report-period";
 import {
   Plus, RefreshCw, X, Trash2, Edit2, Tag, Percent, Wallet,
   Clock, Calendar, Ticket, BarChart3, Search, type LucideIcon,
@@ -41,8 +42,8 @@ function fmtDate(s: string) {
 const EMPTY_FORM: DiscountInput = {
   code: "", name: "", type: "Percentage", value: 10,
   minOrderAmount: null, maxDiscountAmount: null,
-  startDate: new Date().toISOString().split("T")[0],
-  endDate: new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0],
+  startDate: toDateInputValue(new Date()),
+  endDate: toDateInputValue(new Date(Date.now() + 30 * 86400000)),
   startTime: null, endTime: null, maxUsageCount: null, isActive: true,
 };
 
