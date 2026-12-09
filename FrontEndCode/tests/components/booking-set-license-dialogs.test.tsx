@@ -35,7 +35,7 @@ import {
 } from "@/lib/services/reservation-service";
 import { getRestaurantTables } from "@/lib/services/restaurant-table-service";
 import { getRestaurantSections } from "@/lib/services/restaurant-section-service";
-import { getCompanyLicense, revokeDevice, updateCompanyLicense } from "@/lib/services/license-service";
+import { extendCompanyLicense, getCompanyLicense, revokeDevice, updateCompanyLicense } from "@/lib/services/license-service";
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
 const press = (name: string | RegExp) => fireEvent.click(button(name));
@@ -287,6 +287,19 @@ describe("license", () => {
     expect(vi.mocked(updateCompanyLicense).mock.calls[0][1]).toMatchObject({
       remoteAccessExpiresAtUtc: null, baseMonthlyPrice: 50, monthlyPrice: null,
     });
+  });
+  it("takes any number of months typed in, within what the server accepts", async () => {
+    vi.mocked(extendCompanyLicense).mockResolvedValue(detail as never);
+    await show();
+    const months = screen.getByPlaceholderText("1–36") as HTMLInputElement;
+    fireEvent.change(months, { target: { value: "37" } });
+    press("Ödənildi, uzat");
+    expect(toast.error).toHaveBeenCalledWith("Müddət 1 ilə 36 ay arasında olmalıdır.");
+    expect(extendCompanyLicense).not.toHaveBeenCalled();
+    fireEvent.change(months, { target: { value: "8" } });
+    press("Ödənildi, uzat");
+    await waitFor(() => expect(extendCompanyLicense).toHaveBeenCalled());
+    expect(vi.mocked(extendCompanyLicense).mock.calls[0][1]).toMatchObject({ months: 8, kind: "Base", amount: 50 });
   });
   it("removes a device only after the question is confirmed", async () => {
     const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
