@@ -16,6 +16,7 @@ public static class ApiServiceRegistration
         IWebHostEnvironment environment)
     {
         services.AddControllers();
+        services.AddApiRateLimiting();
         services.AddOptions<JsonOptions>()
             .Configure<FileAddress>((options, address) => options.JsonSerializerOptions.Converters.Add(new FileUrlJsonConverter(address)));
         services.AddMailDataProtection(configuration);

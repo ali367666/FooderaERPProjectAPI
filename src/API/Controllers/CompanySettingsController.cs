@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using API.Extensions;
 using Application.CompanySettings.Commands.SetModules;
 using Application.CompanySettings.Commands.Update;
 using Application.CompanySettings.Dtos;
@@ -22,6 +24,7 @@ public class CompanySettingsController(IMediator mediator) : BaseController(medi
         return response.Success ? Ok(response) : BadRequest(response);
     }
 
+    [EnableRateLimiting(RateLimitingExtensions.Public)]
     [AllowAnonymous]
     [HttpGet("branding")]
     public async Task<IActionResult> GetBranding(

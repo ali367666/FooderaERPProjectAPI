@@ -232,13 +232,13 @@ public class MenuItemQueriesAndRecipesTests
         _db.MenuItemSetComponents.Add(new MenuItemSetComponent { SetMenuItemId = 1, ComponentMenuItemId = 3, Quantity = 1 });
         _db.SaveChanges();
 
-        var r = await new GetMenuItemSetComponentsQueryHandler(new MenuItemSetComponentRepository(_db)).Handle(new GetMenuItemSetComponentsQuery(1), default);
+        var r = await new GetMenuItemSetComponentsQueryHandler(new MenuItemSetComponentRepository(_db), Items(), _user).Handle(new GetMenuItemSetComponentsQuery(1), default);
 
         Assert.Equal(2, r.Count);
         var plov = r.Single(x => x.ComponentMenuItemId == 2);
         Assert.Equal(("Plov", 2, 1, 1, 3), (plov.ComponentMenuItemName, plov.Quantity, plov.Limit, plov.ComponentCategoryId, plov.CategoryMaxPick));
         Assert.Equal(2, r.Single(x => x.ComponentMenuItemId == 3).ComponentCategoryId);
-        Assert.Empty(await new GetMenuItemSetComponentsQueryHandler(new MenuItemSetComponentRepository(_db)).Handle(new GetMenuItemSetComponentsQuery(99), default));
+        await Assert.ThrowsAsync<Application.Common.Exceptions.NotFoundException>(() => new GetMenuItemSetComponentsQueryHandler(new MenuItemSetComponentRepository(_db), Items(), _user).Handle(new GetMenuItemSetComponentsQuery(99), default));
     }
 
     // ---- availability ----

@@ -189,7 +189,8 @@ public class RestaurantPositionEmployeeQueriesTests
     [Fact]
     public async Task Reading_branch_modules_gives_the_defaults_when_nothing_was_saved()
     {
-        var h = new GetRestaurantModulesQueryHandler(_restaurantSettings);
+        _restaurants.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(Branch(1));
+        var h = new GetRestaurantModulesQueryHandler(_restaurantSettings, _restaurants, _user);
 
         var none = await h.Handle(new GetRestaurantModulesQuery(1), default);
         Assert.True(none.Success);

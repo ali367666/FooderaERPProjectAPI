@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using API.Extensions;
 using API.Middlewares;
 using Application.License;
 using Domain.Constants;
@@ -57,6 +59,7 @@ public class LicensesController : ControllerBase
         Ok(await _mediator.Send(new IssueLicenseKeyCommand(companyId)));
 
     /// <summary>Local installation: paste the key received from the platform.</summary>
+    [EnableRateLimiting(RateLimitingExtensions.Secret)]
     [AllowAnonymous]
     [HttpPost("import")]
     public async Task<ActionResult<LicenseStatusResponse>> Import([FromBody] ImportLicenseKeyRequest request) =>

@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using API.Extensions;
 using System.Net;
 using Application.StockRequests.Dtos.Response;
 using Application.StockRequests.Queries.GetStockRequestCards;
@@ -150,6 +152,7 @@ public class StockRequestsController : ControllerBase
         return Ok(result);
     }
 
+    [EnableRateLimiting(RateLimitingExtensions.Public)]
     [AllowAnonymous]
     [HttpGet("{id:int}/approve-from-mail")]
     public IActionResult ApproveFromMail(int id, [FromQuery] string? token)
@@ -157,6 +160,7 @@ public class StockRequestsController : ControllerBase
             ? MailConfirmPage(id, token!, "approve-from-mail", "təsdiq edilsin", "Təsdiqlə")
             : InvalidMailLinkResult();
 
+    [EnableRateLimiting(RateLimitingExtensions.Public)]
     [AllowAnonymous]
     [HttpPost("{id:int}/approve-from-mail")]
     public async Task<IActionResult> ConfirmApproveFromMail(int id, [FromQuery] string? token)
@@ -170,6 +174,7 @@ public class StockRequestsController : ControllerBase
             : MailPage($"Təsdiq alınmadı: {WebUtility.HtmlEncode(result.Message)}");
     }
 
+    [EnableRateLimiting(RateLimitingExtensions.Public)]
     [AllowAnonymous]
     [HttpGet("{id:int}/reject-from-mail")]
     public IActionResult RejectFromMail(int id, [FromQuery] string? token)
@@ -177,6 +182,7 @@ public class StockRequestsController : ControllerBase
             ? MailConfirmPage(id, token!, "reject-from-mail", "rədd edilsin", "Rədd et")
             : InvalidMailLinkResult();
 
+    [EnableRateLimiting(RateLimitingExtensions.Public)]
     [AllowAnonymous]
     [HttpPost("{id:int}/reject-from-mail")]
     public async Task<IActionResult> ConfirmRejectFromMail(int id, [FromQuery] string? token)

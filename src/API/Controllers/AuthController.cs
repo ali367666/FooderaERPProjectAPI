@@ -1,4 +1,6 @@
-﻿using Application.Auth.Commands.Login;
+using Microsoft.AspNetCore.RateLimiting;
+using API.Extensions;
+using Application.Auth.Commands.Login;
 using Application.Auth.Commands.PosLogin;
 using Application.Auth.Commands.RefreshToken;
 using Application.Auth.Dtos;
@@ -20,6 +22,7 @@ public sealed class AuthController : ControllerBase
         _mediator = mediator;
     }
 
+    [EnableRateLimiting(RateLimitingExtensions.Login)]
     [HttpPost("login")]
     [AllowAnonymous]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
@@ -34,6 +37,7 @@ public sealed class AuthController : ControllerBase
         return Ok(result);
     }
 
+    [EnableRateLimiting(RateLimitingExtensions.Login)]
     [HttpPost("pos-login")]
     [AllowAnonymous]
     public async Task<IActionResult> PosLogin([FromBody] PosLoginRequest request)
@@ -48,6 +52,7 @@ public sealed class AuthController : ControllerBase
         return Ok(result);
     }
 
+    [EnableRateLimiting(RateLimitingExtensions.Refresh)]
     [HttpPost("refresh-token")]
     [AllowAnonymous]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)

@@ -1,3 +1,4 @@
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Responce;
 using MediatR;
@@ -9,15 +10,25 @@ public class GetRestaurantModulesQueryHandler
 {
     private readonly IRestaurantSettingsRepository _restaurantSettingsRepository;
 
-    public GetRestaurantModulesQueryHandler(IRestaurantSettingsRepository restaurantSettingsRepository)
+    private readonly IRestaurantRepository _restaurants;
+    private readonly ICurrentUserService _currentUser;
+
+    public GetRestaurantModulesQueryHandler(
+        IRestaurantSettingsRepository restaurantSettingsRepository, IRestaurantRepository restaurants, ICurrentUserService currentUser)
     {
         _restaurantSettingsRepository = restaurantSettingsRepository;
+        _restaurants = restaurants;
+        _currentUser = currentUser;
     }
 
     public async Task<BaseResponse<RestaurantModulesResponse>> Handle(
         GetRestaurantModulesQuery request,
         CancellationToken cancellationToken)
     {
+        var restaurant = await _restaurants.GetByIdAsync(request.RestaurantId, cancellationToken);
+        if (restaurant is null || !_currentUser.CanAccessCompany(restaurant.CompanyId))
+            return BaseResponse<RestaurantModulesResponse>.Fail("Filial tapılmadı.");
+
         var settings = await _restaurantSettingsRepository.GetByRestaurantIdAsync(request.RestaurantId, cancellationToken);
 
         var response = settings is null
