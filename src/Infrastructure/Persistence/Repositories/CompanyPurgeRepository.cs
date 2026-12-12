@@ -28,7 +28,7 @@ public class CompanyPurgeRepository : ICompanyPurgeRepository
         public List<string> CompanyColumns { get; } = new();
         public List<(string Column, Node Principal, string PrincipalColumn, bool Required)> Parents { get; } = new();
         public int Index { get; set; }
-        public string Temp => $"#own_{Index}";
+        public string Temp => $"\"own_{Index}\"";
         public bool HasTemp { get; set; }
     }
 
@@ -50,22 +50,22 @@ public class CompanyPurgeRepository : ICompanyPurgeRepository
                 if (node.KeyColumn is not null && Condition(node, companyId) is not null)
                 {
                     node.HasTemp = true;
-                    await _db.Database.ExecuteSqlRawAsync($"CREATE TABLE {node.Temp} ([k] {node.KeyType} NOT NULL)", ct);
+                    await _db.Database.ExecuteSqlRawAsync($"CREATE TEMP TABLE {node.Temp} (\"k\" {node.KeyType} NOT NULL) ON COMMIT DROP", ct);
                 }
             }
 
             for (var pass = 0; pass < 2; pass++)
                 foreach (var node in ordered.Where(n => n.HasTemp))
                     await _db.Database.ExecuteSqlRawAsync(
-                        $"INSERT INTO {node.Temp} SELECT [{node.KeyColumn}] FROM {node.Table} WHERE ({Condition(node, companyId)}) " +
-                        $"AND [{node.KeyColumn}] NOT IN (SELECT [k] FROM {node.Temp})", ct);
+                        $"INSERT INTO {node.Temp} SELECT \"{node.KeyColumn}\" FROM {node.Table} WHERE ({Condition(node, companyId)}) " +
+                        $"AND \"{node.KeyColumn}\" NOT IN (SELECT \"k\" FROM {node.Temp})", ct);
 
             // An optional link to a row that is going away is cut first, so only the required links decide the order.
             foreach (var node in ordered)
                 foreach (var (column, principal, principalColumn, required) in node.Parents)
                     if (!required && principal.HasTemp && principal.KeyColumn == principalColumn)
                         await _db.Database.ExecuteSqlRawAsync(
-                            $"UPDATE {node.Table} SET [{column}] = NULL WHERE [{column}] IN (SELECT [k] FROM {principal.Temp})", ct);
+                            $"UPDATE {node.Table} SET \"{column}\" = NULL WHERE \"{column}\" IN (SELECT \"k\" FROM {principal.Temp})", ct);
 
             // Bottom-up: rows that point at others go first.
             for (var i = ordered.Count - 1; i >= 0; i--)
@@ -74,22 +74,22 @@ public class CompanyPurgeRepository : ICompanyPurgeRepository
                 var condition = Condition(node, companyId);
                 if (condition is null) continue;
                 var sql = node.HasTemp
-                    ? $"DELETE FROM {node.Table} WHERE [{node.KeyColumn}] IN (SELECT [k] FROM {node.Temp})"
+                    ? $"DELETE FROM {node.Table} WHERE \"{node.KeyColumn}\" IN (SELECT \"k\" FROM {node.Temp})"
                     : $"DELETE FROM {node.Table} WHERE {condition}";
                 await _db.Database.ExecuteSqlRawAsync(sql, ct);
             }
 
-            await _db.Database.ExecuteSqlRawAsync($"DELETE FROM {companyTable} WHERE [Id] = {companyId}", ct);
+            await _db.Database.ExecuteSqlRawAsync($"DELETE FROM {companyTable} WHERE \"Id\" = {companyId}", ct);
             await transaction.CommitAsync(ct);
         });
     }
 
     private static string? Condition(Node node, int companyId)
     {
-        var parts = node.CompanyColumns.Select(c => $"[{c}] = {companyId}").ToList();
+        var parts = node.CompanyColumns.Select(c => $"\"{c}\" = {companyId}").ToList();
         foreach (var (column, principal, principalColumn, _) in node.Parents)
             if (principal.HasTemp && principal.KeyColumn == principalColumn)
-                parts.Add($"[{column}] IN (SELECT [k] FROM {principal.Temp})");
+                parts.Add($"\"{column}\" IN (SELECT \"k\" FROM {principal.Temp})");
         return parts.Count == 0 ? null : string.Join(" OR ", parts);
     }
 
@@ -151,7 +151,7 @@ public class CompanyPurgeRepository : ICompanyPurgeRepository
     private static string Qualify(IEntityType type)
     {
         var schema = type.GetSchema();
-        return schema is null ? $"[{type.GetTableName()}]" : $"[{schema}].[{type.GetTableName()}]";
+        return schema is null ? $"\"{type.GetTableName()}\"" : $"\"{schema}\".\"{type.GetTableName()}\"";
     }
 
     /// <summary>Parents before the tables that point at them (required links only); a cycle is broken one table at a time.</summary>

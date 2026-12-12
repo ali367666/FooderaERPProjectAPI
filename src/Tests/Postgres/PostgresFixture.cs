@@ -22,10 +22,21 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 
+    /// <summary>A context on a brand-new empty database of its own, so a test can run the migrations from nothing.</summary>
+    public AppDbContext NewEmptyDatabase()
+    {
+        var builder = new Npgsql.NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = $"db_{Guid.NewGuid():N}" };
+        return new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(builder.ConnectionString).Options);
+    }
+
+    /// <summary>The shared database with foreign keys enforced, for tests about what a delete may or may not leave behind.</summary>
+    public AppDbContext NewStrictContext() =>
+        new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(_container.GetConnectionString()).Options);
+
     public AppDbContext NewContext()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(_connectionString).Options;
-        return new PostgresAppDbContext(options);
+        return new AppDbContext(options);
     }
 }
 

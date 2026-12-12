@@ -50,7 +50,7 @@ public class RestaurantTableConfiguration : IEntityTypeConfiguration<RestaurantT
         builder.HasIndex(x => new { x.CompanyId, x.RestaurantId, x.Name })
             .IsUnique()
             .HasDatabaseName("IX_RestaurantTables_CompanyId_RestaurantId_Name_NoSection")
-            .HasFilter("[SectionId] IS NULL");
+            .HasFilter("\"SectionId\" IS NULL");
 
         builder.HasOne(x => x.Section)
             .WithMany(x => x.Tables)

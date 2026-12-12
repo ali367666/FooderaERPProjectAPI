@@ -122,7 +122,7 @@ public class StockLevelAlertTests
     {
         await using var db = Db();
         var stock = new WarehouseStock { CompanyId = 1, WarehouseId = 1, StockItemId = 10, Quantity = 8 };
-        var store = new StoreStockBalance { CompanyId = 1, WarehouseId = 3, StoreProductId = 20, Quantity = 5, RowVersion = new byte[8] };
+        var store = new StoreStockBalance { CompanyId = 1, WarehouseId = 3, StoreProductId = 20, Quantity = 5 };
         db.WarehouseStocks.Add(stock);
         db.StoreStockBalances.Add(store);
         await db.SaveChangesAsync();

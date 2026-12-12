@@ -11,16 +11,19 @@ namespace Infrastructure.Persistence.Context;
 
 public class AppDbContext : IdentityDbContext<User, AppRole, int>
 {
-    // SQL Server's datetime2 has no timezone concept, so EF Core loses DateTimeKind on read.
-    // All persisted timestamps in this app are written with DateTime.UtcNow, so we re-tag them
-    // as Utc on the way out — otherwise System.Text.Json omits the "Z" suffix and clients in
-    // non-UTC timezones (e.g. Azerbaijan, UTC+4) misinterpret the value as local time.
+    // PostgreSQL's timestamptz accepts only UTC values, and every timestamp this app stores is UTC
+    // (written with DateTime.UtcNow). Writing: a local time is converted, an unspecified one is
+    // taken as UTC. Reading: values are tagged Utc so System.Text.Json adds the "Z" suffix —
+    // otherwise clients in non-UTC timezones (e.g. Azerbaijan, UTC+4) read them as local time.
+    private static DateTime ToUtc(DateTime v) =>
+        v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : DateTime.SpecifyKind(v, DateTimeKind.Utc);
+
     private static readonly ValueConverter<DateTime, DateTime> UtcDateTimeConverter = new(
-        v => v,
+        v => ToUtc(v),
         v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
 
     private static readonly ValueConverter<DateTime?, DateTime?> UtcNullableDateTimeConverter = new(
-        v => v,
+        v => v.HasValue ? ToUtc(v.Value) : v,
         v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
 
     public AppDbContext(DbContextOptions<AppDbContext> options)
@@ -178,7 +181,7 @@ public class AppDbContext : IdentityDbContext<User, AppRole, int>
         modelBuilder.Entity<RestaurantTable>(b =>
         {
             b.Property(t => t.QrToken).HasMaxLength(32);
-            b.HasIndex(t => t.QrToken).IsUnique().HasFilter("[QrToken] IS NOT NULL");
+            b.HasIndex(t => t.QrToken).IsUnique().HasFilter("\"QrToken\" IS NOT NULL");
         });
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())

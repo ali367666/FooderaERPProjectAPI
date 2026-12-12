@@ -45,8 +45,8 @@ public class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
         builder.Property(x => x.SpecialPrice5).HasColumnType("decimal(18,2)");
         builder.Property(x => x.BanquetPrice).HasColumnType("decimal(18,2)");
 
-        builder.HasIndex(x => new { x.CompanyId, x.WeightCode }).IsUnique().HasFilter("[WeightCode] IS NOT NULL");
-        builder.HasIndex(x => new { x.CompanyId, x.Barcode }).IsUnique().HasFilter("[Barcode] IS NOT NULL");
+        builder.HasIndex(x => new { x.CompanyId, x.WeightCode }).IsUnique().HasFilter("\"WeightCode\" IS NOT NULL");
+        builder.HasIndex(x => new { x.CompanyId, x.Barcode }).IsUnique().HasFilter("\"Barcode\" IS NOT NULL");
 
         builder.HasOne(x => x.MenuCategory)
             .WithMany(x => x.MenuItems)

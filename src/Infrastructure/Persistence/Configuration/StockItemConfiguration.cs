@@ -58,6 +58,6 @@ public class StockItemConfiguration : IEntityTypeConfiguration<StockItem>
         // Barcode varsa, eyni şirkətdə unikal olsun
         builder.HasIndex(x => new { x.CompanyId, x.Barcode })
                .IsUnique()
-               .HasFilter("[Barcode] IS NOT NULL");
+               .HasFilter("\"Barcode\" IS NOT NULL");
     }
 }

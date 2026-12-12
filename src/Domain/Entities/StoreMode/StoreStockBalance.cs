@@ -14,5 +14,5 @@ public class StoreStockBalance : CompanyEntity<int>
     public decimal Quantity { get; set; }
 
     /// <summary>Concurrency token: two sales taking the same stock at once cannot both succeed.</summary>
-    public byte[] RowVersion { get; set; } = default!;
+    public uint RowVersion { get; set; }
 }

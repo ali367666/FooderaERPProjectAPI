@@ -30,6 +30,6 @@ public class PositionConfiguration : IEntityTypeConfiguration<Position>
         // One position per role in a company.
         builder.HasIndex(x => new { x.CompanyId, x.RoleId })
             .IsUnique()
-            .HasFilter("[RoleId] IS NOT NULL");
+            .HasFilter("\"RoleId\" IS NOT NULL");
     }
 }

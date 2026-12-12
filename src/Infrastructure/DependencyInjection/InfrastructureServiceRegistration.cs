@@ -30,7 +30,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>();
         services.AddScoped<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>();
         services.AddDbContext<AppDbContext>((provider, options) => options
-            .UseSqlServer(configuration.GetConnectionString("DefaultConnection"))
+            .UseNpgsql(configuration.GetConnectionString("DefaultConnection"))
             .AddInterceptors(
                 provider.GetRequiredService<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>(),
                 provider.GetRequiredService<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>()));

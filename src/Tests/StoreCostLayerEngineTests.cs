@@ -124,8 +124,8 @@ public class StoreCostLayerEngineTests
     public async Task Turning_it_on_makes_the_stock_in_hand_the_opening_layers()
     {
         _db.StoreProducts.Add(new StoreProduct { Id = 1, CompanyId = Company, Name = "Süd", AverageCost = 0m, PurchasePrice = 3m });
-        _db.StoreStockBalances.Add(new StoreStockBalance { CompanyId = Company, WarehouseId = 1, StoreProductId = 1, Quantity = 8, RowVersion = new byte[8] });
-        _db.StoreStockBalances.Add(new StoreStockBalance { CompanyId = Company, WarehouseId = 1, StoreProductId = 2, Quantity = 0, RowVersion = new byte[8] });
+        _db.StoreStockBalances.Add(new StoreStockBalance { CompanyId = Company, WarehouseId = 1, StoreProductId = 1, Quantity = 8 });
+        _db.StoreStockBalances.Add(new StoreStockBalance { CompanyId = Company, WarehouseId = 1, StoreProductId = 2, Quantity = 0 });
         _db.StoreCostLayers.Add(new StoreCostLayer { CompanyId = Company, WarehouseId = 1, StoreProductId = 1, RemainingQuantity = 1, OriginalQuantity = 1, UnitCost = 1m });
         await _db.SaveChangesAsync();
 

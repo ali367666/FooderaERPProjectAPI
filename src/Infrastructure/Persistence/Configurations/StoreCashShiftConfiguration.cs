@@ -20,7 +20,7 @@ public class StoreCashShiftConfiguration : IEntityTypeConfiguration<StoreCashShi
         b.HasOne(x => x.StoreCashRegister).WithMany().HasForeignKey(x => x.StoreCashRegisterId).OnDelete(DeleteBehavior.Restrict);
 
         // One open shift per till.
-        b.HasIndex(x => x.StoreCashRegisterId).IsUnique().HasFilter("[Status] = 1")
+        b.HasIndex(x => x.StoreCashRegisterId).IsUnique().HasFilter("\"Status\" = 1")
             .HasDatabaseName("IX_StoreCashShifts_OpenPerRegister");
     }
 }
