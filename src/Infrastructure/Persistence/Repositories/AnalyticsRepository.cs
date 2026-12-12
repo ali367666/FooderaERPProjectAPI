@@ -10,10 +10,26 @@ namespace Persistence.Repositories;
 public class AnalyticsRepository : IAnalyticsRepository
 {
     private readonly AppDbContext _context;
+    private readonly Application.Common.Interfaces.Abstracts.Services.IQueryCache? _cache;
 
-    public AnalyticsRepository(AppDbContext context)
+    public AnalyticsRepository(AppDbContext context, Application.Common.Interfaces.Abstracts.Services.IQueryCache? cache = null)
     {
         _context = context;
+        _cache = cache;
+    }
+
+    public async Task<SalesReportResponse> GetSalesReportWithInsightsAsync(
+        int companyId, DateTime from, DateTime to, int? restaurantId, TimeSpan dayStart, CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        var provider = new Infrastructure.Persistence.Repositories.SalesReports.SalesFactsProvider(_context, _cache);
+
+        var facts = await provider.GetAsync(companyId, restaurantId, from, to, dayStart, now, cancellationToken);
+        var (previousFrom, previousTo) = SalesReportMath.PreviousWindow(from, to, now);
+        var previousFacts = await provider.GetAsync(companyId, restaurantId, previousFrom, previousTo, dayStart, now, cancellationToken);
+
+        return await new Infrastructure.Persistence.Repositories.SalesReports.SalesReportBuilder(_context)
+            .BuildAsync(companyId, from, to, restaurantId, dayStart, facts, previousFacts, now, cancellationToken);
     }
 
     public async Task<DashboardAnalyticsResponse> GetDashboardAsync(
@@ -190,8 +206,15 @@ public class AnalyticsRepository : IAnalyticsRepository
 
         var orderIds = paidOrders.Select(o => o.Id).ToList();
 
+        // The lines of those same orders, chosen by the order's own filter inside the database. Sending thousands of ids
+        // back as a parameter list made the year reports slow.
+        System.Linq.Expressions.Expression<Func<Domain.Entities.OrderLine, bool>> inPeriod = l => l.Order.CompanyId == companyId
+            && l.Order.IsPaid && l.Order.PaidAt != null && l.Order.PaidAt >= from && l.Order.PaidAt < to
+            && (restaurantId == null || l.Order.RestaurantId == restaurantId);
+
         var products = await _context.OrderLines
-            .Where(l => l.CompanyId == companyId && orderIds.Contains(l.OrderId) && l.Status != OrderLineStatus.Cancelled)
+            .Where(inPeriod)
+            .Where(l => l.CompanyId == companyId && l.Status != OrderLineStatus.Cancelled)
             .GroupBy(l => new { l.MenuItemId, l.MenuItem.Name })
             .Select(g => new SalesReportProductLineDto
             {
@@ -204,7 +227,8 @@ public class AnalyticsRepository : IAnalyticsRepository
             .ToListAsync(cancellationToken);
 
         var categories = await _context.OrderLines
-            .Where(l => l.CompanyId == companyId && orderIds.Contains(l.OrderId) && l.Status != OrderLineStatus.Cancelled)
+            .Where(inPeriod)
+            .Where(l => l.CompanyId == companyId && l.Status != OrderLineStatus.Cancelled)
             .GroupBy(l => new { l.MenuItem.MenuCategoryId, l.MenuItem.MenuCategory.Name, l.MenuItem.MenuCategory.ImageUrl })
             .Select(g => new SalesReportCategoryLineDto
             {
@@ -287,7 +311,8 @@ public class AnalyticsRepository : IAnalyticsRepository
 
         var giftRows = await _context.OrderLines
             .AsNoTracking()
-            .Where(l => l.CompanyId == companyId && orderIds.Contains(l.OrderId) && l.IsGift
+            .Where(inPeriod)
+            .Where(l => l.CompanyId == companyId && l.IsGift
                 && l.Status != OrderLineStatus.Cancelled)
             .Select(l => new
             {

@@ -7,6 +7,7 @@ public static class RequestPipelineExtensions
 {
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
+        app.UseResponseCompression();
         app.UseMiddleware<ExceptionMiddleware>();
         app.UseMiddleware<CorrelationIdMiddleware>();
 

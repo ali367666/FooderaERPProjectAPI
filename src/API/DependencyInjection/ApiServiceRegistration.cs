@@ -17,6 +17,16 @@ public static class ApiServiceRegistration
     {
         services.AddControllers();
         services.AddApiRateLimiting();
+
+        // Big JSON (reports, lists) shrinks about tenfold on the wire. The API uses bearer tokens, so compressing over HTTPS is safe.
+        services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProvider>();
+            options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProvider>();
+        });
+        services.Configure<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProviderOptions>(o => o.Level = System.IO.Compression.CompressionLevel.Fastest);
+        services.Configure<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProviderOptions>(o => o.Level = System.IO.Compression.CompressionLevel.Fastest);
         services.AddOptions<JsonOptions>()
             .Configure<FileAddress>((options, address) => options.JsonSerializerOptions.Converters.Add(new FileUrlJsonConverter(address)));
         services.AddMailDataProtection(configuration);

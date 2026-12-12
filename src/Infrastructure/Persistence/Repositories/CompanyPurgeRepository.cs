@@ -13,10 +13,12 @@ namespace Persistence.Repositories;
 public class CompanyPurgeRepository : ICompanyPurgeRepository
 {
     private readonly AppDbContext _db;
+    private readonly Application.Common.Interfaces.Abstracts.Services.IQueryCache? _cache;
 
-    public CompanyPurgeRepository(AppDbContext db)
+    public CompanyPurgeRepository(AppDbContext db, Application.Common.Interfaces.Abstracts.Services.IQueryCache? cache = null)
     {
         _db = db;
+        _cache = cache;
     }
 
     private sealed class Node
@@ -33,6 +35,15 @@ public class CompanyPurgeRepository : ICompanyPurgeRepository
     }
 
     public async Task PurgeAsync(int companyId, CancellationToken ct)
+    {
+        await PurgeCoreAsync(companyId, ct);
+
+        // Raw SQL deleted the rows without the change tracker: drop every cached answer of the company.
+        if (_cache is not null)
+            await _cache.InvalidateAsync(companyId, new[] { Application.Common.Caching.CacheTag.CompanyWide }, CancellationToken.None);
+    }
+
+    private async Task PurgeCoreAsync(int companyId, CancellationToken ct)
     {
         var nodes = BuildNodes(out var companyTable);
         var ordered = Sort(nodes);
