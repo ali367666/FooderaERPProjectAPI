@@ -27,6 +27,9 @@ public class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, 
         if (request is not ICachedQuery cached)
             return await next();
 
+        if (_currentUser.IsSuperAdmin && cached.CacheOnlyWithCompany && cached.CacheCompanyId is not > 0)
+            return await next();
+
         var companyId = _currentUser.IsSuperAdmin && cached.CacheCompanyId is > 0 ? cached.CacheCompanyId.Value : _currentUser.CompanyId;
         var tags = cached.CacheTags.Append(CacheTag.CompanyWide).Distinct().OrderBy(t => t, StringComparer.Ordinal).ToList();
 

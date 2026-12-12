@@ -74,6 +74,16 @@ public sealed class CacheInvalidationInterceptor : SaveChangesInterceptor
                 continue;
             }
 
+            // A branch's own settings carry no company; the company is that of the branch.
+            if (entry.Entity is Domain.Entities.RestaurantSettings branchSettings)
+            {
+                var owner = context.Set<Domain.Entities.Restaurant>().AsNoTracking()
+                    .Where(r => r.Id == branchSettings.RestaurantId).Select(r => (int?)r.CompanyId).FirstOrDefault();
+                if (owner is { } ownerId)
+                    _pending.Add((ownerId, nameof(Domain.Entities.RestaurantSettings)));
+                continue;
+            }
+
             var companyProperty = entry.Metadata.FindProperty("CompanyId");
             if (companyProperty is null || companyProperty.ClrType != typeof(int))
                 continue;

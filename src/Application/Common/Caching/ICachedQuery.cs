@@ -26,4 +26,10 @@ public interface ICachedQuery
     /// else the caller's own company is used whatever is named here). Null means the caller's company.
     /// </summary>
     int? CacheCompanyId => null;
+
+    /// <summary>
+    /// True when a SuperAdmin who names no company gets every company's data: that answer depends on all companies, so it is
+    /// not kept. A company's own admin, and a SuperAdmin who names a company, are cached as usual.
+    /// </summary>
+    bool CacheOnlyWithCompany => false;
 }
