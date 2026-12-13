@@ -122,3 +122,17 @@ powershell -ExecutionPolicy Bypass -File .\update.ps1
 ```
 
 Alınmasa skript köhnə proqramı və bazanı özü qaytarır.
+
+## Tətbiq kimi quraşdırmaq (ikonla, ayrıca pəncərə)
+
+Hər kompüterdə lazım olan ekranı Chrome və ya Edge-də açın, sonra menyu → **"Səhifəni tətbiq kimi quraşdır"**
+(Edge: Tətbiqlər → "Bu saytı tətbiq kimi quraşdır"):
+
+| Kompüter | Açılan ünvan | Tətbiqin adı |
+|---|---|---|
+| Admin | `/dashboard` | Foodera İdarəetmə |
+| Kassa, ofisiant ekranı | `/pos-login` | Foodera POS |
+| Mətbəx monitoru | `/pos/kitchen` | Foodera Mətbəx |
+
+`localhost` və HTTPS ünvanlarında brauzer quraşdırma düyməsini özü də göstərir; digər kompüterlərdə (IP ünvanı ilə)
+menyudan edilir.

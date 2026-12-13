@@ -11,6 +11,8 @@ export const metadata: Metadata = {
   title: 'Foodera ERP',
   description: 'Enterprise Resource Planning System for Food Industry',
   generator: 'v0.app',
+  // Lets the computer install it as an app; the till and the kitchen screen name their own.
+  manifest: '/admin.webmanifest',
   icons: {
     icon: [
       {
