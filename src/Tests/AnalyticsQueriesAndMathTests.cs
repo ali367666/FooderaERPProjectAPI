@@ -36,18 +36,18 @@ public class AnalyticsQueriesAndMathTests
     }
 
     [Fact]
-    public async Task The_sales_report_gets_its_insights_added_using_the_companys_day_start()
+    public async Task The_sales_report_is_built_using_the_companys_day_start()
     {
         var from = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
         var to = from.AddDays(7);
         var report = new SalesReportResponse { From = from, To = to };
-        _analytics.GetSalesReportAsync(7, from, to, null, Arg.Any<CancellationToken>()).Returns(report);
+        var dayStart = ReportPeriodResolver.DayStartFor(new CompanySettings { OpeningTime = TimeSpan.FromHours(6) });
+        _analytics.GetSalesReportWithInsightsAsync(7, from, to, null, dayStart, Arg.Any<CancellationToken>()).Returns(report);
         _settings.GetByCompanyIdAsync(7, Arg.Any<CancellationToken>()).Returns(new CompanySettings { OpeningTime = TimeSpan.FromHours(6) });
 
         var r = await new GetSalesReportQueryHandler(_analytics, _settings, _user).Handle(new GetSalesReportQuery(from, to), default);
 
         Assert.Same(report, r);
-        await _analytics.Received(1).AddSalesInsightsAsync(7, report, ReportPeriodResolver.DayStartFor(new CompanySettings { OpeningTime = TimeSpan.FromHours(6) }), null, Arg.Any<CancellationToken>());
     }
 
     private SearchSalesReceiptsQueryHandler Search() => new(_analytics, _user);

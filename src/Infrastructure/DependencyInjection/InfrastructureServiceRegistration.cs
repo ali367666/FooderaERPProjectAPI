@@ -36,6 +36,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<Infrastructure.Persistence.Interceptors.CloudOwnedColumnsInterceptor>();
         services.AddScoped<Infrastructure.Persistence.Interceptors.BranchOwnedDataInterceptor>();
         services.AddScoped<Infrastructure.Persistence.Interceptors.SoldDataDeletionInterceptor>();
+        services.AddScoped<Infrastructure.Persistence.Interceptors.CacheInvalidationInterceptor>();
         services.AddDbContext<AppDbContext>((provider, options) => options
             .UseNpgsql(configuration.GetConnectionString("DefaultConnection"))
             .AddInterceptors(
@@ -44,7 +45,8 @@ public static class InfrastructureServiceRegistration
                 provider.GetRequiredService<Infrastructure.Persistence.Interceptors.BranchOwnedDataInterceptor>(),
                 provider.GetRequiredService<Infrastructure.Persistence.Interceptors.SoldDataDeletionInterceptor>(),
                 provider.GetRequiredService<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>(),
-                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>()));
+                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>(),
+                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.CacheInvalidationInterceptor>()));
         services.AddScoped<IIdentityAdminService, IdentityAdminService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<ICompanyDefaultsSeeder, Infrastructure.Persistence.Seeds.CompanyDefaultsSeeder>();
@@ -167,6 +169,23 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<IDeploymentInfo, DeploymentInfo>();
         services.AddScoped<IPublicUrlProvider, PublicUrlProvider>();
         services.AddMemoryCache();
+
+        // Shared cache for heavy read-only queries. Without a Redis address the same interface runs on plain memory.
+        var redis = configuration["Redis:ConnectionString"];
+        if (string.IsNullOrWhiteSpace(redis))
+            services.AddDistributedMemoryCache();
+        else
+            services.AddStackExchangeRedisCache(options =>
+            {
+                // Short timeouts: when Redis is down a request must not wait for it, it just goes to the database.
+                options.ConfigurationOptions = StackExchange.Redis.ConfigurationOptions.Parse(redis);
+                options.ConfigurationOptions.AbortOnConnectFail = false;
+                options.ConfigurationOptions.ConnectTimeout = 300;
+                options.ConfigurationOptions.AsyncTimeout = 300;
+                options.ConfigurationOptions.SyncTimeout = 300;
+                options.InstanceName = "foodera:";
+            });
+        services.AddSingleton<IQueryCache, DistributedQueryCache>();
         services.AddSingleton<IPosLoginThrottle, PosLoginThrottle>();
         services.AddScoped<IKnownPosTerminalRepository, KnownPosTerminalRepository>();
         // Sync between a restaurant's own server and the cloud.

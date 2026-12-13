@@ -13,10 +13,12 @@ namespace Persistence.Repositories;
 public class CompanyDataResetRepository : ICompanyDataResetRepository
 {
     private readonly AppDbContext _db;
+    private readonly Application.Common.Interfaces.Abstracts.Services.IQueryCache? _cache;
 
-    public CompanyDataResetRepository(AppDbContext db)
+    public CompanyDataResetRepository(AppDbContext db, Application.Common.Interfaces.Abstracts.Services.IQueryCache? cache = null)
     {
         _db = db;
+        _cache = cache;
     }
 
     private sealed record DataStep(string Name, Func<CancellationToken, Task<int>> Count, Func<CancellationToken, Task<int>> Delete);
@@ -124,6 +126,17 @@ public class CompanyDataResetRepository : ICompanyDataResetRepository
         RunAsync(Catalogs(companyId), delete: false, ct);
 
     public async Task<List<CompanyDataCountResponse>> ResetAsync(
+        int companyId, bool operations, bool catalogs, int? userId, CancellationToken ct)
+    {
+        var result = await ResetCoreAsync(companyId, operations, catalogs, userId, ct);
+
+        // The rows were deleted by statements the change tracker never saw: drop every cached answer of the company.
+        if (_cache is not null)
+            await _cache.InvalidateAsync(companyId, new[] { Application.Common.Caching.CacheTag.CompanyWide }, CancellationToken.None);
+        return result;
+    }
+
+    private async Task<List<CompanyDataCountResponse>> ResetCoreAsync(
         int companyId, bool operations, bool catalogs, int? userId, CancellationToken ct)
     {
         _db.Database.SetCommandTimeout(TimeSpan.FromMinutes(5));

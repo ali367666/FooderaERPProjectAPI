@@ -1,10 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Application.Common.Caching;
 using Application.Common.Interfaces.Abstracts.Repositories;
+using Application.Common.Interfaces.Abstracts.Services;
 using Application.Sync.Dtos.Request;
 using Application.Sync.Dtos.Response;
 using Domain.Entities.Sync;
 using Infrastructure.Persistence.Context;
+using Infrastructure.Persistence.Repositories.SalesReports;
 using Infrastructure.Sync;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -20,9 +23,12 @@ public class SyncUploadRepository : ISyncUploadRepository
 {
     private readonly AppDbContext _context;
 
-    public SyncUploadRepository(AppDbContext context)
+    private readonly IQueryCache _cache;
+
+    public SyncUploadRepository(AppDbContext context, IQueryCache cache)
     {
         _context = context;
+        _cache = cache;
     }
 
     public async Task<List<RejectedChange>> ApplyAsync(
@@ -83,8 +89,50 @@ public class SyncUploadRepository : ISyncUploadRepository
         }
 
         await transaction.CommitAsync(cancellationToken);
+        if (rejected.Count < changes.Count)
+            await DropCachedAnswersAsync(server.CompanyId, changes);
         return rejected;
     }
+
+    // Rows are written past the change tracker, so the cache is told here what CacheInvalidationInterceptor would have told it.
+    private async Task DropCachedAnswersAsync(int companyId, IReadOnlyList<UploadChange> changes)
+    {
+        var tables = changes.Select(c => c.Table).ToHashSet();
+        var tags = _context.Model.GetEntityTypes()
+            .Where(e => e.GetTableName() is { } table && tables.Contains(table))
+            .Select(e => e.ClrType.Name)
+            .ToList();
+
+        if (await ReachesFinishedDaysAsync(changes))
+            tags.Add(SalesFactsProvider.PastTag);
+
+        await _cache.InvalidateAsync(companyId, tags.Distinct(), CancellationToken.None);
+    }
+
+    // Sales made while the internet was down arrive later, possibly into days the sales report has already kept.
+    private async Task<bool> ReachesFinishedDaysAsync(IReadOnlyList<UploadChange> changes)
+    {
+        // What was removed can no longer be asked about.
+        if (changes.Any(c => c.Row is null))
+            return true;
+
+        List<int> Ids(string table) => changes.Where(c => c.Table == table).Select(c => c.Id).ToList();
+        var orders = Ids("Orders")
+            .Concat(changes.Where(c => c.Table is "OrderLines" or "OrderPayments").Select(OrderOf))
+            .Distinct()
+            .ToList();
+        var returns = Ids("SaleReturns");
+        var cancellations = Ids("OrderCancellations");
+        var cutoff = DateTime.UtcNow - SalesFactsProvider.Grace;
+
+        return await _context.Orders.IgnoreQueryFilters().AnyAsync(o => orders.Contains(o.Id) && o.PaidAt < cutoff)
+            || await _context.SaleReturns.IgnoreQueryFilters().AnyAsync(r => returns.Contains(r.Id) && r.CreatedAtUtc < cutoff)
+            || await _context.OrderCancellations.IgnoreQueryFilters()
+                .AnyAsync(x => cancellations.Contains(x.Id) && x.CreatedAtUtc < cutoff);
+    }
+
+    private static int OrderOf(UploadChange change) =>
+        JsonNode.Parse(change.Row!)?["OrderId"]?.GetValue<int>() ?? 0;
 
     private async Task ApplyOneAsync(
         BranchServer server, UploadChange change, Func<string, int, bool> own, CancellationToken cancellationToken)

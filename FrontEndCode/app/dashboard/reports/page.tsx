@@ -30,7 +30,7 @@ import {
 import { toast } from "sonner";
 import { useLatestRequest } from "@/hooks/use-latest-request";
 import { useReportBranch } from "@/hooks/use-report-branch";
-import { getZReport, type ZReport, type ZReportReceipt } from "@/lib/services/analytics-service";
+import { getZReport, searchSalesReceipts, type ZReport, type ZReportReceipt } from "@/lib/services/analytics-service";
 import { getOrderById, type OrderDto } from "@/lib/services/order-service";
 import { ReceiptLinesTable } from "@/components/receipt-lines-table";
 import { formatCurrency } from "@/lib/format-currency";
@@ -145,6 +145,8 @@ export default function ReportsPage() {
   // The floor plan / heat map belongs to the "Ümumi" view; the button shows or hides it.
   const [showPlan, setShowPlan] = useState(true);
   const [openTables, setOpenTables] = useState<Set<number>>(new Set());
+  // The receipts of a table are fetched when it is opened (the report itself carries only the totals); `null` while loading.
+  const [tableSessions, setTableSessions] = useState<Record<number, ZReportReceipt[] | null>>({});
   const [detail, setDetail] = useState<OrderDto | null>(null);
 
   const range = useMemo(() => computeRangeWithTimes(period, customFrom, customTo, inPos ? "" : fromTime, inPos ? "" : toTime), [period, customFrom, customTo, fromTime, toTime, inPos]);
@@ -182,7 +184,10 @@ export default function ReportsPage() {
     setLoading(true);
     try {
       const answer = await getZReport(range.from, range.to, branchId);
-      if (isLatest()) setReport(answer);
+      if (isLatest()) {
+        setReport(answer);
+        setTableSessions({});
+      }
     } catch (e) {
       if (!isLatest()) return;
       toast.error(e instanceof Error ? e.message : "Hesabat yüklənmədi.");
@@ -204,16 +209,35 @@ export default function ReportsPage() {
     }
   }, []);
 
-  const toggleTable = (id: number) =>
+  const loadTableSessions = useCallback(
+    async (tableId: number) => {
+      if (!range) return;
+      setTableSessions((prev) => ({ ...prev, [tableId]: null }));
+      try {
+        const page = await searchSalesReceipts({ from: range.from, to: range.to, restaurantId: branchId ?? undefined, tableId, page: 1, pageSize: 200 });
+        // Oldest sitting first, as the report always listed them.
+        const items = [...page.items].sort((a, b) => String(a.openedAt).localeCompare(String(b.openedAt)));
+        setTableSessions((prev) => ({ ...prev, [tableId]: items }));
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Çeklər yüklənmədi.");
+        setTableSessions((prev) => ({ ...prev, [tableId]: [] }));
+      }
+    },
+    [range, branchId],
+  );
+
+  const toggleTable = (id: number) => {
+    const opening = !openTables.has(id);
     setOpenTables((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+    if (opening && !(id in tableSessions)) void loadTableSessions(id);
+  };
 
   const tables = report?.tables ?? [];
-  const receipts = report?.receipts ?? [];
   const cancellations = report?.cancellations ?? [];
   const gifts = report?.gifts ?? [];
   const detailCancellations = useMemo(
@@ -426,7 +450,10 @@ export default function ReportsPage() {
                           <Td right className="font-medium">{formatCurrency(t.revenue)}</Td>
                           <td />
                         </tr>
-                        {open && t.sessions.map(sessionsRow)}
+                        {open && tableSessions[t.tableId] === null && (
+                          <tr><td colSpan={7} className="px-4 py-2 text-sm text-muted-foreground">Yüklənir…</td></tr>
+                        )}
+                        {open && (tableSessions[t.tableId] ?? []).map(sessionsRow)}
                       </Fragment>
                     );
                   })}

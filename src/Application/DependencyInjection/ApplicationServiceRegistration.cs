@@ -53,6 +53,7 @@ public static class ApplicationServiceRegistration
             cfg.AddOpenBehavior(typeof(ReturnFiscalBehavior<,>));
             cfg.AddOpenBehavior(typeof(StoreWarehouseNotificationBehavior<,>));
             cfg.AddOpenBehavior(typeof(StockLevelAlertBehavior<,>));
+            cfg.AddOpenBehavior(typeof(CachingBehavior<,>));
         });
 
         services.AddScoped<IStaffCodeResolver, StaffCodeResolver>();

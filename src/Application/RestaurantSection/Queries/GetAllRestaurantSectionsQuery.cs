@@ -5,4 +5,15 @@ using MediatR;
 
 namespace Application.RestaurantSection.Queries;
 
-public record GetAllRestaurantSectionsQuery(int RestaurantId) : IRequest<List<RestaurantSectionResponse>>;
+public record GetAllRestaurantSectionsQuery(int RestaurantId) : IRequest<List<RestaurantSectionResponse>> , Application.Common.Caching.ICachedQuery
+{
+    public string CacheKey => RestaurantId.ToString();
+
+    // Dropped the moment any of these is saved; the duration is only a safety net.
+    public TimeSpan CacheDuration => TimeSpan.FromMinutes(10);
+
+    public IReadOnlyCollection<string> CacheTags => new[]
+    {
+        nameof(Domain.Entities.RestaurantSection),
+    };
+}

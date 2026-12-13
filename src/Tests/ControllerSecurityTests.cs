@@ -72,6 +72,13 @@ public class ControllerSecurityTests
         "StockRequestsController.RejectFromMail",
         "StockRequestsController.ConfirmApproveFromMail", // the button on the page those links open
         "StockRequestsController.ConfirmRejectFromMail",
+        "SyncController.Pair",                         // a restaurant's server, by a one-time code
+        "SyncController.IdBlocks",                     // the rest are checked by the server's own token
+        "SyncController.License",
+        "SyncController.Release",
+        "SyncController.ReleasePackage",
+        "SyncController.Snapshot",
+        "SyncController.Upload",
     };
 
     [Fact]
@@ -139,6 +146,7 @@ public class ControllerSecurityTests
         "ProfileController.RemoveAvatar",              // a user's own profile
         "ProfileController.UploadAvatar",
         "ReservationsController.ChangeStatus",   // the handler asks for Confirm or Cancel by the action
+        "SyncController.Connect",                      // the handler lets only the SuperAdmin
     };
 
     // ---- routes ----

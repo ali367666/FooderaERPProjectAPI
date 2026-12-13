@@ -180,12 +180,44 @@ public class OrderRepository : IOrderRepository
             .Select(x => x.Id)
             .ToListAsync(cancellationToken);
 
-        var orders = await WithDetails(_context.Orders.Where(x => ids.Contains(x.Id)))
-            .AsSplitQuery()
+        // The order rows with their one-to-one parts in a single query; the lines and banquet tables each in their own, keyed by order id.
+        // (A split query would repeat the whole chain of joins above for every collection, which was the slowest thing in the list.)
+        var orders = await _context.Orders.AsNoTracking()
+            .Include(x => x.Restaurant)
+            .Include(x => x.Table)
+            .Include(x => x.Waiter)
+            .Include(x => x.ProcessedByUser)
+            .Include(x => x.Counterparty)
+            .Include(x => x.DeliveryDriverEmployee)
+            .Where(x => ids.Contains(x.Id))
             .ToListAsync(cancellationToken);
+
+        var lines = (await _context.OrderLines.AsNoTracking()
+                .Include(x => x.MenuItem)
+                .Where(x => ids.Contains(x.OrderId))
+                .ToListAsync(cancellationToken))
+            .ToLookup(x => x.OrderId);
+        var banquetTables = (await _context.Set<OrderTable>().AsNoTracking()
+                .Include(x => x.Table)
+                .Where(x => ids.Contains(x.OrderId))
+                .ToListAsync(cancellationToken))
+            .ToLookup(x => x.OrderId);
+        foreach (var order in orders)
+        {
+            order.Lines = lines[order.Id].ToList();
+            order.BanquetTables = banquetTables[order.Id].ToList();
+        }
 
         var position = ids.Select((id, index) => (id, index)).ToDictionary(x => x.id, x => x.index);
         return (orders.OrderBy(o => position[o.Id]).ToList(), total);
+    }
+
+    public async Task RepairTotalsAsync(IReadOnlyCollection<int> orderIds, CancellationToken cancellationToken)
+    {
+        var ids = orderIds.ToList();
+        var orders = await _context.Orders.Include(x => x.Lines).Where(x => ids.Contains(x.Id)).ToListAsync(cancellationToken);
+        if (Application.Orders.Mapping.OrderTotalsRepair.Apply(orders))
+            await _context.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<List<Order>> GetPaidBetweenAsync(int companyId, int restaurantId, DateTime from, DateTime to, CancellationToken cancellationToken)

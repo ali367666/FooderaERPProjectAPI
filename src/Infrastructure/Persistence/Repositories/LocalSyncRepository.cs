@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Application.Common.Caching;
 using Application.Common.Interfaces.Abstracts.Repositories;
+using Application.Common.Interfaces.Abstracts.Services;
 using Application.Sync.Dtos;
 using Application.Sync.Dtos.Request;
 using Application.Sync.Dtos.Response;
@@ -35,9 +37,11 @@ public class LocalSyncRepository : ILocalSyncRepository
 
     private readonly AppDbContext _context;
     private readonly IDataProtector _protector;
+    private readonly IQueryCache _cache;
 
-    public LocalSyncRepository(AppDbContext context, IDataProtectionProvider protection)
+    public LocalSyncRepository(AppDbContext context, IDataProtectionProvider protection, IQueryCache cache)
     {
+        _cache = cache;
         _context = context;
         _protector = protection.CreateProtector("Sync.ServerToken.v1");
     }
@@ -85,6 +89,10 @@ public class LocalSyncRepository : ILocalSyncRepository
         await _context.Database.ExecuteSqlRawAsync("SET LOCAL session_replication_role = DEFAULT", cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
+        // The rows were written past the change tracker: every cached answer of the company is now doubtful.
+        if (snapshot.Tables.Count > 0)
+            await _cache.InvalidateAsync(snapshot.CompanyId, new[] { CacheTag.CompanyWide }, CancellationToken.None);
     }
 
     public async Task RecordDownloadErrorAsync(string error, CancellationToken cancellationToken)
