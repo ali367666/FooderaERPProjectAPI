@@ -15,6 +15,8 @@ public static class ApiServiceRegistration
         IConfiguration configuration,
         IWebHostEnvironment environment)
     {
+        // Does nothing unless the program was started by Windows as a service (a restaurant's own server).
+        services.AddWindowsService();
         services.AddControllers();
         services.AddApiRateLimiting();
         services.AddOptions<JsonOptions>()

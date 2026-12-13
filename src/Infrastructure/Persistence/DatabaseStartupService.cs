@@ -1,21 +1,37 @@
-using Microsoft.Extensions.Logging;
 using Application.Common.Interfaces;
 using Domain.Entities;
 using Infrastructure.Identity;
 using Infrastructure.Persistence.Context;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
-namespace Infrastructure.Extensions;
+namespace Infrastructure.Persistence;
 
-public static class ApplicationBuilderExtensions
+/// <summary>
+/// Brings the database up to date and fills in what every installation needs, before the server accepts requests.
+/// A hosted service rather than a step before the start: a Windows service must report "running" within 30 seconds,
+/// and the first migration of a restaurant's computer takes longer than that.
+/// </summary>
+public class DatabaseStartupService : IHostedService
 {
-    public static async Task<WebApplication> SeedIdentityAsync(this WebApplication app)
+    private readonly IServiceProvider _provider;
+    private readonly ILogger<DatabaseStartupService> _logger;
+
+    public DatabaseStartupService(IServiceProvider provider, ILogger<DatabaseStartupService> logger)
     {
-        using var scope = app.Services.CreateScope();
+        _provider = provider;
+        _logger = logger;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public async Task StartAsync(CancellationToken cancellationToken)
+    {
+        using var scope = _provider.CreateScope();
 
         var services = scope.ServiceProvider;
 
@@ -55,10 +71,8 @@ public static class ApplicationBuilderExtensions
             }
             catch (Exception ex)
             {
-                app.Logger.LogWarning(ex, "Role/position sync skipped for company {CompanyId}", id);
+                _logger.LogWarning(ex, "Role/position sync skipped for company {CompanyId}", id);
             }
         }
-
-        return app;
     }
 }

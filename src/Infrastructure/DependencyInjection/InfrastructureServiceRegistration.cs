@@ -26,6 +26,9 @@ public static class InfrastructureServiceRegistration
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        // First of the hosted services: the others read the database it prepares.
+        services.AddHostedService<Infrastructure.Persistence.DatabaseStartupService>();
+
         // 🔹 DbContext
         services.AddScoped<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>();
         services.AddScoped<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>();
@@ -108,7 +111,11 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IOrderPaymentRepository, OrderPaymentRepository>();
         services.AddScoped<IMailActionTokenService, MailActionTokenService>();
         services.AddSingleton<FileAddress>();
-        services.AddScoped<IFileStorageService, MinioFileStorageService>();
+        // A restaurant's own server keeps the files in a folder of its disk; the cloud keeps them in MinIO.
+        if (string.IsNullOrWhiteSpace(configuration["Files:LocalPath"]))
+            services.AddScoped<IFileStorageService, MinioFileStorageService>();
+        else
+            services.AddScoped<IFileStorageService, LocalFileStorageService>();
         services.AddScoped<IRestaurantSectionRepository, RestaurantSectionRepository>();
         services.AddScoped<IQrMenuRepository, QrMenuRepository>();
         services.AddScoped<IStockWriteOffRepository, StockWriteOffRepository>();

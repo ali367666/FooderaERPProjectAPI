@@ -4,6 +4,8 @@ const { version } = JSON.parse(readFileSync(new URL("./package.json", import.met
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // A restaurant's own server gets a self-contained build (deploy/local/build-package.ps1); elsewhere "next start" is used.
+  output: process.env.FOODERA_STANDALONE ? "standalone" : undefined,
   typescript: {
     ignoreBuildErrors: true,
   },

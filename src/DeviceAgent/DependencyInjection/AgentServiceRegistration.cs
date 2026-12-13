@@ -10,6 +10,7 @@ public static class AgentServiceRegistration
 {
     public static IServiceCollection AddDeviceAgent(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddWindowsService();
         services.Configure<AgentOptions>(configuration.GetSection("Agent"));
         services.AddSingleton<RawPrinter>();
         services.AddSingleton<PrinterBridge>();

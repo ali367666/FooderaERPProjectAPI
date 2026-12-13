@@ -24,6 +24,7 @@ public static class RequestPipelineExtensions
         }
 
         app.UseCors(CorsExtensions.FrontendPolicy);
+        app.UseLocalFiles();
         app.UseRateLimiter();
         app.UseAuthentication();
         app.UseMiddleware<DeviceAccessMiddleware>();
