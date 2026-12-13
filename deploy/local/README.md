@@ -4,13 +4,21 @@ Proqram restoranın öz kompüterində işləyir; kassa və ofisiant planşetlə
 şəbəkəsi ilə qoşulur. İnternet lazım deyil. Restoran kompüterinə Visual Studio, .NET, Node, SQL Server və
 Docker **quraşdırılmır** — hamısı paketin içindədir.
 
-Buluda sinxronlaşma hələ yoxdur (bax `docs/offline/Design.md`).
+Bulud bağlantısı: paneldə **Bulud bağlantısı** səhifəsi (bax `docs/offline/Design.md`).
 
 ## 1. Bir dəfəlik: lisenziya açarları (yalnız sizdə)
 
 ```powershell
 dotnet run --project src/API -- --generate-license-keypair
 ```
+
+Avtomatik yeniləmə üçün ayrıca bir cüt açar (bir dəfə):
+
+```powershell
+.\deploy\local\new-update-key.ps1 -Folder C:\keys
+```
+
+`update-private-key.xml` yalnız sizdə qalır — buluda da verilmir.
 
 - `Licensing:PrivateKeyPem` — yalnız mərkəzi serverdə. Restorana heç vaxt verilmir.
 - `Licensing:PublicKeyPem` — ayrıca `.pem` faylında saxlayın, paketə o qoyulur.
@@ -22,7 +30,7 @@ Açarları itirməyin: yeni cüt yaratsanız, köhnə açarla imzalanmış lisen
 Lazımdır: .NET SDK, Node.js, PostgreSQL qovluğu (quraşdırılmış və ya "binaries" zip-dən açılmış).
 
 ```powershell
-.\deploy\local\build-package.ps1 -LicensePublicKeyFile C:\keys\foodera-public.pem
+.\deploy\local\build-package.ps1 -LicensePublicKeyFile C:\keys\foodera-public.pem -UpdatePublicKeyFile C:\keys\update-public-key.xml
 ```
 
 Nəticə: `deploy\local\package` qovluğu. Onu fləşkartla restorana aparın.
@@ -31,7 +39,7 @@ Nəticə: `deploy\local\package` qovluğu. Onu fləşkartla restorana aparın.
 
 Tələb: Windows 10/11 64-bit, routerdə sabit lokal IP, şəbəkə növü **Private**.
 
-Paket qovluğunu restoran kompüterinə köçürün, `qurasdir.cmd` faylına sağ klik → **Run as administrator**.
+Paket qovluğunu restoran kompüterinə köçürün, `qurasdir.cmd` faylını iki dəfə klikləyin və Windows soruşanda **Yes** deyin.
 Və ya PowerShell-i **administrator** kimi açın, paket qovluğuna keçin:
 
 ```powershell
@@ -85,11 +93,32 @@ Paket qovluğunda `sil.cmd` → sağ klik → **Run as administrator**, sonra `S
 
 ## Yeniləmə
 
+### Avtomatik (restoran buluda qoşulubsa və paket açarla yığılıbsa)
+
+Sizin kompüterdə:
+
+```powershell
+.\deploy\local\build-package.ps1 -LicensePublicKeyFile C:\keys\foodera-public.pem -UpdatePublicKeyFile C:\keys\update-public-key.xml -Output C:\build\package
+```
+
+```powershell
+.\deploy\local\publish-update.ps1 -Package C:\build\package -PrivateKeyFile C:\keys\update-private-key.xml -Output C:\build\release
+```
+
+1. **Əvvəl bulud serverini** yeni versiyaya keçirin.
+2. `C:\build\release` içindəki üç faylı bulud serverində bir qovluğa qoyun və `appsettings`-də `Updates:Path` həmin qovluğu göstərsin.
+3. Restoran serveri paketi özü yükləyir və gecə saat 04:00-da quraşdırır. Növbə açıqdırsa, növbəti gecəyə qalır.
+   Yeni versiya açılmasa, köhnə proqram və baza özü qaytarılır. Loq: `C:\Foodera\data\logs\update.log`.
+
+Alınmayan buraxılış ikinci dəfə yoxlanmır: düzəldib daha böyük versiya nömrəsi ilə yenidən dərc edin.
+Bulud yenilənib restoran hələ yenilənməyibsə, satış davam edir, sinxron isə yeniləmədən sonra bərpa olunur.
+
+### Əl ilə
+
 Yeni paketi köçürün və onun qovluğundan (administrator, iş saatından kənar):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\update.ps1
 ```
 
-Alınmasa: köhnə proqram `C:\Foodera\previous` qovluğundadır. Xidmətləri dayandırın, qovluqları geri köçürün və
-yeniləmədən əvvəl alınmış nüsxəni qaytarın.
+Alınmasa skript köhnə proqramı və bazanı özü qaytarır.

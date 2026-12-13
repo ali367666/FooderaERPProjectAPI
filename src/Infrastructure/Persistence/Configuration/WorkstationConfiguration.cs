@@ -25,7 +25,9 @@ public class WorkstationConfiguration : IEntityTypeConfiguration<Workstation>
             .HasForeignKey(x => x.RestaurantId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex(x => new { x.CompanyId, x.Name })
-            .IsUnique();
+        // Each branch names its own terminals ("Kassa 1" in every one of them).
+        builder.HasIndex(x => new { x.CompanyId, x.RestaurantId, x.Name })
+            .IsUnique()
+            .AreNullsDistinct(false);
     }
 }

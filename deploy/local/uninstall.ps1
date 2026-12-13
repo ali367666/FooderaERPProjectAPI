@@ -40,7 +40,7 @@ if (-not $NoBackup -and (Test-Path (Join-Path $Root "config\appsettings.Local.js
 }
 
 Write-Host "Xidmətlər silinir..." -ForegroundColor Cyan
-foreach ($task in $WebTask, $BackupTask) {
+foreach ($task in $WebTask, $BackupTask, $UpdateTask) {
     Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
 }

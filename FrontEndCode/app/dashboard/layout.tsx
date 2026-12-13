@@ -2,6 +2,7 @@
 
 import { DashboardLicenseBadge } from "@/components/dashboard-license-badge";
 import AuthGuard from "@/components/auth-guard";
+import { CloudManagedNotice } from "@/components/cloud-managed-notice";
 import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardCompanyToolbar } from "@/components/dashboard-company-toolbar";
 import { DashboardBranchToolbar } from "@/components/dashboard-branch-toolbar";
@@ -54,6 +55,7 @@ export default function DashboardLayout({
                 <Toaster richColors closeButton position="top-center" />
                 <PageFindHighlighter />
                 <SectionTabs />
+                <CloudManagedNotice />
                 <CompanyScopedPage>
                   <DashboardPermissionGuard>{children}</DashboardPermissionGuard>
                 </CompanyScopedPage>

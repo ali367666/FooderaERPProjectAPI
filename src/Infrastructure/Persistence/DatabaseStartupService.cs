@@ -1,4 +1,5 @@
 using Application.Common.Interfaces;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Infrastructure.Identity;
 using Infrastructure.Persistence.Context;
@@ -46,6 +47,15 @@ public class DatabaseStartupService : IHostedService
         // "dotnet ef database update" on a restaurant's computer.
         if (configuration.GetValue<bool>("Database:MigrateOnStartup"))
             await context.Database.MigrateAsync();
+
+        // A paired server captures its changes; repeated here so that tables added by an update are covered too.
+        var sync = services.GetRequiredService<ILocalSyncRepository>();
+        if (services.GetRequiredService<IDeploymentInfo>().IsLocal && await sync.GetStateAsync(cancellationToken) is not null)
+        {
+            await sync.InstallChangeCaptureAsync(cancellationToken);
+            // Its companies, roles and positions come from the cloud; making any here would take the cloud's ids.
+            return;
+        }
 
         var companyId = await CompanySeeder.SeedDefaultCompanyAsync(context);
         await IdentitySeeder.SeedRolesAndPermissionsAsync(roleManager, context);

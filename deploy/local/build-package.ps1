@@ -8,7 +8,11 @@ param(
     [Parameter(Mandatory = $true)][string]$LicensePublicKeyFile,
     [string]$PostgresDir = "C:\Program Files\PostgreSQL\18",
     [string]$NodeExe = (Get-Command node).Source,
-    [string]$Output = (Join-Path $PSScriptRoot "package")
+    [string]$Output = (Join-Path $PSScriptRoot "package"),
+    # The public half of the key releases are signed with (new-update-key.ps1). Without it no automatic updates.
+    [string]$UpdatePublicKeyFile,
+    # Must grow with every release: restaurants only move to a larger number.
+    [string]$Version = (Get-Date -Format "yyyy.M.d.HHmm")
 )
 
 $ErrorActionPreference = "Stop"
@@ -27,6 +31,11 @@ if ((Get-Content $LicensePublicKeyFile -Raw) -match "PRIVATE KEY") { throw "Bu G
 foreach ($part in "bin\initdb.exe", "bin\pg_ctl.exe", "bin\pg_dump.exe", "lib", "share") {
     if (-not (Test-Path (Join-Path $PostgresDir $part))) { throw "PostgreSQL qovluğunda '$part' tapılmadı: $PostgresDir" }
 }
+if ($UpdatePublicKeyFile) {
+    if (-not (Test-Path $UpdatePublicKeyFile)) { throw "Yeniləmə açarı tapılmadı: $UpdatePublicKeyFile" }
+    if ((Get-Content $UpdatePublicKeyFile -Raw) -match "<D>") { throw "Bu GİZLİ açardır. Pakete yalnız açıq (public) açar qoyulur." }
+}
+[void][version]$Version
 if (Test-Path $Output) { throw "Qovluq artıq var, silin və ya başqa -Output verin: $Output" }
 
 Invoke-Step "API" { dotnet publish (Join-Path $repo "src\API\API.csproj") -c Release -r win-x64 --self-contained -o (Join-Path $Output "api") --nologo -v quiet }
@@ -68,13 +77,16 @@ foreach ($dll in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
 }
 
 Copy-Item $LicensePublicKeyFile (Join-Path $Output "license-public-key.pem")
-foreach ($script in "common.ps1", "setup.ps1", "update.ps1", "backup.ps1", "uninstall.ps1", "README.md") {
+if ($UpdatePublicKeyFile) { Copy-Item $UpdatePublicKeyFile (Join-Path $Output "update-public-key.xml") }
+Set-Content (Join-Path $Output "version.txt") -Encoding Ascii -Value $Version
+foreach ($script in "common.ps1", "setup.ps1", "update.ps1", "apply-update.ps1", "backup.ps1", "uninstall.ps1", "README.md") {
     Copy-Item (Join-Path $PSScriptRoot $script) $Output
 }
 
-# So that nobody has to type a command in a restaurant: right click -> "Run as administrator".
+# So that nobody has to type a command in a restaurant: double click and answer "Yes" to Windows.
 Set-Content (Join-Path $Output "qurasdir.cmd") -Encoding Ascii -Value @(
     "@echo off",
+    "net session >nul 2>&1 || (powershell -NoProfile -Command `"Start-Process -FilePath '%~f0' -Verb RunAs`" & exit /b)",
     "powershell -NoProfile -ExecutionPolicy Bypass -NoExit -File `"%~dp0setup.ps1`""
 )
 

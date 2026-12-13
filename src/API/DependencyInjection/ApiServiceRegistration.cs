@@ -17,7 +17,7 @@ public static class ApiServiceRegistration
     {
         // Does nothing unless the program was started by Windows as a service (a restaurant's own server).
         services.AddWindowsService();
-        services.AddControllers();
+        services.AddControllers(options => options.Filters.Add<API.Filters.CloudOwnedDataFilter>());
         services.AddApiRateLimiting();
         services.AddOptions<JsonOptions>()
             .Configure<FileAddress>((options, address) => options.JsonSerializerOptions.Converters.Add(new FileUrlJsonConverter(address)));

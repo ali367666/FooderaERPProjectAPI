@@ -160,6 +160,14 @@ public class AppDbContext : IdentityDbContext<User, AppRole, int>
     public DbSet<Permission> Permissions { get; set; } = null!;
     public DbSet<RolePermission> RolePermissions { get; set; } = null!;
 
+    // Sync between a restaurant's own server and the cloud (docs/offline/Design.md)
+    public DbSet<Domain.Entities.Sync.BranchServer> BranchServers { get; set; } = null!;
+    public DbSet<Domain.Entities.Sync.BranchPairingCode> BranchPairingCodes { get; set; } = null!;
+    public DbSet<Domain.Entities.Sync.SyncIdBlock> SyncIdBlocks { get; set; } = null!;
+    public DbSet<Domain.Entities.Sync.SyncState> SyncStates { get; set; } = null!;
+    public DbSet<Domain.Entities.Sync.SyncIdRange> SyncIdRanges { get; set; } = null!;
+    public DbSet<Domain.Entities.Sync.SyncOutboxEntry> SyncOutboxEntries { get; set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

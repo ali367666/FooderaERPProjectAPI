@@ -1,4 +1,5 @@
 import {
+  Cloud,
   LayoutDashboard,
   Building2,
   Briefcase,
@@ -184,6 +185,13 @@ export const navGroups: NavGroup[] = [
         title: "Rejimlər",
         href: "/dashboard/modes",
         icon: ToggleRight,
+        permission: "Company.View",
+        superAdminOnly: true,
+      },
+      {
+        title: "Bulud bağlantısı",
+        href: "/dashboard/cloud-sync",
+        icon: Cloud,
         permission: "Company.View",
         superAdminOnly: true,
       },

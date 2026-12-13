@@ -322,3 +322,139 @@ Brauzerdən giriş və Windows yenidən yanandan sonra özü açılma da sandbox
 Lisenziya açarının daxil edilməsi də keçdi (sandbox üçün ayrıca sınaq açarı ilə).
 `uninstall.ps1` sandbox-da işlədi (son nüsxə masaüstünə düşdü, proqram silindi).
 Hələ yoxlanmayıb: `update.ps1`, başqa cihazdan qoşulma, DeviceAgent, real cihazlar.
+
+---
+
+## 13. 2-ci mərhələnin vəziyyəti (təməl)
+
+**Yazılıb:** filial serveri qeydi və birdəfəlik qoşulma kodu; nömrə blokları (ehtiyatla, arxa fonda yenilənir);
+`SyncOutboxEntries` + trigger (yalnız qoşulmuş restoran serverində); cədvəl sahibliyi siyahısı
+(`src/Infrastructure/Sync/SyncTableCatalog.cs`); migrasiya `AddBranchSync`.
+
+| Ünvan | Harada | Kim |
+|---|---|---|
+| `POST /api/sync/pairing-codes` `{restaurantId}` | bulud | SuperAdmin |
+| `GET /api/sync/servers/{companyId}`, `DELETE /api/sync/servers/{id}` | bulud | SuperAdmin |
+| `POST /api/sync/pair`, `POST /api/sync/id-blocks` | bulud | restoran serveri (kod / token) |
+| `POST /api/sync/connect` `{cloudUrl, code, serverName}`, `GET /api/sync/status` | restoran | SuperAdmin |
+
+**Yoxlanıb** (müvəqqəti PostgreSQL: bir bulud + iki restoran bazası): nömrələr toqquşmur, kod bir dəfə işləyir,
+əlavə/dəyişmə/silmə jurnala düşür, buluddan tətbiq olunan sətir geri yazılmır, blok bitəndə ehtiyata keçilir.
+
+**Yoxdur:** ekranlar (yalnız API); məlumatın özü hələ göndərilmir (3 və 4-cü mərhələ); HTTPS ilə real bulud.
+
+**3-cü mərhələdə nəzərə alınmalı:** restoran serveri hələ öz seed sətirlərini (şirkət, rollar, vəzifələr) yaradır —
+buluddan gələnlərlə toqquşacaq; buludda "məlumatları sıfırla" silmələri də aşağı getməlidir.
+
+---
+
+## 14. 3-cü mərhələnin vəziyyəti (buluddan aşağı)
+
+**§4-dən fərq:** aşağı istiqamətdə jurnal (trigger) işlədilmir. Restoran hər dəqiqə cədvəllərin son aldığı "barmaq
+izini" (hash) göndərir, bulud yalnız dəyişən cədvəlləri **bütöv** qaytarır. Şirkətin bu məlumatı kiçikdir; silinmələr,
+təkrar göndərmə və ardıcıllıq problemləri öz-özünə həll olunur.
+
+- Ünvanlar: bulud `POST /api/sync/snapshot` (server tokeni); restoran `POST /api/sync/download` ("indi yenilə",
+  SuperAdmin); `GET /api/sync/status` son yükləməni və xətanı göstərir.
+- Restoranın özünün dəyişdiyi sütunlar əzilmir: `SyncTableCatalog.KeptColumns` (masa "dolu", borc, endirim sayı,
+  maya dəyəri, yeməyin printeri).
+- Buludda silinən, amma restoranda satışda işlənmiş sətir saxlanılır.
+- Bulud və restoran **eyni versiyada** (eyni son migrasiya) olmalıdır.
+- Qoşulma yalnız təmiz quraşdırmaya (öz şirkəti və sifarişi olmayan) mümkündür.
+- Qoşulmuş server öz seed sətirlərini yaratmır. Cədvəllər yazılarkən `session_replication_role = replica` işlədilir
+  (baza sahibinin hüququ lazımdır; yerli quraşdırmada var).
+
+**Yoxlanıb** (bir bulud + iki restoran, müvəqqəti bazalar): menyu/istifadəçi/rol/masa/şəkil gəlir; başqa şirkətin
+məlumatı gəlmir; qiymət dəyişməsi və yeni yemək gəlir; restoranın öz sətirləri və "dolu" bayrağı qalır; yenidən
+açılma əlavə sətir yaratmır.
+
+**Yoxlanmayıb:** restoranda işçinin kodla girişi və lisenziya açarı qoşulmadan sonra; real internet/HTTPS; böyük menyu.
+
+**Açıq qalıb:** restoranda menyu/istifadəçi redaktəsi hələ bağlanmayıb (dəyişiklik növbəti yükləmədə əzilir — 5-ci
+mərhələ); buluddakı "məlumatları sıfırla" restoranın öz sətirlərinə təsir etmir.
+
+---
+
+## 15. 4-cü mərhələnin vəziyyəti (buluda yuxarı)
+
+- Ünvanlar: bulud `POST /api/sync/upload` (server tokeni); restoran `POST /api/sync/send` ("indi göndər", SuperAdmin).
+  Arxa fonda hər dəqiqə: əvvəl göndərir, sonra yükləyir.
+- Qutudan yalnız bulud təsdiqlədikdən sonra silinir; eyni dəyişiklik iki dəfə gəlsə nəticə eynidir.
+- Bulud yalnız bu filialın nömrə aralığındakı, öz şirkət/filialına aid və başqa şirkətə istinad etməyən sətri qəbul edir.
+  Buluddan gəlmiş sətirlərdən restoran yalnız masanın "dolu" bayrağını dəyişə bilir.
+- Qəbul edilməyən sətir səbəbi ilə restoranda qalır və 10 dəqiqədən bir yenidən yoxlanır (`failedChanges`).
+- Buluddakı müştərinin borcu yeni borc yazısı gələndə bir dəfə artırılır.
+- Sifariş nömrəsinə 4 simvolluq sonluq əlavə edildi (iki filial eyni millisaniyədə eyni nömrə yaratmasın).
+
+**Yoxlanıb** (bir bulud + iki restoran): internet kəs → satış → qoş → buludda var; təkrar yoxdur; dəyişmə və silinmə
+gedir; başqa filialın/şirkətin məlumatına yazmaq rədd olunur.
+
+**Məlum boşluqlar (real restorandan əvvəl):**
+- Filialın buludda əvvəldən olan anbar qalığı və açıq sənədləri restorana yüklənmir.
+- Şirkət üzrə unikal adlar (məs. iki filialda "Kassa 1" iş stansiyası) buludda rədd olunur.
+- Buludda silinmiş yemək restoranda satılıbsa, həmin sətir buluda yazıla bilmir (siyahıda qalır).
+- Anbar malının maya dəyəri və endirimin istifadə sayı buluda ötürülmür.
+- Buluddakı hesabat ekranlarında gələn satışların görünüşü ayrıca yoxlanmayıb.
+
+---
+
+## 16. 5-ci mərhələnin vəziyyəti (ekranlar və qoruma)
+
+- **Ekran** `/dashboard/cloud-sync` ("Bulud bağlantısı", yalnız SuperAdmin): restoran serverində qoşulma forması,
+  vəziyyət (gözləyən / rədd edilən), "İndi yenilə"; buludda filial üçün kod yaratmaq və serveri ayırmaq.
+- **Qoşulmuş restoran serverində** menyu, işçi, rol, masa, anbar və ayar dəyişiklikləri rədd olunur
+  (`CloudOwnedDataFilter`). İstisna: yeməyin printerini seçmək.
+- **Buludda** öz serveri olan filialın satış, növbə, anbar məlumatı yalnız oxunur (`BranchOwnedDataInterceptor`).
+  `ExecuteUpdate`/`ExecuteDelete` yolları bu yoxlamadan keçmir.
+
+**Yoxlanıb:** qorumalar müvəqqəti bazalarda (46 yoxlama); frontend yığılır və tip yoxlamasından keçir.
+**Brauzerdə yoxlanıb (2026-12-13):** buludda kod yaratmaq; restoranda qoşulmaq, vəziyyət, "İndi yenilə";
+qoşulmuş restoranda menyu kateqoriyası əlavə etməyin rədd olunması.
+**Brauzerdə yoxlanmayıb:** buludda server siyahısı və "Ayır" düyməsi (API ilə yoxlanıb).
+
+**Qalıb:** §15-dəki boşluqlar; lisenziyanın avtomatik uzadılması; düymələrin gizlədilməsi (indi basanda xəta
+yazısı çıxır); tərcümələr (Qadir).
+
+---
+
+## 17. §15-dəki boşluqların bağlanması
+
+- Kassa (iş stansiyası) adı artıq filial üzrə unikaldır. İki filialın eyni adlı yeni müştərisi buludda
+  "Ad (filial)" kimi saxlanır.
+- Restoran serveri işləyən şirkətdə buludda yemək, endirim, müştəri, masa, mal, anbar və xərc kateqoriyası
+  **silinmir**, deaktiv edilir (satış hələ gəlməmiş ola bilər).
+- İlk qoşulmada filialın buluddakı öz sətirləri (anbar qalığı, sənədlər və s.) restorana yüklənir; restoran onları
+  dəyişə bilir.
+- Mal maya dəyəri və endirimin istifadə sayı buluda gedir. Qeyd: maya dəyərində son yazan qalib gəlir; endirim
+  limiti hər filialda ayrıca sayılır.
+- Buludda ödəniş qeyd olunanda lisenziya yükləmə ilə özü uzanır (`POST /api/sync/license`; buludda gizli açar
+  olmalıdır).
+
+**Yoxlanıb** (67 yoxlama, müvəqqəti bazalar), o cümlədən buludsuz tam satış: növbə aç → sifariş → mətbəx →
+süfrəyə ver → nağd ödə → növbəni bağla → buluda qoş.
+
+**Hələ yoxdur:** avtomatik yeniləmə və quraşdırıcı (6-cı mərhələ, bulud yerləşdirilməlidir); əsl kompüter,
+printer və şəbəkə sınağı; POS **ekranından** internetsiz satış (yuxarıdakı sınaq API ilədir).
+
+---
+
+## 18. 6-cı mərhələ: quraşdırıcı və avtomatik yeniləmə
+
+- **Quraşdırma:** `qurasdir.cmd` iki klik (Windows icazəsini özü istəyir). Ayrıca `.exe` quraşdırıcı yoxdur.
+- **Buraxılış:** `publish-update.ps1` paketi zip edir və **tərtibatçının kompüterində** RSA ilə imzalayır.
+  Bulud yalnız üç faylı paylayır (`Updates:Path`); gizli açar onda yoxdur.
+- **Restoran:** API yeni versiyanı yükləyir (`/api/sync/release`), "Foodera Update" tapşırığı saat 04:00-da imzanı
+  yenidən yoxlayır (açar `C:\Foodera`-da, xidmətin dəyişə bilmədiyi yerdə), açıq növbə varsa gözləyir.
+- **Geri qayıtma:** yeni versiya açılmasa `update.ps1` köhnə proqramı və bazanın nüsxəsini qaytarır.
+
+**Yoxlanıb** (85 yoxlama): imzalama → buluddan yükləmə → yoxlamalar (dəyişdirilmiş paket/təsvir, başqa açar, açıq
+növbə, eyni versiya) → tətbiq tapşırığı; əsl paket yığılıb imzalanıb.
+**Yoxlanmayıb** (administrator və təmiz Windows lazımdır): `setup.ps1`, əsl `update.ps1` (xidmətlər, geri
+qayıtma), tapşırığın saatında işə düşməsi, `qurasdir.cmd` iki kliki. Sınaqda `update.ps1` əvəzedici skript idi.
+
+**Sonradan:** yeniləmə ayrıca fon işindədir (yavaş internetdə satışı ləngitmir); qoşulmuş restoranda buluddan idarə
+olunan ekranlarda xəbərdarlıq zolağı var; qorumada iki bölmə (mal, işçi), xərc kateqoriyası və profil şəkli açıq qalmışdı, bağlandı.
+
+**Məlum, düzəldilməyib:** buluddan gəlmiş müştərinin adını/telefonunu restoranda dəyişmək olur, amma növbəti
+yükləmə onu buluddakı ilə əvəz edir.
+

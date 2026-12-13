@@ -47,7 +47,7 @@ public class CreateWorkstationCommandHandler
                 r => r.Id == dto.RestaurantId.Value && r.CompanyId == companyId, cancellationToken))
             return BaseResponse<WorkstationResponse>.Fail("Filial tapılmadı.");
 
-        if (await _repository.ExistsByNameAsync(companyId, name, null, cancellationToken))
+        if (await _repository.ExistsByNameAsync(companyId, dto.RestaurantId, name, null, cancellationToken))
             return BaseResponse<WorkstationResponse>.Fail("Bu adda workstation artıq mövcuddur.");
 
         var workstation = new Domain.Entities.Workstation

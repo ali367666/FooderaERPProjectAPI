@@ -32,9 +32,17 @@ public static class InfrastructureServiceRegistration
         // 🔹 DbContext
         services.AddScoped<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>();
         services.AddScoped<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>();
+        services.AddScoped<ICloudDataGuard, Infrastructure.Sync.CloudDataGuard>();
+        services.AddScoped<Infrastructure.Persistence.Interceptors.CloudOwnedColumnsInterceptor>();
+        services.AddScoped<Infrastructure.Persistence.Interceptors.BranchOwnedDataInterceptor>();
+        services.AddScoped<Infrastructure.Persistence.Interceptors.SoldDataDeletionInterceptor>();
         services.AddDbContext<AppDbContext>((provider, options) => options
             .UseNpgsql(configuration.GetConnectionString("DefaultConnection"))
             .AddInterceptors(
+                // The two checks first: a refused save must leave no trace in the others.
+                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.CloudOwnedColumnsInterceptor>(),
+                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.BranchOwnedDataInterceptor>(),
+                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.SoldDataDeletionInterceptor>(),
                 provider.GetRequiredService<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>(),
                 provider.GetRequiredService<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>()));
         services.AddScoped<IIdentityAdminService, IdentityAdminService>();
@@ -161,6 +169,21 @@ public static class InfrastructureServiceRegistration
         services.AddMemoryCache();
         services.AddSingleton<IPosLoginThrottle, PosLoginThrottle>();
         services.AddScoped<IKnownPosTerminalRepository, KnownPosTerminalRepository>();
+        // Sync between a restaurant's own server and the cloud.
+        services.Configure<Infrastructure.Sync.SyncOptions>(configuration.GetSection("Sync"));
+        services.AddScoped<IBranchServerRepository, BranchServerRepository>();
+        services.AddScoped<ILocalSyncRepository, LocalSyncRepository>();
+        services.AddHttpClient<ICloudSyncClient, Infrastructure.Sync.CloudSyncClient>(client => client.Timeout = TimeSpan.FromMinutes(2))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.Configure<Infrastructure.Sync.Updates.UpdateOptions>(configuration.GetSection("Updates"));
+        services.AddScoped<IReleaseStore, Infrastructure.Sync.Updates.ReleaseStore>();
+        services.AddScoped<IUpdateInbox, Infrastructure.Sync.Updates.UpdateInbox>();
+        services.AddScoped<ISyncSnapshotRepository, Infrastructure.Persistence.Repositories.SyncSnapshotRepository>();
+        services.AddHttpClient<ICloudFileMirror, Infrastructure.Sync.CloudFileMirror>(client => client.Timeout = TimeSpan.FromSeconds(30))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<ISyncUploadRepository, Infrastructure.Persistence.Repositories.SyncUploadRepository>();
+        services.AddHostedService<Infrastructure.Sync.SyncWorker>();
+        services.AddHostedService<Infrastructure.Sync.Updates.UpdateWorker>();
         services.AddHostedService<LicenseExpiryNotifier>();
         services.AddHostedService<StoreBonusExpiryWorker>();
         services.AddScoped<ICounterpartyRepository, CounterpartyRepository>();

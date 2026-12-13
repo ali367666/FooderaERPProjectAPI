@@ -43,7 +43,7 @@ New-Item -ItemType Directory -Force -Path $Root | Out-Null
 foreach ($folder in "api", "agent", "web", "node", "pgsql") {
     Copy-Item (Join-Path $PSScriptRoot $folder) (Join-Path $Root $folder) -Recurse -Force
 }
-foreach ($script in "common.ps1", "backup.ps1") { Copy-Item (Join-Path $PSScriptRoot $script) $Root -Force }
+foreach ($script in "common.ps1", "backup.ps1", "version.txt") { Copy-Item (Join-Path $PSScriptRoot $script) $Root -Force }
 
 $data = Join-Path $Root "data"
 $pgData = Join-Path $data "pg"
@@ -117,6 +117,8 @@ $settings = [ordered]@{
     Seed              = @{ SuperAdminUserName = $adminUser; SuperAdminEmail = $adminEmail; SuperAdminPassword = $adminPassword; SuperAdminFullName = $adminName }
 }
 [IO.File]::WriteAllText($config, ($settings | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding($false)))
+
+Enable-Updates $Root $PSScriptRoot
 
 Write-Host "Xidmətlər qurulur..." -ForegroundColor Cyan
 Invoke-Tool sc.exe @("create", $ApiService, "binPath=", "`"$Root\api\API.exe`"", "start=", "auto",

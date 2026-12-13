@@ -211,7 +211,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Ord
 
         do
         {
-            orderNumber = $"ORD-{DateTime.UtcNow:yyyyMMddHHmmssfff}";
+            orderNumber = $"ORD-{DateTime.UtcNow:yyyyMMddHHmmssfff}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}";
         }
         while (await _orderRepository.ExistsByOrderNumberAsync(orderNumber, companyId, cancellationToken));
 
