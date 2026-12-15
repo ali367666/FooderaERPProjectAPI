@@ -1,21 +1,30 @@
+# Local development services. Passwords are not written here: put them in a file named ".env" beside this one
+# (copy ".env.example" and fill it in). ".env" is never committed. See docs/dev-setup.md.
 services:
-  sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: foodera-sqlserver
+  postgres:
+    image: postgres:16
+    container_name: foodera-postgres
     environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "Admin12345"
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env faylinda POSTGRES_PASSWORD yazin}
+      POSTGRES_DB: foodera
     ports:
-      - "1435:1433"
+      - "5433:5432"
     volumes:
-      - sqlserver_data:/var/opt/mssql
+      - postgres_data:/var/lib/postgresql/data
+  redis:
+    image: redis:7-alpine
+    container_name: foodera-redis
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    ports:
+      - "6380:6379"
   minio:
     image: minio/minio
     container_name: foodera-minio
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: admin
-      MINIO_ROOT_PASSWORD: Admin12345
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?.env faylinda MINIO_ROOT_PASSWORD yazin}
     ports:
       - "9002:9000"
       - "9003:9001"
@@ -26,12 +35,13 @@ services:
     container_name: foodera-seq
     environment:
       ACCEPT_EULA: "Y"
+      SEQ_FIRSTRUN_ADMINPASSWORD: ${SEQ_ADMIN_PASSWORD:?.env faylinda SEQ_ADMIN_PASSWORD yazin}
     ports:
       - "5342:80"
     volumes:
       - seq_data:/data
 
 volumes:
-  sqlserver_data:
+  postgres_data:
   minio_data:
   seq_data:
