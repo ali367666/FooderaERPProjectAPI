@@ -37,6 +37,7 @@ import {
   setOrderDeliveryDriver,
   setOrderCounterparty,
   printKitchenTicket,
+  printOrderCancellations,
   submitOrder,
   sendMars,
   markBillPrinted,
@@ -998,6 +999,16 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
    * Removing a product that was already sent to the kitchen needs a reason (ləğvlər hesabatı);
    * one still only on the screen is removed straight away. Returns false if the user backed out.
    */
+  // What was cancelled after it reached the kitchen is printed for the station's printer and the cashier's. A slip that does
+  // not come out is not lost: the next cancellation of this order sends it again.
+  const printCancellationSlip = async (orderId: number) => {
+    try {
+      await printOrderCancellations(orderId);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Ləğv çeki çıxmadı");
+    }
+  };
+
   const removeLineWithReason = async (lineId: number): Promise<boolean> => {
     if (!order) return false;
     const line = order.lines.find((l) => l.id === lineId);
@@ -1008,6 +1019,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     }
     const updated = await deleteOrderLine(lineId, cancel ?? undefined);
     setOrder(updated);
+    if (cancel) void printCancellationSlip(updated.id);
     // Deleting the focused line moves focus to the line above it (or the next one when it was first).
     if (selectedLineId === lineId) {
       const before = order.lines.filter((l) => l.parentLineId == null && l.id !== lineId);
@@ -1028,8 +1040,22 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
       if (newQty <= 0) {
         await removeLineWithReason(lineId);
       } else {
-        const updated = await updateOrderLine({ id: lineId, quantity: newQty });
+        // Lowering what the kitchen already has is a partial cancellation: it needs a reason and a slip.
+        const sent = delta < 0 && order.lines.some((l) => (l.id === lineId || l.parentLineId === lineId) && l.kitchenPrintedAt != null);
+        let cancel: { reason: string; note?: string } | null = null;
+        if (sent) {
+          const name = order.lines.find((l) => l.id === lineId)?.menuItemName ?? "";
+          cancel = await askCancelReason(`"${name}" miqdarını azalt (${-delta} ədəd ləğv)`);
+          if (!cancel) return;
+        }
+        const updated = await updateOrderLine({
+          id: lineId,
+          quantity: newQty,
+          // Only a lowered quantity of something already sent carries a reason.
+          ...(cancel ? { cancelReason: cancel.reason, cancelNote: cancel.note ?? null } : {}),
+        });
         setOrder(updated);
+        if (cancel) void printCancellationSlip(updated.id);
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Sətir yenilənmədi");
@@ -1323,10 +1349,13 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
       const r = paymentId ? await getPaymentReceipt(order.id, paymentId) : await getOrderReceipt(order.id);
       setFiscalMode(false);
       setReceipt(r);
-      maybeAutoPrint(true);
-      if (branding?.printAutoOnPayment === true) {
-        const primaryPrinter = printers.find((p) => p.isPrimary);
-        if (primaryPrinter) void handlePrintReceiptToPrinter(primaryPrinter, r);
+      // A printer marked "Qəbz çap et" in the admin panel means the receipt comes out of it by itself once the order is paid.
+      // Only a branch with no such printer falls back to the company's own "print on payment" setting (the browser's print window).
+      const receiptPrinter = printers.find((p) => p.isPrimary && p.isActive);
+      if (receiptPrinter) {
+        void handlePrintReceiptToPrinter(receiptPrinter, r);
+      } else {
+        maybeAutoPrint(true);
       }
       if (branding?.printKitchenOnPayment === true && printerGroups.length > 0) {
         for (const group of printerGroups) {

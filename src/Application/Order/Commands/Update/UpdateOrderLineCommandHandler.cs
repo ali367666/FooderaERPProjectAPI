@@ -26,6 +26,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly ICompanySettingsRepository _companySettingsRepository;
     private readonly IDiscountRepository _discountRepository;
+    private readonly IOrderCancellationRepository _cancellationRepository;
 
     public UpdateOrderLineCommandHandler(
         IOrderLineRepository orderLineRepository,
@@ -37,8 +38,10 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
         IMenuItemSetComponentRepository setComponentRepository,
         IMenuItemRepository menuItemRepository,
         ICompanySettingsRepository companySettingsRepository,
-        IDiscountRepository discountRepository)
+        IDiscountRepository discountRepository,
+        IOrderCancellationRepository cancellationRepository)
     {
+        _cancellationRepository = cancellationRepository;
         _discountRepository = discountRepository;
         _orderLineRepository = orderLineRepository;
         _orderRepository = orderRepository;
@@ -205,6 +208,22 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
         if (newQuantity < previousQuantity
             && line.Status is OrderLineStatus.InPreparation or OrderLineStatus.Ready or OrderLineStatus.Served)
             throw new BadRequestException("Bu məhsul artıq hazırlanmağa başlayıb, miqdarı azaltmaq olmaz.");
+
+        // Taking some of what the kitchen already has is a cancellation: it needs a reason, goes to the cancellations report,
+        // and its slip is printed for the kitchen and the cashier.
+        if (newQuantity < previousQuantity && line.Status != OrderLineStatus.Cancelled
+            && (IsAtKitchen(line) || order.Lines.Any(x => x.ParentLineId == line.Id && IsAtKitchen(x))))
+        {
+            var cancelReason = OrderCancellations.Clean(request.Request.CancelReason);
+            if (cancelReason is null)
+                throw new BadRequestException("Mətbəxə göndərilmiş məhsulun miqdarını azaltmaq üçün ləğv səbəbi seçin.");
+
+            var removed = previousQuantity - newQuantity;
+            await _cancellationRepository.AddAsync(
+                OrderCancellations.ForLineQuantity(order, line, removed, Math.Round(line.LineTotal * removed / previousQuantity, 2),
+                    cancelReason, request.Request.CancelNote, _currentUserService.UserId),
+                cancellationToken);
+        }
 
         // SET component line: capped by the component's Limit (per set × set quantity).
         var parentLine = line.ParentLineId is null ? null : order.Lines.FirstOrDefault(x => x.Id == line.ParentLineId);

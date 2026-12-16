@@ -52,10 +52,10 @@ describe("printers", () => {
     expect((await printers.getPrinters(1))[0]).toMatchObject({ port: 9100, language: 1, isActive: true, opensDrawer: false });
   });
   it("treats a printer without an address as local", async () => {
-    answer("get", [{ name: "USB", ipAddress: "", source: "installed" }, { IpAddress: "10.0.0.5", Port: 9101 }]);
+    answer("get", [{ name: "USB", ipAddress: "", windowsName: "USB", source: "installed" }, { IpAddress: "10.0.0.5", Port: 9101 }]);
     expect(await printers.discoverPrinters()).toEqual([
-      { name: "USB", ipAddress: null, port: 9100, source: "installed" },
-      { name: "Printer", ipAddress: "10.0.0.5", port: 9101, source: "network" },
+      { name: "USB", ipAddress: null, windowsName: "USB", port: 9100, source: "installed" },
+      { name: "Printer", ipAddress: "10.0.0.5", windowsName: null, port: 9101, source: "network" },
     ]);
   });
   it("sends an image with an empty trailer as null", async () => {

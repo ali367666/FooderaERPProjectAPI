@@ -22,6 +22,7 @@ using Application.Orders.Commands.SetOrderHold;
 using Application.Orders.Commands.SetBanquet;
 using Application.Orders.Commands.SetDeliveryDriver;
 using Application.Orders.Commands.PrintKitchenTicket;
+using Application.Orders.Commands.PrintCancellations;
 using Application.Orders.Commands.Bill;
 using Application.Orders.Commands.Start;
 using Application.Orders.Commands.Submit;
@@ -86,6 +87,15 @@ public class OrdersController : ControllerBase
     public async Task<ActionResult<OrderResponse>> SetCounterparty(int id, [FromQuery] int? counterpartyId)
     {
         var result = await _mediator.Send(new SetOrderCounterpartyCommand(id, counterpartyId));
+        return Ok(result);
+    }
+
+    /// <summary>Prints the cancellation slips (kitchen station and cashier) of products cancelled after they were sent.</summary>
+    [Authorize(Policy = AppPermissions.PrinterPrint)]
+    [HttpPost("{id:int}/print-cancellations")]
+    public async Task<ActionResult<int>> PrintCancellations(int id)
+    {
+        var result = await _mediator.Send(new PrintOrderCancellationsCommand(id));
         return Ok(result);
     }
 

@@ -2208,6 +2208,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<DateTime?>("PrintedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Quantity")
                         .HasColumnType("integer");
 
@@ -2701,6 +2704,10 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.Property<int>("StationTypeId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("WindowsName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.HasKey("Id");
 

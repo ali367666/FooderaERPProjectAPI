@@ -62,7 +62,8 @@ public class UpdatePrinterCommandHandler : IRequestHandler<UpdatePrinterCommand,
 
         printer.Name = name;
         printer.StationTypeId = stationType.Id;
-        printer.IpAddress = dto.IpAddress.Trim();
+        printer.IpAddress = string.IsNullOrWhiteSpace(dto.WindowsName) ? dto.IpAddress.Trim() : string.Empty;
+        printer.WindowsName = string.IsNullOrWhiteSpace(dto.WindowsName) ? null : dto.WindowsName.Trim();
         printer.Port = dto.Port;
         printer.IsActive = dto.IsActive;
         printer.IsPrimary = dto.IsPrimary;

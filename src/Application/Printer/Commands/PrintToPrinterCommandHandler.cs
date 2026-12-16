@@ -32,6 +32,6 @@ public class PrintToPrinterCommandHandler : IRequestHandler<PrintToPrinterComman
         if (!printer.IsActive)
             throw new BadRequestException("Bu printer deaktivdir.");
 
-        await _networkPrinterService.PrintAsync(printer.IpAddress, printer.Port, request.Content, cancellationToken, printer.Language);
+        await _networkPrinterService.PrintAsync(printer.PrintAddress, printer.Port, request.Content, cancellationToken, printer.Language);
     }
 }

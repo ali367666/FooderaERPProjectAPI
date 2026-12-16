@@ -28,6 +28,16 @@ public static class OrderCancellations
         CreatedAtUtc = DateTime.UtcNow,
     };
 
+    /// <summary>A product already at the kitchen whose quantity was lowered: only the part taken away is recorded.</summary>
+    public static OrderCancellation ForLineQuantity(Domain.Entities.Order order, OrderLine line, int quantity, decimal amount,
+        string reason, string? note, int? userId)
+    {
+        var record = ForLine(order, line, reason, note, beforeKitchen: false, userId);
+        record.Quantity = quantity;
+        record.Amount = amount;
+        return record;
+    }
+
     public static OrderCancellation ForLine(Domain.Entities.Order order, OrderLine line, string reason, string? note, bool beforeKitchen, int? userId) => new()
     {
         CompanyId = order.CompanyId,

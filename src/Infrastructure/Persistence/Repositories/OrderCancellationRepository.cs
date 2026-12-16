@@ -31,4 +31,13 @@ public class OrderCancellationRepository : IOrderCancellationRepository
 
         await _context.OrderCancellations.AddAsync(cancellation, cancellationToken);
     }
+
+    public Task<List<OrderCancellation>> GetUnprintedAfterKitchenAsync(int orderId, int companyId, CancellationToken cancellationToken) =>
+        _context.OrderCancellations
+            .Where(x => x.OrderId == orderId && x.CompanyId == companyId
+                && !x.IsWholeOrder && !x.BeforeKitchen && x.PrintedAtUtc == null)
+            .OrderBy(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken) => _context.SaveChangesAsync(cancellationToken);
 }

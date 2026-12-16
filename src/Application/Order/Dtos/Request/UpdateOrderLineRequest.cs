@@ -10,6 +10,10 @@ public class UpdateOrderLineRequest
     public bool? IsGift { get; set; }
     public decimal? DiscountAmount { get; set; }
 
+    /// <summary>Required when the quantity of a product already sent to the kitchen is lowered: why part of it was cancelled.</summary>
+    public string? CancelReason { get; set; }
+    public string? CancelNote { get; set; }
+
     /// <summary>
     /// Switch the line to one of the item's own price lists. Any waiter may do this; typing an arbitrary
     /// price (<see cref="UnitPrice"/>) still needs Pos.ChangePrice.
