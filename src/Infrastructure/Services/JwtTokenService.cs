@@ -52,7 +52,10 @@ public class JwtTokenService : IJwtTokenService
             new Claim(ClaimTypes.Name, user.UserName ?? string.Empty),
             new Claim(ClaimTypes.Email, user.Email ?? string.Empty),
             new Claim("companyId", user.CompanyId.ToString()),
-            new Claim("restaurantId", user.RestaurantId?.ToString() ?? string.Empty)
+            new Claim("restaurantId", user.RestaurantId?.ToString() ?? string.Empty),
+            // Where the account may sign in is the account's own setting, not its permissions: the website reads this to keep
+            // a POS-only account out of the admin panel however many permissions it was given.
+            new Claim("adminPanel", user.CanAccessAdminPanel ? "1" : "0")
         };
 
         var effectivePermissions = new HashSet<string>(permissions, StringComparer.OrdinalIgnoreCase);

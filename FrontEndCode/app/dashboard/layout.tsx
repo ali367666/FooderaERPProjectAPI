@@ -27,7 +27,7 @@ export default function DashboardLayout({
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapsed();
 
   return (
-    <AuthGuard>
+    <AuthGuard adminOnly>
       <SelectedCompanyProvider>
         <SelectedRestaurantProvider>
           <MyProfileProvider>
