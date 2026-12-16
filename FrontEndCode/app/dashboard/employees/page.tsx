@@ -70,6 +70,8 @@ type EmployeeRow = {
 
 type EmployeeFormState = {
   id: number | null;
+  /** The company the employee belongs to (the platform SuperAdmin picks it; a company admin works in one). */
+  companyId: string;
   fullName: string;
   email: string;
   phoneNumber: string;
@@ -84,6 +86,7 @@ function emptyEmployeeForm(): EmployeeFormState {
   const today = toDateInputValue(new Date());
   return {
     id: null,
+    companyId: "",
     fullName: "",
     email: "",
     phoneNumber: "",
@@ -270,11 +273,22 @@ export default function EmployeesPage() {
     }
   }, []);
 
+  // The company the employee is being added to. A company's own admin works in one company; the platform SuperAdmin
+  // picks it (else the one chosen in the header). The departments, job titles and branches below all follow it.
+  const showCompanyPick = isSuperAdmin && companies.length > 1;
+  const formCompanyId = useMemo(() => {
+    if (!showCompanyPick) return companies.length === 1 ? companies[0].id : ownCompanyId;
+    const picked = Number(form.companyId);
+    return picked > 0 ? picked : (scopeCompanyId ?? null);
+  }, [showCompanyPick, companies, ownCompanyId, form.companyId, scopeCompanyId]);
+
   const departmentsForForm = useMemo(() => {
+    if (formCompanyId != null) return departments.filter((d) => d.companyId === formCompanyId);
+    if (showCompanyPick) return [];
     if (isSuperAdmin) return departments;
     if (ownCompanyId == null) return departmentsForFilters;
     return departments.filter((d) => d.companyId === ownCompanyId);
-  }, [departments, isSuperAdmin, ownCompanyId, departmentsForFilters]);
+  }, [departments, isSuperAdmin, ownCompanyId, departmentsForFilters, formCompanyId, showCompanyPick]);
 
   const positionsForFilters = useMemo(() => {
     const deptIds = new Set(departmentsForFilters.map((d) => d.id));
@@ -299,18 +313,22 @@ export default function EmployeesPage() {
 
   const rolesForForm = useMemo(() => {
     const own = roles.filter((r) => r.companyId != null);
+    if (formCompanyId != null) return own.filter((r) => r.companyId === formCompanyId);
+    if (showCompanyPick) return [];
     if (isSuperAdmin || ownCompanyId == null) {
       // A SuperAdmin picks the company through the department; without one every company's roles are listed.
       const cid = departmentsOn ? departmentCompanyMap.get(Number(form.departmentId)) : undefined;
       return cid != null ? own.filter((r) => r.companyId === cid) : own;
     }
     return own.filter((r) => r.companyId === ownCompanyId);
-  }, [roles, isSuperAdmin, ownCompanyId, departmentsOn, departmentCompanyMap, form.departmentId]);
+  }, [roles, isSuperAdmin, ownCompanyId, departmentsOn, departmentCompanyMap, form.departmentId, formCompanyId, showCompanyPick]);
 
   const filteredPositions = useMemo(() => {
     // Without the Departments module there is no department to narrow the positions by.
     const selectedDepartmentId = departmentsOn ? Number(form.departmentId) : 0;
     if (!Number.isFinite(selectedDepartmentId) || selectedDepartmentId <= 0) {
+      if (formCompanyId != null) return positions.filter((p) => departmentCompanyMap.get(Number(p.departmentId ?? 0)) === formCompanyId);
+      if (showCompanyPick) return [];
       const pool =
         isSuperAdmin || ownCompanyId == null
           ? positions
@@ -325,11 +343,13 @@ export default function EmployeesPage() {
       const departmentId = Number(position.departmentId ?? 0);
       return departmentId === selectedDepartmentId;
     });
-  }, [form.departmentId, departmentsOn, positions, isSuperAdmin, ownCompanyId, departmentCompanyMap]);
+  }, [form.departmentId, departmentsOn, positions, isSuperAdmin, ownCompanyId, departmentCompanyMap, formCompanyId, showCompanyPick]);
 
   // Branch always belongs to the same company as the chosen Department — narrow to it once a
   // Department is picked, otherwise fall back to the same "own company vs. every company" pool.
   const restaurantsForForm = useMemo(() => {
+    if (formCompanyId != null) return restaurants.filter((r) => r.companyId === formCompanyId);
+    if (showCompanyPick) return [];
     const selectedDepartmentId = Number(form.departmentId);
     if (Number.isFinite(selectedDepartmentId) && selectedDepartmentId > 0) {
       const cid = departmentCompanyMap.get(selectedDepartmentId);
@@ -337,7 +357,17 @@ export default function EmployeesPage() {
     }
     if (isSuperAdmin || ownCompanyId == null) return restaurants;
     return restaurants.filter((r) => r.companyId === ownCompanyId);
-  }, [restaurants, form.departmentId, departmentCompanyMap, isSuperAdmin, ownCompanyId]);
+  }, [restaurants, form.departmentId, departmentCompanyMap, isSuperAdmin, ownCompanyId, formCompanyId, showCompanyPick]);
+
+  // A company with one branch needs no choosing: that branch is used and its field is not shown.
+  // The platform SuperAdmin picks the company first; the department, job title and branch appear only after that.
+  const needsCompany = showCompanyPick && formCompanyId == null;
+  const singleBranch = restaurantsForForm.length === 1 ? restaurantsForForm[0] : null;
+  useEffect(() => {
+    if (isDialogOpen && singleBranch && form.restaurantId !== String(singleBranch.id)) {
+      setForm((f) => ({ ...f, restaurantId: String(singleBranch.id) }));
+    }
+  }, [isDialogOpen, singleBranch, form.restaurantId]);
 
   const sortedDepartmentOptions = useMemo(
     () =>
@@ -543,6 +573,7 @@ export default function EmployeesPage() {
 
     setForm({
       id: employee.id,
+      companyId: String(restaurants.find((r) => r.id === employee.restaurantId)?.companyId ?? departmentCompanyMap.get(employee.departmentId) ?? ""),
       fullName: employee.fullName?.trim() || `${employee.firstName} ${employee.lastName}`.trim(),
       email: employee.email || "",
       phoneNumber: employee.phoneNumber || "",
@@ -581,6 +612,13 @@ export default function EmployeesPage() {
 
     if (!fullName) {
       const msg = "Ad Soyad tələb olunur.";
+      setError(msg);
+      void alertDialog(msg);
+      return;
+    }
+
+    if (showCompanyPick && formCompanyId == null) {
+      const msg = "Şirkət seçilməlidir.";
       setError(msg);
       void alertDialog(msg);
       return;
@@ -705,6 +743,7 @@ export default function EmployeesPage() {
   // The company a quick-added department or role goes to: a role follows the picked department;
   // otherwise the caller's own company, then the company picked in the header. Null: ask in the window.
   const quickAddDefaultCompanyId = (kind: "department" | "role"): number | null => {
+    if (formCompanyId != null) return formCompanyId;
     if (kind === "role" && departmentsOn) {
       const cid = departmentCompanyMap.get(Number(form.departmentId));
       if (cid != null) return cid;
@@ -714,6 +753,10 @@ export default function EmployeesPage() {
   };
 
   const openQuickAdd = (kind: "department" | "role") => {
+    if (showCompanyPick && formCompanyId == null) {
+      void alertDialog("Əvvəlcə şirkəti seçin.");
+      return;
+    }
     const cid = quickAddDefaultCompanyId(kind);
     setQuickAddName("");
     setQuickAddCompanyId(cid != null ? String(cid) : "");
@@ -884,7 +927,57 @@ export default function EmployeesPage() {
               />
             </div>
 
-            {departmentsOn && (
+            {showCompanyPick && (
+              <div className="md:col-span-2">
+                <label className="mb-2 block text-sm font-medium text-foreground">Şirkət</label>
+                <select
+                  value={formCompanyId != null ? String(formCompanyId) : ""}
+                  disabled={isEditMode}
+                  onChange={(e) => setForm((f) => ({ ...f, companyId: e.target.value, departmentId: "", positionId: "", restaurantId: "" }))}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background disabled:opacity-60"
+                >
+                  <option value="">Şirkət seçin</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {needsCompany && (
+              <p className="md:col-span-2 rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
+                Əvvəlcə şirkəti seçin: şöbə, vəzifə və filial seçimi ondan sonra görünəcək.
+              </p>
+            )}
+
+            {!singleBranch && !needsCompany && (
+            <div>
+              <label className="mb-2 block text-sm font-medium text-foreground">
+                Filial
+              </label>
+              <select
+                value={form.restaurantId}
+                onChange={(e) => setForm((f) => ({ ...f, restaurantId: e.target.value }))}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
+              >
+                <option value="">Filial seçin</option>
+                {restaurantsForForm.map((restaurant) => (
+                  <option key={restaurant.id} value={restaurant.id}>
+                    {restaurant.name}
+                  </option>
+                ))}
+              </select>
+              {getFieldErrorMessage(fieldErrors, "restaurantid") && (
+                <p className="mt-1 text-xs text-red-600">
+                  {getFieldErrorMessage(fieldErrors, "restaurantid")}
+                </p>
+              )}
+            </div>
+            )}
+
+            {departmentsOn && !needsCompany && (
               <div>
                 <label className="mb-2 flex items-center justify-between text-sm font-medium text-foreground">
                   Şöbə
@@ -905,7 +998,6 @@ export default function EmployeesPage() {
                       ...f,
                       departmentId: e.target.value,
                       positionId: "",
-                      restaurantId: "",
                     }))
                   }
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
@@ -925,6 +1017,7 @@ export default function EmployeesPage() {
               </div>
             )}
 
+            {!needsCompany && (
             <div>
               <label className="mb-2 flex items-center justify-between text-sm font-medium text-foreground">
                 Vəzifə (rol)
@@ -956,29 +1049,7 @@ export default function EmployeesPage() {
                 </p>
               )}
             </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">
-                Filial
-              </label>
-              <select
-                value={form.restaurantId}
-                onChange={(e) => setForm((f) => ({ ...f, restaurantId: e.target.value }))}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
-              >
-                <option value="">Filial seçin</option>
-                {restaurantsForForm.map((restaurant) => (
-                  <option key={restaurant.id} value={restaurant.id}>
-                    {restaurant.name}
-                  </option>
-                ))}
-              </select>
-              {getFieldErrorMessage(fieldErrors, "restaurantid") && (
-                <p className="mt-1 text-xs text-red-600">
-                  {getFieldErrorMessage(fieldErrors, "restaurantid")}
-                </p>
-              )}
-            </div>
+            )}
 
             {(linkedUser ? canUpdateUser : canCreateUser) && (
               <EmployeeAccessFields

@@ -170,7 +170,7 @@ describe("new company", () => {
     await fill(field("VÖEN"), "1");
     await fill(field("Vergi orqanının kodu"), "2");
     await fill(field("Ölkə"), "1");
-    await fill(field("Kod (6-20 rəqəm)"), "123456");
+    await fill(field("Kod (rəqəmlər)"), "123456");
     await press(/^(Save|Saxla|Yadda saxla)/);
     await press(/^(Save|Saxla|Yadda saxla)/);
     expect(companies.createCompany).toHaveBeenCalledTimes(1);
