@@ -39,6 +39,15 @@ public interface IIdentityAdminService
 
     Task<List<int>> GetRolePermissionIdsAsync(int roleId, CancellationToken cancellationToken = default);
 
+    /// <summary>The person's role permissions and their own grants/removals; null when the user is not found.</summary>
+    Task<UserPermissionsDto?> GetUserPermissionsAsync(int userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Replaces the person's own grants/removals. Whatever the roles already give (or do not give) is not stored.</summary>
+    Task<(bool Ok, string? Error)> UpdateUserPermissionsAsync(
+        int userId,
+        UpdateUserPermissionsRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<(bool Ok, string? Error)> UpdateRolePermissionsAsync(
         int roleId,
         List<int> permissionIds,

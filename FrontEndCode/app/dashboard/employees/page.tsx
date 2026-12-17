@@ -40,6 +40,8 @@ import { filterBySelectedCompany } from "@/lib/company-scope-utils";
 import { resolveCompanyId } from "@/lib/resolve-company-id";
 import { useHasPermission, useIsSuperAdmin } from "@/hooks/use-auth-permissions";
 import { EmployeeAccessFields } from "@/components/employees/employee-access-fields";
+import { EmployeePermissionsEditor, type PermissionChange } from "@/components/employees/employee-permissions-editor";
+import { updateUserPermissions } from "@/lib/services/role-permission-service";
 import { accessFromUser, buildUserInput, emptyAccess, validateAccess, type EmployeeAccess } from "@/lib/employee-access";
 import { createUser, getUserById, updateUser, type AppUser } from "@/lib/services/user-admin-service";
 import { getWarehouses, type Warehouse } from "@/lib/services/warehouse-service";
@@ -132,6 +134,9 @@ export default function EmployeesPage() {
   // The user account that goes with the employee: what it may sign in to, and the account already linked (when editing).
   const [access, setAccess] = useState<EmployeeAccess>(emptyAccess);
   const [linkedUser, setLinkedUser] = useState<AppUser | null>(null);
+  // The person's own permissions on top of the job title; null while untouched (nothing is sent then).
+  const [permissionChange, setPermissionChange] = useState<PermissionChange | null>(null);
+  const canManageUserPermissions = useHasPermission("UserRole.Manage");
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const canCreateUser = useHasPermission("User.Create");
   const canUpdateUser = useHasPermission("User.Update");
@@ -275,11 +280,12 @@ export default function EmployeesPage() {
 
   // The company the employee is being added to. A company's own admin works in one company; the platform SuperAdmin
   // picks it (else the one chosen in the header). The departments, job titles and branches below all follow it.
-  const showCompanyPick = isSuperAdmin && companies.length > 1;
+  const showCompanyPick = isSuperAdmin;
   const formCompanyId = useMemo(() => {
     if (!showCompanyPick) return companies.length === 1 ? companies[0].id : ownCompanyId;
     const picked = Number(form.companyId);
-    return picked > 0 ? picked : (scopeCompanyId ?? null);
+    if (picked > 0) return picked;
+    return scopeCompanyId ?? (companies.length === 1 ? companies[0].id : null);
   }, [showCompanyPick, companies, ownCompanyId, form.companyId, scopeCompanyId]);
 
   const departmentsForForm = useMemo(() => {
@@ -555,6 +561,7 @@ export default function EmployeesPage() {
     setForm(emptyEmployeeForm());
     setAccess(emptyAccess());
     setLinkedUser(null);
+    setPermissionChange(null);
     setFieldErrors({});
     setIsEditMode(false);
     setIsDialogOpen(true);
@@ -569,6 +576,7 @@ export default function EmployeesPage() {
       user = await getUserById(employee.userId).catch(() => null);
     }
     setLinkedUser(user);
+    setPermissionChange(null);
     setAccess(user ? accessFromUser(user) : emptyAccess());
 
     setForm({
@@ -706,15 +714,17 @@ export default function EmployeesPage() {
         if (!roleIds.includes(positionId)) roleIds.push(positionId);
         const input = buildUserInput(access, { companyId, employeeId, restaurantId, existing: linkedUser, roleIds });
         try {
+          const accountId = linkedUser ? linkedUser.id : await createUser(input);
           if (linkedUser) await updateUser(linkedUser.id, input);
-          else await createUser(input);
+          if (permissionChange && canManageUserPermissions)
+            await updateUserPermissions(accountId, permissionChange.grantedIds, permissionChange.revokedIds);
         } catch (err) {
           // The employee is saved: keep the form on it, so saving again only retries the account.
           setForm((f) => ({ ...f, id: employeeId }));
           setIsEditMode(true);
           await loadEmployees(true).catch(() => undefined);
           const reason = err instanceof Error ? err.message : "Naməlum xəta.";
-          throw new Error(`İşçi saxlanıldı, amma giriş hesabı saxlanılmadı: ${reason}`);
+          throw new Error(`İşçi saxlanıldı, amma giriş hesabı və ya icazələri saxlanılmadı: ${reason}`);
         }
       }
 
@@ -1060,6 +1070,23 @@ export default function EmployeesPage() {
                   const companyId = restaurants.find((r) => r.id === Number(form.restaurantId))?.companyId ?? ownCompanyId;
                   return companyId == null || w.companyId === companyId;
                 })}
+              />
+            )}
+
+            {canManageUserPermissions && access.mode === "none" && (linkedUser ? canUpdateUser : canCreateUser) && (
+              <p className="md:col-span-2 rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
+                Fərdi icazələr: işçiyə icazə tənzimləmək üçün əvvəl yuxarıda «Sistemə giriş» seçin (POS və ya Admin panel).
+              </p>
+            )}
+
+            {canManageUserPermissions && access.mode !== "none" && (linkedUser ? canUpdateUser : canCreateUser) && (
+              <EmployeePermissionsEditor
+                key={linkedUser ? `user-${linkedUser.id}` : `new-${form.positionId}`}
+                userId={linkedUser?.id ?? null}
+                roleId={Number(form.positionId) > 0 ? Number(form.positionId) : null}
+                storeMode={storeMode}
+                showAllModes={isSuperAdmin && scopeCompanyId == null}
+                onChange={setPermissionChange}
               />
             )}
           </div>

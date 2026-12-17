@@ -91,6 +91,7 @@ public class JwtTokenService : IJwtTokenService
         // Ceiling: inside a company nobody — the company SuperAdmin included — can hold a
         // permission the platform SuperAdmin removed from the shared CompanySuperAdmin template.
         var isPlatformSuperAdmin = roleList.Contains(AppRoles.SuperAdmin, StringComparer.OrdinalIgnoreCase);
+        HashSet<string>? ceilingSet = null;
         if (!isPlatformSuperAdmin)
         {
             var templateNormalized = AppRoles.CompanySuperAdmin.ToUpperInvariant();
@@ -108,7 +109,23 @@ public class JwtTokenService : IJwtTokenService
                     .Select(x => x.Permission.Name)
                     .ToListAsync();
                 effectivePermissions.IntersectWith(ceiling);
+                ceilingSet = new HashSet<string>(ceiling, StringComparer.OrdinalIgnoreCase);
             }
+        }
+
+        // This person's own grants and removals on top of the roles (none unless set on the employee form).
+        var own = await _dbContext.UserPermissions
+            .AsNoTracking()
+            .Where(x => x.UserId == user.Id)
+            .Select(x => new { x.Permission.Name, x.IsGranted })
+            .ToListAsync();
+        if (own.Count > 0)
+        {
+            UserPermissionRules.Apply(
+                effectivePermissions,
+                own.Where(x => x.IsGranted).Select(x => x.Name),
+                own.Where(x => !x.IsGranted).Select(x => x.Name),
+                ceilingSet);
         }
 
         // After the ceiling, so the derived permission follows what the user really ends up with.
