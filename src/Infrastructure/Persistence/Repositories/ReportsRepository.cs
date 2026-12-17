@@ -184,7 +184,7 @@ public class ReportsRepository : IReportsRepository
             .Select(l => new
             {
                 l.OrderId,
-                MenuItemName = l.MenuItem.Name,
+                MenuItemName = l.VariantName == null ? l.MenuItem.Name : l.MenuItem.Name + " (" + l.VariantName + ")",
                 l.Quantity,
                 l.UnitPrice,
                 l.GiftedAtUtc,

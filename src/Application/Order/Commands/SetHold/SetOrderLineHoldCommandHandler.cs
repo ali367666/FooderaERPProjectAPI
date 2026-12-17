@@ -87,7 +87,7 @@ public class SetOrderLineHoldCommandHandler : IRequestHandler<SetOrderLineHoldCo
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 MenuItemType = x.MenuItem.PreparationType.ToString(),
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,

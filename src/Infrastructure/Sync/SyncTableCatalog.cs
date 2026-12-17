@@ -13,7 +13,7 @@ public static class SyncTableCatalog
         "AspNetRoles", "AspNetRoleClaims", "AspNetUsers", "AspNetUserClaims", "AspNetUserLogins",
         "AspNetUserRoles", "UserPermissions", "Permissions", "RolePermissions", "Companies", "Restaurants", "RestaurantSettings",
         "RestaurantSections", "CompanySettings", "Departments", "Positions", "Employees", "EmployeeLeaves",
-        "MenuCategories", "MenuItemTypes", "MenuItems", "MenuItemBranches", "MenuItemRecipeLines",
+        "MenuCategories", "MenuItemTypes", "MenuItems", "MenuItemBranches", "MenuItemVariants", "MenuItemRecipeLines",
         "MenuItemSetComponents", "Discounts", "Categories", "StockItems", "Warehouses",
         "CashExpenseCategories", "CounterpartyCategories", "PrinterStationTypes",
     };
@@ -63,7 +63,7 @@ public static class SyncTableCatalog
         "AspNetUserRoles", "UserPermissions", "CompanySettings", "Departments", "Positions", "Employees", "EmployeeLeaves",
         "RestaurantSections", "RestaurantTables", "CounterpartyCategories", "Counterparties", "Categories",
         "StockItems", "CashExpenseCategories", "PrinterStationTypes", "Discounts", "MenuCategories",
-        "MenuItemTypes", "MenuItems", "MenuItemBranches", "MenuItemRecipeLines", "MenuItemSetComponents",
+        "MenuItemTypes", "MenuItems", "MenuItemBranches", "MenuItemVariants", "MenuItemRecipeLines", "MenuItemSetComponents",
     };
 
     /// <summary>Columns of the cloud's rows that the restaurant works out and reports up (the cost of goods).</summary>

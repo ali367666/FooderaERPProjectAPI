@@ -320,7 +320,7 @@ public class AnalyticsRepository : IAnalyticsRepository
                 l.Order.OrderNumber,
                 l.Order.ReceiptNumber,
                 TableName = l.Order.Table != null ? l.Order.Table.Name : "",
-                MenuItemName = l.MenuItem.Name,
+                MenuItemName = l.VariantName == null ? l.MenuItem.Name : l.MenuItem.Name + " (" + l.VariantName + ")",
                 l.Quantity,
                 l.UnitPrice,
                 l.GiftedAtUtc,

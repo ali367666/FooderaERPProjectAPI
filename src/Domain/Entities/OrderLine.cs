@@ -11,6 +11,15 @@ public class OrderLine : CompanyEntity<int>
     public int MenuItemId { get; set; }
     public MenuItem MenuItem { get; set; } = default!;
 
+    /// <summary>The size chosen for a product sold in sizes; the name and factor are kept as they were when it was sold.</summary>
+    public int? MenuItemVariantId { get; set; }
+    public string? VariantName { get; set; }
+    /// <summary>How many times the recipe this line uses (the size's factor when it was sold).</summary>
+    public decimal VariantFactor { get; set; } = 1m;
+
+    /// <summary>The product's name, with the size when there is one: "Margarita (30 sm)".</summary>
+    public string DisplayName => string.IsNullOrEmpty(VariantName) ? MenuItem.Name : $"{MenuItem.Name} ({VariantName})";
+
     public int Quantity { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal LineTotal { get; set; }

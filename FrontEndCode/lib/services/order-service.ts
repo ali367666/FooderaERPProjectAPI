@@ -157,6 +157,8 @@ export type SetSelectionInput = {
 export type AddOrderLinePayload = {
   orderId: number;
   menuItemId: number;
+  /** The size, for a product sold in sizes. */
+  menuItemVariantId?: number | null;
   quantity: number;
   note?: string | null;
   holdMinutes?: number | null;
@@ -835,6 +837,7 @@ export async function addOrderLine(payload: AddOrderLinePayload): Promise<OrderD
     const response = await api.post<unknown>("/Orders/lines", {
       orderId: payload.orderId,
       menuItemId: payload.menuItemId,
+      ...(payload.menuItemVariantId != null ? { menuItemVariantId: payload.menuItemVariantId } : {}),
       quantity: payload.quantity,
       note: payload.note ?? null,
       holdMinutes: payload.holdMinutes ?? null,

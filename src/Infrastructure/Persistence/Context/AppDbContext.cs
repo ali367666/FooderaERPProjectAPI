@@ -160,6 +160,7 @@ public class AppDbContext : IdentityDbContext<User, AppRole, int>
     public DbSet<Permission> Permissions { get; set; } = null!;
     public DbSet<RolePermission> RolePermissions { get; set; } = null!;
     public DbSet<UserPermission> UserPermissions { get; set; } = null!;
+    public DbSet<MenuItemVariant> MenuItemVariants { get; set; } = null!;
 
     // Sync between a restaurant's own server and the cloud (docs/offline/Design.md)
     public DbSet<Domain.Entities.Sync.BranchServer> BranchServers { get; set; } = null!;

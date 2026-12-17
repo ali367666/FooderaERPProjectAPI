@@ -1,3 +1,4 @@
+using Application.MenuItems.Dtos;
 using Domain.Enums;
 using FluentValidation;
 
@@ -19,6 +20,11 @@ public class CreateMenuItemCommandValidator : AbstractValidator<CreateMenuItemCo
 
         RuleFor(x => x.Request.Portion)
             .MaximumLength(100);
+
+        RuleForEach(x => x.Request.Variants).SetValidator(new MenuItemVariantInputValidator());
+        RuleFor(x => x.Request.Variants)
+            .Must(v => v is null || v.Select(x => x.Name?.Trim().ToLowerInvariant()).Distinct().Count() == v.Count)
+            .WithMessage("Eyni ad iki ölçüdə təkrarlana bilməz.");
 
         RuleFor(x => x.Request.MenuCategoryId)
             .GreaterThan(0);

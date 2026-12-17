@@ -28,6 +28,7 @@ public class MenuItemRepository : IMenuItemRepository
             .Include(x => x.Printer)
             .Include(x => x.SetPrinter)
             .Include(x => x.Branches)
+            .Include(x => x.Variants)
             .Include(x => x.SetComponents)
                 .ThenInclude(x => x.ComponentMenuItem)
                     .ThenInclude(m => m.Branches)
@@ -39,6 +40,7 @@ public class MenuItemRepository : IMenuItemRepository
         return await _context.MenuItems
             .Include(x => x.StockItem)
             .Include(x => x.Branches)
+            .Include(x => x.Variants)
             .Include(x => x.SetComponents)
                 .ThenInclude(x => x.ComponentMenuItem)
                     .ThenInclude(m => m.Branches)
@@ -56,6 +58,7 @@ public class MenuItemRepository : IMenuItemRepository
             .Include(x => x.Printer)
             .Include(x => x.SetPrinter)
             .Include(x => x.Branches)
+            .Include(x => x.Variants)
             .Where(x => x.CompanyId == companyId)
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);

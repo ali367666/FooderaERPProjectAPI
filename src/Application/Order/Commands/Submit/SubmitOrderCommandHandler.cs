@@ -101,7 +101,7 @@ public class SubmitOrderCommandHandler : IRequestHandler<SubmitOrderCommand, Ord
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,
                 LineTotal = x.LineTotal,

@@ -45,4 +45,7 @@ public class CreateMenuItemRequest
 
     /// <summary>The branches whose menu gets the product; empty = every branch.</summary>
     public List<int> RestaurantIds { get; set; } = new();
+
+    /// <summary>The sizes the product is sold in (empty = sold as it is).</summary>
+    public List<MenuItemVariantInput> Variants { get; set; } = new();
 }

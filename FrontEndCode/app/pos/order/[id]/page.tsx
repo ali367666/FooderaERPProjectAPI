@@ -141,6 +141,8 @@ export default function PosOrderPage() {
   const [activeSubCategoryId, setActiveSubCategoryId] = useState<number | null>(null);
   const [productSearch, setProductSearch] = useState("");
   const [weightDialogItem, setWeightDialogItem] = useState<MenuItem | null>(null);
+  // A product sold in sizes (20 sm / 30 sm / 35 sm): the waiter picks the size before it goes on the order.
+  const [sizeDialogItem, setSizeDialogItem] = useState<MenuItem | null>(null);
   const [setDialogItem, setSetDialogItem] = useState<MenuItem | null>(null);
   const [weightDialogLineId, setWeightDialogLineId] = useState<number | null>(null);
   const [weightKgInput, setWeightKgInput] = useState("");
@@ -682,8 +684,13 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     () => items.filter((i) => soldInBranch(i, order?.restaurantId) && (!isBanquet || i.banquetPrice != null)),
     [items, isBanquet, order?.restaurantId],
   );
-  const displayPrice = (item: MenuItem) =>
-    isBanquet && item.banquetPrice != null ? item.banquetPrice : (item.stationPrice ?? item.price);
+  const activeSizes = (item: MenuItem) => (item.variants ?? []).filter((v) => v.isActive);
+  const displayPrice = (item: MenuItem) => {
+    if (isBanquet && item.banquetPrice != null) return item.banquetPrice;
+    const sizes = activeSizes(item);
+    // A product sold in sizes shows its cheapest size ("from").
+    return sizes.length > 0 ? Math.min(...sizes.map((v) => v.price)) : (item.stationPrice ?? item.price);
+  };
 
   const subCategoriesWithItems = useMemo(() => {
     if (activeCategoryId == null) return [];
@@ -836,11 +843,18 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     }
   };
 
-  const handleAddItem = async (menuItemId: number, quantity = 1) => {
+  const handleAddItem = async (menuItemId: number, quantity = 1, menuItemVariantId?: number) => {
     if (!order || busy || outOfStockIds.has(menuItemId)) return;
+    // Sold in sizes (and not a banquet, which has one price): the size is asked first, whichever way the product was reached.
+    const sized = items.find((i) => i.id === menuItemId);
+    if (sized && menuItemVariantId == null && !isBanquet && activeSizes(sized).length > 0) {
+      setSizeDialogItem(sized);
+      return;
+    }
     setBusy(true);
     try {
-      const updated = await addOrderLine({ orderId: order.id, menuItemId, quantity });
+      const updated = await addOrderLine({ orderId: order.id, menuItemId, quantity, ...(menuItemVariantId != null ? { menuItemVariantId } : {}) });
+      setSizeDialogItem(null);
       setOrder(updated);
       void loadAvailability(order.restaurantId);
       finishSearchPick();
@@ -1768,7 +1782,10 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
           <span className={cn("font-semibold leading-tight", item.imageUrl ? "line-clamp-1 text-sm" : "line-clamp-2 text-base")}>
             {item.name}
           </span>
-          <span className="text-sm font-bold tabular-nums text-primary">{displayPrice(item).toFixed(2)} ₼</span>
+          <span className="text-sm font-bold tabular-nums text-primary">
+            {activeSizes(item).length > 0 && !isBanquet ? "dan " : ""}
+            {displayPrice(item).toFixed(2)} ₼
+          </span>
         </div>
         {isWeightBasedItem(item) && (
           <Scale className="absolute right-2 bottom-2.5 h-4 w-4 text-violet-700" aria-label="Çəki ilə satılır" />
@@ -3121,6 +3138,31 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
               Bağla
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Size dialog: the waiter picks the size of a product sold in sizes */}
+      <Dialog open={sizeDialogItem !== null} onOpenChange={(open) => !open && setSizeDialogItem(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{sizeDialogItem?.name}</DialogTitle>
+            <DialogDescription>Ölçünü seçin</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            {sizeDialogItem &&
+              activeSizes(sizeDialogItem).map((size) => (
+                <Button
+                  key={size.id}
+                  variant="outline"
+                  className="h-14 justify-between text-base"
+                  disabled={busy}
+                  onClick={() => void handleAddItem(sizeDialogItem.id, 1, size.id)}
+                >
+                  <span>{size.name}</span>
+                  <span className="font-bold tabular-nums">{size.price.toFixed(2)} ₼</span>
+                </Button>
+              ))}
+          </div>
         </DialogContent>
       </Dialog>
 

@@ -63,7 +63,10 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
     {
         var menuItem = await _menuItemRepository.GetByIdAsync(line.MenuItemId, companyId, cancellationToken) ?? line.MenuItem;
         var settings = await _companySettingsRepository.GetByCompanyIdAsync(companyId, cancellationToken);
-        var standard = OrderLinePricing.ResolveUnitPrice(menuItem, order.IsDelivery, settings);
+        // A line sold in a size is priced by that size.
+        var standard = line.MenuItemVariantId is not null && menuItem.Variants.FirstOrDefault(v => v.Id == line.MenuItemVariantId) is { } size
+            ? size.Price
+            : OrderLinePricing.ResolveUnitPrice(menuItem, order.IsDelivery, settings);
         return Math.Min(standard, line.UnitPrice);
     }
 
@@ -88,6 +91,9 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
             OrderId = source.OrderId,
             MenuItemId = source.MenuItemId,
             MenuItem = source.MenuItem,
+            MenuItemVariantId = source.MenuItemVariantId,
+            VariantName = source.VariantName,
+            VariantFactor = source.VariantFactor,
             Quantity = quantity,
             UnitPrice = source.UnitPrice,
             Note = source.Note,
@@ -280,6 +286,8 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
         decimal? chosenPrice = null;
         if (parentLine is null && request.Request.PriceType is { } priceType)
         {
+            if (line.MenuItemVariantId is not null)
+                throw new BadRequestException("Ölçülü məhsulun qiyməti ölçüsü ilə müəyyən olunur, qiymət növü dəyişmir.");
             var item = line.MenuItem;
             chosenPrice = priceType switch
             {
@@ -501,7 +509,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 MenuItemType = x.MenuItem.PreparationType.ToString(),
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,

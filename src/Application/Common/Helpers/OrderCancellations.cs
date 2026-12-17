@@ -49,7 +49,7 @@ public static class OrderCancellations
         TableName = order.Table?.Name ?? $"#{order.TableId}",
         IsWholeOrder = false,
         MenuItemId = line.MenuItemId,
-        MenuItemName = line.MenuItem?.Name ?? $"#{line.MenuItemId}",
+        MenuItemName = line.MenuItem is not null ? line.DisplayName : $"#{line.MenuItemId}",
         Quantity = line.Quantity,
         Amount = line.LineTotal,
         Reason = reason,

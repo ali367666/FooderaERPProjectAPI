@@ -94,7 +94,7 @@ public class RestaurantFiscalService : IRestaurantFiscalService
         var lines = JoinAlike(payments
             .SelectMany(p => p.Lines)
             .Select(l => new FiscalReceiptLine(
-                l.OrderLine.MenuItem.Name, l.Quantity, l.OrderLine.UnitPrice, l.Amount, l.OrderLine.MenuItem.VatPercent)));
+                l.OrderLine.DisplayName, l.Quantity, l.OrderLine.UnitPrice, l.Amount, l.OrderLine.MenuItem.VatPercent)));
         AddRest(lines, total);
 
         return new FiscalReceipt(
@@ -109,7 +109,7 @@ public class RestaurantFiscalService : IRestaurantFiscalService
         var lines = JoinAlike(order.Lines
             .Where(l => l.Status != OrderLineStatus.Cancelled && l.LineTotal > 0)
             .Select(l => new FiscalReceiptLine(
-                l.MenuItem.Name, l.Quantity, l.UnitPrice, l.LineTotal, l.MenuItem.VatPercent)));
+                l.DisplayName, l.Quantity, l.UnitPrice, l.LineTotal, l.MenuItem.VatPercent)));
         AddRest(lines, order.TotalAmount);
 
         return new FiscalReceipt(

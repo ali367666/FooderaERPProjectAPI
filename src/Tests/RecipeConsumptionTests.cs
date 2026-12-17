@@ -69,6 +69,32 @@ public class RecipeConsumptionTests
     }
 
     [Fact]
+    public async Task A_size_takes_the_recipe_as_many_times_as_its_factor_says()
+    {
+        var line = Order(2);
+        line.VariantFactor = 0.6m;
+
+        await _service.DeductForOrderLineAsync(line, default);
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(10m - 1.2m, Buns());
+    }
+
+    [Fact]
+    public async Task Putting_a_sized_line_back_returns_what_the_size_took()
+    {
+        var line = Order(2);
+        line.VariantFactor = 1.3m;
+        await _service.DeductForOrderLineAsync(line, default);
+        await _db.SaveChangesAsync();
+
+        await _service.RestoreForOrderLineAsync(line, default);
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(10m, Buns());
+    }
+
+    [Fact]
     public async Task Three_burgers_take_three_buns()
     {
         var line = Order(3);

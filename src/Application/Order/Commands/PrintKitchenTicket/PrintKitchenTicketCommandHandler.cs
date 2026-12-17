@@ -216,7 +216,7 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
             return lines.Select(l => new PrintLine(
                 l.ParentLineId is not null ? "  > " : "",
                 l.Quantity,
-                l.MenuItem?.Name ?? "?",
+                l.MenuItem is not null ? l.DisplayName : "?",
                 l.Note,
                 HoldMinutes(l, now))).ToList();
         }
@@ -225,13 +225,13 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
         var ungroupable = lines.Where(l => l.ParentLineId is not null || HoldMinutes(l, now) is not null).ToList();
 
         var grouped = groupable
-            .GroupBy(l => new { Name = l.MenuItem?.Name ?? "?", l.Note })
+            .GroupBy(l => new { Name = l.MenuItem is not null ? l.DisplayName : "?", l.Note })
             .Select(g => new PrintLine("", g.Sum(x => x.Quantity), g.Key.Name, g.Key.Note, null));
 
         var individual = ungroupable.Select(l => new PrintLine(
             l.ParentLineId is not null ? "  > " : "",
             l.Quantity,
-            l.MenuItem?.Name ?? "?",
+            l.MenuItem is not null ? l.DisplayName : "?",
             l.Note,
             HoldMinutes(l, now)));
 
