@@ -95,6 +95,8 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
             {
                 // One printer being off must not stop the other one from getting its slip.
                 failure = ex;
+                Serilog.Log.Warning(ex, "Ləğv çeki printerə çatmadı: printer {PrinterId} ({PrinterName}), sifariş {OrderId}",
+                    printer.Id, printer.Name, order.Id);
             }
         }
 
@@ -106,8 +108,9 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
             item.PrintedAtUtc = now;
         await _cancellationRepository.SaveChangesAsync(cancellationToken);
 
-        if (failure is not null && delivered.Count < pending.Count)
-            throw new BadRequestException("Ləğv çeki çıxmadı: " + failure.Message);
+        // A slip that did not reach its printer is no error for the till: it stays waiting (PrintedAtUtc empty) and goes out
+        // with the next call for this order.
+        _ = failure;
 
         return pending.Count;
     }

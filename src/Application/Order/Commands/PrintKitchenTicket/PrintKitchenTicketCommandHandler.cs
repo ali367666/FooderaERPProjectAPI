@@ -105,11 +105,12 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
                 await _networkPrinterService.PrintAsync(printer.PrintAddress, printer.Port, content, cancellationToken, printer.Language);
             }
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // The printer did not take it: the lines are not sent, the next OK sends them.
-            await _orderRepository.ReleaseKitchenLinesAsync(claimedIds, CancellationToken.None);
-            throw;
+            // A printer that is off or out of paper must not stop the restaurant: the order is already in the system (the kitchen
+            // screen shows it) and the till goes on. The ticket is not lost silently — the failure is in the log.
+            Serilog.Log.Warning(ex, "Mətbəx çeki printerə çatmadı: printer {PrinterId} ({PrinterName}), sifariş {OrderId}",
+                printer.Id, printer.Name, order.Id);
         }
 
         // ChiefPrint — the head chef gets a copy of every station's ticket on the branch's chief printer.

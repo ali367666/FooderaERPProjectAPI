@@ -593,15 +593,15 @@ public class OrderReceiptEditMarsEmailKitchenTicketTests
     }
 
     [Fact]
-    public async Task When_the_station_printer_fails_the_claimed_lines_are_released_and_the_error_is_rethrown()
+    public async Task When_the_station_printer_fails_the_order_still_goes_to_the_kitchen_without_an_error()
     {
         AddOrder(lines: new[] { (10, 1, 1, 10m, OrderLineStatus.Pending) });
         _network.PrintAsync(default!, default, default!, default).ReturnsForAnyArgs<Task>(_ => throw new InvalidOperationException("offline"));
         var handler = Ticket();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(new PrintKitchenTicketCommand(1, 1), default));
+        await handler.Handle(new PrintKitchenTicketCommand(1, 1), default);
 
-        await _orders.Received(1).ReleaseKitchenLinesAsync(Arg.Is<IReadOnlyCollection<int>>(ids => ids.Contains(10)), Arg.Any<CancellationToken>());
+        await _orders.DidNotReceive().ReleaseKitchenLinesAsync(Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

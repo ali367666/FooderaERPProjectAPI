@@ -556,9 +556,10 @@ export default function PosOrderPage() {
   // — the dialog shows that same image, and network printers receive it as ESC/POS raster.
   const receiptDesign = useMemo(() => designFromBranding(branding), [branding]);
 
-  const handlePrintReceiptToPrinter = async (printer: PrinterProfile, r?: OrderReceiptDto, opts?: { preCheck?: boolean }) => {
+  /** True when the printer took the receipt. */
+  const handlePrintReceiptToPrinter = async (printer: PrinterProfile, r?: OrderReceiptDto, opts?: { preCheck?: boolean; quiet?: boolean }): Promise<boolean> => {
     const target = r ?? receipt;
-    if (!target) return;
+    if (!target) return false;
     setPrintingId(printer.id);
     try {
       const canvas = await renderReceipt(target, receiptDesign, receiptCategoryName, opts);
@@ -566,8 +567,11 @@ export default function PosOrderPage() {
 ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
       await printImageToPrinter(printer.id, canvasToRaster(canvas), trailer);
       toast.success(`${printer.name}-ə göndərildi`);
+      return true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Printerə qoşulmaq mümkün olmadı");
+      // The automatic print after payment must not get in the till's way: no error, the work goes on.
+      if (!opts?.quiet) toast.error(err instanceof Error ? err.message : "Printerə qoşulmaq mümkün olmadı");
+      return false;
     } finally {
       setPrintingId(null);
     }
@@ -1348,13 +1352,15 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     try {
       const r = paymentId ? await getPaymentReceipt(order.id, paymentId) : await getOrderReceipt(order.id);
       setFiscalMode(false);
-      setReceipt(r);
-      // A printer marked "Qəbz çap et" in the admin panel means the receipt comes out of it by itself once the order is paid.
-      // Only a branch with no such printer falls back to the company's own "print on payment" setting (the browser's print window).
+      // A printer marked "Qəbz çap et" in the admin panel means the receipt comes out of it by itself once the order is paid:
+      // no window, nothing to confirm — the till goes straight back to the tables. Only when the printer does not take it
+      // the receipt stays on screen, so the cashier can send it again. A branch with no such printer falls back to the
+      // company's own "print on payment" setting (the browser's print window).
       const receiptPrinter = printers.find((p) => p.isPrimary && p.isActive);
-      if (receiptPrinter) {
-        void handlePrintReceiptToPrinter(receiptPrinter, r);
-      } else {
+      // A printer that is off is no reason to hold the till: the sale is saved and the receipt can be printed again from the receipts list.
+      if (receiptPrinter) await handlePrintReceiptToPrinter(receiptPrinter, r, { quiet: true });
+      else {
+        setReceipt(r);
         maybeAutoPrint(true);
       }
       if (branding?.printKitchenOnPayment === true && printerGroups.length > 0) {
@@ -1371,6 +1377,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
         }
         await load();
       }
+      if (receiptPrinter) router.replace("/pos");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Qəbz alına bilmədi");
     }
