@@ -34,7 +34,7 @@ import {
 } from "@/lib/services/role-permission-service";
 import { toast } from "sonner";
 import { roleDisplayName } from "@/lib/role-labels";
-import { isPermissionForMode } from "@/lib/permission-translations";
+import { isPermissionForMode, translateModuleLabel, translatePermissionLabel } from "@/lib/permission-translations";
 import { getCompanySettingsBranding } from "@/lib/services/company-settings-service";
 import { getCompanyIdFromToken } from "@/lib/jwt-permissions";
 import { getStoredToken } from "@/lib/auth-client";
@@ -102,7 +102,9 @@ export default function RolesPage() {
       if (!map.has(key)) map.set(key, []);
       map.get(key)!.push(p);
     }
-    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    return Array.from(map.entries()).sort((a, b) =>
+      translateModuleLabel(a[0], storeMode).localeCompare(translateModuleLabel(b[0], storeMode), "az"),
+    );
   }, [permissions, storeMode]);
 
   const togglePermission = (id: number) => {
@@ -393,7 +395,7 @@ export default function RolesPage() {
               <div className="mt-2 space-y-3">
                 {groupedPermissions.map(([moduleName, modulePermissions]) => (
                   <div key={moduleName} className="rounded-md border p-3">
-                    <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">{moduleName}</p>
+                    <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">{translateModuleLabel(moduleName, storeMode)}</p>
                     <div className="grid gap-1.5 sm:grid-cols-2">
                       {modulePermissions.map((p) => (
                         <label key={p.id} className="flex items-center gap-2 text-sm font-normal">
@@ -401,7 +403,7 @@ export default function RolesPage() {
                             checked={selectedPermissionIds.has(p.id)}
                             onCheckedChange={() => togglePermission(p.id)}
                           />
-                          {p.displayName || `${p.module}.${p.action}`}
+                          {translatePermissionLabel(p.name, p.displayName || `${p.module}.${p.action}`, storeMode)}
                         </label>
                       ))}
                     </div>

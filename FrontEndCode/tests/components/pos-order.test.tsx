@@ -266,6 +266,29 @@ describe("sending an order on", () => {
   });
 });
 
+describe("a quick sale", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("shows only OK, Kart, Nəğd, Hesab and Çıxış below", async () => {
+    access.permissions.add("Orders.Pay");
+    access.permissions.add("Pos.PrintReceipt");
+    window.history.replaceState(null, "", "/pos/order/90?quick=1");
+    await open({ status: "draft" });
+    const footer = screen.getByRole("button", { name: "Çıxış" }).closest("footer")!;
+    const labels = Array.from(footer.querySelectorAll("button")).map((b) => b.textContent?.trim());
+    expect(labels).toEqual(["OK", "Kart", "Nəğd", "Hesab", "Çıxış"]);
+  });
+
+  it("shows no hall, table or guests above the order — only the receipt number", async () => {
+    window.history.replaceState(null, "", "/pos/order/90?quick=1");
+    await open({ status: "draft" });
+    expect(screen.queryByText("Zal")).toBeNull();
+    expect(screen.queryByText("Masa")).toBeNull();
+    expect(screen.queryByText("Adam")).toBeNull();
+    expect(screen.queryByText("A-90")).not.toBeNull();
+  });
+});
+
 describe("a set", () => {
   const withSet = order({
     lines: [line({ id: 601, menuItemId: 4, menuItemName: "Set menyu" }), line({ id: 602, menuItemId: 2, menuItemName: "Dolma", parentLineId: 601 })],

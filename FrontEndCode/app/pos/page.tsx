@@ -738,16 +738,21 @@ export default function PosTablesPage() {
           </span>
         )}
         <span className="text-lg font-bold leading-none">{table.name}</span>
-        <span className={cn("flex items-center gap-1 text-xs", occupied ? "text-white/80" : "text-muted-foreground")}>
-          <Users className="h-3 w-3" />
-          {table.capacity}
-        </span>
+        {/* An open table shows who opened it (the waiter's account) in place of its seat count. */}
+        {occupied && order?.waiterName && branding?.tableShowWaiter !== false ? (
+          <span className="flex max-w-full items-center gap-1 text-xs text-white/90" title={order.waiterName}>
+            <UserCog className="h-3 w-3 shrink-0" />
+            <span className="truncate">{order.waiterName}</span>
+          </span>
+        ) : (
+          <span className={cn("flex items-center gap-1 text-xs", occupied ? "text-white/80" : "text-muted-foreground")}>
+            <Users className="h-3 w-3" />
+            {table.capacity}
+          </span>
+        )}
         {occupied ? (
           <>
             <span className="text-xs font-medium text-white/90">{statusLabel(status!)}</span>
-            {order?.waiterName && branding?.tableShowWaiter !== false && (
-              <span className="max-w-full truncate text-[11px] text-white/80">{order.waiterName}</span>
-            )}
             {order?.guestCount != null && <span className="text-[11px] text-white/80">{order.guestCount} nəfər</span>}
             {branding?.tableShowTime !== false && (
               <span className="text-[11px] text-white/80">{formatElapsed(order!.openedAt, now.getTime())}</span>

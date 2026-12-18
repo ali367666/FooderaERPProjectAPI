@@ -4,9 +4,9 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 
 const { toast } = vi.hoisted(() => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("sonner", () => ({ toast }));
-const nav = vi.hoisted(() => ({ push: vi.fn() }));
+const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => {
-  const router = { push: nav.push, replace: vi.fn() };
+  const router = { push: nav.push, replace: nav.replace };
   return { useRouter: () => router };
 });
 const pos = vi.hoisted(() => ({ terminal: { companyId: 1, restaurantId: 2 } as { companyId: number; restaurantId: number } }));
@@ -32,6 +32,7 @@ vi.mock("@/lib/services/menu-item-service", () => ({
 }));
 vi.mock("@/lib/services/order-service", () => ({
   createQuickSale: vi.fn(),
+  createOrder: vi.fn(),
   getPaymentBanks: vi.fn(),
   printKitchenTicket: vi.fn(),
   getActiveTakeAwayOrders: vi.fn(),
@@ -52,8 +53,6 @@ import TakeAwayPage from "@/app/pos/take-away/page";
 import WarehouseAdjustPage from "@/app/pos/warehouse-adjust/page";
 import ReturnsPage from "@/app/pos/returns/page";
 import KitchenPage from "@/app/pos/kitchen/page";
-import { getMenuCategories } from "@/lib/services/menu-category-service";
-import { getMenuItems } from "@/lib/services/menu-item-service";
 import * as orders from "@/lib/services/order-service";
 import { getRestaurantTables } from "@/lib/services/restaurant-table-service";
 import * as stock from "@/lib/services/warehouse-stock-service";
@@ -76,60 +75,19 @@ afterEach(() => {
 });
 
 describe("quick sale", () => {
-  const item = (id: number, name: string, extra: object = {}) => ({
-    id, name, price: 5, menuCategoryId: 1, isActive: true, unitId: 1, isSet: false, setGroups: [], restaurantIds: [], ...extra,
-  });
-  const search = () => screen.getByPlaceholderText("Məhsul və ya barkod");
-
-  beforeEach(() => {
-    vi.mocked(getMenuCategories).mockResolvedValue([{ id: 1, name: "İsti", isActive: true, parentCategoryId: null }] as never);
-    vi.mocked(getMenuItems).mockResolvedValue([
-      item(1, "Plov", { barcode: "111" }),
-      item(2, "Kabab", { restaurantIds: [1] }),
-      item(3, "Balıq", { unitId: 2, price: 20, restaurantIds: [2] }),
-      item(4, "Nahar seti", { isSet: true, setGroups: [{ id: 1 }] }),
-    ] as never);
-    vi.mocked(orders.getPaymentBanks).mockResolvedValue([{ id: 7, name: "Bank" }] as never);
-    vi.mocked(orders.createQuickSale).mockResolvedValue({ orderId: 9, receipt: {} } as never);
-  });
-
-  it("shows only what this terminal's branch sells", async () => {
+  it("opens a take-away order on the order screen in quick-sale mode", async () => {
+    vi.mocked(orders.createOrder).mockResolvedValue({ id: 9 } as never);
     await show(<QuickSalePage />);
-    expect(screen.queryByText("Plov")).not.toBeNull();
-    expect(screen.queryByText("Balıq")).not.toBeNull();
-    expect(screen.queryByText("Kabab")).toBeNull();
+    expect(orders.createOrder).toHaveBeenCalledTimes(1);
+    expect(orders.createOrder).toHaveBeenCalledWith({ restaurantId: 2, waiterId: 31, isTakeAway: true });
+    expect(nav.replace).toHaveBeenCalledWith("/pos/order/9?quick=1");
   });
-  it("sells the cart by card to the only bank", async () => {
+  it("stays put with the reason when the order cannot be opened", async () => {
+    vi.mocked(orders.createOrder).mockRejectedValue(new Error("Növbə açıq deyil"));
     await show(<QuickSalePage />);
-    await press(/Plov/);
-    await press(/Plov/);
-    await press("Kart");
-    expect(orders.createQuickSale).toHaveBeenCalledWith(expect.objectContaining({
-      restaurantId: 2, waiterId: 31, items: [{ menuItemId: 1, quantity: 2 }], paymentMethod: "Card", paidAmount: 10, bankId: 7,
-    }));
-  });
-  it("takes a weight typed in kilograms with a comma and sends grams", async () => {
-    await show(<QuickSalePage />);
-    await press(/Balıq/);
-    await fill(screen.getByPlaceholderText("0.000"), "0,25");
-    await press("Əlavə et");
-    await press("Kart");
-    expect(orders.createQuickSale).toHaveBeenCalledWith(expect.objectContaining({ items: [{ menuItemId: 3, quantity: 250 }], paidAmount: 5 }));
-  });
-  it("adds a scanned product and keeps the cart when the sale fails", async () => {
-    vi.mocked(orders.createQuickSale).mockRejectedValue(new Error("Stok çatmır"));
-    await show(<QuickSalePage />);
-    await fill(search(), "111");
-    await act(async () => { fireEvent.keyDown(search(), { key: "Enter" }); });
-    await press("Kart");
-    expect(toast.error).toHaveBeenCalledWith("Stok çatmır");
-    expect(button("Kart").disabled).toBe(false);
-  });
-  it("sends a set with choices to the table screen instead", async () => {
-    await show(<QuickSalePage />);
-    await press(/Nahar seti/);
-    expect(toast.error).toHaveBeenCalled();
-    expect(button("Kart").disabled).toBe(true);
+    expect(toast.error).toHaveBeenCalledWith("Növbə açıq deyil");
+    expect(screen.queryByText("Növbə açıq deyil")).not.toBeNull();
+    expect(nav.replace).not.toHaveBeenCalled();
   });
 });
 

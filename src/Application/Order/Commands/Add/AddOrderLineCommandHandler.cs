@@ -123,6 +123,63 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
             : variant?.Price ?? OrderLinePricing.ResolveUnitPrice(menuItem, order.IsDelivery, settings);
         var quantity = menuItem.IsTimeBased ? 1 : request.Request.Quantity;
 
+        // The same product tapped again raises the quantity of its line instead of adding another one, as long as that
+        // line is still a plain one the kitchen has not got yet. What the kitchen has stays as sent, so more of it goes
+        // on a new line; sets, weighed and timed products, and lines with a note, hold, gift or discount stay apart.
+        var mergeTarget = FindMergeableLine(order, menuItem, variant, effectivePrice, request.Request);
+        if (mergeTarget is not null)
+        {
+            var oldLineValues = JsonSerializer.Serialize(new
+            {
+                mergeTarget.Id,
+                mergeTarget.Quantity,
+                mergeTarget.LineTotal
+            });
+
+            if (mergeTarget.IsStockDeducted)
+                await _recipeStockDeductionService.RestoreForOrderLineAsync(mergeTarget, cancellationToken);
+            mergeTarget.Quantity += quantity;
+            mergeTarget.LineTotal = OrderLinePricing.ComputeLineTotal(mergeTarget);
+            await _recipeStockDeductionService.DeductForOrderLineAsync(mergeTarget, cancellationToken);
+
+            var mergedSubtotal = order.Lines
+                .DistinctBy(x => x.Id)
+                .Where(x => x.Status != OrderLineStatus.Cancelled)
+                .Sum(x => x.LineTotal);
+            order.TotalAmount = Math.Max(0, mergedSubtotal - order.DiscountAmount);
+
+            _orderRepository.Update(order);
+            await _orderRepository.SaveChangesAsync(cancellationToken);
+
+            try
+            {
+                await _auditLogService.LogAsync(
+                    new AuditLogEntry
+                    {
+                        EntityName = "OrderLine",
+                        EntityId = mergeTarget.Id.ToString(),
+                        ActionType = "Update",
+                        OldValues = oldLineValues,
+                        NewValues = JsonSerializer.Serialize(new { mergeTarget.Id, mergeTarget.Quantity, mergeTarget.LineTotal }),
+                        Message = $"Sifarişdəki sətrin sayı artırıldı. Sətir: {mergeTarget.Id}, Sifariş: {order.Id}, Məhsul: {mergeTarget.DisplayName}, Say: {mergeTarget.Quantity}",
+                        IsSuccess = true
+                    },
+                    cancellationToken);
+            }
+            catch (Exception auditEx)
+            {
+                _logger.LogError(
+                    auditEx,
+                    "AddOrderLine (birləşdirmə) audit log yazılarkən xəta baş verdi. OrderLineId: {OrderLineId}, OrderId: {OrderId}",
+                    mergeTarget.Id,
+                    order.Id);
+            }
+
+            var mergedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken)
+                ?? throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            return ToResponse(mergedOrder);
+        }
+
         var orderLine = new OrderLine
         {
             OrderId = order.Id,
@@ -262,6 +319,39 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
             orderLine.Id,
             order.Id);
 
+        return ToResponse(updatedOrder);
+    }
+
+    /// <summary>
+    /// The line a repeated tap of the same product adds to: a plain, unsent line of that product in that size at that
+    /// price. Null when there is none, and the tap then adds a new line.
+    /// </summary>
+    private static OrderLine? FindMergeableLine(
+        Domain.Entities.Order order, MenuItem menuItem, MenuItemVariant? variant, decimal unitPrice, AddOrderLineRequest request)
+    {
+        if (menuItem.IsSet || menuItem.IsTimeBased || OrderLinePricing.IsWeightBased(menuItem.UnitId))
+            return null;
+        if (!string.IsNullOrWhiteSpace(request.Note) || request.HoldMinutes is > 0)
+            return null;
+
+        var lines = order.Lines.DistinctBy(x => x.Id).ToList();
+        return lines.LastOrDefault(x =>
+            x.MenuItemId == menuItem.Id
+            && x.MenuItemVariantId == variant?.Id
+            && x.ParentLineId is null
+            && !lines.Any(c => c.ParentLineId == x.Id)
+            && x.UnitPrice == unitPrice
+            && !x.IsGift
+            && x.DiscountAmount == 0
+            && string.IsNullOrWhiteSpace(x.Note)
+            && x.HoldUntilUtc is null
+            && x.KitchenPrintedAt is null
+            && (x.Status == OrderLineStatus.Pending
+                || (x.Status == OrderLineStatus.Ready && x.PreparationType == PreparationType.None)));
+    }
+
+    private static OrderResponse ToResponse(Domain.Entities.Order updatedOrder)
+    {
         return new OrderResponse
         {
             Id = updatedOrder.Id,
