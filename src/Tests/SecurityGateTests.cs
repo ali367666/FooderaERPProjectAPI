@@ -29,6 +29,41 @@ public class SecurityGateTests
         return Task.FromResult("done");
     };
 
+    // ---- CompanySelectedBehavior ----
+
+    private sealed record CreateThingCommand(Dto Request) : IRequest<string>;
+    private sealed record ListThingsQuery(int RestaurantId) : IRequest<string>;
+    private sealed class CompanyDto { public int RestaurantId { get; set; } public int CompanyId { get; set; } }
+    private sealed record CreateEmployeeCommand(CompanyDto Request) : IRequest<string>;
+
+    private Task<string> WithoutCompany<T>(T request, bool superAdmin = true) where T : notnull
+    {
+        _user.IsSuperAdmin.Returns(superAdmin);
+        _user.CompanyId.Returns(0);
+        return new CompanySelectedBehavior<T, string>(_user).Handle(request, Next(), default);
+    }
+
+    [Fact]
+    public async Task The_superadmin_without_a_company_cannot_create_something_under_a_branch()
+    {
+        await Assert.ThrowsAsync<BadRequestException>(() => WithoutCompany(new CreateThingCommand(new Dto { RestaurantId = 10 })));
+        Assert.False(_reached);
+    }
+
+    [Fact]
+    public async Task A_command_that_carries_the_company_is_let_through_without_a_picked_company()
+    {
+        Assert.Equal("done", await WithoutCompany(new CreateEmployeeCommand(new CompanyDto { RestaurantId = 10, CompanyId = 3 })));
+    }
+
+    [Fact]
+    public async Task Reading_and_commands_without_a_branch_are_not_blocked_and_nor_is_a_normal_user()
+    {
+        Assert.Equal("done", await WithoutCompany(new ListThingsQuery(10)));
+        Assert.Equal("done", await WithoutCompany(new CreateThingCommand(new Dto())));
+        Assert.Equal("done", await WithoutCompany(new CreateThingCommand(new Dto { RestaurantId = 10 }), superAdmin: false));
+    }
+
     // ---- RestaurantOwnershipBehavior ----
 
     private sealed record Direct(int RestaurantId, int TableId = 0) : IRequest<string>;
