@@ -22,8 +22,10 @@ public class UpdateRestaurantSectionCommandHandler : IRequestHandler<UpdateResta
         var companyId = _currentUserService.CompanyId;
         var dto = request.Request;
 
-        var section = await _repository.GetByIdAsync(dto.Id, companyId, cancellationToken);
-        if (section is null)
+        var section = companyId > 0
+            ? await _repository.GetByIdAsync(dto.Id, companyId, cancellationToken)
+            : await _repository.GetByIdInAnyCompanyAsync(dto.Id, cancellationToken);
+        if (section is null || !_currentUserService.CanAccessCompany(section.CompanyId))
             throw new NotFoundException("Bölmə tapılmadı.");
 
         var name = dto.Name.Trim();

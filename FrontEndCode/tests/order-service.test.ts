@@ -166,7 +166,7 @@ describe("changing orders", () => {
     expect(mocked.put).toHaveBeenLastCalledWith("/Orders", { id: 7, restaurantId: 2, tableId: 5, waiterId: 3, note: null, status: null });
     await orders.updateOrderLine({ id: 11, quantity: 2, isGift: true });
     expect(mocked.put).toHaveBeenLastCalledWith("/Orders/lines", {
-      id: 11, quantity: 2, note: null, status: null, unitPrice: null, priceType: null, isGift: true, discountAmount: null,
+      id: 11, quantity: 2, note: null, status: null, unitPrice: null, priceType: null, isGift: true, discountAmount: null, cancelReason: null, cancelNote: null,
     });
     await orders.addOrderLine({ orderId: 7, menuItemId: 4, quantity: 1 });
     expect(mocked.post).toHaveBeenLastCalledWith("/Orders/lines", { orderId: 7, menuItemId: 4, quantity: 1, note: null, holdMinutes: null, setSelections: [] });

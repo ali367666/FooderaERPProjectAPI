@@ -11,9 +11,9 @@ public static class SyncTableCatalog
     public static readonly IReadOnlySet<string> CloudOwned = new HashSet<string>
     {
         "AspNetRoles", "AspNetRoleClaims", "AspNetUsers", "AspNetUserClaims", "AspNetUserLogins",
-        "AspNetUserRoles", "Permissions", "RolePermissions", "Companies", "Restaurants", "RestaurantSettings",
+        "AspNetUserRoles", "UserPermissions", "Permissions", "RolePermissions", "Companies", "Restaurants", "RestaurantSettings",
         "RestaurantSections", "CompanySettings", "Departments", "Positions", "Employees", "EmployeeLeaves",
-        "MenuCategories", "MenuItemTypes", "MenuItems", "MenuItemBranches", "MenuItemRecipeLines",
+        "MenuCategories", "MenuItemTypes", "MenuItems", "MenuItemBranches", "MenuItemVariants", "MenuItemRecipeLines",
         "MenuItemSetComponents", "Discounts", "Categories", "StockItems", "Warehouses",
         "CashExpenseCategories", "CounterpartyCategories", "PrinterStationTypes",
     };
@@ -60,10 +60,10 @@ public static class SyncTableCatalog
     {
         "Companies", "Permissions", "Restaurants", "RestaurantSettings", "Warehouses", "AspNetRoles",
         "AspNetRoleClaims", "RolePermissions", "AspNetUsers", "AspNetUserClaims", "AspNetUserLogins",
-        "AspNetUserRoles", "CompanySettings", "Departments", "Positions", "Employees", "EmployeeLeaves",
+        "AspNetUserRoles", "UserPermissions", "CompanySettings", "Departments", "Positions", "Employees", "EmployeeLeaves",
         "RestaurantSections", "RestaurantTables", "CounterpartyCategories", "Counterparties", "Categories",
         "StockItems", "CashExpenseCategories", "PrinterStationTypes", "Discounts", "MenuCategories",
-        "MenuItemTypes", "MenuItems", "MenuItemBranches", "MenuItemRecipeLines", "MenuItemSetComponents",
+        "MenuItemTypes", "MenuItems", "MenuItemBranches", "MenuItemVariants", "MenuItemRecipeLines", "MenuItemSetComponents",
     };
 
     /// <summary>Columns of the cloud's rows that the restaurant works out and reports up (the cost of goods).</summary>

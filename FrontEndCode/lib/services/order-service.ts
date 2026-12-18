@@ -157,6 +157,8 @@ export type SetSelectionInput = {
 export type AddOrderLinePayload = {
   orderId: number;
   menuItemId: number;
+  /** The size, for a product sold in sizes. */
+  menuItemVariantId?: number | null;
   quantity: number;
   note?: string | null;
   holdMinutes?: number | null;
@@ -182,6 +184,9 @@ export type UpdateOrderLinePayload = {
   priceType?: number | null;
   isGift?: boolean | null;
   discountAmount?: number | null;
+  /** Needed when the quantity of a product already sent to the kitchen is lowered. */
+  cancelReason?: string | null;
+  cancelNote?: string | null;
 };
 
 export function getOrderStatusValue(status: unknown): number {
@@ -832,6 +837,7 @@ export async function addOrderLine(payload: AddOrderLinePayload): Promise<OrderD
     const response = await api.post<unknown>("/Orders/lines", {
       orderId: payload.orderId,
       menuItemId: payload.menuItemId,
+      ...(payload.menuItemVariantId != null ? { menuItemVariantId: payload.menuItemVariantId } : {}),
       quantity: payload.quantity,
       note: payload.note ?? null,
       holdMinutes: payload.holdMinutes ?? null,
@@ -857,6 +863,8 @@ export async function updateOrderLine(payload: UpdateOrderLinePayload): Promise<
       priceType: payload.priceType ?? null,
       isGift: payload.isGift ?? null,
       discountAmount: payload.discountAmount ?? null,
+      cancelReason: payload.cancelReason ?? null,
+      cancelNote: payload.cancelNote ?? null,
     });
     assertApiSuccess(response.data);
     const row = normalizeOrder(unwrapData<unknown>(response.data));
@@ -891,6 +899,18 @@ export async function printKitchenTicket(id: number, printerId: number, pin?: st
     return Number.isFinite(count) ? count : 0;
   } catch (error) {
     throw toApiFormError(error, "Failed to print kitchen ticket");
+  }
+}
+
+/** Prints the cancellation slips (kitchen station and cashier) of products cancelled after they were sent. Returns how many products were on them. */
+export async function printOrderCancellations(id: number): Promise<number> {
+  try {
+    const response = await api.post<unknown>(`/Orders/${id}/print-cancellations`);
+    const data = unwrapData<unknown>(response.data);
+    const count = Number(data ?? response.data);
+    return Number.isFinite(count) ? count : 0;
+  } catch (error) {
+    throw toApiFormError(error, "Failed to print cancellation slip");
   }
 }
 

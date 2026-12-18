@@ -55,7 +55,7 @@ public class GetOrderPaymentsQueryHandler : IRequestHandler<GetOrderPaymentsQuer
                 Lines = p.Lines.Select(l => new OrderPaymentLineResponse
                 {
                     OrderLineId = l.OrderLineId,
-                    MenuItemName = l.OrderLine.MenuItem.Name,
+                    MenuItemName = l.OrderLine.DisplayName,
                     Quantity = l.Quantity,
                     Amount = l.Amount
                 }).ToList()

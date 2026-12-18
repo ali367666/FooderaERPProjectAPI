@@ -26,6 +26,8 @@ public class WarehouseStockConfiguration : IEntityTypeConfiguration<WarehouseSto
             .IsRequired()
             .HasPrecision(18, 4);
 
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
         builder.HasIndex(x => new { x.CompanyId, x.WarehouseId, x.StockItemId })
             .IsUnique();
 

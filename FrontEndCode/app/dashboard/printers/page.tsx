@@ -72,6 +72,8 @@ export default function PrintersPage() {
   const [name, setName] = useState("");
   const [stationTypeId, setStationTypeId] = useState<string>("");
   const [ipAddress, setIpAddress] = useState("");
+  // The printer picked with the magnifier: reached by its Windows name when it has no network address.
+  const [windowsName, setWindowsName] = useState("");
   const [port, setPort] = useState("9100");
   const [isActive, setIsActive] = useState(true);
   const [isPrimary, setIsPrimary] = useState(false);
@@ -203,6 +205,7 @@ export default function PrintersPage() {
     setName("");
     setStationTypeId("");
     setIpAddress("");
+    setWindowsName("");
     setPort("9100");
     setIsActive(true);
     setIsPrimary(false);
@@ -223,6 +226,7 @@ export default function PrintersPage() {
     setName(target.name);
     setStationTypeId(String(target.stationTypeId));
     setIpAddress(target.ipAddress);
+    setWindowsName(target.windowsName ?? "");
     setPort(String(target.port));
     setIsActive(target.isActive);
     setIsPrimary(target.isPrimary);
@@ -261,26 +265,28 @@ export default function PrintersPage() {
   const handleSave = async () => {
     const rid = Number(restaurantId);
     const portNum = Number(port);
-    const stationId = Number(stationTypeId);
+    // The form no longer asks for a station: a new printer is a receipt printer ("Kassa"); an existing one keeps its own.
+    const receiptStation = stationTypes.find((s) => s.name.trim().toLocaleLowerCase("az") === "kassa");
+    const stationId = editingId != null ? Number(stationTypeId) : (receiptStation?.id ?? Number(stationTypes[0]?.id));
     if (!name.trim()) {
       toast.error("Printer adı vacibdir.");
       return;
     }
     if (!Number.isFinite(stationId) || stationId <= 0) {
-      toast.error("Stansiya seçilməlidir.");
+      toast.error("Printer növü tapılmadı. Səhifəni yeniləyib yenidən cəhd edin.");
       return;
     }
-    if (!ipAddress.trim()) {
-      toast.error("IP ünvanı vacibdir.");
+    if (!ipAddress.trim() && !windowsName.trim()) {
+      toast.error("Printeri axtarış (lupa) düyməsi ilə seçin.");
       return;
     }
-    if (!Number.isFinite(portNum) || portNum <= 0) {
-      toast.error("Port düzgün deyil.");
+    if (!windowsName.trim() && (!Number.isFinite(portNum) || portNum <= 0)) {
+      toast.error("Printerin portu düzgün deyil. Printeri lupa ilə yenidən seçin.");
       return;
     }
     setSaving(true);
     try {
-      const payload = { restaurantId: rid, name: name.trim(), stationTypeId: stationId, ipAddress: ipAddress.trim(), port: portNum, isActive, isPrimary, isChiefPrinter, language: Number(language), opensDrawer };
+      const payload = { restaurantId: rid, name: name.trim(), stationTypeId: stationId, ipAddress: windowsName.trim() ? "" : ipAddress.trim(), windowsName: windowsName.trim() || null, port: windowsName.trim() ? 9100 : portNum, isActive, isPrimary, isChiefPrinter, language: Number(language), opensDrawer };
       if (editingId == null) {
         await createPrinter(payload);
         toast.success("Printer əlavə edildi.");
@@ -312,10 +318,19 @@ export default function PrintersPage() {
   };
 
   const handlePickDiscovered = (p: DiscoveredPrinter) => {
-    if (!p.ipAddress) return;
-    setIpAddress(p.ipAddress);
-    setPort(String(p.port));
-    if (!name.trim()) setName(p.name);
+    // A printer with a network address is reached through it; a USB one through its Windows name.
+    if (p.ipAddress) {
+      setIpAddress(p.ipAddress);
+      setPort(String(p.port));
+      setWindowsName("");
+    } else if (p.windowsName) {
+      setIpAddress("");
+      setPort("9100");
+      setWindowsName(p.windowsName);
+    } else {
+      return;
+    }
+    setName(p.name);
     setDiscoverOpen(false);
   };
 
@@ -326,7 +341,7 @@ export default function PrintersPage() {
         printerId: p.id,
         name: p.name,
         stationLabel: p.stationTypeName,
-        address: `${p.ipAddress}:${p.port}`,
+        address: p.windowsName ? `${p.windowsName} (Windows)` : `${p.ipAddress}:${p.port}`,
         isActive: p.isActive,
         isPrimary: p.isPrimary,
         isChiefPrinter: p.isChiefPrinter,
@@ -351,8 +366,7 @@ export default function PrintersPage() {
         </span>
       ),
     },
-    { key: "stationLabel" as const, label: "Stansiya" },
-    { key: "address" as const, label: "IP:Port" },
+    { key: "address" as const, label: "Printer" },
     {
       key: "isActive" as const,
       label: "Status",
@@ -380,67 +394,8 @@ export default function PrintersPage() {
       <div>
         <h1 className="text-3xl font-bold text-foreground">Printerlər</h1>
         <p className="text-muted-foreground mt-1">
-          Filialın şəbəkə printerlərini qeydə alın — IP ünvanı ilə birbaşa çap.
+          Filialın çek printerlərini seçin. Lupa düyməsi kompüterdə quraşdırılmış və şəbəkədəki printerləri özü tapır.
         </p>
-      </div>
-
-      <div className="rounded-xl border bg-card p-4">
-        <h2 className="mb-1 text-lg font-semibold">Stansiyalar</h2>
-        <p className="mb-3 text-sm text-muted-foreground">
-          Öz stansiya adlarınızı yaradın (məs. Mətbəx, Qəlyan, Şirniyyat) — printer əlavə edərkən bu siyahıdan seçəcəksiniz.
-        </p>
-
-        <div className="mb-3 flex flex-wrap gap-2">
-          {stationTypesLoading && <p className="text-sm text-muted-foreground">Yüklənir…</p>}
-          {!stationTypesLoading && stationTypes.length === 0 && (
-            <p className="text-sm text-muted-foreground">Hələ stansiya yoxdur.</p>
-          )}
-          {stationTypes.map((s) =>
-            editingStationId === s.id ? (
-              <div key={s.id} className="flex items-center gap-1 rounded-full border bg-background px-2 py-1">
-                <Input
-                  autoFocus
-                  className="h-7 w-32 text-sm"
-                  value={editingStationName}
-                  onChange={(e) => setEditingStationName(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && void handleSaveStationEdit(s.id)}
-                />
-                <Button size="sm" className="h-7 px-2" disabled={savingStation} onClick={() => void handleSaveStationEdit(s.id)}>
-                  OK
-                </Button>
-              </div>
-            ) : (
-              <span
-                key={s.id}
-                className="flex items-center gap-2 rounded-full border bg-muted px-3 py-1.5 text-sm"
-              >
-                <button type="button" onClick={() => startEditStation(s)} className="hover:underline">
-                  {s.name}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDeleteStation(s)}
-                  className="text-muted-foreground hover:text-destructive"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </span>
-            ),
-          )}
-        </div>
-
-        <div className="flex max-w-sm items-center gap-2">
-          <Input
-            value={newStationName}
-            onChange={(e) => setNewStationName(e.target.value)}
-            placeholder="Yeni stansiya adı"
-            onKeyDown={(e) => e.key === "Enter" && void handleAddStation()}
-          />
-          <Button size="sm" disabled={savingStation} onClick={() => void handleAddStation()}>
-            <Plus className="mr-1 h-4 w-4" />
-            Əlavə et
-          </Button>
-        </div>
       </div>
 
       <div className="max-w-xs">
@@ -485,56 +440,32 @@ export default function PrintersPage() {
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>{editingId != null ? "Printeri redaktə et" : "Printer əlavə et"}</DialogTitle>
-              <DialogDescription>Şəbəkə printerinin adı, stansiyası və IP ünvanı.</DialogDescription>
+              <DialogDescription>Printerin adının yanındakı lupa ilə printeri seçin.</DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3">
               <div>
                 <Label htmlFor="pr-name">Ad</Label>
-                <Input id="pr-name" className="mt-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="Mətbəx printeri" />
-              </div>
-              <div>
-                <Label htmlFor="pr-station">Stansiya</Label>
-                <select
-                  id="pr-station"
-                  className={selectClass + " mt-1"}
-                  value={stationTypeId}
-                  onChange={(e) => setStationTypeId(e.target.value)}
-                >
-                  <option value="">Stansiya seçin</option>
-                  {stationTypes.map((s) => (
-                    <option key={s.id} value={String(s.id)}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-                {stationTypes.length === 0 && (
+                <div className="mt-1 flex gap-1">
+                  <Input id="pr-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Çek printeri" />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="shrink-0"
+                    title="Kompüterdə və şəbəkədə olan printerləri tap"
+                    onClick={() => void handleDiscover()}
+                  >
+                    <Search className="h-4 w-4" />
+                  </Button>
+                </div>
+                {windowsName || ipAddress ? (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Əvvəlcə yuxarıdakı "Stansiyalar" bölümündən bir stansiya yaradın.
+                    Seçilib: {windowsName ? `${windowsName} (bu kompüterdəki printer)` : `${ipAddress}:${port}`}
                   </p>
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">Printeri seçmək üçün lupa düyməsinə basın.</p>
                 )}
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="col-span-2">
-                  <Label htmlFor="pr-ip">IP ünvanı</Label>
-                  <div className="mt-1 flex gap-1">
-                    <Input id="pr-ip" value={ipAddress} onChange={(e) => setIpAddress(e.target.value)} placeholder="192.168.1.50" />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="shrink-0"
-                      title="Kompüterdə və şəbəkədə olan printerləri tap"
-                      onClick={() => void handleDiscover()}
-                    >
-                      <Search className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-                <div>
-                  <Label htmlFor="pr-port">Port</Label>
-                  <Input id="pr-port" className="mt-1" value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} />
-                </div>
               </div>
               <div>
                 <Label htmlFor="pr-language">Printer dili</Label>
@@ -566,19 +497,9 @@ export default function PrintersPage() {
               <div className="flex items-center gap-2">
                 <Checkbox id="pr-primary" checked={isPrimary} onCheckedChange={(v) => setIsPrimary(v === true)} />
                 <Label htmlFor="pr-primary" className="text-sm font-normal">
-                  Əsas (Kassa) printer — sifariş ekranında ilk sırada göstərilir və avtomatik çapda istifadə olunur
+                  Qəbz çap et — hesab ödənəndə çek avtomatik bu printerdən çıxsın
                 </Label>
               </div>
-              <div className="flex items-center gap-2">
-                <Checkbox id="pr-chief" checked={isChiefPrinter} onCheckedChange={(v) => setIsChiefPrinter(v === true)} />
-                <Label htmlFor="pr-chief" className="text-sm font-normal">
-                  Şef printeri (ChiefPrint) — "ChiefPrint" ayarı aktivdirsə, bütün mətbəx çeklərinin nüsxəsi bu printerə çıxır
-                </Label>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Hansı məhsulların bu printerə çap olunacağını "Menu məhsulları" bölümündə hər məhsulun öz
-                formasından təyin edin.
-              </p>
             </div>
 
             <div className="mt-4 flex justify-end gap-2">
@@ -610,7 +531,7 @@ export default function PrintersPage() {
                 <button
                   key={`${p.source}-${p.name}-${p.ipAddress ?? ""}`}
                   type="button"
-                  disabled={!p.ipAddress}
+                  disabled={!p.ipAddress && !p.windowsName}
                   onClick={() => handlePickDiscovered(p)}
                   className="flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left text-sm hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -622,9 +543,7 @@ export default function PrintersPage() {
                   <span className="flex-1">
                     <span className="block font-medium">{p.name}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {p.ipAddress
-                        ? `${p.ipAddress}:${p.port}`
-                        : "Yerli (USB/virtual) printer — şəbəkə ünvanı yoxdur, seçilə bilməz"}
+                      {p.ipAddress ? `${p.ipAddress}:${p.port}` : "Bu kompüterə qoşulmuş printer (USB)"}
                     </span>
                   </span>
                 </button>

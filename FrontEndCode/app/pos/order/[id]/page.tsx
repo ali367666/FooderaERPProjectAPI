@@ -37,6 +37,7 @@ import {
   setOrderDeliveryDriver,
   setOrderCounterparty,
   printKitchenTicket,
+  printOrderCancellations,
   submitOrder,
   sendMars,
   markBillPrinted,
@@ -140,6 +141,8 @@ export default function PosOrderPage() {
   const [activeSubCategoryId, setActiveSubCategoryId] = useState<number | null>(null);
   const [productSearch, setProductSearch] = useState("");
   const [weightDialogItem, setWeightDialogItem] = useState<MenuItem | null>(null);
+  // A product sold in sizes (20 sm / 30 sm / 35 sm): the waiter picks the size before it goes on the order.
+  const [sizeDialogItem, setSizeDialogItem] = useState<MenuItem | null>(null);
   const [setDialogItem, setSetDialogItem] = useState<MenuItem | null>(null);
   const [weightDialogLineId, setWeightDialogLineId] = useState<number | null>(null);
   const [weightKgInput, setWeightKgInput] = useState("");
@@ -555,9 +558,10 @@ export default function PosOrderPage() {
   // — the dialog shows that same image, and network printers receive it as ESC/POS raster.
   const receiptDesign = useMemo(() => designFromBranding(branding), [branding]);
 
-  const handlePrintReceiptToPrinter = async (printer: PrinterProfile, r?: OrderReceiptDto, opts?: { preCheck?: boolean }) => {
+  /** True when the printer took the receipt. */
+  const handlePrintReceiptToPrinter = async (printer: PrinterProfile, r?: OrderReceiptDto, opts?: { preCheck?: boolean; quiet?: boolean }): Promise<boolean> => {
     const target = r ?? receipt;
-    if (!target) return;
+    if (!target) return false;
     setPrintingId(printer.id);
     try {
       const canvas = await renderReceipt(target, receiptDesign, receiptCategoryName, opts);
@@ -565,8 +569,11 @@ export default function PosOrderPage() {
 ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
       await printImageToPrinter(printer.id, canvasToRaster(canvas), trailer);
       toast.success(`${printer.name}-ə göndərildi`);
+      return true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Printerə qoşulmaq mümkün olmadı");
+      // The automatic print after payment must not get in the till's way: no error, the work goes on.
+      if (!opts?.quiet) toast.error(err instanceof Error ? err.message : "Printerə qoşulmaq mümkün olmadı");
+      return false;
     } finally {
       setPrintingId(null);
     }
@@ -677,8 +684,13 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     () => items.filter((i) => soldInBranch(i, order?.restaurantId) && (!isBanquet || i.banquetPrice != null)),
     [items, isBanquet, order?.restaurantId],
   );
-  const displayPrice = (item: MenuItem) =>
-    isBanquet && item.banquetPrice != null ? item.banquetPrice : (item.stationPrice ?? item.price);
+  const activeSizes = (item: MenuItem) => (item.variants ?? []).filter((v) => v.isActive);
+  const displayPrice = (item: MenuItem) => {
+    if (isBanquet && item.banquetPrice != null) return item.banquetPrice;
+    const sizes = activeSizes(item);
+    // A product sold in sizes shows its cheapest size ("from").
+    return sizes.length > 0 ? Math.min(...sizes.map((v) => v.price)) : (item.stationPrice ?? item.price);
+  };
 
   const subCategoriesWithItems = useMemo(() => {
     if (activeCategoryId == null) return [];
@@ -831,11 +843,18 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     }
   };
 
-  const handleAddItem = async (menuItemId: number, quantity = 1) => {
+  const handleAddItem = async (menuItemId: number, quantity = 1, menuItemVariantId?: number) => {
     if (!order || busy || outOfStockIds.has(menuItemId)) return;
+    // Sold in sizes (and not a banquet, which has one price): the size is asked first, whichever way the product was reached.
+    const sized = items.find((i) => i.id === menuItemId);
+    if (sized && menuItemVariantId == null && !isBanquet && activeSizes(sized).length > 0) {
+      setSizeDialogItem(sized);
+      return;
+    }
     setBusy(true);
     try {
-      const updated = await addOrderLine({ orderId: order.id, menuItemId, quantity });
+      const updated = await addOrderLine({ orderId: order.id, menuItemId, quantity, ...(menuItemVariantId != null ? { menuItemVariantId } : {}) });
+      setSizeDialogItem(null);
       setOrder(updated);
       void loadAvailability(order.restaurantId);
       finishSearchPick();
@@ -998,6 +1017,16 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
    * Removing a product that was already sent to the kitchen needs a reason (ləğvlər hesabatı);
    * one still only on the screen is removed straight away. Returns false if the user backed out.
    */
+  // What was cancelled after it reached the kitchen is printed for the station's printer and the cashier's. A slip that does
+  // not come out is not lost: the next cancellation of this order sends it again.
+  const printCancellationSlip = async (orderId: number) => {
+    try {
+      await printOrderCancellations(orderId);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Ləğv çeki çıxmadı");
+    }
+  };
+
   const removeLineWithReason = async (lineId: number): Promise<boolean> => {
     if (!order) return false;
     const line = order.lines.find((l) => l.id === lineId);
@@ -1008,6 +1037,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     }
     const updated = await deleteOrderLine(lineId, cancel ?? undefined);
     setOrder(updated);
+    if (cancel) void printCancellationSlip(updated.id);
     // Deleting the focused line moves focus to the line above it (or the next one when it was first).
     if (selectedLineId === lineId) {
       const before = order.lines.filter((l) => l.parentLineId == null && l.id !== lineId);
@@ -1028,8 +1058,22 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
       if (newQty <= 0) {
         await removeLineWithReason(lineId);
       } else {
-        const updated = await updateOrderLine({ id: lineId, quantity: newQty });
+        // Lowering what the kitchen already has is a partial cancellation: it needs a reason and a slip.
+        const sent = delta < 0 && order.lines.some((l) => (l.id === lineId || l.parentLineId === lineId) && l.kitchenPrintedAt != null);
+        let cancel: { reason: string; note?: string } | null = null;
+        if (sent) {
+          const name = order.lines.find((l) => l.id === lineId)?.menuItemName ?? "";
+          cancel = await askCancelReason(`"${name}" miqdarını azalt (${-delta} ədəd ləğv)`);
+          if (!cancel) return;
+        }
+        const updated = await updateOrderLine({
+          id: lineId,
+          quantity: newQty,
+          // Only a lowered quantity of something already sent carries a reason.
+          ...(cancel ? { cancelReason: cancel.reason, cancelNote: cancel.note ?? null } : {}),
+        });
         setOrder(updated);
+        if (cancel) void printCancellationSlip(updated.id);
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Sətir yenilənmədi");
@@ -1322,11 +1366,16 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     try {
       const r = paymentId ? await getPaymentReceipt(order.id, paymentId) : await getOrderReceipt(order.id);
       setFiscalMode(false);
-      setReceipt(r);
-      maybeAutoPrint(true);
-      if (branding?.printAutoOnPayment === true) {
-        const primaryPrinter = printers.find((p) => p.isPrimary);
-        if (primaryPrinter) void handlePrintReceiptToPrinter(primaryPrinter, r);
+      // A printer marked "Qəbz çap et" in the admin panel means the receipt comes out of it by itself once the order is paid:
+      // no window, nothing to confirm — the till goes straight back to the tables. Only when the printer does not take it
+      // the receipt stays on screen, so the cashier can send it again. A branch with no such printer falls back to the
+      // company's own "print on payment" setting (the browser's print window).
+      const receiptPrinter = printers.find((p) => p.isPrimary && p.isActive);
+      // A printer that is off is no reason to hold the till: the sale is saved and the receipt can be printed again from the receipts list.
+      if (receiptPrinter) await handlePrintReceiptToPrinter(receiptPrinter, r, { quiet: true });
+      else {
+        setReceipt(r);
+        maybeAutoPrint(true);
       }
       if (branding?.printKitchenOnPayment === true && printerGroups.length > 0) {
         for (const group of printerGroups) {
@@ -1342,6 +1391,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
         }
         await load();
       }
+      if (receiptPrinter) router.replace("/pos");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Qəbz alına bilmədi");
     }
@@ -1732,7 +1782,10 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
           <span className={cn("font-semibold leading-tight", item.imageUrl ? "line-clamp-1 text-sm" : "line-clamp-2 text-base")}>
             {item.name}
           </span>
-          <span className="text-sm font-bold tabular-nums text-primary">{displayPrice(item).toFixed(2)} ₼</span>
+          <span className="text-sm font-bold tabular-nums text-primary">
+            {activeSizes(item).length > 0 && !isBanquet ? "dan " : ""}
+            {displayPrice(item).toFixed(2)} ₼
+          </span>
         </div>
         {isWeightBasedItem(item) && (
           <Scale className="absolute right-2 bottom-2.5 h-4 w-4 text-violet-700" aria-label="Çəki ilə satılır" />
@@ -3085,6 +3138,31 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
               Bağla
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Size dialog: the waiter picks the size of a product sold in sizes */}
+      <Dialog open={sizeDialogItem !== null} onOpenChange={(open) => !open && setSizeDialogItem(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{sizeDialogItem?.name}</DialogTitle>
+            <DialogDescription>Ölçünü seçin</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            {sizeDialogItem &&
+              activeSizes(sizeDialogItem).map((size) => (
+                <Button
+                  key={size.id}
+                  variant="outline"
+                  className="h-14 justify-between text-base"
+                  disabled={busy}
+                  onClick={() => void handleAddItem(sizeDialogItem.id, 1, size.id)}
+                >
+                  <span>{size.name}</span>
+                  <span className="font-bold tabular-nums">{size.price.toFixed(2)} ₼</span>
+                </Button>
+              ))}
+          </div>
         </DialogContent>
       </Dialog>
 

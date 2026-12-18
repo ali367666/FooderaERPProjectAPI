@@ -14,6 +14,12 @@ public class WarehouseStock : CompanyEntity<int>
 
     public decimal Quantity { get; set; }
 
+    /// <summary>
+    /// Concurrency token (the row's own version in PostgreSQL): two orders taking the last cola at the same moment cannot both
+    /// succeed — the second one is refused and tries again with the real balance.
+    /// </summary>
+    public uint RowVersion { get; set; }
+
     /// <summary>Unit identifier (maps to <see cref="Domain.Enums.UnitOfMeasure"/> values).</summary>
     public int UnitId { get; set; }
 }

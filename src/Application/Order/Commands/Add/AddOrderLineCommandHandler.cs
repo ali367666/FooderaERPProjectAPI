@@ -110,9 +110,17 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
         // A banquet order sells only banquet-menu products, always at the banquet price.
         if (order.IsBanquet && menuItem.BanquetPrice is null)
             throw new BadRequestException("Bu məhsul banket menyusunda yoxdur.");
+        // A product sold in sizes is always sold in one of them, at that size's price.
+        MenuItemVariant? variant = null;
+        if (menuItem.HasVariants)
+        {
+            variant = menuItem.Variants.FirstOrDefault(v => v.IsActive && v.Id == request.Request.MenuItemVariantId)
+                ?? throw new BadRequestException("Bu məhsul ölçülərlə satılır: ölçünü seçin.");
+        }
+
         var effectivePrice = order.IsBanquet
             ? menuItem.BanquetPrice!.Value
-            : OrderLinePricing.ResolveUnitPrice(menuItem, order.IsDelivery, settings);
+            : variant?.Price ?? OrderLinePricing.ResolveUnitPrice(menuItem, order.IsDelivery, settings);
         var quantity = menuItem.IsTimeBased ? 1 : request.Request.Quantity;
 
         var orderLine = new OrderLine
@@ -122,6 +130,9 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
             MenuItem = menuItem,
             Quantity = quantity,
             UnitPrice = effectivePrice,
+            MenuItemVariantId = variant?.Id,
+            VariantName = variant?.Name,
+            VariantFactor = variant?.Factor ?? 1m,
             Note = request.Request.Note,
             PreparationType = menuItem.PreparationType,
             Status = menuItem.PreparationType == PreparationType.None
@@ -203,7 +214,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
                     EntityId = orderLine.Id.ToString(),
                     ActionType = "Create",
                     NewValues = newOrderLineValues,
-                    Message = $"Sifarişə sətir əlavə edildi. Sətir: {orderLine.Id}, Sifariş: {orderLine.OrderId}, Məhsul: {menuItem.Name}, Say: {orderLine.Quantity}, Hazırlanma növü: {AzerbaijaniNames.Value(orderLine.PreparationType)}, Status: {AzerbaijaniNames.Value(orderLine.Status)}",
+                    Message = $"Sifarişə sətir əlavə edildi. Sətir: {orderLine.Id}, Sifariş: {orderLine.OrderId}, Məhsul: {orderLine.DisplayName}, Say: {orderLine.Quantity}, Hazırlanma növü: {AzerbaijaniNames.Value(orderLine.PreparationType)}, Status: {AzerbaijaniNames.Value(orderLine.Status)}",
                     IsSuccess = true
                 },
                 cancellationToken);
@@ -293,7 +304,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 MenuItemType = x.MenuItem.PreparationType.ToString(),
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,

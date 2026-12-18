@@ -33,6 +33,26 @@ export const MenuItemPriceType = {
   Special5: 8,
 } as const;
 
+/** One size of a product (20 sm / 30 sm / 35 sm): its own price, and how many times the recipe it uses. */
+export type MenuItemVariant = {
+  id: number;
+  name: string;
+  price: number;
+  factor: number;
+  sortOrder: number;
+  isActive: boolean;
+};
+
+/** A size as it is sent: a new one has no id; one that stays keeps its id. */
+export type MenuItemVariantInput = {
+  id?: number | null;
+  name: string;
+  price: number;
+  factor: number;
+  sortOrder: number;
+  isActive: boolean;
+};
+
 export type MenuItem = {
   id: number;
   name: string;
@@ -83,6 +103,9 @@ export type MenuItem = {
 
   /** The branches this dish is sold in; empty or missing = every branch. */
   restaurantIds?: number[];
+
+  /** The sizes the dish is sold in; none = sold as it is, at its price. */
+  variants?: MenuItemVariant[];
 };
 
 export type SetGroupOption = {
@@ -159,6 +182,9 @@ export type MenuItemCreateInput = {
 
   /** Empty = sold in every branch; left out on update = unchanged. */
   restaurantIds?: number[];
+
+  /** The sizes; empty = none, left out on update = unchanged. */
+  variants?: MenuItemVariantInput[];
 };
 
 export type MenuItemUpdateInput = MenuItemCreateInput & {
@@ -278,6 +304,15 @@ function normalizeMenuItem(item: unknown): MenuItem | null {
       (raw.stockItemName ?? raw.StockItemName) != null ? String(raw.stockItemName ?? raw.StockItemName) : null,
 
     restaurantIds: ((raw.restaurantIds ?? raw.RestaurantIds ?? []) as unknown[]).map(Number),
+
+    variants: ((raw.variants ?? raw.Variants ?? []) as Record<string, unknown>[]).map((v) => ({
+      id: Number(v.id ?? v.Id),
+      name: String(v.name ?? v.Name ?? ""),
+      price: Number(v.price ?? v.Price ?? 0),
+      factor: Number(v.factor ?? v.Factor ?? 1),
+      sortOrder: Number(v.sortOrder ?? v.SortOrder ?? 0),
+      isActive: (v.isActive ?? v.IsActive ?? true) !== false,
+    })),
   };
 }
 
@@ -407,6 +442,7 @@ export async function getMenuItemSetComponents(setMenuItemId: number): Promise<S
 function buildBasePayload(data: MenuItemCreateInput) {
   return {
     restaurantIds: data.restaurantIds,
+    variants: data.variants,
     name: data.name.trim(),
     description: data.description?.trim() || null,
     imageUrl: data.imageUrl?.trim() || null,

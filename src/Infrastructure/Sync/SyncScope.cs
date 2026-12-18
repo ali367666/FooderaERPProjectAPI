@@ -21,7 +21,7 @@ public static class SyncScope
             "Permissions" => "TRUE",
             "AspNetRoles" => $"\"CompanyId\" = {companyId} OR \"CompanyId\" IS NULL",
             "AspNetRoleClaims" or "RolePermissions" => $"\"RoleId\" IN ({roles})",
-            "AspNetUserClaims" or "AspNetUserLogins" or "AspNetUserRoles" => $"\"UserId\" IN ({users})",
+            "AspNetUserClaims" or "AspNetUserLogins" or "AspNetUserRoles" or "UserPermissions" => $"\"UserId\" IN ({users})",
             "RestaurantSettings" => $"\"RestaurantId\" IN (SELECT \"Id\" FROM \"Restaurants\" WHERE \"CompanyId\" = {companyId})",
             "MenuItemSetComponents" => $"\"SetMenuItemId\" IN (SELECT \"Id\" FROM \"MenuItems\" WHERE \"CompanyId\" = {companyId})",
             var table when type.FindProperty("CompanyId") is not null => $"\"CompanyId\" = {companyId}",

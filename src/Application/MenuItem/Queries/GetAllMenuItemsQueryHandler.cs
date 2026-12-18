@@ -73,6 +73,10 @@ public class GetAllMenuItemsQueryHandler
         IsSet = entity.IsSet,
         StockItemId = entity.StockItemId,
         StockItemName = entity.StockItem?.Name,
-        RestaurantIds = entity.Branches.Select(b => b.RestaurantId).ToList()
+        RestaurantIds = entity.Branches.Select(b => b.RestaurantId).ToList(),
+        Variants = entity.Variants.OrderBy(v => v.SortOrder).ThenBy(v => v.Id).Select(v => new MenuItemVariantResponse
+        {
+            Id = v.Id, Name = v.Name, Price = v.Price, Factor = v.Factor, SortOrder = v.SortOrder, IsActive = v.IsActive
+        }).ToList()
     };
 }

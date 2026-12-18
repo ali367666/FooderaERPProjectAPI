@@ -20,6 +20,9 @@ public class PrinterConfiguration : IEntityTypeConfiguration<Printer>
             .IsRequired()
             .HasMaxLength(45);
 
+        builder.Property(x => x.WindowsName)
+            .HasMaxLength(256);
+
         builder.Property(x => x.Port)
             .IsRequired()
             .HasDefaultValue(9100);

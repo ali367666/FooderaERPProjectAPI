@@ -90,10 +90,10 @@ public class SendMarsCommandHandler : IRequestHandler<SendMarsCommand, int>
                 sb.AppendLine($"Ofisiant: {order.Waiter.FirstName} {order.Waiter.LastName}");
             sb.AppendLine(new string('-', 32));
             foreach (var item in group.OrderBy(x => x.Line.Id))
-                sb.AppendLine($"{(item.Line.ParentLineId is not null ? "  > " : "")}{item.Line.Quantity} x {item.Line.MenuItem?.Name ?? "?"}");
+                sb.AppendLine($"{(item.Line.ParentLineId is not null ? "  > " : "")}{item.Line.Quantity} x {(item.Line.MenuItem is not null ? item.Line.DisplayName : "?")}");
             sb.AppendLine(new string('-', 32));
 
-            await _networkPrinterService.PrintAsync(printer.IpAddress, printer.Port, sb.ToString(), cancellationToken, printer.Language);
+            await _networkPrinterService.PrintAsync(printer.PrintAddress, printer.Port, sb.ToString(), cancellationToken, printer.Language);
             printed++;
         }
 

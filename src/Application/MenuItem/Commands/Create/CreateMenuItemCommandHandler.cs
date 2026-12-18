@@ -151,6 +151,19 @@ public class CreateMenuItemCommandHandler
         foreach (var restaurantId in branchIds)
             entity.Branches.Add(new MenuItemBranch { CompanyId = companyId, RestaurantId = restaurantId });
 
+        foreach (var size in request.Request.Variants)
+        {
+            entity.Variants.Add(new MenuItemVariant
+            {
+                CompanyId = companyId,
+                Name = size.Name.Trim(),
+                Price = size.Price,
+                Factor = size.Factor,
+                SortOrder = size.SortOrder,
+                IsActive = size.IsActive
+            });
+        }
+
         if (entity.IsSet)
         {
             foreach (var c in request.Request.SetComponents.DistinctBy(x => x.ComponentMenuItemId))

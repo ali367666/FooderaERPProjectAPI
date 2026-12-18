@@ -47,7 +47,7 @@ internal static class SaleReturnMapping
                 {
                     OrderLineId = x.Id,
                     MenuItemId = x.MenuItemId,
-                    MenuItemName = x.MenuItem?.Name ?? "?",
+                    MenuItemName = x.MenuItem is not null ? x.DisplayName : "?",
                     IsWeightBased = x.MenuItem != null && OrderLinePricing.IsWeightBased(x.MenuItem.UnitId),
                     Quantity = x.Quantity,
                     ReturnedQuantity = x.ReturnedQuantity,

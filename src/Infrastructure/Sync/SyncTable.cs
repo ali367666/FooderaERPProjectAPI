@@ -15,7 +15,8 @@ public sealed record SyncTable(IEntityType Type, string Name, IReadOnlyList<stri
         return new SyncTable(
             type,
             name,
-            type.GetProperties().Select(p => p.GetColumnName(store)!).ToList(),
+            // xmin (a row version) is PostgreSQL's own system column: it is not copied, the database sets it by itself.
+            type.GetProperties().Select(p => p.GetColumnName(store)!).Where(c => c != "xmin").ToList(),
             type.FindPrimaryKey()!.Properties.Select(p => p.GetColumnName(store)!).ToList());
     }
 

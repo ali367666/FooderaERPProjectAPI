@@ -51,5 +51,6 @@ public class MenuItemResponse
     public int? StockItemId { get; set; }
 
     public List<int> RestaurantIds { get; set; } = new();
+    public List<MenuItemVariantResponse> Variants { get; set; } = new();
     public string? StockItemName { get; set; }
 }

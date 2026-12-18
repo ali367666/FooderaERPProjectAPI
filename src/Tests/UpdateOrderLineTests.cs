@@ -23,6 +23,7 @@ public class UpdateOrderLineTests
     private readonly IMenuItemRepository _items = Substitute.For<IMenuItemRepository>();
     private readonly ICompanySettingsRepository _settings = Substitute.For<ICompanySettingsRepository>();
     private readonly IDiscountRepository _discounts = Substitute.For<IDiscountRepository>();
+    private readonly IOrderCancellationRepository _cancellations = Substitute.For<IOrderCancellationRepository>();
     private readonly MenuItem _menu = new() { Id = 100, Name = "Plov", Price = 10, UnitId = 1 };
     private readonly OrderLine _line;
     private readonly OrderLine _other;
@@ -48,7 +49,7 @@ public class UpdateOrderLineTests
         var r = new UpdateOrderLineRequest { Id = id, Quantity = 2 };
         tweak?.Invoke(r);
         return new UpdateOrderLineCommandHandler(_lines, _orders, _stock, _user, Substitute.For<IAuditLogService>(),
-            NullLogger<UpdateOrderLineCommandHandler>.Instance, _components, _items, _settings, _discounts)
+            NullLogger<UpdateOrderLineCommandHandler>.Instance, _components, _items, _settings, _discounts, _cancellations)
             .Handle(new UpdateOrderLineCommand(r), default);
     }
 
@@ -320,7 +321,8 @@ public class UpdateOrderLineTests
         var cola = SetWithPickedCola();
         cola.Quantity = 1;
 
-        await Run(x => x.Quantity = 1);
+        // The cola was already sent, so lowering the sets is a cancellation and needs its reason.
+        await Run(x => { x.Quantity = 1; x.CancelReason = "Müştəri istəmədi"; });
 
         Assert.Equal(1, cola.Quantity);
     }

@@ -160,7 +160,7 @@ public class MoveOrderTableCommandHandler : IRequestHandler<MoveOrderTableComman
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,
                 LineTotal = x.LineTotal,
@@ -226,7 +226,7 @@ public class MoveOrderTableCommandHandler : IRequestHandler<MoveOrderTableComman
             {
                 try
                 {
-                    await _networkPrinterService.PrintAsync(printer.IpAddress, printer.Port, content, cancellationToken, printer.Language);
+                    await _networkPrinterService.PrintAsync(printer.PrintAddress, printer.Port, content, cancellationToken, printer.Language);
                 }
                 catch
                 {

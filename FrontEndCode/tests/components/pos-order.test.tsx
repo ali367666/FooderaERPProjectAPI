@@ -133,6 +133,19 @@ describe("the menu on an order", () => {
     expect(orders.addOrderLine).toHaveBeenCalledWith({ orderId: 90, menuItemId: 2, quantity: 1 });
   });
 
+  it("asks for the size of a dish sold in sizes and adds the one picked", async () => {
+    const sized = { ...(dish(2, "Dolma", [3]) as object), variants: [
+      { id: 21, name: "20 sm", price: 12, factor: 0.6, sortOrder: 0, isActive: true },
+      { id: 22, name: "30 sm", price: 18, factor: 1, sortOrder: 1, isActive: true },
+    ] };
+    vi.mocked(getMenuItems).mockResolvedValue([dish(1, "Plov"), sized] as never);
+    await open();
+    await click(dishButton("Dolma"));
+    expect(orders.addOrderLine).not.toHaveBeenCalled();
+    await click(screen.getByText("30 sm").closest("button")!);
+    expect(orders.addOrderLine).toHaveBeenCalledWith({ orderId: 90, menuItemId: 2, quantity: 1, menuItemVariantId: 22 });
+  });
+
   it("does not add a dish that has run out", async () => {
     vi.mocked(getMenuItemAvailability).mockResolvedValue(new Set([2]));
     await open();

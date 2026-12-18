@@ -9,6 +9,8 @@ export type Printer = {
   stationTypeId: number;
   stationTypeName: string;
   ipAddress: string;
+  /** The printer's name in Windows, for one reached through the server's own computer (USB) instead of a network address. */
+  windowsName: string | null;
   port: number;
   isActive: boolean;
   isPrimary: boolean;
@@ -52,6 +54,7 @@ function normalize(item: unknown): Printer | null {
     stationTypeId: Number(pick(raw, "stationTypeId", "StationTypeId") ?? 0),
     stationTypeName: String(pick(raw, "stationTypeName", "StationTypeName") ?? ""),
     ipAddress: String(pick(raw, "ipAddress", "IpAddress") ?? ""),
+    windowsName: (pick(raw, "windowsName", "WindowsName") as string | null | undefined) || null,
     port: Number(pick(raw, "port", "Port") ?? 9100),
     isActive: Boolean(pick(raw, "isActive", "IsActive") ?? true),
     isPrimary: Boolean(pick(raw, "isPrimary", "IsPrimary") ?? false),
@@ -66,6 +69,7 @@ export type PrinterInput = {
   name: string;
   stationTypeId: number;
   ipAddress: string;
+  windowsName?: string | null;
   port: number;
   isActive: boolean;
   isPrimary: boolean;
@@ -138,6 +142,8 @@ export type DiscoveredPrinter = {
   name: string;
   /** Null for a locally attached (USB) printer — it can't be used over the network. */
   ipAddress: string | null;
+  /** The name in Windows (printers installed on the server computer). */
+  windowsName: string | null;
   port: number;
   source: "installed" | "network";
 };
@@ -152,6 +158,7 @@ export async function discoverPrinters(): Promise<DiscoveredPrinter[]> {
       return {
         name: String(pick(raw, "name", "Name") ?? "Printer"),
         ipAddress: ip == null || ip === "" ? null : String(ip),
+        windowsName: (pick(raw, "windowsName", "WindowsName") as string | null | undefined) || null,
         port: Number(pick(raw, "port", "Port") ?? 9100),
         source: pick(raw, "source", "Source") === "installed" ? "installed" : "network",
       };

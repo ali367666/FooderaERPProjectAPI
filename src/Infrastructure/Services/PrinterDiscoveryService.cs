@@ -84,6 +84,7 @@ public class PrinterDiscoveryService : IPrinterDiscoveryService
                     Name = row.GetProperty("Name").GetString() ?? "Printer",
                     IpAddress = string.IsNullOrWhiteSpace(host) ? null : host,
                     Port = port > 0 ? port : RawPrintPort,
+                    WindowsName = row.GetProperty("Name").GetString(),
                     Source = "installed"
                 };
             }).ToList();

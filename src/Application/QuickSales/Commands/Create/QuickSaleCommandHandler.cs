@@ -135,6 +135,8 @@ public class QuickSaleCommandHandler : IRequestHandler<QuickSaleCommand, QuickSa
         foreach (var (menuItemId, quantity) in wanted)
         {
             var menuItem = menuItems[menuItemId];
+            if (menuItem.HasVariants)
+                throw new BadRequestException($"\"{menuItem.Name}\" ölçülərlə satılır: bu satışda ölçü seçmək olmur, sifarişdən istifadə edin.");
             var line = new OrderLine
             {
                 Order = order,

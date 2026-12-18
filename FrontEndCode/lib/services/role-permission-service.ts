@@ -84,3 +84,40 @@ export async function updateRolePermissions(roleId: number, permissionIds: numbe
     throw toApiFormError(error, "Failed to update role permissions");
   }
 }
+
+/** What one person's permissions are made of: what their roles give and their own changes on top of that. */
+export type UserPermissions = {
+  rolePermissionIds: number[];
+  /** Given to this person in addition to their roles. */
+  grantedIds: number[];
+  /** Taken away from this person although a role gives them. */
+  revokedIds: number[];
+};
+
+function idList(value: unknown): number[] {
+  return Array.isArray(value) ? value.map((x) => Number(x)).filter((x) => Number.isFinite(x)) : [];
+}
+
+export async function getUserPermissions(userId: number): Promise<UserPermissions> {
+  try {
+    const response = await api.get<unknown>(`/users/${userId}/permissions`);
+    assertApiSuccess(response.data);
+    const data = (unwrapDataOrRaw<Record<string, unknown>>(response.data) ?? {}) as Record<string, unknown>;
+    return {
+      rolePermissionIds: idList(data.rolePermissionIds ?? data.RolePermissionIds),
+      grantedIds: idList(data.grantedIds ?? data.GrantedIds),
+      revokedIds: idList(data.revokedIds ?? data.RevokedIds),
+    };
+  } catch (error) {
+    throw toApiFormError(error, "Failed to load user permissions");
+  }
+}
+
+export async function updateUserPermissions(userId: number, grantedIds: number[], revokedIds: number[]): Promise<void> {
+  try {
+    const response = await api.put<unknown>(`/users/${userId}/permissions`, { grantedIds, revokedIds });
+    assertApiSuccess(response.data);
+  } catch (error) {
+    throw toApiFormError(error, "Failed to update user permissions");
+  }
+}

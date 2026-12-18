@@ -56,7 +56,8 @@ public sealed class CacheInvalidationInterceptor : SaveChangesInterceptor
 
     private void Capture(DbContext? context)
     {
-        _pending = new();
+        // Added to what is already waiting, never replacing it: a save can start another save before it finishes (the audit
+        // interceptor writes its rows that way), and that inner save must not make the outer one's changes be forgotten.
         if (context is null)
             return;
 

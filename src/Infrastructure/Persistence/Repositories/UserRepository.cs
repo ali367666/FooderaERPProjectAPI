@@ -57,6 +57,13 @@ public class UserRepository : IUserRepository
         var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == userId, cancellationToken);
         if (user is null) return false;
 
+        // The person's own removal beats the roles; an own grant counts like a role's permission (below, with the same ceiling).
+        var own = await _context.UserPermissions
+            .Where(x => x.UserId == userId && x.Permission.Name == permission)
+            .Select(x => (bool?)x.IsGranted)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (own == false) return false;
+
         var roles = await _context.UserRoles
             .Where(ur => ur.UserId == userId)
             .Join(_context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r)
@@ -66,7 +73,7 @@ public class UserRepository : IUserRepository
         if (roles.Count == 0) return false;
 
         var roleIds = roles.Select(r => r.Id).ToList();
-        var granted = await _context.RolePermissions
+        var granted = own == true || await _context.RolePermissions
             .AnyAsync(rp => roleIds.Contains(rp.RoleId) && rp.Permission.Name == permission, cancellationToken);
         if (!granted) return false;
 
