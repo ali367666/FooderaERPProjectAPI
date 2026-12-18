@@ -25,6 +25,11 @@ public class RestaurantSectionRepository : IRestaurantSectionRepository
             .FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId, cancellationToken);
     }
 
+    public async Task<RestaurantSection?> GetByIdInAnyCompanyAsync(int id, CancellationToken cancellationToken)
+    {
+        return await _context.RestaurantSections.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+    }
+
     public async Task<List<RestaurantSection>> GetAllByRestaurantAsync(int companyId, int restaurantId, CancellationToken cancellationToken)
     {
         return await _context.RestaurantSections

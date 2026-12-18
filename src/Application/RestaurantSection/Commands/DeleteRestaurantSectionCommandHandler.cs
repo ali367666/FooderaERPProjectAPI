@@ -25,11 +25,13 @@ public class DeleteRestaurantSectionCommandHandler : IRequestHandler<DeleteResta
     public async Task Handle(DeleteRestaurantSectionCommand request, CancellationToken cancellationToken)
     {
         var companyId = _currentUserService.CompanyId;
-        var section = await _repository.GetByIdAsync(request.Id, companyId, cancellationToken);
-        if (section is null)
+        var section = companyId > 0
+            ? await _repository.GetByIdAsync(request.Id, companyId, cancellationToken)
+            : await _repository.GetByIdInAnyCompanyAsync(request.Id, cancellationToken);
+        if (section is null || !_currentUserService.CanAccessCompany(section.CompanyId))
             throw new NotFoundException("Bölmə tapılmadı.");
 
-        var linkedTables = (await _tableRepository.GetAllByRestaurantAsync(companyId, section.RestaurantId, cancellationToken))
+        var linkedTables = (await _tableRepository.GetAllByRestaurantAsync(section.CompanyId, section.RestaurantId, cancellationToken))
             .Where(t => t.SectionId == section.Id)
             .ToList();
         foreach (var table in linkedTables)
