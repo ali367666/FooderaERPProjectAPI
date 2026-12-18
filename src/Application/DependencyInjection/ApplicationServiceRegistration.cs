@@ -45,6 +45,7 @@ public static class ApplicationServiceRegistration
             // A request passes through these in this order.
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
             cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
+            cfg.AddOpenBehavior(typeof(CompanySelectedBehavior<,>));
             cfg.AddOpenBehavior(typeof(RestaurantOwnershipBehavior<,>));
             cfg.AddOpenBehavior(typeof(OrderPolicyBehavior<,>));
             cfg.AddOpenBehavior(typeof(PartialPaymentGuardBehavior<,>));
