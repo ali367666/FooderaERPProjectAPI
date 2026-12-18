@@ -858,11 +858,41 @@ function PosLoginView({
               rfidBufferRef.current = e.target.value;
             }}
             onKeyDown={(e) => {
+              // The hidden field holds focus, so a real keyboard types here too: digits typed by hand are the PIN,
+              // a burst of characters ended by Enter is an RFID card reader.
+              if (e.ctrlKey || e.metaKey || e.altKey) return;
               if (e.key === "Enter") {
-                const value = rfidBufferRef.current.trim();
+                e.preventDefault();
+                const raw = rfidBufferRef.current.trim();
+                const pin = codeRef.current;
+                const t = typedAt.current;
+                const burst = t.length >= 6 && (t[t.length - 1] - t[0]) / (t.length - 1) < 40;
+                typedAt.current = [];
                 rfidBufferRef.current = "";
                 if (rfidInputRef.current) rfidInputRef.current.value = "";
-                if (value) void submitRfid(value);
+                if (isLoading) return;
+                if (raw && (burst || !pin || !/^\d+$/.test(raw))) {
+                  setCode("");
+                  void submitRfid(raw);
+                } else if (pin) {
+                  void submitCode(pin);
+                }
+                return;
+              }
+              if (e.key === "Backspace") {
+                pressBackspace();
+                return;
+              }
+              if (e.key === "Escape") {
+                pressClear();
+                rfidBufferRef.current = "";
+                if (rfidInputRef.current) rfidInputRef.current.value = "";
+                return;
+              }
+              if (/^\d$/.test(e.key)) {
+                typedAt.current.push(Date.now());
+                if (typedAt.current.length > 40) typedAt.current.shift();
+                pressDigit(e.key);
               }
             }}
           />

@@ -3,7 +3,7 @@
 import { DashboardLicenseBadge } from "@/components/dashboard-license-badge";
 import AuthGuard from "@/components/auth-guard";
 import { CloudManagedNotice } from "@/components/cloud-managed-notice";
-import { AppSidebar } from "@/components/app-sidebar";
+import { SideMenu } from "@/components/side-menu";
 import { DashboardCompanyToolbar } from "@/components/dashboard-company-toolbar";
 import { DashboardBranchToolbar } from "@/components/dashboard-branch-toolbar";
 import { DashboardPermissionGuard } from "@/components/dashboard-permission-guard";
@@ -32,7 +32,7 @@ export default function DashboardLayout({
         <SelectedRestaurantProvider>
           <MyProfileProvider>
             <div className="min-h-screen bg-background">
-              <AppSidebar collapsed={sidebarCollapsed} onCollapsedChange={setSidebarCollapsed} />
+              <SideMenu collapsed={sidebarCollapsed} onCollapsedChange={setSidebarCollapsed} />
               <main
                 className={cn(
                   "min-h-screen p-6 transition-all duration-300",

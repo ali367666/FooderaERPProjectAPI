@@ -122,7 +122,7 @@ export const navGroups: NavGroup[] = [
     title: "MAIN MENU",
     items: [
       {
-        title: "Dashboard",
+        title: "İdarəetmə paneli",
         href: "/dashboard",
         icon: LayoutDashboard,
       },
@@ -164,7 +164,7 @@ export const navGroups: NavGroup[] = [
         permission: "CompanyDeposit.View",
       },
       {
-        title: "Food Cost",
+        title: "Qida Dəyəri",
         href: "/dashboard/food-cost",
         hiddenForStoreMode: true,
         icon: Calculator,
@@ -396,7 +396,7 @@ export const navGroups: NavGroup[] = [
         permission: "Restaurant.View",
       },
       {
-        title: "Filial masaları",
+        title: "Masalar",
         href: "/dashboard/restaurant-tables",
         icon: UtensilsCrossed,
         permission: "RestaurantTable.View",

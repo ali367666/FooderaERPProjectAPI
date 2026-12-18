@@ -123,6 +123,23 @@ describe("signing in with a code", () => {
     expect(auth.posLogin).toHaveBeenCalledWith({ companyId: 7, restaurantId: 3, workstationId: 11, rfidCardId: "0009912345" });
   });
 
+  it("takes a restaurant PIN typed on the keyboard", async () => {
+    savePosTerminalContext({ ...terminal, workstationId: 11, workstationName: "Bar monitoru" });
+    vi.mocked(auth.posLogin).mockResolvedValue(signedIn);
+    await show();
+    const reader = document.activeElement as HTMLInputElement;
+    const now = vi.spyOn(Date, "now");
+    let clock = 1_000;
+    for (const key of ["1", "2", "9", "Backspace", "3", "4"]) {
+      clock += 300;
+      now.mockReturnValue(clock);
+      await act(async () => { fireEvent.keyDown(reader, { key }); });
+    }
+    expect(screen.getByLabelText("Daxil edilmiş rəqəm sayı: 4")).toBeTruthy();
+    await act(async () => { fireEvent.keyDown(reader, { key: "Enter" }); });
+    expect(auth.posLogin).toHaveBeenCalledWith({ companyId: 7, restaurantId: 3, workstationId: 11, code: "1234" });
+  });
+
   it("takes a store code from the keyboard, letters included", async () => {
     savePosTerminalContext({ ...terminal, mode: "store" });
     vi.mocked(auth.posLogin).mockResolvedValue(signedIn);
