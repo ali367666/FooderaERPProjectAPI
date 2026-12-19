@@ -9,6 +9,9 @@ public record GetAllRestaurantSectionsQuery(int RestaurantId) : IRequest<List<Re
 {
     public string CacheKey => RestaurantId.ToString();
 
+    // The list is looked up under the branch's company; a SuperAdmin may look at any branch, so their answer is not kept.
+    public bool CacheOnlyWithCompany => true;
+
     // Dropped the moment any of these is saved; the duration is only a safety net.
     public TimeSpan CacheDuration => TimeSpan.FromMinutes(10);
 

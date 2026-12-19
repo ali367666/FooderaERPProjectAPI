@@ -36,32 +36,34 @@ public class SecurityGateTests
     private sealed class CompanyDto { public int RestaurantId { get; set; } public int CompanyId { get; set; } }
     private sealed record CreateEmployeeCommand(CompanyDto Request) : IRequest<string>;
 
-    private Task<string> WithoutCompany<T>(T request, bool superAdmin = true) where T : notnull
+    // The SuperAdmin's own company is 1; branch 10 belongs to company 1, branch 20 to company 2.
+    private Task<string> AsSuperAdmin<T>(T request, int actingCompany = 1, bool superAdmin = true) where T : notnull
     {
         _user.IsSuperAdmin.Returns(superAdmin);
-        _user.CompanyId.Returns(0);
-        return new CompanySelectedBehavior<T, string>(_user).Handle(request, Next(), default);
+        _user.CompanyId.Returns(actingCompany);
+        return new CompanySelectedBehavior<T, string>(_user, _restaurants).Handle(request, Next(), default);
     }
 
     [Fact]
-    public async Task The_superadmin_without_a_company_cannot_create_something_under_a_branch()
+    public async Task The_superadmin_cannot_create_something_under_a_branch_of_a_company_they_did_not_pick()
     {
-        await Assert.ThrowsAsync<BadRequestException>(() => WithoutCompany(new CreateThingCommand(new Dto { RestaurantId = 10 })));
+        await Assert.ThrowsAsync<BadRequestException>(() => AsSuperAdmin(new CreateThingCommand(new Dto { RestaurantId = 20 })));
         Assert.False(_reached);
     }
 
     [Fact]
-    public async Task A_command_that_carries_the_company_is_let_through_without_a_picked_company()
+    public async Task Once_that_company_is_picked_the_command_goes_through()
     {
-        Assert.Equal("done", await WithoutCompany(new CreateEmployeeCommand(new CompanyDto { RestaurantId = 10, CompanyId = 3 })));
+        Assert.Equal("done", await AsSuperAdmin(new CreateThingCommand(new Dto { RestaurantId = 20 }), actingCompany: 2));
     }
 
     [Fact]
-    public async Task Reading_and_commands_without_a_branch_are_not_blocked_and_nor_is_a_normal_user()
+    public async Task A_branch_of_the_company_they_act_on_a_command_carrying_the_company_a_query_and_a_normal_user_are_not_blocked()
     {
-        Assert.Equal("done", await WithoutCompany(new ListThingsQuery(10)));
-        Assert.Equal("done", await WithoutCompany(new CreateThingCommand(new Dto())));
-        Assert.Equal("done", await WithoutCompany(new CreateThingCommand(new Dto { RestaurantId = 10 }), superAdmin: false));
+        Assert.Equal("done", await AsSuperAdmin(new CreateThingCommand(new Dto { RestaurantId = 10 })));
+        Assert.Equal("done", await AsSuperAdmin(new CreateEmployeeCommand(new CompanyDto { RestaurantId = 20, CompanyId = 2 })));
+        Assert.Equal("done", await AsSuperAdmin(new ListThingsQuery(20)));
+        Assert.Equal("done", await AsSuperAdmin(new CreateThingCommand(new Dto { RestaurantId = 20 }), superAdmin: false));
     }
 
     // ---- RestaurantOwnershipBehavior ----
