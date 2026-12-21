@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.RestaurantTables.Dtos;
@@ -28,7 +29,7 @@ public class UpdateTableLayoutCommandHandler
 
         var table = await _restaurantTableRepository.GetByIdAsync(
             request.Id, companyId, cancellationToken)
-            ?? throw new Exception("Masa tapılmadı.");
+            ?? throw new NotFoundException("Masa tapılmadı.");
 
         table.PosX = dto.PosX;
         table.PosY = dto.PosY;

@@ -13,6 +13,10 @@ public class TrustedDevice : CompanyEntity<int>
     /// <summary>SHA-256 of the secret key the device keeps and sends with every request.</summary>
     public string KeyHash { get; set; } = default!;
 
+    /// <summary>On a restaurant's own server: which monitor key registered this computer, and the key itself (encrypted).</summary>
+    public string? MonitorKeyId { get; set; }
+    public string? ProtectedMonitorKey { get; set; }
+
     public bool IsActive { get; set; } = true;
     public DateTime? LastSeenAtUtc { get; set; }
 }

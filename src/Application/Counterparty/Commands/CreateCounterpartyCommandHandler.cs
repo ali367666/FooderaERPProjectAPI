@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Counterparty.Dtos;
@@ -28,13 +29,13 @@ public class CreateCounterpartyCommandHandler : IRequestHandler<CreateCounterpar
 
         var name = dto.Name.Trim();
         if (Domain.Constants.PaymentBankCatalog.IsBankName(name))
-            throw new Exception("Bank adı ilə konturagent yaradıla bilməz — banklar şirkətə SuperAdmin tərəfindən verilir.");
+            throw new BadRequestException("Bank adı ilə konturagent yaradıla bilməz — banklar şirkətə SuperAdmin tərəfindən verilir.");
         if (await _repository.ExistsByNameAsync(companyId, name, null, cancellationToken))
-            throw new Exception("Bu adda konturagent artıq mövcuddur.");
+            throw new BadRequestException("Bu adda konturagent artıq mövcuddur.");
 
         var category = await _categoryRepository.GetByIdAsync(dto.CategoryId, companyId, cancellationToken);
         if (category is null)
-            throw new Exception("Kateqoriya tapılmadı.");
+            throw new NotFoundException("Kateqoriya tapılmadı.");
 
         var counterparty = new Domain.Entities.Counterparty
         {

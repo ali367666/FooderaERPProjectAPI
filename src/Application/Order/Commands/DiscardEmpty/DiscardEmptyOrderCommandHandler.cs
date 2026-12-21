@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Enums;
@@ -29,10 +30,10 @@ public class DiscardEmptyOrderCommandHandler : IRequestHandler<DiscardEmptyOrder
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (order.Status != OrderStatus.Draft || order.Lines.Any(x => x.Status != OrderLineStatus.Cancelled))
-            throw new Exception("Yalnız boş, hələ başlanmamış sifariş bu yolla ləğv edilə bilər.");
+            throw new BadRequestException("Yalnız boş, hələ başlanmamış sifariş bu yolla ləğv edilə bilər.");
 
         order.Status = OrderStatus.Cancelled;
         order.ClosedAt = DateTime.UtcNow;

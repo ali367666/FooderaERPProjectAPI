@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Orders.Dtos;
@@ -28,10 +29,10 @@ public class SetOrderCounterpartyCommandHandler : IRequestHandler<SetOrderCounte
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
-            throw new Exception("Bu sifariş dəyişdirilə bilməz.");
+            throw new BadRequestException("Bu sifariş dəyişdirilə bilməz.");
 
         if (request.CounterpartyId.HasValue)
         {
@@ -39,7 +40,7 @@ public class SetOrderCounterpartyCommandHandler : IRequestHandler<SetOrderCounte
                 request.CounterpartyId.Value, companyId, cancellationToken);
 
             if (counterparty is null)
-                throw new Exception("Kontragent tapılmadı.");
+                throw new NotFoundException("Kontragent tapılmadı.");
 
             if (!counterparty.IsActive)
                 throw new Application.Common.Exceptions.BadRequestException("Bu konturagent passivdir.");
@@ -56,7 +57,7 @@ public class SetOrderCounterpartyCommandHandler : IRequestHandler<SetOrderCounte
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
 
         return new OrderResponse
         {

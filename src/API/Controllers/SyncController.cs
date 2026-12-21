@@ -1,3 +1,4 @@
+using Application.Sync.Commands.ReportSecurityAlert;
 using API.Extensions;
 using Application.Sync.Commands.ConnectToCloud;
 using Application.Sync.Commands.CreatePairingCode;
@@ -87,6 +88,17 @@ public class SyncController : ControllerBase
     public async Task<ActionResult<BranchLicenseResponse>> License(
         [FromHeader(Name = "X-Branch-Token")] string token) =>
         Ok(await _mediator.Send(new GetBranchLicenseQuery(token)));
+
+    /// <summary>Wrong keys, or a locked computer, at a restaurant.</summary>
+    [EnableRateLimiting(RateLimitingExtensions.Secret)]
+    [AllowAnonymous]
+    [HttpPost("security-alert")]
+    public async Task<IActionResult> SecurityAlert(
+        [FromHeader(Name = "X-Branch-Token")] string token, [FromBody] SecurityAlertRequest request)
+    {
+        await _mediator.Send(new ReportSecurityAlertCommand(token, request));
+        return Ok(new { });
+    }
 
     /// <summary>The release restaurant servers are to move to, as signed by the developer.</summary>
     [EnableRateLimiting(RateLimitingExtensions.Public)]

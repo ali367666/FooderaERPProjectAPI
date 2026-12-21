@@ -8,4 +8,4 @@ using MediatR;
 
 namespace Application.License;
 
-public record RegisterDeviceCommand(RegisterDeviceRequest Request) : IRequest<RegisterDeviceResponse>;
+public record RegisterDeviceCommand(RegisterDeviceRequest Request, string? IpAddress = null) : IRequest<RegisterDeviceResponse>;

@@ -43,7 +43,7 @@ public class TableLayoutSectionStoreTests
     public async Task Layout_of_a_missing_or_foreign_table_fails()
     {
         var h = new UpdateTableLayoutCommandHandler(_tables, _user);
-        var ex = await Assert.ThrowsAsync<Exception>(() => h.Handle(new UpdateTableLayoutCommand { Id = 99, Request = new UpdateTableLayoutRequest() }, default));
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => h.Handle(new UpdateTableLayoutCommand { Id = 99, Request = new UpdateTableLayoutRequest() }, default));
         Assert.Equal("Masa tapılmadı.", ex.Message);
     }
 
@@ -63,9 +63,9 @@ public class TableLayoutSectionStoreTests
     [Fact]
     public async Task A_hall_of_another_branch_or_a_missing_hall_is_refused_and_the_table_stays_put()
     {
-        await Assert.ThrowsAsync<Exception>(() => Move(5, 11));
-        await Assert.ThrowsAsync<Exception>(() => Move(5, 99));
-        await Assert.ThrowsAsync<Exception>(() => Move(99, 10));
+        await Assert.ThrowsAnyAsync<Exception>(() => Move(5, 11));
+        await Assert.ThrowsAnyAsync<Exception>(() => Move(5, 99));
+        await Assert.ThrowsAnyAsync<Exception>(() => Move(99, 10));
         await _tables.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

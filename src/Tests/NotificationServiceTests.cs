@@ -60,7 +60,7 @@ public class NotificationServiceTests
     {
         _repo.GetByIdAsync(1, 5, 2, Arg.Any<CancellationToken>()).Returns((Notification?)null);
 
-        await Assert.ThrowsAsync<Exception>(() => _service.MarkAsReadAsync(1, 5, 2));
+        await Assert.ThrowsAnyAsync<Exception>(() => _service.MarkAsReadAsync(1, 5, 2));
         await _repo.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

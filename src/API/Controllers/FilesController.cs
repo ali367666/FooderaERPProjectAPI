@@ -9,9 +9,14 @@ namespace API.Controllers;
 [Authorize]
 public class FilesController : ControllerBase
 {
-    private static readonly HashSet<string> AllowedContentTypes = new(StringComparer.OrdinalIgnoreCase)
+    // The ending of the stored file comes from the declared type, never from the sent name:
+    // a file called x.html or x.exe must not be kept under that ending.
+    private static readonly Dictionary<string, string> AllowedContentTypes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "image/jpeg", "image/png", "image/webp", "image/svg+xml"
+        ["image/jpeg"] = ".jpg",
+        ["image/png"] = ".png",
+        ["image/webp"] = ".webp",
+        ["image/svg+xml"] = ".svg",
     };
 
     private const long MaxFileSizeBytes = 5 * 1024 * 1024;
@@ -33,11 +38,11 @@ public class FilesController : ControllerBase
         if (file.Length > MaxFileSizeBytes)
             return BadRequest(new { success = false, message = "Fayl 5MB-dan böyük ola bilməz." });
 
-        if (!AllowedContentTypes.Contains(file.ContentType))
+        if (!AllowedContentTypes.TryGetValue(file.ContentType, out var extension))
             return BadRequest(new { success = false, message = "Yalnız JPG, PNG, WEBP və ya SVG şəkil qəbul olunur." });
 
         await using var stream = file.OpenReadStream();
-        var url = await _fileStorageService.UploadAsync(stream, file.FileName, file.ContentType, cancellationToken);
+        var url = await _fileStorageService.UploadAsync(stream, "file" + extension, file.ContentType, cancellationToken);
 
         return Ok(new { success = true, data = new { url } });
     }

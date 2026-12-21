@@ -58,12 +58,18 @@ public class LicensesController : ControllerBase
     public async Task<ActionResult<LicenseKeyResponse>> IssueKey(int companyId) =>
         Ok(await _mediator.Send(new IssueLicenseKeyCommand(companyId)));
 
+    /// <summary>One signed key per monitor of a restaurant's own server.</summary>
+    [Authorize(Policy = AppPermissions.CompanyUpdate)]
+    [HttpPost("{companyId:int}/monitor-keys")]
+    public async Task<ActionResult<MonitorKeysResponse>> IssueMonitorKeys(int companyId, [FromBody] IssueMonitorKeysRequest request) =>
+        Ok(await _mediator.Send(new IssueMonitorKeysCommand(companyId, request)));
+
     /// <summary>Local installation: paste the key received from the platform.</summary>
     [EnableRateLimiting(RateLimitingExtensions.Secret)]
     [AllowAnonymous]
     [HttpPost("import")]
     public async Task<ActionResult<LicenseStatusResponse>> Import([FromBody] ImportLicenseKeyRequest request) =>
-        Ok(await _mediator.Send(new ImportLicenseKeyCommand(request)));
+        Ok(await _mediator.Send(new ImportLicenseKeyCommand(request, HttpContext.Connection.RemoteIpAddress?.ToString())));
 
     [Authorize(Policy = AppPermissions.CompanyUpdate)]
     [HttpDelete("devices/{deviceId:int}")]

@@ -29,7 +29,7 @@ public class CreateCashMovementCommandHandler : IRequestHandler<CreateCashMoveme
         var dto = request.Request;
 
         if (dto.Amount <= 0)
-            throw new Exception("Məbləğ 0-dan böyük olmalıdır.");
+            throw new BadRequestException("Məbləğ 0-dan böyük olmalıdır.");
 
         var restaurant = await _restaurantRepository.GetByIdAsync(dto.RestaurantId, cancellationToken);
         if (restaurant is null || !_currentUserService.CanAccessCompany(restaurant.CompanyId))

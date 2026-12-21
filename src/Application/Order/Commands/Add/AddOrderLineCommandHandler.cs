@@ -65,7 +65,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
                 "OrderLine əlavə olunmadı. Sifariş tapılmadı. OrderId: {OrderId}",
                 request.Request.OrderId);
 
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
         }
 
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
@@ -75,7 +75,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
                 order.Id,
                 order.Status);
 
-            throw new Exception("Bu sifarişə məhsul əlavə etmək olmaz.");
+            throw new BadRequestException("Bu sifarişə məhsul əlavə etmək olmaz.");
         }
 
         OrderGuards.EnsureNotBillLocked(order);
@@ -91,7 +91,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
                 "OrderLine əlavə olunmadı. MenuItem tapılmadı. MenuItemId: {MenuItemId}",
                 request.Request.MenuItemId);
 
-            throw new Exception("MenuItem tapılmadı.");
+            throw new NotFoundException("MenuItem tapılmadı.");
         }
 
         if (!menuItem.IsSoldIn(order.RestaurantId))
@@ -176,7 +176,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
             }
 
             var mergedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken)
-                ?? throw new Exception("Yenilənmiş sifariş tapılmadı.");
+                ?? throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
             return ToResponse(mergedOrder);
         }
 
@@ -311,7 +311,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
                 "Yenilənmiş sifariş tapılmadı. OrderId: {OrderId}",
                 order.Id);
 
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
         }
 
         _logger.LogInformation(

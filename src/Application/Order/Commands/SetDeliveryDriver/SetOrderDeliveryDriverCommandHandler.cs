@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Orders.Dtos;
@@ -28,19 +29,19 @@ public class SetOrderDeliveryDriverCommandHandler : IRequestHandler<SetOrderDeli
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (!order.IsDelivery)
-            throw new Exception("Bu sifariş çatdırılma sifarişi deyil.");
+            throw new BadRequestException("Bu sifariş çatdırılma sifarişi deyil.");
 
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
-            throw new Exception("Bu sifariş dəyişdirilə bilməz.");
+            throw new BadRequestException("Bu sifariş dəyişdirilə bilməz.");
 
         if (request.DriverEmployeeId is > 0)
         {
             var driver = await _employeeRepository.GetByIdAsync(request.DriverEmployeeId.Value, companyId, cancellationToken);
             if (driver is null)
-                throw new Exception("Kuryer tapılmadı.");
+                throw new NotFoundException("Kuryer tapılmadı.");
             order.DeliveryDriverEmployeeId = driver.Id;
         }
         else
@@ -53,7 +54,7 @@ public class SetOrderDeliveryDriverCommandHandler : IRequestHandler<SetOrderDeli
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
 
         return new OrderResponse
         {

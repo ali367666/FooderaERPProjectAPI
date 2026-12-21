@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.MenuItemRecipes.Dtos;
@@ -29,7 +30,7 @@ public class GetMenuItemRecipeByMenuItemIdQueryHandler
         var companyId = _currentUserService.CompanyId;
         var menuItem = await _menuItemRepository.GetByIdAsync(request.MenuItemId, companyId, cancellationToken);
         if (menuItem is null)
-            throw new Exception("Menyu məhsulu tapılmadı.");
+            throw new NotFoundException("Menyu məhsulu tapılmadı.");
 
         var rows = await _menuItemRecipeRepository.GetByMenuItemIdAsync(companyId, request.MenuItemId, cancellationToken);
         return new MenuItemRecipeResponse

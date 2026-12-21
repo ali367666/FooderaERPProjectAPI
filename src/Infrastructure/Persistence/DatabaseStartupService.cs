@@ -48,6 +48,9 @@ public class DatabaseStartupService : IHostedService
         if (configuration.GetValue<bool>("Database:MigrateOnStartup"))
             await context.Database.MigrateAsync();
 
+        if (context.Database.IsRelational())
+            await services.GetRequiredService<StoredSecretUpgrader>().UpgradeAsync(cancellationToken);
+
         // A paired server captures its changes; repeated here so that tables added by an update are covered too.
         var sync = services.GetRequiredService<ILocalSyncRepository>();
         if (services.GetRequiredService<IDeploymentInfo>().IsLocal && await sync.GetStateAsync(cancellationToken) is not null)

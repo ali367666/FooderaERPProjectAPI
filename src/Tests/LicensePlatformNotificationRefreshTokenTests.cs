@@ -64,7 +64,7 @@ public class LicenseQueriesTests
         var repo = Substitute.For<ILicenseRepository>();
         var deployment = Substitute.For<IDeploymentInfo>();
         deployment.IsLocal.Returns(false);
-        var result = await new GetMyLicenseStatusQueryHandler(repo, User(false, 7), deployment).Handle(new GetMyLicenseStatusQuery(null), default);
+        var result = await new GetMyLicenseStatusQueryHandler(repo, User(false, 7), deployment, new DateLicenseKeyCheck()).Handle(new GetMyLicenseStatusQuery(null), default);
         Assert.Equal(7, result.CompanyId);
         Assert.Equal("Cloud", result.DeploymentType);
         Assert.False(result.RemoteAccessActive);
@@ -80,7 +80,7 @@ public class LicenseQueriesTests
         var key = "device-key";
         repo.GetActiveDeviceByKeyHashAsync(SecretHash.Sha256Hex(key), Arg.Any<CancellationToken>())
             .Returns(new TrustedDevice { CompanyId = 99, Name = "d", KeyHash = "h" });
-        var handler = new GetMyLicenseStatusQueryHandler(repo, User(false, 1), Substitute.For<IDeploymentInfo>());
+        var handler = new GetMyLicenseStatusQueryHandler(repo, User(false, 1), Substitute.For<IDeploymentInfo>(), new DateLicenseKeyCheck());
         Assert.False((await handler.Handle(new GetMyLicenseStatusQuery(key), default)).DeviceRegistered);
     }
 
@@ -91,7 +91,7 @@ public class LicenseQueriesTests
         var key = "device-key";
         repo.GetActiveDeviceByKeyHashAsync(SecretHash.Sha256Hex(key), Arg.Any<CancellationToken>())
             .Returns(new TrustedDevice { CompanyId = 1, Name = "d", KeyHash = "h" });
-        var handler = new GetMyLicenseStatusQueryHandler(repo, User(false, 1), Substitute.For<IDeploymentInfo>());
+        var handler = new GetMyLicenseStatusQueryHandler(repo, User(false, 1), Substitute.For<IDeploymentInfo>(), new DateLicenseKeyCheck());
         Assert.True((await handler.Handle(new GetMyLicenseStatusQuery(key), default)).DeviceRegistered);
     }
 
@@ -105,7 +105,7 @@ public class LicenseQueriesTests
             DeploymentType = Domain.Enums.DeploymentType.Local,
             LicenseKeyExpiresAtUtc = DateTime.UtcNow.AddDays(10).AddHours(1)
         });
-        var result = await new GetMyLicenseStatusQueryHandler(repo, User(false), Substitute.For<IDeploymentInfo>()).Handle(new GetMyLicenseStatusQuery(null), default);
+        var result = await new GetMyLicenseStatusQueryHandler(repo, User(false), Substitute.For<IDeploymentInfo>(), new DateLicenseKeyCheck()).Handle(new GetMyLicenseStatusQuery(null), default);
         Assert.Equal(11, result.DaysLeft);
     }
 }

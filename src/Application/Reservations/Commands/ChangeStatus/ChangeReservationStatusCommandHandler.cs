@@ -27,10 +27,10 @@ public class ChangeReservationStatusCommandHandler
             ? Domain.Constants.AppPermissions.ReservationCancel
             : Domain.Constants.AppPermissions.ReservationConfirm;
         if (!_currentUser.HasPermission(requiredPermission))
-            throw new Exception("Bu əməliyyat üçün icazəniz yoxdur.");
+            throw new BadRequestException("Bu əməliyyat üçün icazəniz yoxdur.");
 
         var r = await _repo.GetByIdAsync(request.Id, _currentUser.CompanyId, cancellationToken)
-            ?? throw new Exception("Rezervasiya tapılmadı.");
+            ?? throw new NotFoundException("Rezervasiya tapılmadı.");
 
         // A finished reservation stays finished: Completed is final; a Cancelled or NoShow one can only be
         // brought back by confirming it again (the guest called, or "cancel" was pressed by mistake).
@@ -46,7 +46,7 @@ public class ChangeReservationStatusCommandHandler
             "complete"=> ReservationStatus.Completed,
             "cancel"  => ReservationStatus.Cancelled,
             "noshow"  => ReservationStatus.NoShow,
-            _ => throw new Exception($"Naməlum əməliyyat: {request.Action}"),
+            _ => throw new BadRequestException($"Naməlum əməliyyat: {request.Action}"),
         };
 
         if (action == "confirm")

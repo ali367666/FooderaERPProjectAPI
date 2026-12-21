@@ -7,6 +7,8 @@ using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 
+using Application.Common.Exceptions;
+
 namespace Application.Auth.Commands.PosLogin;
 
 public sealed class PosLoginCommandHandler
@@ -31,8 +33,10 @@ public sealed class PosLoginCommandHandler
         IAuthTokenIssuer authTokenIssuer,
         IPosLoginThrottle throttle,
         IKnownPosTerminalRepository knownTerminals,
-        ILogger<PosLoginCommandHandler> logger)
+        ILogger<PosLoginCommandHandler> logger,
+        ISecurityAlert alert)
     {
+        _alert = alert;
         _userRepository = userRepository;
         _staffCodeResolver = staffCodeResolver;
         _workstationRepository = workstationRepository;
@@ -43,6 +47,8 @@ public sealed class PosLoginCommandHandler
         _knownTerminals = knownTerminals;
         _logger = logger;
     }
+
+    private readonly ISecurityAlert _alert;
 
     public async Task<BaseResponse<LoginResponse>> Handle(PosLoginCommand request, CancellationToken cancellationToken)
     {
@@ -62,7 +68,8 @@ public sealed class PosLoginCommandHandler
         if (!_throttle.TryBegin(dto.CompanyId, request.IpAddress, terminal, known))
         {
             _logger.LogWarning("POS login refused. Too many wrong attempts. CompanyId: {CompanyId}, Ip: {Ip}", dto.CompanyId, request.IpAddress);
-            return BaseResponse<LoginResponse>.Fail("Çox sayda səhv cəhd. 5 dəqiqə sonra yenidən yoxlayın.");
+            throw new TooManyAttemptsException(
+                _throttle.LockedFor(dto.CompanyId, request.IpAddress, terminal, known) ?? TimeSpan.FromHours(1));
         }
 
         var user = !string.IsNullOrWhiteSpace(dto.Code)
@@ -71,14 +78,14 @@ public sealed class PosLoginCommandHandler
 
         if (user is null)
         {
-            return BaseResponse<LoginResponse>.Fail("Kod və ya kart yanlışdır.");
+            return await RefusedAsync(dto.CompanyId, request.IpAddress, terminal, known, cancellationToken);
         }
 
         // A user with no branch of their own (head office / company-wide) may sign in at any branch's terminal; a branch user only at their own.
         if (dto.RestaurantId.HasValue && user.RestaurantId.HasValue && user.RestaurantId != dto.RestaurantId)
         {
             _logger.LogWarning("POS login failed. Restaurant mismatch for user {UserId}", user.Id);
-            return BaseResponse<LoginResponse>.Fail("Kod və ya kart yanlışdır.");
+            return await RefusedAsync(dto.CompanyId, request.IpAddress, terminal, known, cancellationToken);
         }
 
         // The company SuperAdmin (the platform team's account) may use the POS even if it was created without front office access.
@@ -87,7 +94,7 @@ public sealed class PosLoginCommandHandler
         if (!user.IsActive || !mayUsePos)
         {
             _logger.LogWarning("POS login failed. User {UserId} inactive or lacks front office access", user.Id);
-            return BaseResponse<LoginResponse>.Fail("Kod və ya kart yanlışdır.");
+            return await RefusedAsync(dto.CompanyId, request.IpAddress, terminal, known, cancellationToken);
         }
 
         _throttle.Succeeded(dto.CompanyId, request.IpAddress, terminal, known);
@@ -105,6 +112,17 @@ public sealed class PosLoginCommandHandler
         _logger.LogInformation("POS login successful for user {UserId}", user.Id);
 
         return BaseResponse<LoginResponse>.Ok(tokenResponse, "Login successful");
+    }
+
+    // The wrong code that reaches the limit locks the till and is reported.
+    private async Task<BaseResponse<LoginResponse>> RefusedAsync(
+        int companyId, string? ipAddress, string? terminal, bool known, CancellationToken cancellationToken)
+    {
+        if (_throttle.LockedFor(companyId, ipAddress, terminal, known) is not { } locked)
+            return BaseResponse<LoginResponse>.Fail("Kod və ya kart yanlışdır.");
+
+        await _alert.ReportAsync("POS girişi: çox sayda səhv cəhd, kompüter 1 saatlıq kilidləndi", ipAddress, cancellationToken);
+        throw new TooManyAttemptsException(locked);
     }
 
     private static string? CleanTerminalId(string? id)
@@ -147,7 +165,7 @@ public sealed class PosLoginCommandHandler
 
     private async Task<Domain.Entities.User?> HandleRfidLoginAsync(int companyId, string rfidCardId, CancellationToken cancellationToken)
     {
-        var user = await _userRepository.GetByRfidCardIdAsync(rfidCardId, cancellationToken);
+        var user = await _userRepository.GetByRfidCardIdAsync(companyId, rfidCardId, cancellationToken);
         if (user is null || user.CompanyId != companyId)
         {
             _logger.LogWarning("POS login failed. No matching RFID card for CompanyId {CompanyId}", companyId);

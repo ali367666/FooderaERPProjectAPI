@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -34,19 +35,19 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand, Ord
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         OrderGuards.EnsureNotBillLocked(order);
 
         if (order.Status is OrderStatus.InPreparation or OrderStatus.Ready or OrderStatus.Served
             or OrderStatus.Paid or OrderStatus.Cancelled)
-            throw new Exception("Yalnız hələ hazırlanmağa başlamayan sifarişlər ləğv edilə bilər.");
+            throw new BadRequestException("Yalnız hələ hazırlanmağa başlamayan sifarişlər ləğv edilə bilər.");
 
         if (order.ProcessedByUserId.HasValue && order.ProcessedByUserId != userId)
-            throw new Exception("Bu sifarişi yalnız onu icra edən şəxs ləğv edə bilər.");
+            throw new BadRequestException("Bu sifarişi yalnız onu icra edən şəxs ləğv edə bilər.");
 
         var reason = OrderCancellations.Clean(request.Reason)
-            ?? throw new Exception("Sifarişi ləğv etmək üçün səbəb seçin.");
+            ?? throw new BadRequestException("Sifarişi ləğv etmək üçün səbəb seçin.");
         await _cancellationRepository.AddAsync(
             OrderCancellations.ForOrder(order, reason, request.Note, userId), cancellationToken);
 
@@ -64,7 +65,7 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand, Ord
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
 
         return MapResponse(updatedOrder);
     }

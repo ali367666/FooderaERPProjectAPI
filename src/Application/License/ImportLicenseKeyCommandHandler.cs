@@ -1,6 +1,7 @@
 using Application.Common.Exceptions;
 using Application.Common.Helpers;
 using Application.Common.Interfaces;
+using Application.Common.Interfaces.Abstracts.Services;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Domain.Enums;
@@ -17,6 +18,9 @@ public class ImportLicenseKeyCommandHandler : IRequestHandler<ImportLicenseKeyCo
     private readonly ILicenseRepository _repo;
     private readonly ICompanyRepository _companyRepository;
     private readonly ILicenseKeyService _keys;
+    private readonly ILicenseKeyVault _vault;
+    private readonly IRegistrationThrottle _throttle;
+    private readonly ISecurityAlert _alert;
     private readonly IDeploymentInfo _deployment;
     private readonly IDeviceAccessService _access;
 
@@ -25,8 +29,11 @@ public class ImportLicenseKeyCommandHandler : IRequestHandler<ImportLicenseKeyCo
         ICompanyRepository companyRepository,
         ILicenseKeyService keys,
         IDeploymentInfo deployment,
-        IDeviceAccessService access)
+        IDeviceAccessService access, ILicenseKeyVault vault, IRegistrationThrottle throttle, ISecurityAlert alert)
     {
+        _throttle = throttle;
+        _alert = alert;
+        _vault = vault;
         _repo = repo;
         _companyRepository = companyRepository;
         _keys = keys;
@@ -39,6 +46,14 @@ public class ImportLicenseKeyCommandHandler : IRequestHandler<ImportLicenseKeyCo
         if (!_deployment.IsLocal)
             throw new BadRequestException("Lisenziya açarı yalnız yerli quraşdırmada daxil edilir.");
 
+        return request.IpAddress is null
+            ? await ImportAsync(request, cancellationToken)
+            : await RegistrationAttempts.RunAsync(
+                _throttle, _alert, request.IpAddress, () => ImportAsync(request, cancellationToken), cancellationToken);
+    }
+
+    private async Task<LicenseStatusResponse> ImportAsync(ImportLicenseKeyCommand request, CancellationToken cancellationToken)
+    {
         var raw = request.Request.LicenseKey ?? "";
         var payload = _keys.Verify(raw)
             ?? throw new BadRequestException("Lisenziya açarı yanlışdır və ya zədələnib.");
@@ -57,7 +72,7 @@ public class ImportLicenseKeyCommandHandler : IRequestHandler<ImportLicenseKeyCo
             throw new BadRequestException("Daxil edilən açar mövcud açardan köhnədir.");
 
         license.DeploymentType = DeploymentType.Local;
-        license.LicenseKey = string.Concat(raw.Where(c => !char.IsWhiteSpace(c)));
+        license.LicenseKey = _vault.Protect(string.Concat(raw.Where(c => !char.IsWhiteSpace(c))));
         license.LicenseKeyExpiresAtUtc = payload.ExpiresAtUtc;
         license.RemoteAccessEnabled = payload.RemoteAccess;
         license.RemoteAccessExpiresAtUtc = payload.ExpiresAtUtc;

@@ -66,7 +66,7 @@ public class CancelOrderTests
         var order = Draft();
         var f = new Fixture(order);
 
-        await Assert.ThrowsAsync<Exception>(() => f.Handler().Handle(new CancelOrderCommand(10, reason), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => f.Handler().Handle(new CancelOrderCommand(10, reason), default));
         Assert.Equal(OrderStatus.Open, order.Status);
         await f.Stock.DidNotReceive().RestoreForOrderLineAsync(Arg.Any<OrderLine>(), Arg.Any<CancellationToken>());
     }
@@ -80,7 +80,7 @@ public class CancelOrderTests
     public async Task An_order_that_reached_the_kitchen_or_is_closed_cannot_be_cancelled(OrderStatus status)
     {
         var f = new Fixture(Draft(status));
-        await Assert.ThrowsAsync<Exception>(() => f.Handler().Handle(new CancelOrderCommand(10, "x"), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => f.Handler().Handle(new CancelOrderCommand(10, "x"), default));
         await f.Cancellations.DidNotReceive().AddAsync(Arg.Any<OrderCancellation>(), Arg.Any<CancellationToken>());
     }
 
@@ -101,14 +101,14 @@ public class CancelOrderTests
         order.ProcessedByUserId = 77;
         var f = new Fixture(order, userId: 5);
 
-        await Assert.ThrowsAsync<Exception>(() => f.Handler().Handle(new CancelOrderCommand(10, "x"), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => f.Handler().Handle(new CancelOrderCommand(10, "x"), default));
     }
 
     [Fact]
     public async Task A_missing_order_is_reported()
     {
         var f = new Fixture(null);
-        await Assert.ThrowsAsync<Exception>(() => f.Handler().Handle(new CancelOrderCommand(10, "x"), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => f.Handler().Handle(new CancelOrderCommand(10, "x"), default));
     }
 }
 
@@ -144,7 +144,7 @@ public class OpenShiftTests
     public async Task A_branch_cannot_have_two_open_shifts()
     {
         var (handler, repo) = Build(open: new Shift { Id = 9, IsOpen = true });
-        await Assert.ThrowsAsync<Exception>(() => handler.Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => handler.Handle(Cmd(), default));
         await repo.DidNotReceive().AddAsync(Arg.Any<Shift>(), Arg.Any<CancellationToken>());
     }
 

@@ -167,6 +167,7 @@ public class AppDbContext : IdentityDbContext<User, AppRole, int>
     public DbSet<Domain.Entities.Sync.BranchPairingCode> BranchPairingCodes { get; set; } = null!;
     public DbSet<Domain.Entities.Sync.SyncIdBlock> SyncIdBlocks { get; set; } = null!;
     public DbSet<Domain.Entities.Sync.SyncState> SyncStates { get; set; } = null!;
+    public DbSet<SecretKey> SecretKeys { get; set; } = null!;
     public DbSet<Domain.Entities.Sync.SyncIdRange> SyncIdRanges { get; set; } = null!;
     public DbSet<Domain.Entities.Sync.SyncOutboxEntry> SyncOutboxEntries { get; set; } = null!;
 

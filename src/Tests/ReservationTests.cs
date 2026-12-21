@@ -81,7 +81,7 @@ public class CreateReservationTests
     public async Task A_bad_time_format_is_refused()
     {
         var repo = ReservationFixtures.Repo(null);
-        await Assert.ThrowsAsync<Exception>(() => new CreateReservationCommandHandler(repo, ReservationFixtures.Tables(), ReservationFixtures.User()).Handle(Cmd("evening"), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new CreateReservationCommandHandler(repo, ReservationFixtures.Tables(), ReservationFixtures.User()).Handle(Cmd("evening"), default));
         await repo.DidNotReceive().AddAsync(Arg.Any<Reservation>(), Arg.Any<CancellationToken>());
     }
 
@@ -137,7 +137,7 @@ public class ChangeReservationStatusTests
     {
         var r = ReservationFixtures.Res();
         var withConfirmOnly = new ChangeReservationStatusCommandHandler(ReservationFixtures.Repo(r), ReservationFixtures.User(AppPermissions.ReservationConfirm));
-        await Assert.ThrowsAsync<Exception>(() => withConfirmOnly.Handle(Cmd("cancel"), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => withConfirmOnly.Handle(Cmd("cancel"), default));
         Assert.Equal(ReservationStatus.Pending, r.Status);
 
         var withCancel = new ChangeReservationStatusCommandHandler(ReservationFixtures.Repo(r), ReservationFixtures.User(AppPermissions.ReservationCancel));
@@ -149,7 +149,7 @@ public class ChangeReservationStatusTests
     public async Task A_user_without_permission_cannot_confirm()
     {
         var r = ReservationFixtures.Res();
-        await Assert.ThrowsAsync<Exception>(() => new ChangeReservationStatusCommandHandler(ReservationFixtures.Repo(r), ReservationFixtures.User()).Handle(Cmd("confirm"), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new ChangeReservationStatusCommandHandler(ReservationFixtures.Repo(r), ReservationFixtures.User()).Handle(Cmd("confirm"), default));
         Assert.Equal(ReservationStatus.Pending, r.Status);
     }
 
@@ -201,8 +201,8 @@ public class ChangeReservationStatusTests
     public async Task An_unknown_action_or_missing_reservation_is_refused()
     {
         var user = ReservationFixtures.User(AppPermissions.ReservationConfirm);
-        await Assert.ThrowsAsync<Exception>(() => new ChangeReservationStatusCommandHandler(ReservationFixtures.Repo(ReservationFixtures.Res()), user).Handle(Cmd("explode"), default));
-        await Assert.ThrowsAsync<Exception>(() => new ChangeReservationStatusCommandHandler(ReservationFixtures.Repo(null), user).Handle(Cmd("confirm"), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new ChangeReservationStatusCommandHandler(ReservationFixtures.Repo(ReservationFixtures.Res()), user).Handle(Cmd("explode"), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new ChangeReservationStatusCommandHandler(ReservationFixtures.Repo(null), user).Handle(Cmd("confirm"), default));
     }
 }
 

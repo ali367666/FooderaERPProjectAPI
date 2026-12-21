@@ -27,7 +27,7 @@ public class CreateReservationCommandHandler
     {
         var dto = request.Request;
         if (!TimeSpan.TryParse(dto.ReservationTime, out var time))
-            throw new Exception("Vaxt formatı yanlışdır. HH:mm formatında daxil edin.");
+            throw new BadRequestException("Vaxt formatı yanlışdır. HH:mm formatında daxil edin.");
 
         var companyId = _currentUser.CompanyId;
         // the SuperAdmin acts in the branch's company even when no company is picked in the dashboard filter

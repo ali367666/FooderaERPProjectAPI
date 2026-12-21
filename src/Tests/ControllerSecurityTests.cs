@@ -76,6 +76,7 @@ public class ControllerSecurityTests
         "SyncController.IdBlocks",                     // the rest are checked by the server's own token
         "SyncController.License",
         "SyncController.Release",
+        "SyncController.SecurityAlert",
         "SyncController.ReleasePackage",
         "SyncController.Snapshot",
         "SyncController.Upload",

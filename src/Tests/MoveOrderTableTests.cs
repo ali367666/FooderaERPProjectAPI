@@ -71,15 +71,15 @@ public class MoveOrderTableTests
     public async Task A_closed_order_cannot_be_moved(OrderStatus status)
     {
         _order.Status = status;
-        await Assert.ThrowsAsync<Exception>(() => Move());
+        await Assert.ThrowsAnyAsync<Exception>(() => Move());
         Assert.Equal(1, _order.TableId);
     }
 
     [Fact]
     public async Task Missing_order_same_table_and_a_banquet_order_are_refused()
     {
-        await Assert.ThrowsAsync<Exception>(() => Move(orderId: 99));
-        await Assert.ThrowsAsync<Exception>(() => Move(newTableId: 1));
+        await Assert.ThrowsAnyAsync<Exception>(() => Move(orderId: 99));
+        await Assert.ThrowsAnyAsync<Exception>(() => Move(newTableId: 1));
 
         _order.IsBanquet = true;
         await Assert.ThrowsAsync<BadRequestException>(() => Move());
@@ -89,21 +89,21 @@ public class MoveOrderTableTests
     [Fact]
     public async Task The_target_table_must_be_a_free_dining_table_of_the_same_branch()
     {
-        await Assert.ThrowsAsync<Exception>(() => Move(newTableId: 99));
+        await Assert.ThrowsAnyAsync<Exception>(() => Move(newTableId: 99));
 
         _new.RestaurantId = 9;
-        await Assert.ThrowsAsync<Exception>(() => Move());
+        await Assert.ThrowsAnyAsync<Exception>(() => Move());
         _new.RestaurantId = 2;
 
         _new.Type = RestaurantTableType.Delivery;
-        await Assert.ThrowsAsync<Exception>(() => Move());
+        await Assert.ThrowsAnyAsync<Exception>(() => Move());
         _new.Type = RestaurantTableType.TakeAway;
-        await Assert.ThrowsAsync<Exception>(() => Move());
+        await Assert.ThrowsAnyAsync<Exception>(() => Move());
         _new.Type = RestaurantTableType.Masa;
 
         // the stored flag stays false when an order is opened, so only the open order tells
         _orders.HasOpenOrderForTableAsync(3, 1, Arg.Any<CancellationToken>()).Returns(true);
-        var ex = await Assert.ThrowsAsync<Exception>(() => Move());
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => Move());
         Assert.Contains("doludur", ex.Message);
 
         Assert.Equal(1, _order.TableId);

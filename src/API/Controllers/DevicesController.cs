@@ -25,5 +25,5 @@ public class DevicesController : ControllerBase
     [AllowAnonymous]
     [HttpPost("register")]
     public async Task<ActionResult<RegisterDeviceResponse>> Register([FromBody] RegisterDeviceRequest request) =>
-        Ok(await _mediator.Send(new RegisterDeviceCommand(request)));
+        Ok(await _mediator.Send(new RegisterDeviceCommand(request, HttpContext.Connection.RemoteIpAddress?.ToString())));
 }

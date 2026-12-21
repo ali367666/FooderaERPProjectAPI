@@ -127,17 +127,17 @@ public class TableAndSectionTests
         await CreateTable(r => r.SectionId = 7);
         await _tables.Received(1).AddAsync(Arg.Is<RestaurantTable>(t => t.SectionId == 7), Arg.Any<CancellationToken>());
 
-        await Assert.ThrowsAsync<Exception>(() => CreateTable(r => r.SectionId = 8));
-        await Assert.ThrowsAsync<Exception>(() => CreateTable(r => r.SectionId = 99));
+        await Assert.ThrowsAnyAsync<Exception>(() => CreateTable(r => r.SectionId = 8));
+        await Assert.ThrowsAnyAsync<Exception>(() => CreateTable(r => r.SectionId = 99));
     }
 
     [Fact]
     public async Task A_table_needs_a_branch_of_the_company_and_a_name_free_in_its_hall()
     {
-        await Assert.ThrowsAsync<Exception>(() => CreateTable(r => r.RestaurantId = 3));
+        await Assert.ThrowsAnyAsync<Exception>(() => CreateTable(r => r.RestaurantId = 3));
 
         _tables.ExistsByNameAsync(1, 2, null, "T1", Arg.Any<CancellationToken>()).Returns(true);
-        await Assert.ThrowsAsync<Exception>(() => CreateTable());
+        await Assert.ThrowsAnyAsync<Exception>(() => CreateTable());
         await _tables.DidNotReceive().AddAsync(Arg.Any<RestaurantTable>(), Arg.Any<CancellationToken>());
     }
 
@@ -154,8 +154,8 @@ public class TableAndSectionTests
         await h.Handle(new DeleteRestaurantTableCommand { Id = 1 }, default);
         _tables.Received(1).Delete(free);
 
-        await Assert.ThrowsAsync<Exception>(() => h.Handle(new DeleteRestaurantTableCommand { Id = 2 }, default));
-        await Assert.ThrowsAsync<Exception>(() => h.Handle(new DeleteRestaurantTableCommand { Id = 3 }, default));
+        await Assert.ThrowsAnyAsync<Exception>(() => h.Handle(new DeleteRestaurantTableCommand { Id = 2 }, default));
+        await Assert.ThrowsAnyAsync<Exception>(() => h.Handle(new DeleteRestaurantTableCommand { Id = 3 }, default));
         _tables.DidNotReceive().Delete(busy);
     }
 }

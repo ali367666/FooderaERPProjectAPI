@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -71,7 +72,7 @@ public class CreateRestaurantTableCommandHandler
                 dto.RestaurantId,
                 companyId);
 
-            throw new Exception("Filial tapılmadı.");
+            throw new NotFoundException("Filial tapılmadı.");
         }
 
         if (exists)
@@ -82,14 +83,14 @@ public class CreateRestaurantTableCommandHandler
                 trimmedName,
                 companyId);
 
-            throw new Exception("Bu zalda bu adda masa artıq mövcuddur.");
+            throw new BadRequestException("Bu zalda bu adda masa artıq mövcuddur.");
         }
 
         if (dto.SectionId is > 0)
         {
             var section = await _sectionRepository.GetByIdAsync(dto.SectionId.Value, companyId, cancellationToken);
             if (section is null || section.RestaurantId != dto.RestaurantId)
-                throw new Exception("Zal tapılmadı və ya bu filiala aid deyil.");
+                throw new NotFoundException("Zal tapılmadı və ya bu filiala aid deyil.");
         }
 
         var table = new Domain.Entities.RestaurantTable

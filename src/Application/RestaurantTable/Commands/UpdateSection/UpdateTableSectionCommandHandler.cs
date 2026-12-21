@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.RestaurantTables.Dtos;
@@ -26,14 +27,14 @@ public class UpdateTableSectionCommandHandler : IRequestHandler<UpdateTableSecti
         var companyId = _currentUserService.CompanyId;
         var table = await _tableRepository.GetByIdAsync(request.TableId, companyId, cancellationToken);
         if (table is null)
-            throw new Exception("Masa tapılmadı.");
+            throw new NotFoundException("Masa tapılmadı.");
 
         var sectionId = request.SectionId is > 0 ? request.SectionId : null;
         if (sectionId is not null)
         {
             var section = await _sectionRepository.GetByIdAsync(sectionId.Value, companyId, cancellationToken);
             if (section is null || section.RestaurantId != table.RestaurantId)
-                throw new Exception("Zal tapılmadı və ya bu filiala aid deyil.");
+                throw new NotFoundException("Zal tapılmadı və ya bu filiala aid deyil.");
         }
 
         table.SectionId = sectionId;

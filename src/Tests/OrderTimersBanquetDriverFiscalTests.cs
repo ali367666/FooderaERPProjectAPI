@@ -82,10 +82,10 @@ public class OrderTimersBanquetDriverFiscalTests
         AddOrder(2, status: OrderStatus.Paid);
         AddOrder(3, tweak: o => o.TableRentalStartedAt = DateTime.UtcNow.AddMinutes(-5));
 
-        await Assert.ThrowsAsync<Exception>(() => StartRental().Handle(new StartTableRentalCommand(1), default));
-        await Assert.ThrowsAsync<Exception>(() => StartRental().Handle(new StartTableRentalCommand(2), default));
-        await Assert.ThrowsAsync<Exception>(() => StartRental().Handle(new StartTableRentalCommand(3), default));
-        await Assert.ThrowsAsync<Exception>(() => StartRental().Handle(new StartTableRentalCommand(99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StartRental().Handle(new StartTableRentalCommand(1), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StartRental().Handle(new StartTableRentalCommand(2), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StartRental().Handle(new StartTableRentalCommand(3), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StartRental().Handle(new StartTableRentalCommand(99), default));
         Assert.Null(Fresh(1).TableRentalStartedAt);
     }
 
@@ -108,10 +108,10 @@ public class OrderTimersBanquetDriverFiscalTests
         AddOrder(2, tweak: o => { o.TableRentalStartedAt = DateTime.UtcNow.AddHours(-1); o.TableRentalStoppedAt = DateTime.UtcNow; });
         AddOrder(3, status: OrderStatus.Cancelled, tweak: o => o.TableRentalStartedAt = DateTime.UtcNow.AddHours(-1));
 
-        await Assert.ThrowsAsync<Exception>(() => StopRental().Handle(new StopTableRentalCommand(1), default));
-        await Assert.ThrowsAsync<Exception>(() => StopRental().Handle(new StopTableRentalCommand(2), default));
-        await Assert.ThrowsAsync<Exception>(() => StopRental().Handle(new StopTableRentalCommand(3), default));
-        await Assert.ThrowsAsync<Exception>(() => StopRental().Handle(new StopTableRentalCommand(99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StopRental().Handle(new StopTableRentalCommand(1), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StopRental().Handle(new StopTableRentalCommand(2), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StopRental().Handle(new StopTableRentalCommand(3), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StopRental().Handle(new StopTableRentalCommand(99), default));
     }
 
     private PauseTableRentalCommandHandler PauseRental() => new(new OrderRepository(_db), _user);
@@ -158,11 +158,11 @@ public class OrderTimersBanquetDriverFiscalTests
         AddOrder(3, tweak: o => o.TableRentalStartedAt = DateTime.UtcNow.AddHours(-1));        // running
         AddOrder(4, status: OrderStatus.Paid, tweak: o => o.TableRentalStartedAt = DateTime.UtcNow.AddHours(-1));
 
-        await Assert.ThrowsAsync<Exception>(() => PauseRental().Handle(new PauseTableRentalCommand(1), default));
-        await Assert.ThrowsAsync<Exception>(() => PauseRental().Handle(new PauseTableRentalCommand(2), default));
-        await Assert.ThrowsAsync<Exception>(() => PauseRental().Handle(new PauseTableRentalCommand(4), default));
-        await Assert.ThrowsAsync<Exception>(() => ResumeRental().Handle(new ResumeTableRentalCommand(1), default));
-        await Assert.ThrowsAsync<Exception>(() => ResumeRental().Handle(new ResumeTableRentalCommand(3), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => PauseRental().Handle(new PauseTableRentalCommand(1), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => PauseRental().Handle(new PauseTableRentalCommand(2), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => PauseRental().Handle(new PauseTableRentalCommand(4), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => ResumeRental().Handle(new ResumeTableRentalCommand(1), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => ResumeRental().Handle(new ResumeTableRentalCommand(3), default));
     }
 
     // ---- time-based lines ----
@@ -188,10 +188,10 @@ public class OrderTimersBanquetDriverFiscalTests
         AddOrder(2, lines: new[] { (20, 1, 12m, OrderLineStatus.Pending) }, tweak: o => o.Lines.Single().TimeBasedStartedAt = DateTime.UtcNow);
         AddOrder(3, status: OrderStatus.Paid, lines: new[] { (30, 1, 12m, OrderLineStatus.Pending) });
 
-        await Assert.ThrowsAsync<Exception>(() => StartLine().Handle(new StartTimeBasedLineCommand(10), default));
-        await Assert.ThrowsAsync<Exception>(() => StartLine().Handle(new StartTimeBasedLineCommand(20), default));
-        await Assert.ThrowsAsync<Exception>(() => StartLine().Handle(new StartTimeBasedLineCommand(30), default));
-        await Assert.ThrowsAsync<Exception>(() => StartLine().Handle(new StartTimeBasedLineCommand(99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StartLine().Handle(new StartTimeBasedLineCommand(10), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StartLine().Handle(new StartTimeBasedLineCommand(20), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StartLine().Handle(new StartTimeBasedLineCommand(30), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StartLine().Handle(new StartTimeBasedLineCommand(99), default));
     }
 
     [Fact]
@@ -216,9 +216,9 @@ public class OrderTimersBanquetDriverFiscalTests
         AddOrder(2, lines: new[] { (20, 1, 12m, OrderLineStatus.Pending) }, tweak: o => { var l = o.Lines.Single(); l.TimeBasedStartedAt = DateTime.UtcNow.AddHours(-1); l.TimeBasedStoppedAt = DateTime.UtcNow; });
         AddOrder(3, status: OrderStatus.Cancelled, lines: new[] { (30, 1, 12m, OrderLineStatus.Pending) }, tweak: o => o.Lines.Single().TimeBasedStartedAt = DateTime.UtcNow.AddHours(-1));
 
-        await Assert.ThrowsAsync<Exception>(() => StopLine().Handle(new StopTimeBasedLineCommand(10), default));
-        await Assert.ThrowsAsync<Exception>(() => StopLine().Handle(new StopTimeBasedLineCommand(20), default));
-        await Assert.ThrowsAsync<Exception>(() => StopLine().Handle(new StopTimeBasedLineCommand(30), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StopLine().Handle(new StopTimeBasedLineCommand(10), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StopLine().Handle(new StopTimeBasedLineCommand(20), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StopLine().Handle(new StopTimeBasedLineCommand(30), default));
     }
 
     // ---- banquet menu ----
@@ -309,11 +309,11 @@ public class OrderTimersBanquetDriverFiscalTests
         AddOrder(2, status: OrderStatus.Paid, tweak: o => o.IsDelivery = true);
         AddOrder(3, tweak: o => o.IsDelivery = true);
 
-        await Assert.ThrowsAsync<Exception>(() => Driver().Handle(new SetOrderDeliveryDriverCommand(1, 2), default));
-        await Assert.ThrowsAsync<Exception>(() => Driver().Handle(new SetOrderDeliveryDriverCommand(2, 2), default));
-        await Assert.ThrowsAsync<Exception>(() => Driver().Handle(new SetOrderDeliveryDriverCommand(99, 2), default));
-        await Assert.ThrowsAsync<Exception>(() => Driver().Handle(new SetOrderDeliveryDriverCommand(3, 3), default));
-        await Assert.ThrowsAsync<Exception>(() => Driver().Handle(new SetOrderDeliveryDriverCommand(3, 99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Driver().Handle(new SetOrderDeliveryDriverCommand(1, 2), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Driver().Handle(new SetOrderDeliveryDriverCommand(2, 2), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Driver().Handle(new SetOrderDeliveryDriverCommand(99, 2), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Driver().Handle(new SetOrderDeliveryDriverCommand(3, 3), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Driver().Handle(new SetOrderDeliveryDriverCommand(3, 99), default));
         Assert.Null(Fresh(3).DeliveryDriverEmployeeId);
     }
 

@@ -55,14 +55,14 @@ public class OrderHoldAndWaiterTests
     public async Task A_closed_order_cannot_be_parked(OrderStatus status)
     {
         _order.Status = status;
-        await Assert.ThrowsAsync<Exception>(() => Hold(10, true));
+        await Assert.ThrowsAnyAsync<Exception>(() => Hold(10, true));
         Assert.Null(_order.HoldUntilUtc);
     }
 
     [Fact]
     public async Task Parking_a_missing_order_fails()
     {
-        var ex = await Assert.ThrowsAsync<Exception>(() => Hold(99, true));
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => Hold(99, true));
         Assert.Equal("Sifariş tapılmadı.", ex.Message);
     }
 
@@ -88,10 +88,10 @@ public class OrderHoldAndWaiterTests
     [Fact]
     public async Task A_line_of_a_closed_order_or_a_missing_line_cannot_be_held()
     {
-        await Assert.ThrowsAsync<Exception>(() => HoldLine(99, 5));
+        await Assert.ThrowsAnyAsync<Exception>(() => HoldLine(99, 5));
 
         _order.Status = OrderStatus.Paid;
-        await Assert.ThrowsAsync<Exception>(() => HoldLine(1, 5));
+        await Assert.ThrowsAnyAsync<Exception>(() => HoldLine(1, 5));
         Assert.Null(_line.HoldUntilUtc);
     }
 
@@ -124,12 +124,12 @@ public class OrderHoldAndWaiterTests
     [Fact]
     public async Task Reassigning_needs_an_open_order_and_an_employee_of_the_company()
     {
-        await Assert.ThrowsAsync<Exception>(() => Reassign(99, 8));
-        await Assert.ThrowsAsync<Exception>(() => Reassign(10, 99));
+        await Assert.ThrowsAnyAsync<Exception>(() => Reassign(99, 8));
+        await Assert.ThrowsAnyAsync<Exception>(() => Reassign(10, 99));
         Assert.Equal(7, _order.WaiterId);
 
         _order.Status = OrderStatus.Paid;
-        await Assert.ThrowsAsync<Exception>(() => Reassign(10, 8));
+        await Assert.ThrowsAnyAsync<Exception>(() => Reassign(10, 8));
         Assert.Equal(7, _order.WaiterId);
         await _orders.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

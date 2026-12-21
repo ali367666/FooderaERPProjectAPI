@@ -101,7 +101,7 @@ public class ApplyDiscountTests
         var order = Open(Line(1, 1, 60m));
         var f = new Fixture(order, Pct(10), excluded: new HashSet<int> { 1 });
 
-        await Assert.ThrowsAsync<Exception>(() => f.Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => f.Handler().Handle(Cmd(), default));
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public class ApplyDiscountTests
         discount.UsedCount = 5;
         var f = new Fixture(Open(Line(1, 1, 100m)), discount);
 
-        await Assert.ThrowsAsync<Exception>(() => f.Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => f.Handler().Handle(Cmd(), default));
     }
 
     [Fact]
@@ -162,16 +162,16 @@ public class ApplyDiscountTests
     {
         var inactive = Pct(10);
         inactive.IsActive = false;
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(Open(Line(1, 1, 100m)), inactive).Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(Open(Line(1, 1, 100m)), inactive).Handler().Handle(Cmd(), default));
 
         var expired = Pct(10);
         expired.EndDate = DateTime.UtcNow.AddDays(-1);
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(Open(Line(1, 1, 100m)), expired).Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(Open(Line(1, 1, 100m)), expired).Handler().Handle(Cmd(), default));
 
         var future = Pct(10);
         future.StartDate = DateTime.UtcNow.AddDays(2);
         future.EndDate = DateTime.UtcNow.AddDays(5);
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(Open(Line(1, 1, 100m)), future).Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(Open(Line(1, 1, 100m)), future).Handler().Handle(Cmd(), default));
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public class ApplyDiscountTests
     {
         var discount = Pct(10);
         discount.MinOrderAmount = 150m;
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(Open(Line(1, 1, 100m)), discount).Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(Open(Line(1, 1, 100m)), discount).Handler().Handle(Cmd(), default));
     }
 
     [Fact]
@@ -187,11 +187,11 @@ public class ApplyDiscountTests
     {
         var paid = Open(Line(1, 1, 100m));
         paid.IsPaid = true;
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(paid, Pct(10)).Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(paid, Pct(10)).Handler().Handle(Cmd(), default));
 
         var cancelled = Open(Line(1, 1, 100m));
         cancelled.Status = OrderStatus.Cancelled;
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(cancelled, Pct(10)).Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(cancelled, Pct(10)).Handler().Handle(Cmd(), default));
     }
 
     [Fact]
@@ -205,14 +205,14 @@ public class ApplyDiscountTests
     [Fact]
     public async Task An_empty_code_and_no_discount_id_is_refused()
     {
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(Open(Line(1, 1, 100m)), Pct(10)).Handler().Handle(Cmd(code: "  "), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(Open(Line(1, 1, 100m)), Pct(10)).Handler().Handle(Cmd(code: "  "), default));
     }
 
     [Fact]
     public async Task An_unknown_code_or_missing_order_is_refused()
     {
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(Open(Line(1, 1, 100m)), null).Handler().Handle(Cmd(), default));
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(null, Pct(10)).Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(Open(Line(1, 1, 100m)), null).Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(null, Pct(10)).Handler().Handle(Cmd(), default));
     }
 }
 
@@ -250,7 +250,7 @@ public class CounterpartyDebtTests
         var (repo, user, _) = Setup(10m);
         repo.GetByIdAsync(4, 1, Arg.Any<CancellationToken>()).Returns((Counterparty?)null);
 
-        await Assert.ThrowsAsync<Exception>(() => new AddCounterpartyDebtCommandHandler(repo, user)
+        await Assert.ThrowsAnyAsync<Exception>(() => new AddCounterpartyDebtCommandHandler(repo, user)
             .Handle(new AddCounterpartyDebtCommand(4, new AddCounterpartyDebtRequest { Amount = 5m }), default));
     }
 
@@ -285,7 +285,7 @@ public class CounterpartyDebtTests
         var (repo, user, _) = Setup(100m);
         repo.GetByIdAsync(4, 1, Arg.Any<CancellationToken>()).Returns((Counterparty?)null);
 
-        await Assert.ThrowsAsync<Exception>(() => new AdjustCounterpartyDebtCommandHandler(repo, user)
+        await Assert.ThrowsAnyAsync<Exception>(() => new AdjustCounterpartyDebtCommandHandler(repo, user)
             .Handle(new AdjustCounterpartyDebtCommand(4, new AdjustCounterpartyDebtRequest { NewDebtAmount = 1m }), default));
     }
 }

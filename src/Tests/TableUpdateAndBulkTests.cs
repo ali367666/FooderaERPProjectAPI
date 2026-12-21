@@ -89,18 +89,18 @@ public class TableUpdateAndBulkTests
     [Fact]
     public async Task A_missing_table_branch_or_hall_and_a_taken_name_stop_the_update()
     {
-        var ex = await Assert.ThrowsAsync<Exception>(() => Update(99));
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => Update(99));
         Assert.Equal("Masa tapılmadı.", ex.Message);
 
         var t = Existing();
-        ex = await Assert.ThrowsAsync<Exception>(() => Update(tweak: x => x.RestaurantId = 3));
+        ex = await Assert.ThrowsAnyAsync<Exception>(() => Update(tweak: x => x.RestaurantId = 3));
         Assert.Equal("Filial tapılmadı.", ex.Message);
 
-        ex = await Assert.ThrowsAsync<Exception>(() => Update(tweak: x => x.SectionId = 99));
+        ex = await Assert.ThrowsAnyAsync<Exception>(() => Update(tweak: x => x.SectionId = 99));
         Assert.Contains("Zal tapılmadı", ex.Message);
 
         _tables.ExistsByNameAsync(1, 2, 10, 5, "T1", Arg.Any<CancellationToken>()).Returns(true);
-        ex = await Assert.ThrowsAsync<Exception>(() => Update());
+        ex = await Assert.ThrowsAnyAsync<Exception>(() => Update());
         Assert.Contains("artıq mövcuddur", ex.Message);
 
         Assert.Equal("Old", t.Name);
@@ -111,7 +111,7 @@ public class TableUpdateAndBulkTests
     public async Task A_hall_of_another_branch_is_refused()
     {
         Existing();
-        var ex = await Assert.ThrowsAsync<Exception>(() => Update(tweak: x => x.SectionId = 11));
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => Update(tweak: x => x.SectionId = 11));
         Assert.Contains("Zal tapılmadı", ex.Message);
     }
 

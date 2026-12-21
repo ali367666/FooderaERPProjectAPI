@@ -35,14 +35,14 @@ public class ReassignOrderWaiterCommandHandler : IRequestHandler<ReassignOrderWa
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
-            throw new Exception("Bu sifarişi artıq başqasına vermək olmaz.");
+            throw new BadRequestException("Bu sifarişi artıq başqasına vermək olmaz.");
 
         var newEmployee = await _employeeRepository.GetByIdAsync(request.NewEmployeeId, companyId, cancellationToken);
         if (newEmployee is null)
-            throw new Exception("İşçi tapılmadı.");
+            throw new NotFoundException("İşçi tapılmadı.");
 
         var oldWaiterId = order.WaiterId;
         order.WaiterId = newEmployee.Id;
@@ -70,7 +70,7 @@ public class ReassignOrderWaiterCommandHandler : IRequestHandler<ReassignOrderWa
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
 
         return new OrderResponse
         {

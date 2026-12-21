@@ -54,6 +54,9 @@ public class LicenseRepository : ILicenseRepository
     public Task<TrustedDevice?> GetActiveDeviceByKeyHashAsync(string keyHash, CancellationToken cancellationToken) =>
         _context.TrustedDevices.FirstOrDefaultAsync(x => x.KeyHash == keyHash && x.IsActive, cancellationToken);
 
+    public Task<bool> IsMonitorKeyUsedAsync(string monitorKeyId, CancellationToken cancellationToken) =>
+        _context.TrustedDevices.AnyAsync(x => x.MonitorKeyId == monitorKeyId, cancellationToken);
+
     public async Task AddDeviceAsync(TrustedDevice device, CancellationToken cancellationToken) =>
         await _context.TrustedDevices.AddAsync(device, cancellationToken);
 

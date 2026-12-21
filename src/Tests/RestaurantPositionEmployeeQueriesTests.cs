@@ -271,7 +271,7 @@ public class RestaurantPositionEmployeeQueriesTests
         var one = await new GetRestaurantTableByIdQueryHandler(tables, _user, orders).Handle(new GetRestaurantTableByIdQuery { Id = 3 }, default);
         Assert.Equal("T3", one.Name);
         Assert.True(one.IsOccupied);
-        await Assert.ThrowsAsync<Exception>(() => new GetRestaurantTableByIdQueryHandler(tables, _user, orders).Handle(new GetRestaurantTableByIdQuery { Id = 99 }, default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new GetRestaurantTableByIdQueryHandler(tables, _user, orders).Handle(new GetRestaurantTableByIdQuery { Id = 99 }, default));
     }
 
     // ---- positions ----

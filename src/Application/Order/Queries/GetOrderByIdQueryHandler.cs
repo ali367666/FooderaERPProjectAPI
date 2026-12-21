@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -29,7 +30,7 @@ public class GetOrderByIdQueryHandler : IRequestHandler<GetOrderByIdQuery, Order
 
         var order = await _orderRepository.GetByIdAsync(request.Id, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (!_currentUserService.HasPermission(Domain.Constants.AppPermissions.PosRedirectUser))
         {
@@ -37,7 +38,7 @@ public class GetOrderByIdQueryHandler : IRequestHandler<GetOrderByIdQuery, Order
                 _currentUserService.UserId, companyId, cancellationToken);
 
             if (currentEmployee is null || order.WaiterId != currentEmployee.Id)
-                throw new Exception("Bu sifariş başqa ofisiantə aiddir, baxa bilməzsiniz.");
+                throw new BadRequestException("Bu sifariş başqa ofisiantə aiddir, baxa bilməzsiniz.");
         }
 
         var hasLegacyLineTotals = false;

@@ -11,6 +11,9 @@ using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using Xunit;
 
+using Infrastructure.Services;
+using Microsoft.Extensions.Caching.Memory;
+using Application.Common.Interfaces.Abstracts.Services;
 namespace Tests;
 
 /// <summary>
@@ -56,7 +59,8 @@ public class LicenseHandlerTests
             .Handle(new CreateDeviceRegistrationCodeCommand(companyId), default)).Code;
 
     private Task<RegisterDeviceResponse> Register(string code, string name = "Kassa 1") =>
-        new RegisterDeviceCommandHandler(_repo, _access)
+        new RegisterDeviceCommandHandler(_repo, _access, _deployment, _companies, _keys, new PlainLicenseKeyVault(),
+            new RegistrationThrottle(new MemoryCache(new MemoryCacheOptions())), Substitute.For<ISecurityAlert>())
             .Handle(new RegisterDeviceCommand(new RegisterDeviceRequest { Code = code, Name = name }), default);
 
     [Fact]
@@ -77,7 +81,7 @@ public class LicenseHandlerTests
         _user.IsSuperAdmin.Returns(false);
 
         await Assert.ThrowsAsync<BadRequestException>(() => NewCode());
-        await Assert.ThrowsAsync<BadRequestException>(() => new IssueLicenseKeyCommandHandler(_repo, _companies, _keys, _user).Handle(new IssueLicenseKeyCommand(1), default));
+        await Assert.ThrowsAsync<BadRequestException>(() => new IssueLicenseKeyCommandHandler(_repo, _companies, _keys, _user, new PlainLicenseKeyVault()).Handle(new IssueLicenseKeyCommand(1), default));
         await Assert.ThrowsAsync<BadRequestException>(() => new UpdateCompanyLicenseCommandHandler(_repo, _user, _access)
             .Handle(new UpdateCompanyLicenseCommand(1, new UpdateCompanyLicenseRequest()), default));
         await Assert.ThrowsAsync<BadRequestException>(() => new RevokeTrustedDeviceCommandHandler(_repo, _user, _access).Handle(new RevokeTrustedDeviceCommand(1), default));
@@ -222,7 +226,7 @@ public class LicenseHandlerTests
     // ---- issuing a key ----
 
     private Task<LicenseKeyResponse> Issue(int companyId = 1) =>
-        new IssueLicenseKeyCommandHandler(_repo, _companies, _keys, _user).Handle(new IssueLicenseKeyCommand(companyId), default);
+        new IssueLicenseKeyCommandHandler(_repo, _companies, _keys, _user, new PlainLicenseKeyVault()).Handle(new IssueLicenseKeyCommand(companyId), default);
 
     private void PaidUntil(DateTime? until, bool remote = true, bool offline = false)
     {
@@ -280,7 +284,8 @@ public class LicenseHandlerTests
         new(code, "Şirkət", "Local", remote, offline, expires ?? Soon, DateTime.UtcNow);
 
     private Task<LicenseStatusResponse> Import(string key = "AB CD\nEF") =>
-        new ImportLicenseKeyCommandHandler(_repo, _companies, _keys, _deployment, _access)
+        new ImportLicenseKeyCommandHandler(_repo, _companies, _keys, _deployment, _access, new PlainLicenseKeyVault(),
+            new RegistrationThrottle(new MemoryCache(new MemoryCacheOptions())), Substitute.For<ISecurityAlert>())
             .Handle(new ImportLicenseKeyCommand(new ImportLicenseKeyRequest { LicenseKey = key }), default);
 
     [Fact]

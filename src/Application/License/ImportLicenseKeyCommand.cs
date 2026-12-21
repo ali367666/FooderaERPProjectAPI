@@ -8,4 +8,5 @@ using MediatR;
 
 namespace Application.License;
 
-public record ImportLicenseKeyCommand(ImportLicenseKeyRequest Request) : IRequest<LicenseStatusResponse>;
+/// <param name="IpAddress">Set when a person types the key; the background refresh from the cloud is not limited.</param>
+public record ImportLicenseKeyCommand(ImportLicenseKeyRequest Request, string? IpAddress = null) : IRequest<LicenseStatusResponse>;

@@ -30,6 +30,10 @@ public class CloudSyncClient : ICloudSyncClient
         string cloudUrl, string token, CancellationToken cancellationToken) =>
         PostAsync<BranchLicenseResponse>(cloudUrl, "api/sync/license", new { }, token, cancellationToken);
 
+    public Task SendSecurityAlertAsync(
+        string cloudUrl, string token, SecurityAlertRequest request, CancellationToken cancellationToken) =>
+        PostAsync<object>(cloudUrl, "api/sync/security-alert", request, token, cancellationToken);
+
     public Task<ReleaseResponse> GetReleaseAsync(
         string cloudUrl, string token, CancellationToken cancellationToken) =>
         PostAsync<ReleaseResponse>(cloudUrl, "api/sync/release", new { }, token, cancellationToken);

@@ -18,6 +18,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Persistence.Repositories;
 using Persistence.UnitOfWork;
 
+using Infrastructure.Persistence;
+
 namespace Infrastructure.DependencyInjection;
 
 public static class InfrastructureServiceRegistration
@@ -166,6 +168,10 @@ public static class InfrastructureServiceRegistration
         services.Configure<Infrastructure.Options.LicensingOptions>(configuration.GetSection("Licensing"));
         services.Configure<Infrastructure.Options.DeploymentOptions>(configuration.GetSection("Deployment"));
         services.AddSingleton<ILicenseKeyService, LicenseKeyService>();
+        services.AddSingleton<ILicenseKeyVault, LicenseKeyVault>();
+        services.AddScoped<ILicenseKeyCheck, LicenseKeyCheck>();
+        services.AddScoped<IStaffSecretHasher, StaffSecretHasher>();
+        services.AddScoped<StoredSecretUpgrader>();
         services.AddSingleton<IDeploymentInfo, DeploymentInfo>();
         services.AddScoped<IPublicUrlProvider, PublicUrlProvider>();
         services.AddMemoryCache();
@@ -187,6 +193,9 @@ public static class InfrastructureServiceRegistration
             });
         services.AddSingleton<IQueryCache, DistributedQueryCache>();
         services.AddSingleton<IPosLoginThrottle, PosLoginThrottle>();
+        services.AddSingleton<IRegistrationThrottle, RegistrationThrottle>();
+        services.AddSingleton<ILoginThrottle, LoginThrottle>();
+        services.AddScoped<ISecurityAlert, SecurityAlert>();
         services.AddScoped<IKnownPosTerminalRepository, KnownPosTerminalRepository>();
         // Sync between a restaurant's own server and the cloud.
         services.Configure<Infrastructure.Sync.SyncOptions>(configuration.GetSection("Sync"));

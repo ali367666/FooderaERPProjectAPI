@@ -3568,6 +3568,31 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("ScaleDevices", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Entities.SecretKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ProtectedValue")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("SecretKeys", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Entities.Shift", b =>
                 {
                     b.Property<int>("Id")
@@ -6459,6 +6484,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("PairedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("ProtectedStaffKey")
+                        .HasColumnType("text");
+
                     b.Property<string>("ProtectedToken")
                         .IsRequired()
                         .HasColumnType("text");
@@ -6506,10 +6534,16 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("LastSeenAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("MonitorKeyId")
+                        .HasColumnType("text");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ProtectedMonitorKey")
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -6599,8 +6633,8 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("RfidCardId")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");

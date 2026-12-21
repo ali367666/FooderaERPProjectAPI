@@ -25,7 +25,6 @@ public class ProfileService : IProfileService
                 UserName = u.UserName,
                 Email = u.Email,
                 PhoneNumber = u.PhoneNumber,
-                Code = u.Code,
                 AvatarUrl = u.AvatarUrl,
                 WorkplaceType = u.WorkplaceType,
                 RestaurantName = u.Restaurant != null ? u.Restaurant.Name : null,

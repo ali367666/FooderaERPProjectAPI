@@ -22,7 +22,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
                .HasMaxLength(Domain.Constants.StaffCodeRules.StoreMaxLength);
 
         builder.Property(x => x.RfidCardId)
-               .HasMaxLength(64);
+               .HasMaxLength(128);
 
         builder.Property(x => x.CanAccessAdminPanel)
             .HasDefaultValue(true);

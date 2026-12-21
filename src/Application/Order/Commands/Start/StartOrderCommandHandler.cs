@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Orders.Dtos;
@@ -25,17 +26,17 @@ public class StartOrderCommandHandler : IRequestHandler<StartOrderCommand, Order
         var userId = _currentUserService.UserId;
 
         if (userId <= 0)
-            throw new Exception("Sistemə daxil olun.");
+            throw new BadRequestException("Sistemə daxil olun.");
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (order.Status != OrderStatus.Open)
-            throw new Exception("Yalnız göndərilmiş sifarişin hazırlanmasına başlamaq olar.");
+            throw new BadRequestException("Yalnız göndərilmiş sifarişin hazırlanmasına başlamaq olar.");
 
         if (order.ProcessedByUserId.HasValue && order.ProcessedByUserId != userId)
-            throw new Exception("Bu sifariş artıq başqa istifadəçiyə təyin edilib.");
+            throw new BadRequestException("Bu sifariş artıq başqa istifadəçiyə təyin edilib.");
 
         order.Status = OrderStatus.InPreparation;
         order.ProcessedByUserId = userId;
@@ -46,7 +47,7 @@ public class StartOrderCommandHandler : IRequestHandler<StartOrderCommand, Order
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
 
         return MapResponse(updatedOrder);
     }
