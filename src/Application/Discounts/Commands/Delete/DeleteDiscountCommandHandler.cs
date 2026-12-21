@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using MediatR;
@@ -18,7 +19,7 @@ public class DeleteDiscountCommandHandler : IRequestHandler<DeleteDiscountComman
     public async Task Handle(DeleteDiscountCommand request, CancellationToken cancellationToken)
     {
         var discount = await _repo.GetByIdAsync(request.Id, _currentUser.CompanyId, cancellationToken)
-            ?? throw new Exception("Endirim tapılmadı.");
+            ?? throw new NotFoundException("Endirim tapılmadı.");
 
         _repo.Remove(discount);
         await _repo.SaveChangesAsync(cancellationToken);

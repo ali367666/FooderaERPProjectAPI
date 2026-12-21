@@ -8,6 +8,8 @@ obj/
 # Sensitive config files - never commit these
 src/API/appsettings.Development.json
 appsettings.Development.json
+# Passwords of the development services (docker-compose.yml); copy .env.example to make it
+.env
 # Local installation secrets and backups
 deploy/local/.env
 deploy/local/backups/

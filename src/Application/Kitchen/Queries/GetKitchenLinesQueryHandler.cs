@@ -46,7 +46,7 @@ public class GetKitchenLinesQueryHandler
             TableName = x.Order.Table.Name,
             RestaurantName = x.Order.Restaurant.Name,
             MenuItemId = x.MenuItemId,
-            MenuItemName = x.MenuItem.Name,
+            MenuItemName = x.DisplayName,
             Quantity = x.Quantity,
             Note = x.Note,
             HoldUntilUtc = x.HoldUntilUtc,

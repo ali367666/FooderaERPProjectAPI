@@ -24,10 +24,15 @@ public class GetSalesReportQueryHandler : IRequestHandler<GetSalesReportQuery, S
     public async Task<SalesReportResponse> Handle(GetSalesReportQuery request, CancellationToken cancellationToken)
     {
         var companyId = _currentUserService.CompanyId;
-        var report = await _analyticsRepository.GetSalesReportAsync(companyId, request.From, request.To, request.RestaurantId, cancellationToken);
-
         var dayStart = ReportPeriodResolver.DayStartFor(await _settingsRepository.GetByCompanyIdAsync(companyId, cancellationToken));
-        await _analyticsRepository.AddSalesInsightsAsync(companyId, report, dayStart, request.RestaurantId, cancellationToken);
+        var report = await _analyticsRepository.GetSalesReportWithInsightsAsync(companyId, request.From, request.To, request.RestaurantId, dayStart, cancellationToken);
+
+        // The totals above are made from the receipts; the receipts themselves (thousands for a long period, listed twice) are not
+        // sent. The "Satış çekləri" report pages through them, and a table's sittings are fetched when its row is opened,
+        // both through the receipts search.
+        report.Receipts = new();
+        foreach (var table in report.Tables)
+            table.Sessions = new();
         return report;
     }
 }

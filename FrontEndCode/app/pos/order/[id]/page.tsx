@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertCircle, Loader2, ArrowLeft, ArrowLeftRight, Banknote, CalendarCheck, CalendarPlus, ChevronDown, ChevronUp, Clock, CreditCard, Hash, Keyboard, LayoutGrid, LogOut, MoreHorizontal, Scale, Gift, Minus, Package, Pencil, Play, Plus, Printer, Receipt, Search, Square, StickyNote, Tag, Lightbulb, Percent, Trash2, User, UserCog, Users, UtensilsCrossed, X } from "lucide-react";
+import { AlertCircle, Loader2, ArrowLeft, ArrowLeftRight, Banknote, CalendarCheck, CalendarPlus, ChevronDown, ChevronLeft, ChevronUp, Clock, CreditCard, Hash, Keyboard, LayoutGrid, LogOut, MoreHorizontal, Scale, Gift, Minus, Package, Pencil, Play, Plus, Printer, Receipt, Search, Square, StickyNote, Tag, Lightbulb, Percent, Trash2, User, UserCog, Users, UtensilsCrossed, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Arrow as PopoverArrow } from "@radix-ui/react-popover";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -37,6 +39,7 @@ import {
   setOrderDeliveryDriver,
   setOrderCounterparty,
   printKitchenTicket,
+  printOrderCancellations,
   submitOrder,
   sendMars,
   markBillPrinted,
@@ -74,6 +77,8 @@ import {
 } from "@/lib/services/restaurant-table-service";
 import { getEmployees, type Employee } from "@/lib/services/employee-service";
 import { getPrinters, printImageToPrinter, type Printer as PrinterProfile } from "@/lib/services/printer-service";
+import { buttonPrintersFor, monitorReceiptPrinters, receiptPrintersFor } from "@/lib/pos-monitor-printers";
+import { usePrinterChoice } from "@/hooks/use-printer-choice";
 import { canvasToRaster, designFromBranding, renderReceipt } from "@/lib/receipt-render";
 import { ReceiptPreview } from "@/components/receipt-preview";
 import { getPosTerminalContext } from "@/lib/pos-terminal-client";
@@ -132,14 +137,23 @@ export default function PosOrderPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const orderId = Number(params.id);
+  // "Tez satış" (/pos/quick-sale opens the order with ?quick=1): only "OK", "Kart", "Nəğd", "Hesab" and "Çıxış" below.
+  const [quickSale, setQuickSale] = useState(false);
+  useEffect(() => {
+    setQuickSale(new URLSearchParams(window.location.search).get("quick") === "1");
+  }, []);
 
   const [order, setOrder] = useState<OrderDto | null>(null);
   const [categories, setCategories] = useState<MenuCategory[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
   const [activeCategoryId, setActiveCategoryId] = useState<number | null>(null);
+  // The main category whose sub-categories are open in the flyout to its left.
+  const [subMenuCategoryId, setSubMenuCategoryId] = useState<number | null>(null);
   const [activeSubCategoryId, setActiveSubCategoryId] = useState<number | null>(null);
   const [productSearch, setProductSearch] = useState("");
   const [weightDialogItem, setWeightDialogItem] = useState<MenuItem | null>(null);
+  // A product sold in sizes (20 sm / 30 sm / 35 sm): the waiter picks the size before it goes on the order.
+  const [sizeDialogItem, setSizeDialogItem] = useState<MenuItem | null>(null);
   const [setDialogItem, setSetDialogItem] = useState<MenuItem | null>(null);
   const [weightDialogLineId, setWeightDialogLineId] = useState<number | null>(null);
   const [weightKgInput, setWeightKgInput] = useState("");
@@ -195,6 +209,9 @@ export default function PosOrderPage() {
 
   // The line the toolbar above the list ("Qiymət", "Miqdar", "+", "Silmə") acts on; it shows its own controls.
   const [selectedLineId, setSelectedLineId] = useState<number | null>(null);
+  // The line of the product picked last on the right: it is listed first on the left, so it is always in view.
+  const [pinnedLineId, setPinnedLineId] = useState<number | null>(null);
+  const linesScrollRef = useRef<HTMLDivElement>(null);
   const [qtyLine, setQtyLine] = useState<OrderLineDto | null>(null);
   const [qtyInput, setQtyInput] = useState("");
   // Tapping a running minute-billed line asks "Dayandır" / "Davam et".
@@ -237,6 +254,19 @@ export default function PosOrderPage() {
     const el = categoryScrollRef.current;
     if (!el) return;
     el.scrollBy({ top: direction * Math.max(el.clientHeight - 60, 60), behavior: "smooth" });
+  };
+  /** The picked category moves to the top of the column (to the start of the row on small screens). */
+  const bringCategoryToTop = (button: HTMLElement) => {
+    const el = categoryScrollRef.current;
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    const target = button.getBoundingClientRect();
+    const gap = 8; // the column's p-2
+    el.scrollTo({
+      top: el.scrollTop + target.top - box.top - gap,
+      left: el.scrollLeft + target.left - box.left - gap,
+      behavior: "smooth",
+    });
   };
   const canCreateReservation = useHasPermission("Reservation.Create");
 
@@ -285,6 +315,7 @@ export default function PosOrderPage() {
 
   const [printers, setPrinters] = useState<PrinterProfile[]>([]);
   const [printingId, setPrintingId] = useState<number | null>(null);
+  const { choosePrinter, printerChoiceDialog } = usePrinterChoice();
   const [pinPrinter, setPinPrinter] = useState<PrinterProfile | null>(null);
   const [pinInput, setPinInput] = useState("");
   // "OK" — confirm the order and send it to the kitchen.
@@ -427,14 +458,30 @@ export default function PosOrderPage() {
       childrenByParent.set(line.parentLineId, siblings);
     }
     const result: OrderLineDto[] = [];
-    for (const line of lines) {
-      if (line.parentLineId != null) continue;
+    const roots = lines.filter((l) => l.parentLineId == null);
+    const pinned = roots.find((l) => l.id === pinnedLineId);
+    for (const line of pinned ? [pinned, ...roots.filter((l) => l !== pinned)] : roots) {
       result.push(line);
       const children = childrenByParent.get(line.id);
       if (children) result.push(...children);
     }
     return result;
-  }, [order]);
+  }, [order, pinnedLineId]);
+
+  /**
+   * After a product is picked on the right: the line it went on (a new one, or the one whose quantity rose) comes to
+   * the top of the order list, selected, and the list scrolls up to it.
+   */
+  const focusPickedLine = (before: OrderDto, after: OrderDto, menuItemId: number) => {
+    const previous = new Map(before.lines.map((l) => [l.id, l.quantity]));
+    const roots = after.lines.filter((l) => l.parentLineId == null && l.menuItemId === menuItemId);
+    const picked =
+      roots.find((l) => !previous.has(l.id)) ?? roots.find((l) => (previous.get(l.id) ?? 0) !== l.quantity);
+    if (!picked) return;
+    setPinnedLineId(picked.id);
+    setSelectedLineId(picked.id);
+    linesScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const printerGroups = useMemo(() => {
     const itemById = new Map(items.map((i) => [i.id, i]));
@@ -555,26 +602,31 @@ export default function PosOrderPage() {
   // — the dialog shows that same image, and network printers receive it as ESC/POS raster.
   const receiptDesign = useMemo(() => designFromBranding(branding), [branding]);
 
-  const handlePrintReceiptToPrinter = async (printer: PrinterProfile, r?: OrderReceiptDto, opts?: { preCheck?: boolean }) => {
+  /** True when the printer took the receipt. */
+  const handlePrintReceiptToPrinter = async (printer: PrinterProfile, r?: OrderReceiptDto, opts?: { preCheck?: boolean; quiet?: boolean; silent?: boolean }): Promise<boolean> => {
     const target = r ?? receipt;
-    if (!target) return;
+    if (!target) return false;
     setPrintingId(printer.id);
     try {
       const canvas = await renderReceipt(target, receiptDesign, receiptCategoryName, opts);
       const trailer = order ? `
 ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
       await printImageToPrinter(printer.id, canvasToRaster(canvas), trailer);
-      toast.success(`${printer.name}-ə göndərildi`);
+      if (!opts?.silent) toast.success(`${printer.name}-ə göndərildi`);
+      return true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Printerə qoşulmaq mümkün olmadı");
+      // The automatic print after payment must not get in the till's way: no error, the work goes on.
+      if (!opts?.quiet) toast.error(err instanceof Error ? err.message : "Printerə qoşulmaq mümkün olmadı");
+      return false;
     } finally {
       setPrintingId(null);
     }
   };
 
+  // The printers of this monitor; every branch printer when none was chosen on it.
   const sortedPrinters = useMemo(
-    () => [...printers].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary)),
-    [printers],
+    () => buttonPrintersFor(printers, order?.restaurantId ?? 0),
+    [printers, order?.restaurantId],
   );
 
   // Part payments ("Hesab"): who already paid for what.
@@ -605,11 +657,13 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
 
   const printPaymentReceipt = async (paymentId: number) => {
     if (!order) return;
-    const printer = sortedPrinters[0];
-    if (!printer) {
+    const choices = receiptPrintersFor(printers, order.restaurantId);
+    if (choices.length === 0) {
       toast.error("Çek çıxarmaq üçün aktiv printer tapılmadı.");
       return;
     }
+    const printer = await choosePrinter(choices);
+    if (!printer) return;
     try {
       const r = await getPaymentReceipt(order.id, paymentId);
       await handlePrintReceiptToPrinter(printer, r);
@@ -645,15 +699,16 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
   };
 
   // "Müştəri qəbzi": the pre-check for the guest. Nothing is recorded or locked — the order can still be changed.
+  // It comes straight out of the till's main printer: nothing is asked and nothing shows unless it fails.
   const printWholeReceipt = async () => {
     if (!order) return;
-    const printer = sortedPrinters[0];
+    const printer = receiptPrintersFor(printers, order.restaurantId)[0];
     if (!printer) {
       toast.error("Çek çıxarmaq üçün aktiv printer tapılmadı.");
       return;
     }
     try {
-      await handlePrintReceiptToPrinter(printer, await getOrderReceipt(order.id, fiscalOn), { preCheck: !order.isPaid });
+      await handlePrintReceiptToPrinter(printer, await getOrderReceipt(order.id, fiscalOn), { preCheck: !order.isPaid, silent: true });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Çek çıxarıla bilmədi");
     }
@@ -677,8 +732,13 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     () => items.filter((i) => soldInBranch(i, order?.restaurantId) && (!isBanquet || i.banquetPrice != null)),
     [items, isBanquet, order?.restaurantId],
   );
-  const displayPrice = (item: MenuItem) =>
-    isBanquet && item.banquetPrice != null ? item.banquetPrice : (item.stationPrice ?? item.price);
+  const activeSizes = (item: MenuItem) => (item.variants ?? []).filter((v) => v.isActive);
+  const displayPrice = (item: MenuItem) => {
+    if (isBanquet && item.banquetPrice != null) return item.banquetPrice;
+    const sizes = activeSizes(item);
+    // A product sold in sizes shows its cheapest size ("from").
+    return sizes.length > 0 ? Math.min(...sizes.map((v) => v.price)) : (item.stationPrice ?? item.price);
+  };
 
   const subCategoriesWithItems = useMemo(() => {
     if (activeCategoryId == null) return [];
@@ -831,12 +891,20 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     }
   };
 
-  const handleAddItem = async (menuItemId: number, quantity = 1) => {
+  const handleAddItem = async (menuItemId: number, quantity = 1, menuItemVariantId?: number) => {
     if (!order || busy || outOfStockIds.has(menuItemId)) return;
+    // Sold in sizes (and not a banquet, which has one price): the size is asked first, whichever way the product was reached.
+    const sized = items.find((i) => i.id === menuItemId);
+    if (sized && menuItemVariantId == null && !isBanquet && activeSizes(sized).length > 0) {
+      setSizeDialogItem(sized);
+      return;
+    }
     setBusy(true);
     try {
-      const updated = await addOrderLine({ orderId: order.id, menuItemId, quantity });
+      const updated = await addOrderLine({ orderId: order.id, menuItemId, quantity, ...(menuItemVariantId != null ? { menuItemVariantId } : {}) });
+      setSizeDialogItem(null);
       setOrder(updated);
+      focusPickedLine(order, updated, menuItemId);
       void loadAvailability(order.restaurantId);
       finishSearchPick();
     } catch (err) {
@@ -911,6 +979,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
         }
       }
       setOrder(current);
+      focusPickedLine(order, current, setDialogItem.id);
       setSetDialogItem(null);
       finishSearchPick();
     } catch (err) {
@@ -982,6 +1051,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
         ? await updateOrderLine({ id: weightDialogLineId, quantity: grams })
         : await addOrderLine({ orderId: order.id, menuItemId: weightDialogItem.id, quantity: grams });
       setOrder(updated);
+      if (weightDialogLineId == null) focusPickedLine(order, updated, weightDialogItem.id);
       void loadAvailability(order.restaurantId);
       setWeightDialogItem(null);
       setWeightDialogLineId(null);
@@ -998,6 +1068,16 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
    * Removing a product that was already sent to the kitchen needs a reason (ləğvlər hesabatı);
    * one still only on the screen is removed straight away. Returns false if the user backed out.
    */
+  // What was cancelled after it reached the kitchen is printed for the station's printer and the cashier's. A slip that does
+  // not come out is not lost: the next cancellation of this order sends it again.
+  const printCancellationSlip = async (orderId: number) => {
+    try {
+      await printOrderCancellations(orderId);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Ləğv çeki çıxmadı");
+    }
+  };
+
   const removeLineWithReason = async (lineId: number): Promise<boolean> => {
     if (!order) return false;
     const line = order.lines.find((l) => l.id === lineId);
@@ -1008,6 +1088,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     }
     const updated = await deleteOrderLine(lineId, cancel ?? undefined);
     setOrder(updated);
+    if (cancel) void printCancellationSlip(updated.id);
     // Deleting the focused line moves focus to the line above it (or the next one when it was first).
     if (selectedLineId === lineId) {
       const before = order.lines.filter((l) => l.parentLineId == null && l.id !== lineId);
@@ -1028,8 +1109,22 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
       if (newQty <= 0) {
         await removeLineWithReason(lineId);
       } else {
-        const updated = await updateOrderLine({ id: lineId, quantity: newQty });
+        // Lowering what the kitchen already has is a partial cancellation: it needs a reason and a slip.
+        const sent = delta < 0 && order.lines.some((l) => (l.id === lineId || l.parentLineId === lineId) && l.kitchenPrintedAt != null);
+        let cancel: { reason: string; note?: string } | null = null;
+        if (sent) {
+          const name = order.lines.find((l) => l.id === lineId)?.menuItemName ?? "";
+          cancel = await askCancelReason(`"${name}" miqdarını azalt (${-delta} ədəd ləğv)`);
+          if (!cancel) return;
+        }
+        const updated = await updateOrderLine({
+          id: lineId,
+          quantity: newQty,
+          // Only a lowered quantity of something already sent carries a reason.
+          ...(cancel ? { cancelReason: cancel.reason, cancelNote: cancel.note ?? null } : {}),
+        });
         setOrder(updated);
+        if (cancel) void printCancellationSlip(updated.id);
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Sətir yenilənmədi");
@@ -1322,11 +1417,20 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     try {
       const r = paymentId ? await getPaymentReceipt(order.id, paymentId) : await getOrderReceipt(order.id);
       setFiscalMode(false);
-      setReceipt(r);
-      maybeAutoPrint(true);
-      if (branding?.printAutoOnPayment === true) {
-        const primaryPrinter = printers.find((p) => p.isPrimary);
-        if (primaryPrinter) void handlePrintReceiptToPrinter(primaryPrinter, r);
+      // A printer marked "Qəbz çap et" in the admin panel means the receipt comes out of it by itself once the order is paid:
+      // no window, nothing to confirm — the till goes straight back to the tables. Only when the printer does not take it
+      // the receipt stays on screen, so the cashier can send it again. A branch with no such printer falls back to the
+      // company's own "print on payment" setting (the browser's print window).
+      // The monitor's own printers come first; with two the cashier picks, and closing the question keeps the receipt on screen.
+      const ownPrinters = monitorReceiptPrinters(printers, order.restaurantId);
+      const receiptPrinter = ownPrinters.length > 0
+        ? await choosePrinter(ownPrinters)
+        : printers.find((p) => p.isPrimary && p.isActive);
+      // A printer that is off is no reason to hold the till: the sale is saved and the receipt can be printed again from the receipts list.
+      if (receiptPrinter) await handlePrintReceiptToPrinter(receiptPrinter, r, { quiet: true });
+      else {
+        setReceipt(r);
+        if (ownPrinters.length === 0) maybeAutoPrint(true);
       }
       if (branding?.printKitchenOnPayment === true && printerGroups.length > 0) {
         for (const group of printerGroups) {
@@ -1342,6 +1446,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
         }
         await load();
       }
+      if (receiptPrinter) router.replace("/pos");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Qəbz alına bilmədi");
     }
@@ -1732,7 +1837,10 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
           <span className={cn("font-semibold leading-tight", item.imageUrl ? "line-clamp-1 text-sm" : "line-clamp-2 text-base")}>
             {item.name}
           </span>
-          <span className="text-sm font-bold tabular-nums text-primary">{displayPrice(item).toFixed(2)} ₼</span>
+          <span className="text-sm font-bold tabular-nums text-primary">
+            {activeSizes(item).length > 0 && !isBanquet ? "dan " : ""}
+            {displayPrice(item).toFixed(2)} ₼
+          </span>
         </div>
         {isWeightBasedItem(item) && (
           <Scale className="absolute right-2 bottom-2.5 h-4 w-4 text-violet-700" aria-label="Çəki ilə satılır" />
@@ -2075,12 +2183,33 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         {/* Order */}
         <section className="flex min-h-0 w-full shrink-0 flex-col border-b bg-background md:w-[360px] md:border-b-0 md:border-r lg:w-[420px]">
+          {quickSale ? (
+            // A quick sale has no hall, table or guests: only the receipt number, on one thin line.
+            <div className="flex items-center border-b">
+              <p className="min-w-0 flex-1 truncate px-3 py-1.5 text-sm" title={order.orderNumber}>
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground" lang="az">
+                  Çek №{" "}
+                </span>
+                <span className="font-semibold">{order.orderNumber}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setMoreOpen(true)}
+                className="relative flex h-9 w-10 shrink-0 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground"
+                title="Əlavə əməliyyatlar"
+                aria-label="Əlavə əməliyyatlar"
+              >
+                <MoreHorizontal className="h-5 w-5" />
+              </button>
+            </div>
+          ) : (
           <div className="flex items-stretch border-b">
             {!isStoreMode && (
               <>
                 <InfoCell
                   label={order.isBanquet ? "Banket zalı" : "Zal"}
                   value={hallName ?? (order.isBanquet ? "Banket" : order.isDelivery ? "Çatdırılma" : "—")}
+                  shrink
                 />
                 <InfoCell label="Masa" value={order.tableName ?? "—"} strong />
                 {!order.isDelivery && (
@@ -2092,7 +2221,27 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
                 )}
               </>
             )}
-            <InfoCell label="Çek №" value={order.orderNumber} />
+            {/* A long receipt number is cut with "…" so the actions button stays in view; hover, focus or a tap shows it whole. */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  title={order.orderNumber}
+                  className="min-w-0 flex-1 border-r px-3 py-2 text-left leading-tight hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                >
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground" lang="az">
+                    Çek №
+                  </p>
+                  <p className="truncate text-sm font-semibold">{order.orderNumber}</p>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent side="bottom" align="start" className="w-auto max-w-[90vw] px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground" lang="az">
+                  Çek №
+                </p>
+                <p className="select-all break-all text-base font-bold">{order.orderNumber}</p>
+              </PopoverContent>
+            </Popover>
             <button
               type="button"
               onClick={() => setMoreOpen(true)}
@@ -2108,6 +2257,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
               )}
             </button>
           </div>
+          )}
 
           {/* The customer (and their debt) shows under "Müştəri adı" in the totals. */}
           {(order.discountCode || order.note) && (
@@ -2301,7 +2451,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
             <span className="text-right">Cəmi</span>
             <span className="text-right">Saat</span>
           </div>
-          <div className="min-h-32 flex-1 overflow-y-auto">
+          <div ref={linesScrollRef} className="min-h-32 flex-1 overflow-y-auto">
             {order.lines.length === 0 && (
               <div className="flex flex-col items-center gap-2 py-10 text-center text-muted-foreground">
                 <UtensilsCrossed className="h-8 w-8" />
@@ -2558,26 +2708,15 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
                   )}
                 </div>
 
-                {activeSubCategoryId == null && subCategoriesWithItems.length > 0 && (
-                  <div className="mb-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-                    {subCategoriesWithItems.map((sub) => (
-                      <button
-                        key={sub.id}
-                        type="button"
-                        onClick={() => setActiveSubCategoryId(sub.id)}
-                        className="flex h-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-primary/30 bg-primary/5 p-2 text-center shadow-sm transition-transform hover:bg-primary/10 active:scale-95"
-                      >
-                        <span className="text-sm font-semibold leading-tight text-foreground">{sub.name}</span>
-                        <span className="text-xs text-muted-foreground">Bölmə</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
+                {/* Sub-categories open under their main category in the category column, not here. */}
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                   {itemsInCategory.map(renderProduct)}
-                  {itemsInCategory.length === 0 && subCategoriesWithItems.length === 0 && (
-                    <p className="col-span-full py-8 text-center text-sm text-muted-foreground">Bu kateqoriyada məhsul yoxdur</p>
+                  {itemsInCategory.length === 0 && (
+                    <p className="col-span-full py-8 text-center text-sm text-muted-foreground">
+                      {activeSubCategoryId == null && subCategoriesWithItems.length > 0
+                        ? "Kateqoriyalardan alt kateqoriya seçin"
+                        : "Bu kateqoriyada məhsul yoxdur"}
+                    </p>
                   )}
                 </div>
               </>
@@ -2616,25 +2755,75 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
           >
             {topLevelCategories.map((cat) => {
               const active = !productSearchTrimmed && cat.id === activeCategoryId;
-              return (
+              const hasSubs = categories.some(
+                (c) => c.parentCategoryId === cat.id && sellableItems.some((i) => i.menuCategoryId === c.id),
+              );
+              const activeSub = active && activeSubCategoryId != null ? categories.find((c) => c.id === activeSubCategoryId) : null;
+              const categoryButton = (
                 <button
-                  key={cat.id}
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    bringCategoryToTop(e.currentTarget);
                     setActiveCategoryId(cat.id);
                     setActiveSubCategoryId(null);
                     setProductSearch("");
+                    setSubMenuCategoryId(hasSubs ? cat.id : null);
                   }}
                   style={branding?.categoryFontSize ? { fontSize: `${branding.categoryFontSize}px` } : undefined}
                   className={cn(
-                    "flex min-h-14 shrink-0 items-center justify-center rounded-xl border-2 px-2 py-2 text-center text-sm font-semibold leading-tight shadow-sm transition-all active:scale-95",
+                    "relative flex min-h-14 shrink-0 flex-col items-center justify-center rounded-xl border-2 px-2 py-2 text-center text-sm font-semibold leading-tight shadow-sm transition-all active:scale-95",
+                    hasSubs && "pl-5",
                     active
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-card text-card-foreground hover:border-primary/40",
                   )}
                 >
-                  {cat.name}
+                  {/* The arrow points to where the sub-categories open: to the left of the category. */}
+                  {hasSubs && <ChevronLeft className="absolute left-1 top-1/2 h-4 w-4 -translate-y-1/2 opacity-80" />}
+                  <span>{cat.name}</span>
+                  {activeSub && <span className="mt-0.5 text-[11px] font-medium opacity-90">› {activeSub.name}</span>}
                 </button>
+              );
+              if (!hasSubs) return <Fragment key={cat.id}>{categoryButton}</Fragment>;
+              return (
+                <Popover
+                  key={cat.id}
+                  open={subMenuCategoryId === cat.id && !productSearchTrimmed}
+                  onOpenChange={(open) => setSubMenuCategoryId(open ? cat.id : null)}
+                >
+                  <PopoverAnchor asChild>{categoryButton}</PopoverAnchor>
+                  <PopoverContent
+                    side="left"
+                    align="start"
+                    sideOffset={10}
+                    collisionPadding={8}
+                    className="w-56 border-2 border-primary p-2"
+                  >
+                    <PopoverArrow className="fill-primary" width={14} height={8} />
+                    <p className="mb-2 border-b px-1 pb-1.5 text-sm font-bold text-primary">{cat.name}</p>
+                    <div className="grid max-h-[60vh] gap-1.5 overflow-y-auto">
+                      {subCategoriesWithItems.map((sub) => (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveSubCategoryId(sub.id);
+                            setProductSearch("");
+                            setSubMenuCategoryId(null);
+                          }}
+                          className={cn(
+                            "flex min-h-12 items-center rounded-lg border-2 px-3 py-2 text-left text-sm font-semibold leading-tight transition-all active:scale-95",
+                            sub.id === activeSubCategoryId
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-card hover:border-primary/40 hover:bg-primary/5",
+                          )}
+                        >
+                          {sub.name}
+                        </button>
+                      ))}
+                    </div>
+                  </PopoverContent>
+                </Popover>
               );
             })}
           </div>
@@ -2660,12 +2849,13 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
             label={okBusy ? "Göndərilir…" : "OK"}
             tone="primary"
             className="min-w-[6.5rem] flex-[1.4] text-xl"
-            // One OK per batch: once everything is sent, OK waits until something new is added (a draft can always be confirmed).
-            disabled={order.lines.length === 0 || busy || okBusy || (order.status !== "draft" && printerGroups.length === 0)}
+            // OK always confirms and goes back to the tables: it sends the kitchen only what it has not got yet, so with
+            // nothing new (a product without a kitchen printer added, or a line removed) it simply closes the order screen.
+            disabled={order.lines.length === 0 || busy || okBusy}
             onClick={() => void handleOk()}
           />
         )}
-        {!isPaid && canPrintBill && (
+        {!isPaid && !quickSale && canPrintBill && (
           <BarButton icon={Receipt} label="Müştəri qəbzi" disabled={order.lines.length === 0} onClick={handleCustomerReceipt} />
         )}
         {!isPaid && canPay && branding?.paymentCardEnabled !== false && (
@@ -2689,14 +2879,16 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
         {!isPaid && canPay && (
           <BarButton icon={Receipt} label="Hesab" disabled={order.lines.length === 0 || busy} onClick={() => openPayDialog()} />
         )}
-        <BarButton icon={Search} label="Məhsul axtarışı" active={searchOpen} onClick={toggleProductSearch} />
-        {!isPaid && !isStoreMode && canChangeWaiter && (
+        {!quickSale && (
+          <BarButton icon={Search} label="Məhsul axtarışı" active={searchOpen} onClick={toggleProductSearch} />
+        )}
+        {!isPaid && !quickSale && !isStoreMode && canChangeWaiter && (
           <BarButton icon={UserCog} label="Ofisiant dəyiş" disabled={busy} onClick={startReassign} />
         )}
-        {!isPaid && !isStoreMode && canMoveTable && (
+        {!isPaid && !quickSale && !isStoreMode && canMoveTable && (
           <BarButton icon={ArrowLeftRight} label="Masa dəyiş" disabled={busy} onClick={() => void openMoveTableDialog()} />
         )}
-        {!isPaid && canPrintBill && (
+        {!isPaid && !quickSale && canPrintBill && (
           <BarButton
             icon={Printer}
             title="Qəbz çap et"
@@ -3088,6 +3280,33 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
         </DialogContent>
       </Dialog>
 
+      {printerChoiceDialog}
+
+      {/* Size dialog: the waiter picks the size of a product sold in sizes */}
+      <Dialog open={sizeDialogItem !== null} onOpenChange={(open) => !open && setSizeDialogItem(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{sizeDialogItem?.name}</DialogTitle>
+            <DialogDescription>Ölçünü seçin</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            {sizeDialogItem &&
+              activeSizes(sizeDialogItem).map((size) => (
+                <Button
+                  key={size.id}
+                  variant="outline"
+                  className="h-14 justify-between text-base"
+                  disabled={busy}
+                  onClick={() => void handleAddItem(sizeDialogItem.id, 1, size.id)}
+                >
+                  <span>{size.name}</span>
+                  <span className="font-bold tabular-nums">{size.price.toFixed(2)} ₼</span>
+                </Button>
+              ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Move table dialog */}
       <Dialog open={moveTableOpen} onOpenChange={setMoveTableOpen}>
         <DialogContent className="sm:max-w-sm">
@@ -3456,9 +3675,9 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
 type IconType = React.ComponentType<{ className?: string }>;
 
 /** One cell of the order header: ZAL · MASA · ÇEK № · İSTİFADƏÇİ. */
-function InfoCell({ label, value, strong, grow }: { label: string; value: string; strong?: boolean; grow?: boolean }) {
+function InfoCell({ label, value, strong, grow, shrink }: { label: string; value: string; strong?: boolean; grow?: boolean; shrink?: boolean }) {
   return (
-    <div className={cn("min-w-0 border-r px-3 py-2 leading-tight", grow ? "flex-1" : "shrink-0")}>
+    <div className={cn("min-w-0 border-r px-3 py-2 leading-tight", grow ? "flex-1" : shrink ? "max-w-[9rem] shrink" : "shrink-0")}>
       <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground" lang="az">
         {label}
       </p>

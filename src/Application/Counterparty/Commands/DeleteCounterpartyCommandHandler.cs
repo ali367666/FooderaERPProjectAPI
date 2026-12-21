@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Counterparty.Dtos;
@@ -21,10 +22,10 @@ public class DeleteCounterpartyCommandHandler : IRequestHandler<DeleteCounterpar
         var companyId = _currentUserService.CompanyId;
         var counterparty = await _repository.GetByIdAsync(request.Id, companyId, cancellationToken);
         if (counterparty is null)
-            throw new Exception("Konturagent tapılmadı.");
+            throw new NotFoundException("Konturagent tapılmadı.");
 
         if (counterparty.IsBank)
-            throw new Exception("Sabit bank silinə bilməz.");
+            throw new BadRequestException("Sabit bank silinə bilməz.");
 
         _repository.Delete(counterparty);
         await _repository.SaveChangesAsync(cancellationToken);

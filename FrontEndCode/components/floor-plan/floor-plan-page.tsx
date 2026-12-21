@@ -11,7 +11,8 @@ import { FloorPlanDesigner } from "./floor-plan-designer";
 import { cn } from "@/lib/utils";
 import { toApiFormError } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
-import { RefreshCw } from "lucide-react";
+import { MonitorSmartphone, PenTool, RefreshCw } from "lucide-react";
+import { PosTilePreview } from "./pos-tile-preview";
 
 export function FloorPlanPage() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -22,6 +23,7 @@ export function FloorPlanPage() {
     if (headerBranch != null) setSelectedRestaurantId(headerBranch);
   }, [headerBranch]);
   const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<"plan" | "pos">("plan");
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -83,16 +85,51 @@ export function FloorPlanPage() {
         </div>
       )}
 
+      {/* Plan or POS view; the designer stays mounted so unsaved moves survive a look at the POS view. */}
+      <div className="flex shrink-0 gap-1 self-start rounded-lg border bg-card p-1 shadow-sm">
+        {(
+          [
+            { key: "plan", label: "Plan dizaynı", icon: PenTool },
+            { key: "pos", label: "POS görünüşü", icon: MonitorSmartphone },
+          ] as const
+        ).map(({ key, label, icon: Icon }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setView(key)}
+            aria-pressed={view === key}
+            className={cn(
+              "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+              view === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Icon className="h-4 w-4" />
+            {label}
+          </button>
+        ))}
+      </div>
+
       {loading ? (
         <div className="min-h-[460px] flex-1 animate-pulse rounded-2xl bg-muted" />
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col">
-          <FloorPlanDesigner
-            tables={tables}
-            restaurantId={selectedRestaurantId}
-            onSaved={() => void load()}
-          />
-        </div>
+        <>
+          <div className={cn("flex min-h-0 flex-1 flex-col", view !== "plan" && "hidden")}>
+            <FloorPlanDesigner
+              tables={tables}
+              restaurantId={selectedRestaurantId}
+              onSaved={() => void load()}
+            />
+          </div>
+          {view === "pos" && (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <PosTilePreview
+                tables={tables}
+                restaurantId={selectedRestaurantId}
+                restaurantName={restaurants.find((r) => r.id === selectedRestaurantId)?.name}
+              />
+            </div>
+          )}
+        </>
       )}
     </div>
   );

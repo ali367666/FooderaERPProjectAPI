@@ -571,7 +571,7 @@ erDiagram
     datetime LastModifiedAtUtc
     int32 LastModifiedByUserId
     decimal Quantity
-    bytes RowVersion
+    uint32 RowVersion
     int32 StoreProductId FK
     int32 WarehouseId FK
   }

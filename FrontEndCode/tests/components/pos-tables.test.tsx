@@ -34,7 +34,10 @@ vi.mock("@/lib/services/order-service", () => ({
   reassignOrderWaiter: vi.fn(),
 }));
 vi.mock("@/lib/services/employee-service", () => ({ getEmployees: vi.fn(async () => []) }));
-vi.mock("@/lib/services/restaurant-section-service", () => ({ getRestaurantSections: vi.fn(async () => []) }));
+vi.mock("@/lib/services/restaurant-section-service", () => ({
+  getRestaurantSections: vi.fn(async () => []),
+  getPosAllHallsTileSize: vi.fn(async () => null),
+}));
 vi.mock("@/lib/services/reservation-service", () => ({ getReservations: vi.fn(async () => []) }));
 vi.mock("@/lib/services/company-settings-service", () => ({ getCompanySettingsBranding: vi.fn(async () => null) }));
 vi.mock("@/lib/pos-sound-alert", () => ({ playPosAlert: vi.fn() }));

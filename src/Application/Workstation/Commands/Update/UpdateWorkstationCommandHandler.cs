@@ -43,7 +43,7 @@ public class UpdateWorkstationCommandHandler
             return BaseResponse<WorkstationResponse>.Fail("Terminal tapılmadı.");
 
         var name = dto.Name.Trim();
-        if (await _repository.ExistsByNameAsync(companyId, name, workstation.Id, cancellationToken))
+        if (await _repository.ExistsByNameAsync(companyId, dto.RestaurantId, name, workstation.Id, cancellationToken))
             return BaseResponse<WorkstationResponse>.Fail("Bu adda workstation artıq mövcuddur.");
 
         if (dto.RestaurantId.HasValue

@@ -80,7 +80,7 @@ public class CounterpartyQueriesAndCategoriesTests
     [Fact]
     public async Task Categories_are_fixed_so_a_new_one_cannot_be_added_and_the_list_shows_the_companys_own()
     {
-        await Assert.ThrowsAsync<Exception>(() =>
+        await Assert.ThrowsAnyAsync<Exception>(() =>
             new CreateCounterpartyCategoryCommandHandler().Handle(new CreateCounterpartyCategoryCommand(new CreateCounterpartyCategoryRequest { Name = "New" }), default));
 
         _categories.GetAllByCompanyAsync(1, Arg.Any<CancellationToken>()).Returns(new List<PartyCategory> { Cat(1, "Bank"), Cat(2, "Custom", active: false) });
@@ -97,7 +97,7 @@ public class CounterpartyQueriesAndCategoriesTests
         _categories.GetByIdAsync(5, 1, Arg.Any<CancellationToken>()).Returns(c);
         _categories.ExistsByNameAsync(1, "Taken", 5, Arg.Any<CancellationToken>()).Returns(true);
 
-        await Assert.ThrowsAsync<Exception>(() => Update().Handle(new UpdateCounterpartyCategoryCommand(new UpdateCounterpartyCategoryRequest { Id = 5, Name = "Taken" }), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Update().Handle(new UpdateCounterpartyCategoryCommand(new UpdateCounterpartyCategoryRequest { Id = 5, Name = "Taken" }), default));
         Assert.Equal("Custom", c.Name);
 
         var r = await Update().Handle(new UpdateCounterpartyCategoryCommand(new UpdateCounterpartyCategoryRequest { Id = 5, Name = "  Renamed ", IsActive = false }), default);
@@ -112,8 +112,8 @@ public class CounterpartyQueriesAndCategoriesTests
     {
         _categories.GetByIdAsync(1, 1, Arg.Any<CancellationToken>()).Returns(Cat(1, CounterpartyCategoryNames.Bank));
 
-        await Assert.ThrowsAsync<Exception>(() => Update().Handle(new UpdateCounterpartyCategoryCommand(new UpdateCounterpartyCategoryRequest { Id = 1, Name = "Other" }), default));
-        await Assert.ThrowsAsync<Exception>(() => Update().Handle(new UpdateCounterpartyCategoryCommand(new UpdateCounterpartyCategoryRequest { Id = 99, Name = "Other" }), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Update().Handle(new UpdateCounterpartyCategoryCommand(new UpdateCounterpartyCategoryRequest { Id = 1, Name = "Other" }), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Update().Handle(new UpdateCounterpartyCategoryCommand(new UpdateCounterpartyCategoryRequest { Id = 99, Name = "Other" }), default));
         await _categories.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -127,9 +127,9 @@ public class CounterpartyQueriesAndCategoriesTests
         _categories.GetByIdAsync(3, 1, Arg.Any<CancellationToken>()).Returns(Cat(3, "Free"));
         _parties.ExistsByCategoryIdAsync(2, Arg.Any<CancellationToken>()).Returns(true);
 
-        await Assert.ThrowsAsync<Exception>(() => Delete().Handle(new DeleteCounterpartyCategoryCommand(1), default));    // fixed
-        await Assert.ThrowsAsync<Exception>(() => Delete().Handle(new DeleteCounterpartyCategoryCommand(2), default));    // in use
-        await Assert.ThrowsAsync<Exception>(() => Delete().Handle(new DeleteCounterpartyCategoryCommand(99), default));   // missing
+        await Assert.ThrowsAnyAsync<Exception>(() => Delete().Handle(new DeleteCounterpartyCategoryCommand(1), default));    // fixed
+        await Assert.ThrowsAnyAsync<Exception>(() => Delete().Handle(new DeleteCounterpartyCategoryCommand(2), default));    // in use
+        await Assert.ThrowsAnyAsync<Exception>(() => Delete().Handle(new DeleteCounterpartyCategoryCommand(99), default));   // missing
         _categories.DidNotReceiveWithAnyArgs().Delete(default!);
 
         await Delete().Handle(new DeleteCounterpartyCategoryCommand(3), default);

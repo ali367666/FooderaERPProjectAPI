@@ -342,7 +342,7 @@ public class MenuItemQueriesAndRecipesTests
     [Fact]
     public async Task The_stock_info_of_a_missing_item_fails()
     {
-        await Assert.ThrowsAsync<Exception>(() => StockInfo().Handle(new GetMenuItemStockInfoQuery(99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => StockInfo().Handle(new GetMenuItemStockInfoQuery(99), default));
     }
 
     // ---- recipes ----
@@ -377,7 +377,7 @@ public class MenuItemQueriesAndRecipesTests
         await Upsert().Handle(Cmd(1, (1, 200m, UnitOfMeasure.Gram)), default);
         Assert.Equal(UnitOfMeasure.Gram, _db.MenuItemRecipeLines.AsNoTracking().Single().Unit);
 
-        await Assert.ThrowsAsync<Exception>(() => Upsert().Handle(Cmd(1, (1, 2m, UnitOfMeasure.Liter)), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Upsert().Handle(Cmd(1, (1, 2m, UnitOfMeasure.Liter)), default));
     }
 
     [Fact]
@@ -386,11 +386,11 @@ public class MenuItemQueriesAndRecipesTests
         Stock(1, "Düyü"); Stock(2, "Başqa", company: 2);
         Item(1, "Plov");
 
-        await Assert.ThrowsAsync<Exception>(() => Upsert().Handle(Cmd(1, (1, 1m, null), (1, 2m, null)), default));
-        await Assert.ThrowsAsync<Exception>(() => Upsert().Handle(Cmd(1, (1, 0m, null)), default));
-        await Assert.ThrowsAsync<Exception>(() => Upsert().Handle(Cmd(1, (2, 1m, null)), default));
-        await Assert.ThrowsAsync<Exception>(() => Upsert().Handle(Cmd(1, (99, 1m, null)), default));
-        await Assert.ThrowsAsync<Exception>(() => Upsert().Handle(Cmd(99, (1, 1m, null)), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Upsert().Handle(Cmd(1, (1, 1m, null), (1, 2m, null)), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Upsert().Handle(Cmd(1, (1, 0m, null)), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Upsert().Handle(Cmd(1, (2, 1m, null)), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Upsert().Handle(Cmd(1, (99, 1m, null)), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Upsert().Handle(Cmd(99, (1, 1m, null)), default));
         Assert.Empty(_db.MenuItemRecipeLines);
     }
 
@@ -424,6 +424,6 @@ public class MenuItemQueriesAndRecipesTests
         Assert.Equal(("Plov", "Düyü", 0.2m), (plov.MenuItemName, plov.Lines.Single().StockItemName, plov.Lines.Single().Quantity));
         var empty = (await byItem.Handle(new GetMenuItemRecipeByMenuItemIdQuery(3), default))!;
         Assert.Empty(empty.Lines);
-        await Assert.ThrowsAsync<Exception>(() => byItem.Handle(new GetMenuItemRecipeByMenuItemIdQuery(99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => byItem.Handle(new GetMenuItemRecipeByMenuItemIdQuery(99), default));
     }
 }

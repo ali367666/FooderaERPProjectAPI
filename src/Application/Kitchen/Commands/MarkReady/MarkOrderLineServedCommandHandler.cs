@@ -1,4 +1,5 @@
-﻿using Application.Common.Helpers;
+﻿using Application.Common.Exceptions;
+using Application.Common.Helpers;
 using System.Text.Json;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -53,7 +54,7 @@ public class MarkOrderLineServedCommandHandler
                 "OrderLine served əməliyyatı uğursuz oldu. OrderLine tapılmadı. OrderLineId: {OrderLineId}",
                 request.OrderLineId);
 
-            throw new Exception("OrderLine tapılmadı.");
+            throw new NotFoundException("OrderLine tapılmadı.");
         }
 
         if (orderLine.Status != OrderLineStatus.Ready)
@@ -63,7 +64,7 @@ public class MarkOrderLineServedCommandHandler
                 request.OrderLineId,
                 orderLine.Status);
 
-            throw new Exception("Yalnız Ready olan OrderLine servis edilə bilər.");
+            throw new BadRequestException("Yalnız Ready olan OrderLine servis edilə bilər.");
         }
 
         var oldOrderLineValues = JsonSerializer.Serialize(new

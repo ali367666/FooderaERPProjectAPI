@@ -47,4 +47,7 @@ public class UpdateMenuItemRequest
 
     /// <summary>The branches whose menu has the product; empty = every branch, not sent = unchanged.</summary>
     public List<int>? RestaurantIds { get; set; }
+
+    /// <summary>The sizes the product is sold in; not sent = unchanged, empty = none.</summary>
+    public List<MenuItemVariantInput>? Variants { get; set; }
 }

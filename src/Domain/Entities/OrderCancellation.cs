@@ -36,4 +36,7 @@ public class OrderCancellation : CompanyEntity<int>
     public bool BeforeKitchen { get; set; }
 
     public string CancelledByName { get; set; } = default!;
+
+    /// <summary>When the cancellation slip went to the kitchen and cashier printers; null while it is still to be printed.</summary>
+    public DateTime? PrintedAtUtc { get; set; }
 }

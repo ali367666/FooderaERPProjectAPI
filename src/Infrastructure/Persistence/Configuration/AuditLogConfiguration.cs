@@ -32,10 +32,10 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
             .HasMaxLength(100);
 
         builder.Property(x => x.OldValues)
-            .HasColumnType("nvarchar(max)");
+            .HasColumnType("text");
 
         builder.Property(x => x.NewValues)
-            .HasColumnType("nvarchar(max)");
+            .HasColumnType("text");
 
         builder.HasIndex(x => x.EntityName);
         builder.HasIndex(x => x.EntityId);

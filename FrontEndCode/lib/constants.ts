@@ -1,4 +1,5 @@
 import {
+  Cloud,
   LayoutDashboard,
   Building2,
   Briefcase,
@@ -121,7 +122,7 @@ export const navGroups: NavGroup[] = [
     title: "MAIN MENU",
     items: [
       {
-        title: "Dashboard",
+        title: "İdarəetmə paneli",
         href: "/dashboard",
         icon: LayoutDashboard,
       },
@@ -163,7 +164,7 @@ export const navGroups: NavGroup[] = [
         permission: "CompanyDeposit.View",
       },
       {
-        title: "Food Cost",
+        title: "Qida Dəyəri",
         href: "/dashboard/food-cost",
         hiddenForStoreMode: true,
         icon: Calculator,
@@ -184,6 +185,13 @@ export const navGroups: NavGroup[] = [
         title: "Rejimlər",
         href: "/dashboard/modes",
         icon: ToggleRight,
+        permission: "Company.View",
+        superAdminOnly: true,
+      },
+      {
+        title: "Bulud bağlantısı",
+        href: "/dashboard/cloud-sync",
+        icon: Cloud,
         permission: "Company.View",
         superAdminOnly: true,
       },
@@ -388,7 +396,7 @@ export const navGroups: NavGroup[] = [
         permission: "Restaurant.View",
       },
       {
-        title: "Filial masaları",
+        title: "Masalar",
         href: "/dashboard/restaurant-tables",
         icon: UtensilsCrossed,
         permission: "RestaurantTable.View",

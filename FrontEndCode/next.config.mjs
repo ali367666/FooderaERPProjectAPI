@@ -4,11 +4,27 @@ const { version } = JSON.parse(readFileSync(new URL("./package.json", import.met
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // A restaurant's own server gets a self-contained build (deploy/local/build-package.ps1); elsewhere "next start" is used.
+  output: process.env.FOODERA_STANDALONE ? "standalone" : undefined,
   typescript: {
     ignoreBuildErrors: true,
   },
   images: {
     unoptimized: true,
+  },
+  // No other site may show the panel inside its own page (clickjacking), and browsers must not guess file types.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "same-origin" },
+        ],
+      },
+    ]
   },
   // Shown as "Versiya" on the POS login screen.
   env: {

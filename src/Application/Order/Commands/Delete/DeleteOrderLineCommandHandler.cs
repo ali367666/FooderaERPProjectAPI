@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Helpers;
 using System.Text.Json;
 using Application.Common.Interfaces;
@@ -59,7 +60,7 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
                 "OrderLine silinmədi. Tapılmadı. OrderLineId: {OrderLineId}",
                 request.Id);
 
-            throw new Exception("Order line tapılmadı.");
+            throw new NotFoundException("Order line tapılmadı.");
         }
 
         var order = await _orderRepository.GetByIdAsync(
@@ -73,7 +74,7 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
                 "OrderLine silinmədi. Sifariş tapılmadı. OrderId: {OrderId}",
                 line.OrderId);
 
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
         }
 
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
@@ -83,7 +84,7 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
                 order.Id,
                 order.Status);
 
-            throw new Exception("Bu sifarişin line-ı silinə bilməz.");
+            throw new BadRequestException("Bu sifarişin line-ı silinə bilməz.");
         }
 
         OrderGuards.EnsureNotBillLocked(order);
@@ -95,7 +96,7 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
                 line.Id,
                 line.Status);
 
-            throw new Exception("Bu məhsul artıq hazırlanmağa başlayıb, sifarişdən çıxarıla bilməz.");
+            throw new BadRequestException("Bu məhsul artıq hazırlanmağa başlayıb, sifarişdən çıxarıla bilməz.");
         }
 
         // Every removal lands in the cancellations report. A product already sent to the kitchen
@@ -103,7 +104,7 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
         var beforeKitchen = line.KitchenPrintedAt is null;
         var reason = OrderCancellations.Clean(request.Reason);
         if (reason is null && !beforeKitchen)
-            throw new Exception("Mətbəxə göndərilmiş məhsulu silmək üçün ləğv səbəbi seçin.");
+            throw new BadRequestException("Mətbəxə göndərilmiş məhsulu silmək üçün ləğv səbəbi seçin.");
         await _cancellationRepository.AddAsync(
             OrderCancellations.ForLine(order, line, reason ?? OrderCancellations.RemovedBeforeKitchenReason,
                 request.Note, beforeKitchen, _currentUserService.UserId),
@@ -212,7 +213,7 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
                 "Yenilənmiş sifariş tapılmadı. OrderId: {OrderId}",
                 order.Id);
 
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
         }
 
         _logger.LogInformation(
@@ -260,7 +261,7 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,
                 LineTotal = x.LineTotal,

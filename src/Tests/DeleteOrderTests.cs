@@ -84,7 +84,7 @@ public class DeleteOrderTests
     [Fact]
     public async Task A_missing_order_or_one_with_a_locked_bill_cannot_be_deleted()
     {
-        await Assert.ThrowsAsync<Exception>(() => OrderDeleter().Handle(new DeleteOrderCommand(99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => OrderDeleter().Handle(new DeleteOrderCommand(99), default));
 
         var locked = Order(OrderStatus.Open, Line(1, 5));
         locked.IsBillLocked = true;
@@ -120,7 +120,7 @@ public class DeleteOrderTests
         var order = Order(OrderStatus.Open, a);
         Existing(a);
 
-        await Assert.ThrowsAsync<Exception>(() => LineDeleter().Handle(new DeleteOrderLineCommand(1), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => LineDeleter().Handle(new DeleteOrderLineCommand(1), default));
         Assert.Equal(5, order.TotalAmount);
 
         await LineDeleter().Handle(new DeleteOrderLineCommand(1, " Müştəri imtina etdi "), default);
@@ -138,7 +138,7 @@ public class DeleteOrderTests
         Order(OrderStatus.Open, a);
         Existing(a);
 
-        await Assert.ThrowsAsync<Exception>(() => LineDeleter().Handle(new DeleteOrderLineCommand(1, "x"), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => LineDeleter().Handle(new DeleteOrderLineCommand(1, "x"), default));
         _lines.DidNotReceive().Delete(Arg.Any<OrderLine>());
     }
 
@@ -150,7 +150,7 @@ public class DeleteOrderTests
         var a = Line(1, 5);
         Order(status, a);
         Existing(a);
-        await Assert.ThrowsAsync<Exception>(() => LineDeleter().Handle(new DeleteOrderLineCommand(1), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => LineDeleter().Handle(new DeleteOrderLineCommand(1), default));
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public class DeleteOrderTests
         Order(OrderStatus.Open, a).IsBillLocked = true;
         Existing(a);
         await Assert.ThrowsAsync<BadRequestException>(() => LineDeleter().Handle(new DeleteOrderLineCommand(1), default));
-        await Assert.ThrowsAsync<Exception>(() => LineDeleter().Handle(new DeleteOrderLineCommand(99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => LineDeleter().Handle(new DeleteOrderLineCommand(99), default));
     }
 
     [Fact]

@@ -42,9 +42,9 @@ public class CloseShiftCommandHandler : IRequestHandler<CloseShiftCommand, ZRepo
 
         var shift = await _shiftRepository.GetByIdAsync(request.ShiftId, companyId, cancellationToken);
         if (shift is null)
-            throw new Exception("Növbə tapılmadı.");
+            throw new NotFoundException("Növbə tapılmadı.");
         if (!shift.IsOpen)
-            throw new Exception("Bu növbə artıq bağlanıb.");
+            throw new BadRequestException("Bu növbə artıq bağlanıb.");
 
         shift.IsOpen = false;
         shift.ClosedByUserId = _currentUserService.UserId;

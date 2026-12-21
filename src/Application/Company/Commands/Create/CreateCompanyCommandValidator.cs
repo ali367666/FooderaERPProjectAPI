@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+﻿using Domain.Constants;
+using FluentValidation;
 
 namespace Application.Company.Commands.Create;
 
@@ -6,10 +7,12 @@ public class CreateCompanyCommandValidator : AbstractValidator<CreateCompanyComm
 {
     public CreateCompanyCommandValidator()
     {
-        // The company code is easy to guess and this account can do everything, so the code may not be short.
+        // The owner signs in to the POS too, on a number pad, so the code follows the same rule as every staff code:
+        // digits only, up to StaffCodeRules.MaxLength.
         RuleFor(x => x.Request.OwnerCode)
             .NotEmpty().WithMessage("Şirkət SuperAdmin-inin kodu boş ola bilməz.")
-            .Matches("^[0-9]{6,20}$").WithMessage("Şirkət SuperAdmin-inin kodu 6-20 rəqəm olmalıdır.");
+            .Must(code => StaffCodeRules.IsValid(code, allowLetters: false))
+            .WithMessage($"Şirkət SuperAdmin-inin kodu ən çox {StaffCodeRules.MaxLength} rəqəm olmalıdır.");
 
         RuleFor(x => x.Request.CompanyCode)
             .NotEmpty().WithMessage("CompanyCode boş ola bilməz.")

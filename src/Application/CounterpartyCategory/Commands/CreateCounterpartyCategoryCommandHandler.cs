@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.CounterpartyCategory.Dtos;
 using MediatR;
 
@@ -7,7 +8,7 @@ namespace Application.CounterpartyCategory.Commands;
 public class CreateCounterpartyCategoryCommandHandler : IRequestHandler<CreateCounterpartyCategoryCommand, CounterpartyCategoryResponse>
 {
     public Task<CounterpartyCategoryResponse> Handle(CreateCounterpartyCategoryCommand request, CancellationToken cancellationToken)
-        => throw new Exception("Kateqoriyalar sabitdir — yenisini əlavə etmək olmaz.");
+        => throw new BadRequestException("Kateqoriyalar sabitdir — yenisini əlavə etmək olmaz.");
 
     internal static CounterpartyCategoryResponse Map(Domain.Entities.CounterpartyCategory c) => new()
     {

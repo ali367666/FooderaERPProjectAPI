@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
 
+using Application.Common.Exceptions;
 namespace Tests;
 
 internal static class IdentityMocks
@@ -31,7 +32,8 @@ public class AdminLoginTests
         users.GetRolesAsync(Arg.Any<User>()).Returns(roles.ToList());
         var issuer = Substitute.For<IAuthTokenIssuer>();
         issuer.IssueForUserAsync(Arg.Any<User>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(new LoginResponse { AccessToken = "tok" });
-        return (new LoginCommandHandler(users, issuer, NullLogger<LoginCommandHandler>.Instance, NoCompanyAccounts()), users, issuer);
+        return (new LoginCommandHandler(users, issuer, NullLogger<LoginCommandHandler>.Instance, NoCompanyAccounts(), new PlainStaffSecretHasher(),
+            new LoginThrottle(new MemoryCache(new MemoryCacheOptions())), Substitute.For<ISecurityAlert>()), users, issuer);
     }
 
     private static IUserRepository NoCompanyAccounts()
@@ -64,7 +66,8 @@ public class AdminLoginTests
         repo.GetCompanySuperAdminsByCompanyCodeAsync("001", Arg.Any<CancellationToken>()).Returns(new List<User> { account });
         var issuer = Substitute.For<IAuthTokenIssuer>();
         issuer.IssueForUserAsync(account, Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(new LoginResponse { AccessToken = "tok" });
-        var handler = new LoginCommandHandler(users, issuer, NullLogger<LoginCommandHandler>.Instance, repo);
+        var handler = new LoginCommandHandler(users, issuer, NullLogger<LoginCommandHandler>.Instance, repo, new PlainStaffSecretHasher(),
+            new LoginThrottle(new MemoryCache(new MemoryCacheOptions())), Substitute.For<ISecurityAlert>());
 
         Assert.False((await handler.Handle(Cmd("001", "000000"), default)).Success);
         await users.Received(1).AccessFailedAsync(account);
@@ -202,7 +205,7 @@ public class PosLoginTests
         public IKnownPosTerminalRepository Terminals = Substitute.For<IKnownPosTerminalRepository>();
 
         public PosLoginCommandHandler Handler() =>
-            new(UserRepo, Resolver, Workstations, Settings, Users, Issuer, Throttle, Terminals, NullLogger<PosLoginCommandHandler>.Instance);
+            new(UserRepo, Resolver, Workstations, Settings, Users, Issuer, Throttle, Terminals, NullLogger<PosLoginCommandHandler>.Instance, Substitute.For<ISecurityAlert>());
     }
 
     private static User Cashier(bool frontOffice = true, bool active = true, int? restaurantId = 3) =>
@@ -236,18 +239,18 @@ public class PosLoginTests
     }
 
     [Fact]
-    public async Task After_ten_wrong_codes_even_the_right_one_waits()
+    public async Task After_five_wrong_codes_even_the_right_one_waits()
     {
         var f = new Fixture();
         f.Resolver.ResolveAsync(1, "4821", Arg.Any<CancellationToken>()).Returns(Cashier());
         var handler = f.Handler();
 
-        for (var i = 0; i < 10; i++)
+        for (var i = 0; i < 4; i++)
             await handler.Handle(Cmd("0000"), default);
-        var result = await handler.Handle(Cmd(), default);
+        await Assert.ThrowsAsync<TooManyAttemptsException>(() => handler.Handle(Cmd("0000"), default));
+        var locked = await Assert.ThrowsAsync<TooManyAttemptsException>(() => handler.Handle(Cmd(), default));
 
-        Assert.False(result.Success);
-        Assert.Contains("5 dəqiqə", result.Message);
+        Assert.True(locked.RetryAfter > TimeSpan.FromMinutes(59));
         await f.Issuer.DidNotReceive().IssueForUserAsync(Arg.Any<User>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
@@ -341,7 +344,7 @@ public class PosLoginTests
     public async Task An_rfid_card_of_another_company_is_refused()
     {
         var f = new Fixture();
-        f.UserRepo.GetByRfidCardIdAsync("card", Arg.Any<CancellationToken>()).Returns(new User { Id = 9, CompanyId = 2, IsActive = true, CanAccessFrontOffice = true });
+        f.UserRepo.GetByRfidCardIdAsync(Arg.Any<int>(), "card", Arg.Any<CancellationToken>()).Returns(new User { Id = 9, CompanyId = 2, IsActive = true, CanAccessFrontOffice = true });
 
         Assert.False((await f.Handler().Handle(Cmd(code: null, rfid: "card"), default)).Success);
     }

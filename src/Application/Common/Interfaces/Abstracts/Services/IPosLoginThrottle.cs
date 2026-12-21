@@ -10,6 +10,9 @@ public interface IPosLoginThrottle
     /// <param name="known">The terminal has signed in before: only its own limit applies.</param>
     bool TryBegin(int companyId, string? ipAddress, string? terminal, bool known);
 
+    /// <summary>How long the sign-in is closed for; null when it is open.</summary>
+    TimeSpan? LockedFor(int companyId, string? ipAddress, string? terminal, bool known);
+
     /// <summary>The attempt was right: it does not count.</summary>
     void Succeeded(int companyId, string? ipAddress, string? terminal, bool known);
 }

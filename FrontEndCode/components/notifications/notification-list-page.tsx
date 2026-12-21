@@ -95,6 +95,7 @@ export function NotificationListPage() {
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [section, setSection] = useState<"security" | "other">("other");
 
   /** Backend filter: undefined = all companies for this user; number = scoped. */
   const listCompanyFilter = useMemo(
@@ -147,7 +148,7 @@ export function NotificationListPage() {
           numericId: r.id,
           title: r.title,
           messagePreview: r.message.length > 120 ? `${r.message.slice(0, 117)}…` : r.message,
-          typeLabel: r.type || "—",
+          typeLabel: r.type === "SecurityAlert" ? "Təhlükəsizlik" : r.type || "—",
           relatedModule: r.referenceType?.trim() || "—",
           relatedDoc: doc,
           isRead: r.isRead,
@@ -160,9 +161,22 @@ export function NotificationListPage() {
   );
 
   const scopedRows = useMemo(
-    () => filterBySelectedCompany(baseRows, selectedCompanyId, (r) => r.raw.companyId),
+    // Security notices are about the installation: picking a company does not hide them.
+    () => [
+      ...baseRows.filter((r) => r.raw.type === "SecurityAlert"),
+      ...filterBySelectedCompany(
+        baseRows.filter((r) => r.raw.type !== "SecurityAlert"),
+        selectedCompanyId,
+        (r) => r.raw.companyId,
+      ),
+    ],
     [baseRows, selectedCompanyId],
   );
+
+  // Only platform SuperAdmins receive security notices; everyone else sees one plain list.
+  const securityRows = useMemo(() => scopedRows.filter((r) => r.raw.type === "SecurityAlert"), [scopedRows]);
+  const otherRows = useMemo(() => scopedRows.filter((r) => r.raw.type !== "SecurityAlert"), [scopedRows]);
+  const sectionRows = securityRows.length === 0 ? otherRows : section === "security" ? securityRows : otherRows;
 
   const filterDefs = useMemo<TableFilterDef<ListRow>[]>(
     () => [
@@ -259,11 +273,35 @@ export function NotificationListPage() {
         </div>
       ) : null}
 
+      {securityRows.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ["other", "Digər bildirişlər", otherRows],
+              ["security", "Təhlükəsizlik", securityRows],
+            ] as const
+          ).map(([key, label, rows]) => (
+            <Button
+              key={key}
+              type="button"
+              variant={section === key ? "default" : "outline"}
+              aria-pressed={section === key}
+              onClick={() => {
+                setSection(key);
+                setPage(1);
+              }}
+            >
+              {label} ({rows.filter((r) => !r.isRead).length} yeni / {rows.length})
+            </Button>
+          ))}
+        </div>
+      ) : null}
+
       {/* Only the first load hides the table: a reload after an action must not throw the chosen filters away. */}
       {loading && items.length === 0 ? (
         <p className="text-sm text-muted-foreground">Yüklənir…</p>
       ) : (
-        <AdvancedTableFilters defs={filterDefs} data={scopedRows} title="Filtrlər">
+        <AdvancedTableFilters defs={filterDefs} data={sectionRows} title="Filtrlər">
           {(filtered) => {
             const searched = filtered.filter((row) => {
               const q = search.trim().toLowerCase();

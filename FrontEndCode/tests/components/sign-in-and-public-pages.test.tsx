@@ -109,7 +109,7 @@ describe("device registration", () => {
   it("remembers the key the server gives the device", async () => {
     vi.mocked(registerDevice).mockResolvedValue({ deviceKey: "test-key", deviceName: "Kassa 1" } as never);
     await show(<DeviceRegisterPage />);
-    await type("Qeydiyyat kodu", "abcd-1234");
+    await type("Monitor açarı və ya kodu", "abcd-1234");
     await type("Cihazın adı", " Kassa 1 ");
     await press("Qeydiyyatdan keçir");
     expect(registerDevice).toHaveBeenCalledWith("ABCD-1234", "Kassa 1");
@@ -118,7 +118,7 @@ describe("device registration", () => {
   it("shows why a code was refused", async () => {
     vi.mocked(registerDevice).mockRejectedValue(new Error("Kodun vaxtı bitib"));
     await show(<DeviceRegisterPage />);
-    await type("Qeydiyyat kodu", "abcd");
+    await type("Monitor açarı və ya kodu", "abcd");
     await type("Cihazın adı", "Kassa");
     await press("Qeydiyyatdan keçir");
     expect(screen.queryByText("Kodun vaxtı bitib")).not.toBeNull();

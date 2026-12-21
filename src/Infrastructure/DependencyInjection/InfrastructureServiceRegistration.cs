@@ -18,6 +18,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Persistence.Repositories;
 using Persistence.UnitOfWork;
 
+using Infrastructure.Persistence;
+
 namespace Infrastructure.DependencyInjection;
 
 public static class InfrastructureServiceRegistration
@@ -26,14 +28,27 @@ public static class InfrastructureServiceRegistration
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        // First of the hosted services: the others read the database it prepares.
+        services.AddHostedService<Infrastructure.Persistence.DatabaseStartupService>();
+
         // 🔹 DbContext
         services.AddScoped<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>();
         services.AddScoped<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>();
+        services.AddScoped<ICloudDataGuard, Infrastructure.Sync.CloudDataGuard>();
+        services.AddScoped<Infrastructure.Persistence.Interceptors.CloudOwnedColumnsInterceptor>();
+        services.AddScoped<Infrastructure.Persistence.Interceptors.BranchOwnedDataInterceptor>();
+        services.AddScoped<Infrastructure.Persistence.Interceptors.SoldDataDeletionInterceptor>();
+        services.AddScoped<Infrastructure.Persistence.Interceptors.CacheInvalidationInterceptor>();
         services.AddDbContext<AppDbContext>((provider, options) => options
-            .UseSqlServer(configuration.GetConnectionString("DefaultConnection"))
+            .UseNpgsql(configuration.GetConnectionString("DefaultConnection"))
             .AddInterceptors(
+                // The two checks first: a refused save must leave no trace in the others.
+                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.CloudOwnedColumnsInterceptor>(),
+                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.BranchOwnedDataInterceptor>(),
+                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.SoldDataDeletionInterceptor>(),
                 provider.GetRequiredService<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>(),
-                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>()));
+                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>(),
+                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.CacheInvalidationInterceptor>()));
         services.AddScoped<IIdentityAdminService, IdentityAdminService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<ICompanyDefaultsSeeder, Infrastructure.Persistence.Seeds.CompanyDefaultsSeeder>();
@@ -108,7 +123,11 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IOrderPaymentRepository, OrderPaymentRepository>();
         services.AddScoped<IMailActionTokenService, MailActionTokenService>();
         services.AddSingleton<FileAddress>();
-        services.AddScoped<IFileStorageService, MinioFileStorageService>();
+        // A restaurant's own server keeps the files in a folder of its disk; the cloud keeps them in MinIO.
+        if (string.IsNullOrWhiteSpace(configuration["Files:LocalPath"]))
+            services.AddScoped<IFileStorageService, MinioFileStorageService>();
+        else
+            services.AddScoped<IFileStorageService, LocalFileStorageService>();
         services.AddScoped<IRestaurantSectionRepository, RestaurantSectionRepository>();
         services.AddScoped<IQrMenuRepository, QrMenuRepository>();
         services.AddScoped<IStockWriteOffRepository, StockWriteOffRepository>();
@@ -149,11 +168,50 @@ public static class InfrastructureServiceRegistration
         services.Configure<Infrastructure.Options.LicensingOptions>(configuration.GetSection("Licensing"));
         services.Configure<Infrastructure.Options.DeploymentOptions>(configuration.GetSection("Deployment"));
         services.AddSingleton<ILicenseKeyService, LicenseKeyService>();
+        services.AddSingleton<ILicenseKeyVault, LicenseKeyVault>();
+        services.AddScoped<ILicenseKeyCheck, LicenseKeyCheck>();
+        services.AddScoped<IStaffSecretHasher, StaffSecretHasher>();
+        services.AddScoped<StoredSecretUpgrader>();
         services.AddSingleton<IDeploymentInfo, DeploymentInfo>();
         services.AddScoped<IPublicUrlProvider, PublicUrlProvider>();
         services.AddMemoryCache();
+
+        // Shared cache for heavy read-only queries. Without a Redis address the same interface runs on plain memory.
+        var redis = configuration["Redis:ConnectionString"];
+        if (string.IsNullOrWhiteSpace(redis))
+            services.AddDistributedMemoryCache();
+        else
+            services.AddStackExchangeRedisCache(options =>
+            {
+                // Short timeouts: when Redis is down a request must not wait for it, it just goes to the database.
+                options.ConfigurationOptions = StackExchange.Redis.ConfigurationOptions.Parse(redis);
+                options.ConfigurationOptions.AbortOnConnectFail = false;
+                options.ConfigurationOptions.ConnectTimeout = 300;
+                options.ConfigurationOptions.AsyncTimeout = 300;
+                options.ConfigurationOptions.SyncTimeout = 300;
+                options.InstanceName = "foodera:";
+            });
+        services.AddSingleton<IQueryCache, DistributedQueryCache>();
         services.AddSingleton<IPosLoginThrottle, PosLoginThrottle>();
+        services.AddSingleton<IRegistrationThrottle, RegistrationThrottle>();
+        services.AddSingleton<ILoginThrottle, LoginThrottle>();
+        services.AddScoped<ISecurityAlert, SecurityAlert>();
         services.AddScoped<IKnownPosTerminalRepository, KnownPosTerminalRepository>();
+        // Sync between a restaurant's own server and the cloud.
+        services.Configure<Infrastructure.Sync.SyncOptions>(configuration.GetSection("Sync"));
+        services.AddScoped<IBranchServerRepository, BranchServerRepository>();
+        services.AddScoped<ILocalSyncRepository, LocalSyncRepository>();
+        services.AddHttpClient<ICloudSyncClient, Infrastructure.Sync.CloudSyncClient>(client => client.Timeout = TimeSpan.FromMinutes(2))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.Configure<Infrastructure.Sync.Updates.UpdateOptions>(configuration.GetSection("Updates"));
+        services.AddScoped<IReleaseStore, Infrastructure.Sync.Updates.ReleaseStore>();
+        services.AddScoped<IUpdateInbox, Infrastructure.Sync.Updates.UpdateInbox>();
+        services.AddScoped<ISyncSnapshotRepository, Infrastructure.Persistence.Repositories.SyncSnapshotRepository>();
+        services.AddHttpClient<ICloudFileMirror, Infrastructure.Sync.CloudFileMirror>(client => client.Timeout = TimeSpan.FromSeconds(30))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<ISyncUploadRepository, Infrastructure.Persistence.Repositories.SyncUploadRepository>();
+        services.AddHostedService<Infrastructure.Sync.SyncWorker>();
+        services.AddHostedService<Infrastructure.Sync.Updates.UpdateWorker>();
         services.AddHostedService<LicenseExpiryNotifier>();
         services.AddHostedService<StoreBonusExpiryWorker>();
         services.AddScoped<ICounterpartyRepository, CounterpartyRepository>();

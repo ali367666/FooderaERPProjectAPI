@@ -46,7 +46,7 @@ public class IdentityAdminServiceTests
         companies.ExistsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(true);
         _current.CompanyId.Returns(Mine);
         _current.IsSuperAdmin.Returns(false);
-        _service = new IdentityAdminService(_users, _roles, _db, companies, Substitute.For<IEmployeeRepository>(), _current);
+        _service = new IdentityAdminService(_users, _roles, _db, companies, Substitute.For<IEmployeeRepository>(), _current, new PlainStaffSecretHasher());
     }
 
     private AppRole Role(string name, int? companyId)

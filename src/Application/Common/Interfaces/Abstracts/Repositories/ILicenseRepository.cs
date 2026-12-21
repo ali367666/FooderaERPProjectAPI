@@ -13,6 +13,8 @@ public interface ILicenseRepository
     Task<List<TrustedDevice>> GetDevicesAsync(int companyId, CancellationToken cancellationToken);
     Task<TrustedDevice?> GetDeviceByIdAsync(int id, CancellationToken cancellationToken);
     Task<TrustedDevice?> GetActiveDeviceByKeyHashAsync(string keyHash, CancellationToken cancellationToken);
+    /// <summary>Removed computers count too: a monitor key registers once.</summary>
+    Task<bool> IsMonitorKeyUsedAsync(string monitorKeyId, CancellationToken cancellationToken);
     Task AddDeviceAsync(TrustedDevice device, CancellationToken cancellationToken);
 
     Task AddRegistrationCodeAsync(DeviceRegistrationCode code, CancellationToken cancellationToken);

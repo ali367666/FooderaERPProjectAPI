@@ -138,7 +138,6 @@ export default function ProfilePage() {
             ["İstifadəçi adı", profile.userName],
             ["E-poçt", profile.email],
             ["Telefon", profile.phoneNumber],
-            ["İşçi kodu", profile.code],
             ["Vəzifə", profile.positionName],
             ["Şöbə", profile.departmentName],
             ["İş yeri", profile.restaurantName ?? (profile.workplaceType === 1 ? "Baş ofis" : null)],

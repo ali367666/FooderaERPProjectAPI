@@ -29,6 +29,22 @@ public class NetworkPrinterService : INetworkPrinterService
 
     private async Task SendAsync(string ipAddress, int port, byte[] job, CancellationToken cancellationToken)
     {
+        // A printer with no network address is reached through Windows by its name (the USB printer of the restaurant's server).
+        if (Domain.Constants.WindowsPrinterAddress.IsWindows(ipAddress))
+        {
+            var name = Domain.Constants.WindowsPrinterAddress.NameOf(ipAddress);
+            try
+            {
+                await Task.Run(() => new WindowsRawPrinter().Print(name, job), cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Printerə çap göndərilmədi. Windows adı: {Name}", name);
+                throw new Exception($"Printerə çap göndərilmədi ({name}). Printerin bu kompüterdə quraşdırıldığını və işə qoşulduğunu yoxlayın.", ex);
+            }
+            return;
+        }
+
         using var client = new TcpClient();
 
         try

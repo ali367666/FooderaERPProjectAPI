@@ -23,9 +23,8 @@ internal static class CardBankTotals
             .Where(p => ids.Contains(p.OrderId) && p.Method == PaymentMethod.Card)
             .Select(p => new { p.OrderId, p.BankCounterpartyId })
             .ToListAsync(cancellationToken);
-        var withParts = context.OrderPayments.Where(p => ids.Contains(p.OrderId)).Select(p => p.OrderId);
         var singles = await context.Orders.AsNoTracking()
-            .Where(o => ids.Contains(o.Id) && o.PaymentMethod == PaymentMethod.Card && !withParts.Contains(o.Id))
+            .Where(o => ids.Contains(o.Id) && o.PaymentMethod == PaymentMethod.Card && !context.OrderPayments.Any(p => p.OrderId == o.Id))
             .Select(o => new { OrderId = o.Id, o.BankCounterpartyId })
             .ToListAsync(cancellationToken);
 
@@ -59,11 +58,10 @@ internal static class CardBankTotals
             .Select(p => new { p.BankCounterpartyId, Amount = p.Amount + (p.ServiceChargeAmount ?? 0) })
             .ToListAsync(cancellationToken);
 
-        var withParts = context.OrderPayments.Where(p => ids.Contains(p.OrderId)).Select(p => p.OrderId);
         var singles = await context.Orders.AsNoTracking()
             .Where(o => ids.Contains(o.Id)
                 && o.PaymentMethod == PaymentMethod.Card
-                && !withParts.Contains(o.Id))
+                && !context.OrderPayments.Any(p => p.OrderId == o.Id))
             .Select(o => new { o.BankCounterpartyId, Amount = o.TotalAmount })
             .ToListAsync(cancellationToken);
 

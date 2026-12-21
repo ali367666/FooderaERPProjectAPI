@@ -68,14 +68,15 @@ public sealed class DeleteCompanyCommandHandler
         {
             await _purge.PurgeAsync(company.Id, cancellationToken);
         }
-        catch (Exception ex) when (ex is DbUpdateException || ex is Microsoft.Data.SqlClient.SqlException)
+        catch (Exception ex) when (ex is DbUpdateException || ex is System.Data.Common.DbException)
         {
             _logger.LogError(
                 ex,
                 "Şirkət silinərkən DB xətası baş verdi. CompanyId: {CompanyId}",
                 company.Id);
 
-            if ((ex.InnerException?.Message ?? ex.Message).Contains("REFERENCE constraint", StringComparison.OrdinalIgnoreCase))
+            if ((ex.InnerException?.Message ?? ex.Message).Contains("REFERENCE constraint", StringComparison.OrdinalIgnoreCase)
+                || (ex.InnerException?.Message ?? ex.Message).Contains("foreign key constraint", StringComparison.OrdinalIgnoreCase))
             {
                 return BaseResponse<DeleteCompanyResponce>.Fail(
                     "Şirkət silinmədi (heç nə dəyişmədi): ona bağlı məlumatlar silinə bilmədi."

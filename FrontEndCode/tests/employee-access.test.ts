@@ -26,10 +26,10 @@ describe("employee access", () => {
   it("keeps the existing account's details and only takes the access away for 'none'", () => {
     const existing = {
       id: 3, userName: "old", phoneNumber: "050", isActive: false, canAccessAdminPanel: false, canAccessFrontOffice: true,
-      code: "77", rfidCardId: null, warehouseId: 4, roles: [],
+      hasCode: true, hasRfidCard: false, warehouseId: 4, roles: [],
     } as unknown as AppUser;
     const access = accessFromUser(existing);
-    expect(access).toMatchObject({ mode: "pos", userName: "old", code: "77", warehouseId: "4" });
+    expect(access).toMatchObject({ mode: "pos", userName: "old", code: "", hasCode: true, warehouseId: "4" });
     expect(buildUserInput({ ...access, mode: "none" }, { ...context, existing })).toMatchObject({
       userName: "old", phoneNumber: "050", isActive: false, canAccessAdminPanel: false, canAccessFrontOffice: false, warehouseId: 4,
     });

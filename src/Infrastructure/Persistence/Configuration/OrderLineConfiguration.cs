@@ -21,6 +21,13 @@ public class OrderLineConfiguration : IEntityTypeConfiguration<OrderLine>
         builder.Property(x => x.Note)
             .HasMaxLength(500);
 
+        builder.Property(x => x.VariantName)
+            .HasMaxLength(100);
+
+        builder.Property(x => x.VariantFactor)
+            .HasColumnType("decimal(18,4)")
+            .HasDefaultValue(1m);
+
         builder.Property(x => x.Status)
             .IsRequired();
 

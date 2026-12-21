@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.CounterpartyCategory.Dtos;
@@ -23,14 +24,14 @@ public class UpdateCounterpartyCategoryCommandHandler : IRequestHandler<UpdateCo
 
         var category = await _repository.GetByIdAsync(dto.Id, companyId, cancellationToken);
         if (category is null)
-            throw new Exception("Kateqoriya tapılmadı.");
+            throw new NotFoundException("Kateqoriya tapılmadı.");
 
         if (Domain.Constants.CounterpartyCategoryNames.IsFixed(category.Name))
-            throw new Exception("Sabit kateqoriya dəyişdirilə bilməz.");
+            throw new BadRequestException("Sabit kateqoriya dəyişdirilə bilməz.");
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(companyId, name, category.Id, cancellationToken))
-            throw new Exception("Bu adda kateqoriya artıq mövcuddur.");
+            throw new BadRequestException("Bu adda kateqoriya artıq mövcuddur.");
 
         category.Name = name;
         category.IsActive = dto.IsActive;

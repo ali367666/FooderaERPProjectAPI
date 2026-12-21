@@ -46,14 +46,14 @@ public class OrderLifecycleTests
     [Fact]
     public async Task An_empty_draft_a_non_draft_or_a_missing_order_cannot_be_submitted()
     {
-        await Assert.ThrowsAsync<Exception>(() => Submit(99));
+        await Assert.ThrowsAnyAsync<Exception>(() => Submit(99));
 
         _order.Status = OrderStatus.Open;
-        await Assert.ThrowsAsync<Exception>(() => Submit());
+        await Assert.ThrowsAnyAsync<Exception>(() => Submit());
 
         _order.Status = OrderStatus.Draft;
         _order.Lines.Clear();
-        await Assert.ThrowsAsync<Exception>(() => Submit());
+        await Assert.ThrowsAnyAsync<Exception>(() => Submit());
         Assert.Equal(OrderStatus.Draft, _order.Status);
         await _orders.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -79,17 +79,17 @@ public class OrderLifecycleTests
         _order.Status = OrderStatus.Open;
 
         _order.ProcessedByUserId = 6;
-        await Assert.ThrowsAsync<Exception>(() => Start());
+        await Assert.ThrowsAnyAsync<Exception>(() => Start());
 
         _order.ProcessedByUserId = null;
         _order.Status = OrderStatus.Draft;
-        await Assert.ThrowsAsync<Exception>(() => Start());
+        await Assert.ThrowsAnyAsync<Exception>(() => Start());
 
         _order.Status = OrderStatus.Open;
-        await Assert.ThrowsAsync<Exception>(() => Start(99));
+        await Assert.ThrowsAnyAsync<Exception>(() => Start(99));
 
         _user.UserId.Returns(0);
-        await Assert.ThrowsAsync<Exception>(() => Start());
+        await Assert.ThrowsAnyAsync<Exception>(() => Start());
         Assert.Equal(OrderStatus.Open, _order.Status);
     }
 

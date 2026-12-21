@@ -7,6 +7,10 @@ public static class RequestPipelineExtensions
 {
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
+        // Behind a reverse proxy the real client address is read from its header; off until a proxy is configured.
+        app.UseConfiguredForwardedHeaders();
+        app.UseMiddleware<SecurityHeadersMiddleware>();
+        app.UseResponseCompression();
         app.UseMiddleware<ExceptionMiddleware>();
         app.UseMiddleware<CorrelationIdMiddleware>();
 
@@ -24,6 +28,7 @@ public static class RequestPipelineExtensions
         }
 
         app.UseCors(CorsExtensions.FrontendPolicy);
+        app.UseLocalFiles();
         app.UseRateLimiter();
         app.UseAuthentication();
         app.UseMiddleware<DeviceAccessMiddleware>();

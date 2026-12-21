@@ -19,6 +19,30 @@ public class UsersController : ControllerBase
         _identityAdminService = identityAdminService;
     }
 
+    /// <summary>What the person's roles give, and the permissions added or taken away for this person only.</summary>
+    [Authorize(Policy = AppPermissions.UserView)]
+    [HttpGet("{id:int}/permissions")]
+    public async Task<IActionResult> GetPermissions([FromRoute] int id, CancellationToken cancellationToken)
+    {
+        var result = await _identityAdminService.GetUserPermissionsAsync(id, cancellationToken);
+        if (result is null)
+            return NotFound(BaseResponse.Fail("İstifadəçi tapılmadı."));
+        return Ok(BaseResponse<UserPermissionsDto>.Ok(result, "İstifadəçinin icazələri yükləndi."));
+    }
+
+    [Authorize(Policy = AppPermissions.UserRoleManage)]
+    [HttpPut("{id:int}/permissions")]
+    public async Task<IActionResult> UpdatePermissions(
+        [FromRoute] int id,
+        [FromBody] UpdateUserPermissionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _identityAdminService.UpdateUserPermissionsAsync(id, request, cancellationToken);
+        if (!result.Ok)
+            return BadRequest(BaseResponse.Fail(result.Error ?? "İcazələr yenilənmədi."));
+        return Ok(BaseResponse.Ok("İstifadəçinin icazələri yeniləndi."));
+    }
+
     [Authorize(Policy = AppPermissions.UserView)]
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] int? companyId, CancellationToken cancellationToken)

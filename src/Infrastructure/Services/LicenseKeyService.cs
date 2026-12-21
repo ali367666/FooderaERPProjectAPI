@@ -15,6 +15,7 @@ namespace Infrastructure.Services;
 public class LicenseKeyService : ILicenseKeyService
 {
     private const string Prefix = "FOODERA-";
+    private const string MonitorPrefix = "FOODERAM-";
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     private readonly LicensingOptions _options;
@@ -26,7 +27,16 @@ public class LicenseKeyService : ILicenseKeyService
 
     public bool CanIssue => !string.IsNullOrWhiteSpace(_options.PrivateKeyPem);
 
-    public string Issue(LicenseKeyPayload payload)
+    public string Issue(LicenseKeyPayload payload) => Sign(Prefix, payload);
+
+    public string IssueMonitor(MonitorKeyPayload payload) => Sign(MonitorPrefix, payload);
+
+    public LicenseKeyPayload? Verify(string key) => Read<LicenseKeyPayload>(Prefix, key);
+
+    public MonitorKeyPayload? VerifyMonitor(string key) =>
+        Read<MonitorKeyPayload>(MonitorPrefix, key) is { KeyId.Length: > 0 } payload ? payload : null;
+
+    private string Sign<T>(string prefix, T payload)
     {
         if (!CanIssue)
             throw new InvalidOperationException("Licensing:PrivateKeyPem is not configured on this server.");
@@ -35,19 +45,19 @@ public class LicenseKeyService : ILicenseKeyService
         using var ecdsa = ECDsa.Create();
         ecdsa.ImportFromPem(_options.PrivateKeyPem);
         var signature = ecdsa.SignData(Encoding.ASCII.GetBytes(payloadPart), HashAlgorithmName.SHA256);
-        return $"{Prefix}{payloadPart}.{Base64Url(signature)}";
+        return $"{prefix}{payloadPart}.{Base64Url(signature)}";
     }
 
-    public LicenseKeyPayload? Verify(string key)
+    private T? Read<T>(string prefix, string key) where T : class
     {
         if (string.IsNullOrWhiteSpace(_options.PublicKeyPem) || string.IsNullOrWhiteSpace(key))
             return null;
 
         var text = string.Concat(key.Where(c => !char.IsWhiteSpace(c)));
-        if (!text.StartsWith(Prefix, StringComparison.Ordinal))
+        if (!text.StartsWith(prefix, StringComparison.Ordinal))
             return null;
 
-        var parts = text[Prefix.Length..].Split('.');
+        var parts = text[prefix.Length..].Split('.');
         if (parts.Length != 2)
             return null;
 
@@ -58,7 +68,7 @@ public class LicenseKeyService : ILicenseKeyService
             if (!ecdsa.VerifyData(Encoding.ASCII.GetBytes(parts[0]), FromBase64Url(parts[1]), HashAlgorithmName.SHA256))
                 return null;
 
-            return JsonSerializer.Deserialize<LicenseKeyPayload>(FromBase64Url(parts[0]), Json);
+            return JsonSerializer.Deserialize<T>(FromBase64Url(parts[0]), Json);
         }
         catch (Exception ex) when (ex is FormatException or CryptographicException or JsonException)
         {

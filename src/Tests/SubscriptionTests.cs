@@ -1,3 +1,4 @@
+using Application.Common.Helpers;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -167,7 +168,7 @@ public class DeviceAccessTests
         var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         var deployment = Substitute.For<IDeploymentInfo>();
         deployment.IsLocal.Returns(local);
-        return (new DeviceAccessService(db, new MemoryCache(new MemoryCacheOptions()), deployment), db);
+        return (new DeviceAccessService(db, new MemoryCache(new MemoryCacheOptions()), deployment, new DateLicenseKeyCheck()), db);
     }
 
     private static async Task Seed(AppDbContext db, int id, bool archived = false, CompanyLicense? license = null)
@@ -246,7 +247,11 @@ public class DeviceAccessTests
 
         var (service2, db2) = Build(local: true);
         await Seed(db2, 1, license: new CompanyLicense { LicenseKeyExpiresAtUtc = DateTime.UtcNow.AddDays(30) });
-        Assert.Equal(AccessDecision.Allowed, await service2.CheckAsync(1, null, default));
+        // The key opens the installation; each computer still has to be registered.
+        Assert.Equal(AccessDecision.DeviceNotRegistered, await service2.CheckAsync(1, null, default));
+        db2.TrustedDevices.Add(new TrustedDevice { CompanyId = 1, Name = "Kassa", KeyHash = SecretHash.Sha256Hex("key"), IsActive = true });
+        await db2.SaveChangesAsync();
+        Assert.Equal(AccessDecision.Allowed, await service2.CheckAsync(1, "key", default));
     }
 
     [Fact]

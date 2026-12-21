@@ -213,9 +213,41 @@ public class RestaurantPositionEmployeeQueriesTests
         sections.GetAllByRestaurantAsync(1, 4, Arg.Any<CancellationToken>())
             .Returns(new List<Domain.Entities.RestaurantSection> { new() { Id = 1, RestaurantId = 4, Name = "Terrace", IsActive = true, IsBanquet = true } });
 
-        var r = await new GetAllRestaurantSectionsQueryHandler(sections, _user).Handle(new GetAllRestaurantSectionsQuery(4), default);
+        var branches = Substitute.For<IRestaurantRepository>();
+        branches.GetByIdAsync(4, Arg.Any<CancellationToken>()).Returns(new Domain.Entities.Restaurant { Id = 4, CompanyId = 1 });
+
+        var r = await new GetAllRestaurantSectionsQueryHandler(sections, branches, _user).Handle(new GetAllRestaurantSectionsQuery(4), default);
 
         Assert.Equal(("Terrace", true, true), (r.Single().Name, r.Single().IsActive, r.Single().IsBanquet));
+    }
+
+    [Fact]
+    public async Task The_superadmin_without_a_company_sees_the_sections_of_the_branch_by_its_company()
+    {
+        var sections = Substitute.For<IRestaurantSectionRepository>();
+        sections.GetAllByRestaurantAsync(7, 4, Arg.Any<CancellationToken>())
+            .Returns(new List<Domain.Entities.RestaurantSection> { new() { Id = 1, RestaurantId = 4, Name = "Terrace" } });
+        var branches = Substitute.For<IRestaurantRepository>();
+        branches.GetByIdAsync(4, Arg.Any<CancellationToken>()).Returns(new Domain.Entities.Restaurant { Id = 4, CompanyId = 7 });
+        var admin = Substitute.For<ICurrentUserService>();
+        admin.IsSuperAdmin.Returns(true);
+        admin.CompanyId.Returns(0);
+
+        var r = await new GetAllRestaurantSectionsQueryHandler(sections, branches, admin).Handle(new GetAllRestaurantSectionsQuery(4), default);
+
+        Assert.Equal("Terrace", Assert.Single(r).Name);
+    }
+
+    [Fact]
+    public async Task Sections_of_a_branch_of_another_company_are_not_listed()
+    {
+        var sections = Substitute.For<IRestaurantSectionRepository>();
+        var branches = Substitute.For<IRestaurantRepository>();
+        branches.GetByIdAsync(4, Arg.Any<CancellationToken>()).Returns(new Domain.Entities.Restaurant { Id = 4, CompanyId = 9 });
+
+        var r = await new GetAllRestaurantSectionsQueryHandler(sections, branches, _user).Handle(new GetAllRestaurantSectionsQuery(4), default);
+
+        Assert.Empty(r);
     }
 
     [Fact]
@@ -239,7 +271,7 @@ public class RestaurantPositionEmployeeQueriesTests
         var one = await new GetRestaurantTableByIdQueryHandler(tables, _user, orders).Handle(new GetRestaurantTableByIdQuery { Id = 3 }, default);
         Assert.Equal("T3", one.Name);
         Assert.True(one.IsOccupied);
-        await Assert.ThrowsAsync<Exception>(() => new GetRestaurantTableByIdQueryHandler(tables, _user, orders).Handle(new GetRestaurantTableByIdQuery { Id = 99 }, default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new GetRestaurantTableByIdQueryHandler(tables, _user, orders).Handle(new GetRestaurantTableByIdQuery { Id = 99 }, default));
     }
 
     // ---- positions ----

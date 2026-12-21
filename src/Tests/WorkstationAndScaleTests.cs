@@ -70,7 +70,7 @@ public class WorkstationAndScaleTests
         Assert.True(check(new Restaurant { Id = 3, CompanyId = 1 }));
         Assert.False(check(new Restaurant { Id = 3, CompanyId = 2 }));
 
-        _workstations.ExistsByNameAsync(1, "Till 1", null, Arg.Any<CancellationToken>()).Returns(true);
+        _workstations.ExistsByNameAsync(1, Arg.Any<int?>(), "Till 1", Arg.Is<int?>(x => x == null), Arg.Any<CancellationToken>()).Returns(true);
         Assert.False((await CreateWs()).Success);
         await _workstations.Received(1).AddAsync(Arg.Any<Workstation>(), Arg.Any<CancellationToken>());
     }
@@ -123,11 +123,11 @@ public class WorkstationAndScaleTests
 
         Assert.False((await UpdateWs(99)).Success);
 
-        _workstations.ExistsByNameAsync(1, "Till 2", 5, Arg.Any<CancellationToken>()).Returns(true);
+        _workstations.ExistsByNameAsync(1, Arg.Any<int?>(), "Till 2", Arg.Is<int?>(5), Arg.Any<CancellationToken>()).Returns(true);
         Assert.False((await UpdateWs()).Success);
         Assert.Equal("Old", ws.Name);
 
-        _workstations.ExistsByNameAsync(1, "Till 2", 5, Arg.Any<CancellationToken>()).Returns(false);
+        _workstations.ExistsByNameAsync(1, Arg.Any<int?>(), "Till 2", Arg.Is<int?>(5), Arg.Any<CancellationToken>()).Returns(false);
         Assert.True((await UpdateWs()).Success);
         Assert.Equal(("Till 2", 2, false), (ws.Name, ws.RestaurantId, ws.IsActive));
         _workstations.Received(1).Update(ws);

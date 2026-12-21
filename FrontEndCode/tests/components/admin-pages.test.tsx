@@ -224,7 +224,7 @@ describe("branch status", () => {
 
 describe("users", () => {
   const user = (id: number, companyId: number, role: string) => ({
-    id, companyId, userName: `u${id}`, fullName: `U ${id}`, roles: [role], isActive: true, code: "123456",
+    id, companyId, userName: `u${id}`, fullName: `U ${id}`, roles: [role], isActive: true, hasCode: true,
     canAccessAdminPanel: true, canAccessFrontOffice: false, workplaceType: 1,
   });
 

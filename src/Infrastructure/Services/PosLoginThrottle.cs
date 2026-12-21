@@ -4,15 +4,15 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Infrastructure.Services;
 
 /// <summary>
-/// Ten wrong attempts within five minutes close the sign-in of that terminal for five minutes. A terminal names itself, so unknown names
+/// Five wrong attempts with no right one between them close the sign-in of that terminal for an hour. A terminal names itself, so unknown names
 /// also share a much higher limit for the address they come from. A terminal that has signed in before is known and left out of that shared
 /// limit: a stranger's guesses never close a working terminal, even when a proxy makes everyone appear to come from one address.
 /// </summary>
 public sealed class PosLoginThrottle : IPosLoginThrottle
 {
-    public const int MaxPerTerminal = 10;
-    public const int MaxPerAddress = 50;
-    public static readonly TimeSpan Window = TimeSpan.FromMinutes(5);
+    public const int MaxPerTerminal = 5;
+    public const int MaxPerAddress = 15;
+    public static readonly TimeSpan Window = TimeSpan.FromHours(1);
 
     private const int MaxTerminalLength = 64;
 
@@ -55,7 +55,21 @@ public sealed class PosLoginThrottle : IPosLoginThrottle
             // A known terminal's attempt was never counted for the address.
             if (!known)
                 Uncount(AddressKey(companyId, ipAddress));
-            Uncount(TerminalKey(companyId, ipAddress, terminal));
+            _cache.Remove(TerminalKey(companyId, ipAddress, terminal));
+        }
+    }
+
+    public TimeSpan? LockedFor(int companyId, string? ipAddress, string? terminal, bool known)
+    {
+        lock (_gate)
+        {
+            var now = _clock.GetUtcNow();
+            var own = Current(TerminalKey(companyId, ipAddress, terminal), now);
+            if (own.Count >= MaxPerTerminal)
+                return own.Until - now;
+
+            var address = known ? null : Current(AddressKey(companyId, ipAddress), now);
+            return address is { Count: >= MaxPerAddress } ? address.Until - now : null;
         }
     }
 

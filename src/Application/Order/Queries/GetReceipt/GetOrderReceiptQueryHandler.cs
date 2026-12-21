@@ -136,7 +136,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
             .SelectMany(p => p.Lines)
             .Select(l => new OrderReceiptLineResponse
             {
-                MenuItemName = ReceiptName(l.OrderLine.MenuItem.Name, l.OrderLine.IsGift),
+                MenuItemName = ReceiptName(l.OrderLine.DisplayName, l.OrderLine.IsGift),
                 IsGift = l.OrderLine.IsGift,
                 MenuCategoryId = l.OrderLine.MenuItem.MenuCategoryId,
                 Quantity = l.Quantity,
@@ -149,7 +149,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
         var own = payment.Lines
             .Select(l => new OrderReceiptLineResponse
             {
-                MenuItemName = ReceiptName(l.OrderLine.MenuItem.Name, l.OrderLine.IsGift),
+                MenuItemName = ReceiptName(l.OrderLine.DisplayName, l.OrderLine.IsGift),
                 IsGift = l.OrderLine.IsGift,
                 MenuCategoryId = l.OrderLine.MenuItem.MenuCategoryId,
                 Quantity = l.Quantity,
@@ -247,7 +247,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
             return activeLines
                 .Select(x => new OrderReceiptLineResponse
                 {
-                    MenuItemName = ReceiptName(x.MenuItem.Name, x.IsGift),
+                    MenuItemName = ReceiptName(x.DisplayName, x.IsGift),
                     IsGift = x.IsGift,
                     MenuCategoryId = x.MenuItem.MenuCategoryId,
                     Quantity = x.Quantity,
@@ -259,7 +259,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
         }
 
         return activeLines
-            .GroupBy(x => new { x.MenuItem.Name, x.MenuItem.MenuCategoryId, x.UnitPrice, VatPercent = x.MenuItem.VatPercent, x.IsGift })
+            .GroupBy(x => new { Name = x.DisplayName, x.MenuItem.MenuCategoryId, x.UnitPrice, VatPercent = x.MenuItem.VatPercent, x.IsGift })
             .Select(g => new OrderReceiptLineResponse
             {
                 MenuItemName = ReceiptName(g.Key.Name, g.Key.IsGift),

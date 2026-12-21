@@ -72,7 +72,7 @@ export default function PosTakeAwayPage() {
     void load();
   }, [terminal, load]);
 
-  // A new quick sale goes through its own one-request screen, not an open take-away order.
+  // A new quick sale opens a take-away order on the order screen in its quick-sale mode.
   const handleCreate = () => router.push("/pos/quick-sale");
 
   if (loading || terminal === undefined) return <PosPageLoading />;
@@ -106,7 +106,7 @@ export default function PosTakeAwayPage() {
             order={order}
             title={order.orderNumber}
             now={now}
-            onClick={() => router.push(`/pos/order/${order.id}`)}
+            onClick={() => router.push(`/pos/order/${order.id}?quick=1`)}
           />
         ))}
       </PosTileGrid>

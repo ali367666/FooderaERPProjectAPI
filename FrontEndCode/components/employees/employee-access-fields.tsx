@@ -44,12 +44,25 @@ export function EmployeeAccessFields({
               inputMode={storeMode ? "text" : "numeric"}
               autoComplete="off"
               value={value.code}
+              placeholder={value.hasCode ? "Dəyişmək üçün yeni kod yazın" : undefined}
               onChange={(e) => set({ code: e.target.value })}
             />
           </div>
           <div>
             <label htmlFor="emp-rfid" className={labelClass}>RFID kart (istəyə bağlı)</label>
-            <Input id="emp-rfid" autoComplete="off" value={value.rfidCardId} onChange={(e) => set({ rfidCardId: e.target.value })} />
+            <Input
+              id="emp-rfid"
+              autoComplete="off"
+              value={value.rfidCardId}
+              placeholder={value.hasRfidCard ? "Kart təyin edilib" : undefined}
+              onChange={(e) => set({ rfidCardId: e.target.value })}
+            />
+            {value.hasRfidCard && (
+              <label className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" checked={value.removeRfidCard} onChange={(e) => set({ removeRfidCard: e.target.checked })} />
+                Kartı sil
+              </label>
+            )}
           </div>
           <div>
             <label htmlFor="emp-warehouse" className={labelClass}>Anbar (istəyə bağlı)</label>

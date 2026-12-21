@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -28,32 +29,32 @@ public class ApplyDiscountToOrderCommandHandler : IRequestHandler<ApplyDiscountT
         var companyId = _currentUser.CompanyId;
 
         var order = await _orderRepository.GetByIdWithLinesAsync(request.OrderId, companyId, cancellationToken)
-            ?? throw new Exception("Sifariş tapılmadı.");
+            ?? throw new NotFoundException("Sifariş tapılmadı.");
 
         OrderGuards.EnsureNotBillLocked(order);
 
         if (order.IsPaid || order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
-            throw new Exception("Ödənilmiş və ya ləğv edilmiş sifarişə endirim tətbiq etmək olmaz.");
+            throw new BadRequestException("Ödənilmiş və ya ləğv edilmiş sifarişə endirim tətbiq etmək olmaz.");
 
         var code = (request.Code ?? string.Empty).Trim().ToUpperInvariant();
         Domain.Entities.Discount discount;
         if (request.DiscountId is > 0)
             discount = await _discountRepository.GetByIdAsync(request.DiscountId.Value, companyId, cancellationToken)
-                ?? throw new Exception("Endirim tapılmadı.");
+                ?? throw new NotFoundException("Endirim tapılmadı.");
         else if (code.Length == 0)
-            throw new Exception("Kupon kodunu yazın.");
+            throw new BadRequestException("Kupon kodunu yazın.");
         else
             discount = await _discountRepository.GetByCodeAsync(code, companyId, cancellationToken)
-                ?? throw new Exception($"'{code}' kodlu endirim tapılmadı.");
+                ?? throw new NotFoundException($"'{code}' kodlu endirim tapılmadı.");
 
         // The dates and the happy-hour window are set on the clock of the business location, not on UTC.
         var now = BusinessTime.Now;
 
         if (!discount.IsActive)
-            throw new Exception("Bu endirim deaktivdir.");
+            throw new BadRequestException("Bu endirim deaktivdir.");
 
         if (now.Date < discount.StartDate.Date || now.Date > discount.EndDate.Date)
-            throw new Exception("Bu endirimin müddəti bitib və ya hələ başlamayıb.");
+            throw new BadRequestException("Bu endirimin müddəti bitib və ya hələ başlamayıb.");
 
         if (discount.StartTime.HasValue && discount.EndTime.HasValue)
         {
@@ -63,19 +64,19 @@ public class ApplyDiscountToOrderCommandHandler : IRequestHandler<ApplyDiscountT
                 : nowTime >= discount.StartTime.Value || nowTime <= discount.EndTime.Value;
 
             if (!withinTime)
-                throw new Exception(
+                throw new BadRequestException(
                     $"Bu endirim yalnız {discount.StartTime:hh\\:mm}-{discount.EndTime:hh\\:mm} arası keçərlidir.");
         }
 
         if (discount.MaxUsageCount.HasValue && discount.UsedCount >= discount.MaxUsageCount.Value)
-            throw new Exception("Bu endirimin istifadə limiti bitib.");
+            throw new BadRequestException("Bu endirimin istifadə limiti bitib.");
 
         var subtotal = order.Lines
             .Where(x => x.Status != OrderLineStatus.Cancelled)
             .Sum(x => x.LineTotal);
 
         if (discount.MinOrderAmount.HasValue && subtotal < discount.MinOrderAmount.Value)
-            throw new Exception($"Bu endirim minimum {discount.MinOrderAmount.Value:0.00} AZN sifariş üçün keçərlidir.");
+            throw new BadRequestException($"Bu endirim minimum {discount.MinOrderAmount.Value:0.00} AZN sifariş üçün keçərlidir.");
 
         // Products (or whole categories) marked "not in discounts" are left out of what the discount is worked on.
         var excluded = await _discountRepository.GetDiscountExcludedMenuItemIdsAsync(
@@ -84,7 +85,7 @@ public class ApplyDiscountToOrderCommandHandler : IRequestHandler<ApplyDiscountT
             .Where(x => x.Status != OrderLineStatus.Cancelled && !excluded.Contains(x.MenuItemId))
             .Sum(x => x.LineTotal);
         if (discountable <= 0)
-            throw new Exception("Sifarişdəki məhsulların heç biri endirimdə iştirak etmir.");
+            throw new BadRequestException("Sifarişdəki məhsulların heç biri endirimdə iştirak etmir.");
 
         var discountAmount = discount.Type == DiscountType.Percentage
             ? discountable * discount.Value / 100m
@@ -169,7 +170,7 @@ public class ApplyDiscountToOrderCommandHandler : IRequestHandler<ApplyDiscountT
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 MenuItemType = x.MenuItem.PreparationType.ToString(),
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,

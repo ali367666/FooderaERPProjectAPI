@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -24,16 +25,16 @@ public class PauseTableRentalCommandHandler : IRequestHandler<PauseTableRentalCo
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
-            throw new Exception("Bu sifariş dəyişdirilə bilməz.");
+            throw new BadRequestException("Bu sifariş dəyişdirilə bilməz.");
 
         if (!TableRentalClock.IsActive(order))
-            throw new Exception("Taymer başladılmayıb.");
+            throw new BadRequestException("Taymer başladılmayıb.");
 
         if (TableRentalClock.IsPaused(order))
-            throw new Exception("Taymer artıq fasilədədir.");
+            throw new BadRequestException("Taymer artıq fasilədədir.");
 
         TableRentalClock.Pause(order, DateTime.UtcNow);
 
@@ -42,7 +43,7 @@ public class PauseTableRentalCommandHandler : IRequestHandler<PauseTableRentalCo
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
 
         return new OrderResponse
         {
@@ -86,7 +87,7 @@ public class PauseTableRentalCommandHandler : IRequestHandler<PauseTableRentalCo
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 MenuItemType = x.MenuItem.PreparationType.ToString(),
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,

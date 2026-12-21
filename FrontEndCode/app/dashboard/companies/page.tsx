@@ -483,8 +483,8 @@ export default function CompaniesPage() {
       return;
     }
 
-    if (!isEditMode && !/^\d{6,20}$/.test(form.ownerCode.trim())) {
-      const msg = "Şirkət SuperAdmin-inin kodu 6-20 rəqəm olmalıdır.";
+    if (!isEditMode && !/^\d{1,20}$/.test(form.ownerCode.trim())) {
+      const msg = "Şirkət SuperAdmin-inin kodu ən çox 20 rəqəm olmalıdır.";
       setError(msg);
       void alertDialog(msg);
       return;
@@ -782,7 +782,7 @@ export default function CompaniesPage() {
                 </p>
               </div>
               <div>
-                <label className="mb-2 block text-sm font-medium text-foreground">Kod (6-20 rəqəm)</label>
+                <label className="mb-2 block text-sm font-medium text-foreground">Kod (rəqəmlər)</label>
                 <Input
                   type="password"
                   inputMode="numeric"

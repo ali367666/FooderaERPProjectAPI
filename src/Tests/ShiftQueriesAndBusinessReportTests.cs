@@ -114,7 +114,7 @@ public class ShiftQueriesAndBusinessReportTests
         Assert.Equal((0, 0m, 0m), (r.OrderCount, r.GrossTotal, r.NetTotal));
         await _orders.Received(1).GetPaidBetweenAsync(1, 4, opened, Arg.Is<DateTime>(to => to >= opened.AddHours(3) && to <= DateTime.UtcNow), Arg.Any<CancellationToken>());
 
-        await Assert.ThrowsAsync<Exception>(() => Z().Handle(new GetZReportQuery(99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Z().Handle(new GetZReportQuery(99), default));
     }
 
     // ---- business report ----

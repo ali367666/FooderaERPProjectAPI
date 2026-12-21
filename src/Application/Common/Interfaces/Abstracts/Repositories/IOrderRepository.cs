@@ -24,7 +24,7 @@ public interface IOrderRepository
 
     /// <summary>
     /// One page of the same list, newest first, with the total of all the pages; the opened range keeps the orders opened inside it.
-    /// The orders are tracked, like the plain list's.
+    /// The orders are not tracked (a list only reads); when their totals need repairing, <see cref="RepairTotalsAsync"/> saves it.
     /// </summary>
     Task<(List<Domain.Entities.Order> Items, int Total)> GetPageAsync(
         int companyId,
@@ -34,6 +34,9 @@ public interface IOrderRepository
         int skip,
         int take,
         CancellationToken cancellationToken);
+    /// <summary>Loads the given orders with their lines, brings their totals in line with the lines and saves what changed.</summary>
+    Task RepairTotalsAsync(IReadOnlyCollection<int> orderIds, CancellationToken cancellationToken);
+
     /// <summary>Every unpaid, uncancelled order on the given tables, newest first, with the waiter and the customer.</summary>
     Task<List<Domain.Entities.Order>> GetActiveForTablesAsync(int companyId, IReadOnlyCollection<int> tableIds, CancellationToken cancellationToken);
 

@@ -75,5 +75,10 @@ public class MenuItem : CompanyEntity<int>
     /// <summary>The branches whose menu has it; empty = every branch.</summary>
     public ICollection<MenuItemBranch> Branches { get; set; } = new List<MenuItemBranch>();
 
+    /// <summary>The sizes the product is sold in; none = sold as it is, at Price.</summary>
+    public ICollection<MenuItemVariant> Variants { get; set; } = new List<MenuItemVariant>();
+
+    public bool HasVariants => Variants.Any(v => v.IsActive);
+
     public bool IsSoldIn(int restaurantId) => Branches.Count == 0 || Branches.Any(b => b.RestaurantId == restaurantId);
 }

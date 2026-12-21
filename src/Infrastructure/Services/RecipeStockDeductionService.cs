@@ -88,7 +88,8 @@ public class RecipeStockDeductionService : IRecipeStockDeductionService
                 ? quantity / 1000m
                 : quantity;
 
-            var requiredQuantity = recipeLine.QuantityPerPortion * effectiveQuantity;
+            // A product sold in sizes uses the recipe as many times as the size says (a small pizza less than a large one).
+            var requiredQuantity = recipeLine.QuantityPerPortion * effectiveQuantity * orderLine.VariantFactor;
             if (!requiredByStockItem.TryAdd(recipeLine.StockItemId, requiredQuantity))
                 requiredByStockItem[recipeLine.StockItemId] += requiredQuantity;
         }

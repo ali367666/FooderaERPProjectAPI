@@ -9,6 +9,7 @@ public class PrinterResponse
     public int StationTypeId { get; set; }
     public string StationTypeName { get; set; } = default!;
     public string IpAddress { get; set; } = default!;
+    public string? WindowsName { get; set; }
     public int Port { get; set; }
     public bool IsActive { get; set; }
     public bool IsPrimary { get; set; }

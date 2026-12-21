@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.CounterpartyCategory.Dtos;
@@ -26,13 +27,13 @@ public class DeleteCounterpartyCategoryCommandHandler : IRequestHandler<DeleteCo
         var companyId = _currentUserService.CompanyId;
         var category = await _repository.GetByIdAsync(request.Id, companyId, cancellationToken);
         if (category is null)
-            throw new Exception("Kateqoriya tapılmadı.");
+            throw new NotFoundException("Kateqoriya tapılmadı.");
 
         if (Domain.Constants.CounterpartyCategoryNames.IsFixed(category.Name))
-            throw new Exception("Sabit kateqoriya silinə bilməz.");
+            throw new BadRequestException("Sabit kateqoriya silinə bilməz.");
 
         if (await _counterpartyRepository.ExistsByCategoryIdAsync(category.Id, cancellationToken))
-            throw new Exception("Bu kateqoriyanı istifadə edən konturagent(lər) var — əvvəlcə onların kateqoriyasını dəyişin.");
+            throw new BadRequestException("Bu kateqoriyanı istifadə edən konturagent(lər) var — əvvəlcə onların kateqoriyasını dəyişin.");
 
         _repository.Delete(category);
         await _repository.SaveChangesAsync(cancellationToken);

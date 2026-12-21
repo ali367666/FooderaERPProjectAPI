@@ -1,4 +1,7 @@
 "use client";
+import { EntryLockScreen } from "@/components/license/entry-lock-screen";
+import { useEntryLock } from "@/hooks/use-entry-lock";
+import { KeyEntryLockedError } from "@/lib/key-entry-locked-error";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -462,6 +465,7 @@ function PosLoginView({
   const rfidInputRef = useRef<HTMLInputElement | null>(null);
   const now = useNow();
   const fullscreen = useFullscreen();
+  const { locked, countdown, lockFor } = useEntryLock("posLockedUntil");
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
@@ -545,6 +549,7 @@ function PosLoginView({
       });
       finishLogin(result);
     } catch (err) {
+      if (err instanceof KeyEntryLockedError) lockFor(err.retryAfterSeconds);
       setError(err instanceof Error ? err.message : "Kod yanlışdır");
       setCode("");
     } finally {
@@ -564,6 +569,7 @@ function PosLoginView({
       });
       finishLogin(result);
     } catch (err) {
+      if (err instanceof KeyEntryLockedError) lockFor(err.retryAfterSeconds);
       setError(err instanceof Error ? err.message : "Kart tanınmadı");
     } finally {
       setIsLoading(false);
@@ -661,6 +667,10 @@ function PosLoginView({
   const restaurantLabel = terminal.companyName;
   const visibleDots = Math.min(code.length, MAX_VISIBLE_DOTS);
   const hiddenDots = code.length - visibleDots;
+
+  if (locked) {
+    return <EntryLockScreen countdown={countdown} reason="5 dəfə səhv kod daxil edildi. Kilid açılana qədər daxil olmaq olmur." />;
+  }
 
   return (
     <div className="relative z-10 flex min-h-dvh flex-col lg:h-dvh">
@@ -854,15 +864,49 @@ function PosLoginView({
             aria-hidden
             tabIndex={-1}
             autoComplete="off"
+            // This field only listens for the card reader and a hardware keyboard; the PIN is typed on the page's own
+            // keypad. Without these, every refocus pops the OS touch keyboard up on a touch-screen POS.
+            inputMode="none"
+            {...{ virtualkeyboardpolicy: "manual" }}
             onChange={(e) => {
               rfidBufferRef.current = e.target.value;
             }}
             onKeyDown={(e) => {
+              // The hidden field holds focus, so a real keyboard types here too: digits typed by hand are the PIN,
+              // a burst of characters ended by Enter is an RFID card reader.
+              if (e.ctrlKey || e.metaKey || e.altKey) return;
               if (e.key === "Enter") {
-                const value = rfidBufferRef.current.trim();
+                e.preventDefault();
+                const raw = rfidBufferRef.current.trim();
+                const pin = codeRef.current;
+                const t = typedAt.current;
+                const burst = t.length >= 6 && (t[t.length - 1] - t[0]) / (t.length - 1) < 40;
+                typedAt.current = [];
                 rfidBufferRef.current = "";
                 if (rfidInputRef.current) rfidInputRef.current.value = "";
-                if (value) void submitRfid(value);
+                if (isLoading) return;
+                if (raw && (burst || !pin || !/^\d+$/.test(raw))) {
+                  setCode("");
+                  void submitRfid(raw);
+                } else if (pin) {
+                  void submitCode(pin);
+                }
+                return;
+              }
+              if (e.key === "Backspace") {
+                pressBackspace();
+                return;
+              }
+              if (e.key === "Escape") {
+                pressClear();
+                rfidBufferRef.current = "";
+                if (rfidInputRef.current) rfidInputRef.current.value = "";
+                return;
+              }
+              if (/^\d$/.test(e.key)) {
+                typedAt.current.push(Date.now());
+                if (typedAt.current.length > 40) typedAt.current.shift();
+                pressDigit(e.key);
               }
             }}
           />

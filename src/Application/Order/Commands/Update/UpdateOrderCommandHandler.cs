@@ -57,7 +57,7 @@ public class UpdateOrderCommandHandler : IRequestHandler<UpdateOrderCommand, Ord
                 "Order update olunmadı. Sifariş tapılmadı. OrderId: {OrderId}",
                 request.Request.Id);
 
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
         }
 
         var table = await _restaurantTableRepository.GetByIdAsync(
@@ -71,7 +71,7 @@ public class UpdateOrderCommandHandler : IRequestHandler<UpdateOrderCommand, Ord
                 "Order update olunmadı. Masa tapılmadı. TableId: {TableId}",
                 request.Request.TableId);
 
-            throw new Exception("Masa tapılmadı.");
+            throw new NotFoundException("Masa tapılmadı.");
         }
 
         // The branch of an order is the branch of its table: a request cannot file it under another branch (or another company's).
@@ -89,7 +89,7 @@ public class UpdateOrderCommandHandler : IRequestHandler<UpdateOrderCommand, Ord
                 "Order update olunmadı. Garson tapılmadı. WaiterId: {WaiterId}",
                 request.Request.WaiterId);
 
-            throw new Exception("Garson tapılmadı.");
+            throw new NotFoundException("Garson tapılmadı.");
         }
 
         var oldValues = JsonSerializer.Serialize(new
@@ -115,7 +115,7 @@ public class UpdateOrderCommandHandler : IRequestHandler<UpdateOrderCommand, Ord
                     order.Id,
                     request.Request.Status);
 
-                throw new Exception("Order status düzgün deyil.");
+                throw new BadRequestException("Order status düzgün deyil.");
             }
 
             // "Paid" is only ever set by a payment, and a paid order's status never goes back.
@@ -156,7 +156,7 @@ public class UpdateOrderCommandHandler : IRequestHandler<UpdateOrderCommand, Ord
                 "Yenilənmiş sifariş tapılmadı. OrderId: {OrderId}",
                 order.Id);
 
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
         }
 
         var newValues = JsonSerializer.Serialize(new
@@ -251,7 +251,7 @@ public class UpdateOrderCommandHandler : IRequestHandler<UpdateOrderCommand, Ord
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,
                 LineTotal = x.LineTotal,

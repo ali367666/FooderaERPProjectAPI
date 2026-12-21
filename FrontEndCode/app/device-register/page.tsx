@@ -8,6 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { registerDevice } from "@/lib/services/license-service";
 import { clearStoredAuth } from "@/lib/auth-client";
+import { EntryLockScreen } from "@/components/license/entry-lock-screen";
+import { useEntryLock } from "@/hooks/use-entry-lock";
+import { KeyEntryLockedError } from "@/lib/key-entry-locked-error";
 import { getDeviceName, storeDevice } from "@/lib/device-key";
 
 function DeviceRegisterForm() {
@@ -19,6 +22,7 @@ function DeviceRegisterForm() {
   const [name, setName] = useState(getDeviceName() ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { locked, countdown, lockFor } = useEntryLock();
   const [done, setDone] = useState(false);
 
   const handleSubmit = async () => {
@@ -34,11 +38,14 @@ function DeviceRegisterForm() {
       setDone(true);
       setTimeout(() => router.replace(next.startsWith("/") ? next : "/dashboard"), 1200);
     } catch (e) {
+      if (e instanceof KeyEntryLockedError) lockFor(e.retryAfterSeconds);
       setError(e instanceof Error ? e.message : "Cihaz qeydiyyatdan keçmədi.");
     } finally {
       setSaving(false);
     }
   };
+
+  if (locked) return <EntryLockScreen countdown={countdown} />;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
@@ -51,7 +58,7 @@ function DeviceRegisterForm() {
           <p className="text-sm text-muted-foreground">
             {done
               ? "Yönləndirilirsiniz…"
-              : "Bu cihazdan sistemə giriş üçün icazə yoxdur. Şirkətiniz Offline rejimdədir — sistemə yalnız restoranın qeydiyyatlı cihazlarından daxil olmaq olar. Sizə verilmiş birdəfəlik kodu daxil edin."}
+              : "Bu kompüter hələ qeydiyyatdan keçməyib. Ona verilmiş monitor açarını və ya birdəfəlik kodu daxil edin."}
           </p>
         </div>
 
@@ -64,14 +71,18 @@ function DeviceRegisterForm() {
             }}
           >
             <div className="space-y-1">
-              <Label htmlFor="reg-code">Qeydiyyat kodu</Label>
+              <Label htmlFor="reg-code">Monitor açarı və ya kodu</Label>
               <Input
                 id="reg-code"
                 value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="XXXX-XXXX"
+                // A signed monitor key is case-sensitive; a short one-time code is not.
+                onChange={(e) => {
+                  const v = e.target.value.trim();
+                  setCode(v.startsWith("FOODERAM-") ? v : e.target.value.toUpperCase());
+                }}
+                placeholder="FOODERAM-… və ya XXXX-XXXX"
                 autoComplete="off"
-                className="text-center font-mono text-lg tracking-widest"
+                className="text-center font-mono"
               />
             </div>
             <div className="space-y-1">
@@ -88,7 +99,7 @@ function DeviceRegisterForm() {
               {saving ? "Yoxlanılır…" : "Qeydiyyatdan keçir"}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              Kodu xidmət təminatçınızdan alın. Kod birdəfəlikdir və 24 saat keçərlidir.
+              Açarı xidmət təminatçınızdan alın. Hər kompüter üçün ayrıca açar lazımdır.
             </p>
           </form>
         )}

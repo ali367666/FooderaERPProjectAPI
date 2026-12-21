@@ -4,8 +4,8 @@ using Application.Common.Interfaces;
 namespace API.Middlewares;
 
 /// <summary>
-/// Online/Offline gate. A company without an active Online licence may only use the system from
-/// its registered devices (X-Device-Key header); any other device gets 403 DEVICE_NOT_REGISTERED.
+/// Licence gate. A restaurant's own server, and a cloud company without an active Online licence, serve only
+/// registered devices (X-Device-Key header); any other device gets 403 DEVICE_NOT_REGISTERED.
 /// The SuperAdmin, anonymous endpoints and the licence/registration endpoints are never blocked.
 /// </summary>
 public class DeviceAccessMiddleware
@@ -72,7 +72,7 @@ public class DeviceAccessMiddleware
                     {
                         success = false,
                         code = "DEVICE_NOT_REGISTERED",
-                        message = "Bu cihazdan giriş icazəsi yoxdur. Sistemə yalnız qeydiyyatlı cihazlardan daxil olmaq olar (Online lisenziya aktiv deyil)."
+                        message = "Bu kompüter qeydiyyatdan keçməyib. Ona verilmiş açarı və ya kodu daxil edin."
                     }));
                 return;
             }

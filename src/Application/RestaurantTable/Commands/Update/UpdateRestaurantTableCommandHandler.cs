@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -62,7 +63,7 @@ public class UpdateRestaurantTableCommandHandler
                 request.Id,
                 companyId);
 
-            throw new Exception("Masa tapılmadı.");
+            throw new NotFoundException("Masa tapılmadı.");
         }
 
         // The name is unique within its hall (the hall the table will be in after this update).
@@ -87,7 +88,7 @@ public class UpdateRestaurantTableCommandHandler
                 dto.RestaurantId,
                 companyId);
 
-            throw new Exception("Filial tapılmadı.");
+            throw new NotFoundException("Filial tapılmadı.");
         }
 
         if (exists)
@@ -99,14 +100,14 @@ public class UpdateRestaurantTableCommandHandler
                 dto.RestaurantId,
                 companyId);
 
-            throw new Exception("Bu zalda bu adda başqa masa artıq mövcuddur.");
+            throw new BadRequestException("Bu zalda bu adda başqa masa artıq mövcuddur.");
         }
 
         if (dto.SectionId is > 0)
         {
             var section = await _sectionRepository.GetByIdAsync(dto.SectionId.Value, companyId, cancellationToken);
             if (section is null || section.RestaurantId != dto.RestaurantId)
-                throw new Exception("Zal tapılmadı və ya bu filiala aid deyil.");
+                throw new NotFoundException("Zal tapılmadı və ya bu filiala aid deyil.");
         }
 
         // 🔥 OLD VALUES (audit üçün)

@@ -27,6 +27,6 @@ public class StoreProductConfiguration : IEntityTypeConfiguration<StoreProduct>
         b.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
 
         b.HasIndex(x => new { x.CompanyId, x.Name });
-        b.HasIndex(x => new { x.CompanyId, x.Sku }).IsUnique().HasFilter("[Sku] IS NOT NULL");
+        b.HasIndex(x => new { x.CompanyId, x.Sku }).IsUnique().HasFilter("\"Sku\" IS NOT NULL");
     }
 }

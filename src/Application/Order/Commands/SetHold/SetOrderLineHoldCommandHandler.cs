@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Orders.Dtos;
@@ -28,14 +29,14 @@ public class SetOrderLineHoldCommandHandler : IRequestHandler<SetOrderLineHoldCo
 
         var line = await _orderLineRepository.GetByIdAsync(request.OrderLineId, companyId, cancellationToken);
         if (line is null)
-            throw new Exception("Order line tapılmadı.");
+            throw new NotFoundException("Order line tapılmadı.");
 
         var order = await _orderRepository.GetByIdAsync(line.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
-            throw new Exception("Bu sifarişin line-ı dəyişdirilə bilməz.");
+            throw new BadRequestException("Bu sifarişin line-ı dəyişdirilə bilməz.");
 
         line.HoldUntilUtc = request.HoldMinutes is > 0
             ? DateTime.UtcNow.AddMinutes(request.HoldMinutes.Value)
@@ -46,7 +47,7 @@ public class SetOrderLineHoldCommandHandler : IRequestHandler<SetOrderLineHoldCo
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
 
         return new OrderResponse
         {
@@ -87,7 +88,7 @@ public class SetOrderLineHoldCommandHandler : IRequestHandler<SetOrderLineHoldCo
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 MenuItemType = x.MenuItem.PreparationType.ToString(),
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,

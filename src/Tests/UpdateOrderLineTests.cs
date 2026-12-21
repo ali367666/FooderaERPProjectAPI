@@ -23,6 +23,7 @@ public class UpdateOrderLineTests
     private readonly IMenuItemRepository _items = Substitute.For<IMenuItemRepository>();
     private readonly ICompanySettingsRepository _settings = Substitute.For<ICompanySettingsRepository>();
     private readonly IDiscountRepository _discounts = Substitute.For<IDiscountRepository>();
+    private readonly IOrderCancellationRepository _cancellations = Substitute.For<IOrderCancellationRepository>();
     private readonly MenuItem _menu = new() { Id = 100, Name = "Plov", Price = 10, UnitId = 1 };
     private readonly OrderLine _line;
     private readonly OrderLine _other;
@@ -48,7 +49,7 @@ public class UpdateOrderLineTests
         var r = new UpdateOrderLineRequest { Id = id, Quantity = 2 };
         tweak?.Invoke(r);
         return new UpdateOrderLineCommandHandler(_lines, _orders, _stock, _user, Substitute.For<IAuditLogService>(),
-            NullLogger<UpdateOrderLineCommandHandler>.Instance, _components, _items, _settings, _discounts)
+            NullLogger<UpdateOrderLineCommandHandler>.Instance, _components, _items, _settings, _discounts, _cancellations)
             .Handle(new UpdateOrderLineCommand(r), default);
     }
 
@@ -134,12 +135,12 @@ public class UpdateOrderLineTests
     [Fact]
     public async Task A_paid_cancelled_or_locked_order_and_a_missing_line_are_refused()
     {
-        await Assert.ThrowsAsync<Exception>(() => Run(id: 99));
+        await Assert.ThrowsAnyAsync<Exception>(() => Run(id: 99));
 
         _order.Status = OrderStatus.Paid;
-        await Assert.ThrowsAsync<Exception>(() => Run());
+        await Assert.ThrowsAnyAsync<Exception>(() => Run());
         _order.Status = OrderStatus.Cancelled;
-        await Assert.ThrowsAsync<Exception>(() => Run());
+        await Assert.ThrowsAnyAsync<Exception>(() => Run());
 
         _order.Status = OrderStatus.Open;
         _order.IsBillLocked = true;
@@ -149,7 +150,7 @@ public class UpdateOrderLineTests
     [Fact]
     public async Task A_wrong_status_text_is_refused_and_a_right_one_is_applied()
     {
-        await Assert.ThrowsAsync<Exception>(() => Run(x => x.Status = "Flying"));
+        await Assert.ThrowsAnyAsync<Exception>(() => Run(x => x.Status = "Flying"));
         await Run(x => x.Status = "ready");
         Assert.Equal(OrderLineStatus.Ready, _line.Status);
     }
@@ -194,7 +195,7 @@ public class UpdateOrderLineTests
         await Run(x => x.PriceType = MenuItemPriceType.Package);
         Assert.Equal(11, _line.UnitPrice);
 
-        await Assert.ThrowsAsync<Exception>(() => Run(x => x.PriceType = MenuItemPriceType.Special3));
+        await Assert.ThrowsAnyAsync<Exception>(() => Run(x => x.PriceType = MenuItemPriceType.Special3));
     }
 
     [Fact]
@@ -260,7 +261,7 @@ public class UpdateOrderLineTests
         _components.GetBySetMenuItemIdAsync(200, Arg.Any<CancellationToken>())
             .Returns(new List<MenuItemSetComponent> { new() { ComponentMenuItemId = 100, Quantity = 1, Limit = 2 } });
 
-        await Assert.ThrowsAsync<Exception>(() => Run(x => x.Quantity = 5));   // limit 2 x 2 sets = 4
+        await Assert.ThrowsAnyAsync<Exception>(() => Run(x => x.Quantity = 5));   // limit 2 x 2 sets = 4
 
         Allow(AppPermissions.PosChangePrice);
         await Run(x => { x.Quantity = 4; x.UnitPrice = 50; });
@@ -320,7 +321,8 @@ public class UpdateOrderLineTests
         var cola = SetWithPickedCola();
         cola.Quantity = 1;
 
-        await Run(x => x.Quantity = 1);
+        // The cola was already sent, so lowering the sets is a cancellation and needs its reason.
+        await Run(x => { x.Quantity = 1; x.CancelReason = "Müştəri istəmədi"; });
 
         Assert.Equal(1, cola.Quantity);
     }

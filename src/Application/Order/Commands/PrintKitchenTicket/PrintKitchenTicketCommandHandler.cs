@@ -47,13 +47,13 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         var settings = await _companySettingsRepository.GetByCompanyIdAsync(companyId, cancellationToken);
         var isOnHold = order.HoldUntilUtc is not null;
 
         if (isOnHold && settings?.PrintKitchenOnHold != true)
-            throw new Exception("Sifariş gözlədədir — mətbəxə göndərmək üçün əvvəlcə gözləməni ləğv edin.");
+            throw new BadRequestException("Sifariş gözlədədir — mətbəxə göndərmək üçün əvvəlcə gözləməni ləğv edin.");
 
         // "Ofisiant təsdiqlə" — on a shared terminal the order's own waiter confirms with their code.
         // Kitchen tickets sent automatically after payment are not asked again.
@@ -62,9 +62,9 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
 
         var printer = await _printerRepository.GetByIdAsync(request.PrinterId, companyId, cancellationToken);
         if (printer is null)
-            throw new Exception("Printer tapılmadı.");
+            throw new NotFoundException("Printer tapılmadı.");
         if (!printer.IsActive)
-            throw new Exception("Bu printer deaktivdir.");
+            throw new BadRequestException("Bu printer deaktivdir.");
 
         var linesToPrint = order.Lines
             .DistinctBy(x => x.Id)
@@ -102,14 +102,15 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
             foreach (var ticketLines in tickets)
             {
                 var content = BuildTicketContent(order, ticketLines, now, groupQuantities, showBusinessName, isOnHold, chiefCopyOf: null);
-                await _networkPrinterService.PrintAsync(printer.IpAddress, printer.Port, content, cancellationToken, printer.Language);
+                await _networkPrinterService.PrintAsync(printer.PrintAddress, printer.Port, content, cancellationToken, printer.Language);
             }
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // The printer did not take it: the lines are not sent, the next OK sends them.
-            await _orderRepository.ReleaseKitchenLinesAsync(claimedIds, CancellationToken.None);
-            throw;
+            // A printer that is off or out of paper must not stop the restaurant: the order is already in the system (the kitchen
+            // screen shows it) and the till goes on. The ticket is not lost silently — the failure is in the log.
+            Serilog.Log.Warning(ex, "Mətbəx çeki printerə çatmadı: printer {PrinterId} ({PrinterName}), sifariş {OrderId}",
+                printer.Id, printer.Name, order.Id);
         }
 
         // ChiefPrint — the head chef gets a copy of every station's ticket on the branch's chief printer.
@@ -121,7 +122,7 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
                 var chiefContent = BuildTicketContent(order, linesToPrint, now, groupQuantities, showBusinessName, isOnHold, chiefCopyOf: printer.Name);
                 try
                 {
-                    await _networkPrinterService.PrintAsync(chief.IpAddress, chief.Port, chiefContent, cancellationToken, chief.Language);
+                    await _networkPrinterService.PrintAsync(chief.PrintAddress, chief.Port, chiefContent, cancellationToken, chief.Language);
                 }
                 catch
                 {
@@ -215,7 +216,7 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
             return lines.Select(l => new PrintLine(
                 l.ParentLineId is not null ? "  > " : "",
                 l.Quantity,
-                l.MenuItem?.Name ?? "?",
+                l.MenuItem is not null ? l.DisplayName : "?",
                 l.Note,
                 HoldMinutes(l, now))).ToList();
         }
@@ -224,13 +225,13 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
         var ungroupable = lines.Where(l => l.ParentLineId is not null || HoldMinutes(l, now) is not null).ToList();
 
         var grouped = groupable
-            .GroupBy(l => new { Name = l.MenuItem?.Name ?? "?", l.Note })
+            .GroupBy(l => new { Name = l.MenuItem is not null ? l.DisplayName : "?", l.Note })
             .Select(g => new PrintLine("", g.Sum(x => x.Quantity), g.Key.Name, g.Key.Note, null));
 
         var individual = ungroupable.Select(l => new PrintLine(
             l.ParentLineId is not null ? "  > " : "",
             l.Quantity,
-            l.MenuItem?.Name ?? "?",
+            l.MenuItem is not null ? l.DisplayName : "?",
             l.Note,
             HoldMinutes(l, now)));
 

@@ -33,7 +33,7 @@ public class OpenShiftCommandHandler : IRequestHandler<OpenShiftCommand, ShiftRe
 
         var existingOpen = await _repository.GetOpenShiftAsync(companyId, dto.RestaurantId, cancellationToken);
         if (existingOpen is not null)
-            throw new Exception("Bu restoran üçün artıq açıq növbə var.");
+            throw new BadRequestException("Bu restoran üçün artıq açıq növbə var.");
 
         var shift = new Domain.Entities.Shift
         {

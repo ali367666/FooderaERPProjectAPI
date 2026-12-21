@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Discounts.Dtos;
@@ -24,22 +25,22 @@ public class UpdateDiscountCommandHandler : IRequestHandler<UpdateDiscountComman
         var code = (dto.Code ?? string.Empty).Trim().ToUpperInvariant();
 
         var discount = await _repo.GetByIdAsync(request.Id, companyId, cancellationToken)
-            ?? throw new Exception("Endirim tapılmadı.");
+            ?? throw new NotFoundException("Endirim tapılmadı.");
 
         if (code.Length > 0 && await _repo.CodeExistsAsync(code, companyId, request.Id, cancellationToken))
-            throw new Exception($"'{code}' kodlu endirim artıq mövcuddur.");
+            throw new BadRequestException($"'{code}' kodlu endirim artıq mövcuddur.");
 
         if (!Enum.TryParse<DiscountType>(dto.Type, true, out var type))
-            throw new Exception("Endirim növü yanlışdır.");
+            throw new BadRequestException("Endirim növü yanlışdır.");
 
         if (dto.Value <= 0)
-            throw new Exception("Endirim dəyəri sıfırdan böyük olmalıdır.");
+            throw new BadRequestException("Endirim dəyəri sıfırdan böyük olmalıdır.");
 
         if (type == DiscountType.Percentage && dto.Value > 100)
-            throw new Exception("Faiz endirimi 100-dən çox ola bilməz.");
+            throw new BadRequestException("Faiz endirimi 100-dən çox ola bilməz.");
 
         if (dto.EndDate.Date < dto.StartDate.Date)
-            throw new Exception("Bitmə tarixi başlama tarixindən əvvəl ola bilməz.");
+            throw new BadRequestException("Bitmə tarixi başlama tarixindən əvvəl ola bilməz.");
 
         discount.Code = code;
         discount.Name = dto.Name.Trim();

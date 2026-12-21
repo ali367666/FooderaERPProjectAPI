@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Orders.Dtos;
@@ -28,20 +29,20 @@ public class StartTimeBasedLineCommandHandler : IRequestHandler<StartTimeBasedLi
 
         var line = await _orderLineRepository.GetByIdAsync(request.OrderLineId, companyId, cancellationToken);
         if (line is null)
-            throw new Exception("Order line tapılmadı.");
+            throw new NotFoundException("Order line tapılmadı.");
 
         var order = await _orderRepository.GetByIdAsync(line.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
-            throw new Exception("Bu sifarişin line-ı dəyişdirilə bilməz.");
+            throw new BadRequestException("Bu sifarişin line-ı dəyişdirilə bilməz.");
 
         if (!line.MenuItem.IsTimeBased)
-            throw new Exception("Bu məhsul vaxta görə hesablanmır.");
+            throw new BadRequestException("Bu məhsul vaxta görə hesablanmır.");
 
         if (line.TimeBasedStartedAt is not null)
-            throw new Exception("Taymer artıq başladılıb.");
+            throw new BadRequestException("Taymer artıq başladılıb.");
 
         line.TimeBasedStartedAt = DateTime.UtcNow;
         line.TimeBasedStoppedAt = null;
@@ -51,7 +52,7 @@ public class StartTimeBasedLineCommandHandler : IRequestHandler<StartTimeBasedLi
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
 
         return new OrderResponse
         {
@@ -92,7 +93,7 @@ public class StartTimeBasedLineCommandHandler : IRequestHandler<StartTimeBasedLi
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 MenuItemType = x.MenuItem.PreparationType.ToString(),
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,

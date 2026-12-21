@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -58,7 +59,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Ord
                 request.Request.WaiterId,
                 companyId);
 
-            throw new Exception("Garson tapılmadı.");
+            throw new NotFoundException("Garson tapılmadı.");
         }
 
         var orderNumber = await GenerateOrderNumberAsync(companyId, cancellationToken);
@@ -97,7 +98,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Ord
                     request.Request.TableId,
                     companyId);
 
-                throw new Exception("Masa tapılmadı.");
+                throw new NotFoundException("Masa tapılmadı.");
             }
 
             var hasOpenOrder = await _orderRepository.HasOpenOrderForTableAsync(
@@ -112,7 +113,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Ord
                     request.Request.TableId,
                     companyId);
 
-                throw new Exception("Bu masa üçün artıq açıq sifariş mövcuddur.");
+                throw new BadRequestException("Bu masa üçün artıq açıq sifariş mövcuddur.");
             }
 
             table = existingTable;
@@ -211,7 +212,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Ord
 
         do
         {
-            orderNumber = $"ORD-{DateTime.UtcNow:yyyyMMddHHmmssfff}";
+            orderNumber = $"ORD-{DateTime.UtcNow:yyyyMMddHHmmssfff}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}";
         }
         while (await _orderRepository.ExistsByOrderNumberAsync(orderNumber, companyId, cancellationToken));
 

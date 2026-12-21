@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Shift.Dtos;
@@ -32,7 +33,7 @@ public class GetZReportQueryHandler : IRequestHandler<GetZReportQuery, ZReportRe
         var companyId = _currentUserService.CompanyId;
         var shift = await _shiftRepository.GetByIdAsync(request.ShiftId, companyId, cancellationToken);
         if (shift is null)
-            throw new Exception("Növbə tapılmadı.");
+            throw new NotFoundException("Növbə tapılmadı.");
 
         var to = shift.ClosedAt ?? DateTime.UtcNow;
         var paidOrders = await _orderRepository.GetPaidBetweenAsync(companyId, shift.RestaurantId, shift.OpenedAt, to, cancellationToken);

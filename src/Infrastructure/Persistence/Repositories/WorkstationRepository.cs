@@ -45,10 +45,10 @@ public class WorkstationRepository : IWorkstationRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<bool> ExistsByNameAsync(int companyId, string name, int? excludeId, CancellationToken cancellationToken)
+    public async Task<bool> ExistsByNameAsync(int companyId, int? restaurantId, string name, int? excludeId, CancellationToken cancellationToken)
     {
         return await _context.Workstations
-            .AnyAsync(x => x.CompanyId == companyId && x.Name.ToLower() == name.ToLower() && (excludeId == null || x.Id != excludeId), cancellationToken);
+            .AnyAsync(x => x.CompanyId == companyId && x.RestaurantId == restaurantId && x.Name.ToLower() == name.ToLower() && (excludeId == null || x.Id != excludeId), cancellationToken);
     }
 
     public async Task TouchLastSeenAsync(int id, int companyId, CancellationToken cancellationToken)

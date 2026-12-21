@@ -19,7 +19,7 @@ public static class AdminSeeder
         var seedSection = configuration.GetSection("Seed");
         var username = seedSection["SuperAdminUserName"] ?? "admin";
         var email = seedSection["SuperAdminEmail"] ?? "admin@foodera.com";
-        var password = seedSection["SuperAdminPassword"] ?? "Admin123!";
+        var password = seedSection["SuperAdminPassword"];
         var fullName = seedSection["SuperAdminFullName"] ?? "System Administrator";
 
         var existingUser = await userManager.FindByEmailAsync(email);
@@ -30,6 +30,11 @@ public static class AdminSeeder
             await EnsureSuperAdminRoleAsync(dbContext, existingUser.Id);
             return;
         }
+
+        // No built-in password: a server started without one would otherwise open with a password known to everyone.
+        if (string.IsNullOrWhiteSpace(password))
+            throw new InvalidOperationException(
+                "Seed:SuperAdminPassword is required to create the first administrator (none exists yet).");
 
         var user = new User
         {

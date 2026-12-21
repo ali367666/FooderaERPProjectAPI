@@ -133,6 +133,19 @@ describe("the menu on an order", () => {
     expect(orders.addOrderLine).toHaveBeenCalledWith({ orderId: 90, menuItemId: 2, quantity: 1 });
   });
 
+  it("asks for the size of a dish sold in sizes and adds the one picked", async () => {
+    const sized = { ...(dish(2, "Dolma", [3]) as object), variants: [
+      { id: 21, name: "20 sm", price: 12, factor: 0.6, sortOrder: 0, isActive: true },
+      { id: 22, name: "30 sm", price: 18, factor: 1, sortOrder: 1, isActive: true },
+    ] };
+    vi.mocked(getMenuItems).mockResolvedValue([dish(1, "Plov"), sized] as never);
+    await open();
+    await click(dishButton("Dolma"));
+    expect(orders.addOrderLine).not.toHaveBeenCalled();
+    await click(screen.getByText("30 sm").closest("button")!);
+    expect(orders.addOrderLine).toHaveBeenCalledWith({ orderId: 90, menuItemId: 2, quantity: 1, menuItemVariantId: 22 });
+  });
+
   it("does not add a dish that has run out", async () => {
     vi.mocked(getMenuItemAvailability).mockResolvedValue(new Set([2]));
     await open();
@@ -250,6 +263,29 @@ describe("sending an order on", () => {
     await press("OK");
     expect(toast.error).toHaveBeenCalledWith("Qəbul olunmadı");
     expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("a quick sale", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("shows only OK, Kart, Nəğd, Hesab and Çıxış below", async () => {
+    access.permissions.add("Orders.Pay");
+    access.permissions.add("Pos.PrintReceipt");
+    window.history.replaceState(null, "", "/pos/order/90?quick=1");
+    await open({ status: "draft" });
+    const footer = screen.getByRole("button", { name: "Çıxış" }).closest("footer")!;
+    const labels = Array.from(footer.querySelectorAll("button")).map((b) => b.textContent?.trim());
+    expect(labels).toEqual(["OK", "Kart", "Nəğd", "Hesab", "Çıxış"]);
+  });
+
+  it("shows no hall, table or guests above the order — only the receipt number", async () => {
+    window.history.replaceState(null, "", "/pos/order/90?quick=1");
+    await open({ status: "draft" });
+    expect(screen.queryByText("Zal")).toBeNull();
+    expect(screen.queryByText("Masa")).toBeNull();
+    expect(screen.queryByText("Adam")).toBeNull();
+    expect(screen.queryByText("A-90")).not.toBeNull();
   });
 });
 

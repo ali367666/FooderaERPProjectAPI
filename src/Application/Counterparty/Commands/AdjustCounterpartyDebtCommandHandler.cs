@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Counterparty.Dtos;
@@ -23,7 +24,7 @@ public class AdjustCounterpartyDebtCommandHandler : IRequestHandler<AdjustCounte
         var companyId = _currentUserService.CompanyId;
         var counterparty = await _repository.GetByIdAsync(request.Id, companyId, cancellationToken);
         if (counterparty is null)
-            throw new Exception("Konturagent tapılmadı.");
+            throw new NotFoundException("Konturagent tapılmadı.");
 
         var newDebt = Math.Round(request.Request.NewDebtAmount, 2, MidpointRounding.AwayFromZero);
         var delta = newDebt - counterparty.CurrentDebtAmount;

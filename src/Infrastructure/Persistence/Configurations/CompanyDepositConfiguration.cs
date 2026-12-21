@@ -18,7 +18,7 @@ public class CompanyDepositConfiguration : IEntityTypeConfiguration<CompanyDepos
             .HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
 
         // Only one opening deposit per company.
-        builder.HasIndex(x => x.CompanyId).IsUnique().HasFilter("[IsOpening] = 1")
+        builder.HasIndex(x => x.CompanyId).IsUnique().HasFilter("\"IsOpening\" = true")
             .HasDatabaseName("IX_CompanyDeposits_CompanyId_Opening");
     }
 }

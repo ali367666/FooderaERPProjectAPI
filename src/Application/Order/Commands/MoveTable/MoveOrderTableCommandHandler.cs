@@ -49,7 +49,7 @@ public class MoveOrderTableCommandHandler : IRequestHandler<MoveOrderTableComman
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         // No permission needed to move a table, but a waiter only moves their own orders.
         if (!_currentUserService.HasPermission(Domain.Constants.AppPermissions.PosRedirectUser))
@@ -61,26 +61,26 @@ public class MoveOrderTableCommandHandler : IRequestHandler<MoveOrderTableComman
         }
 
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
-            throw new Exception("Bu sifarişi artıq köçürmək olmaz.");
+            throw new BadRequestException("Bu sifarişi artıq köçürmək olmaz.");
 
         if (order.IsBanquet)
             throw new BadRequestException("Banket sifarişi başqa masaya köçürülə bilməz.");
 
         if (order.TableId == request.NewTableId)
-            throw new Exception("Sifariş artıq həmin masadadır.");
+            throw new BadRequestException("Sifariş artıq həmin masadadır.");
 
         var newTable = await _tableRepository.GetByIdAsync(request.NewTableId, companyId, cancellationToken);
         if (newTable is null || newTable.RestaurantId != order.RestaurantId)
-            throw new Exception("Masa bu filialda tapılmadı.");
+            throw new NotFoundException("Masa bu filialda tapılmadı.");
 
         if (newTable.Type is RestaurantTableType.Delivery or RestaurantTableType.TakeAway)
-            throw new Exception("Masa bu filialda tapılmadı.");
+            throw new NotFoundException("Masa bu filialda tapılmadı.");
 
         if (newTable.Section?.IsBanquet == true)
             throw new BadRequestException("Adi sifariş banket zalının masasına köçürülə bilməz.");
 
         if (await _orderRepository.HasOpenOrderForTableAsync(newTable.Id, companyId, cancellationToken))
-            throw new Exception("Seçilmiş masa artıq doludur.");
+            throw new BadRequestException("Seçilmiş masa artıq doludur.");
 
         var oldTable = await _tableRepository.GetByIdAsync(order.TableId, companyId, cancellationToken);
         var oldTableId = order.TableId;
@@ -120,7 +120,7 @@ public class MoveOrderTableCommandHandler : IRequestHandler<MoveOrderTableComman
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
 
         return new OrderResponse
         {
@@ -160,7 +160,7 @@ public class MoveOrderTableCommandHandler : IRequestHandler<MoveOrderTableComman
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,
                 LineTotal = x.LineTotal,
@@ -226,7 +226,7 @@ public class MoveOrderTableCommandHandler : IRequestHandler<MoveOrderTableComman
             {
                 try
                 {
-                    await _networkPrinterService.PrintAsync(printer.IpAddress, printer.Port, content, cancellationToken, printer.Language);
+                    await _networkPrinterService.PrintAsync(printer.PrintAddress, printer.Port, content, cancellationToken, printer.Language);
                 }
                 catch
                 {

@@ -2,6 +2,9 @@
 
 Kodda aşkar edilmiş, keçiddə yoxlanmalı və ya dəyişdirilməli yerlər (2026-12-04 vəziyyəti, `src/Infrastructure`). Əsas fərq: SQL Server defolt olaraq **hərf böyüklüyünü saymır** (case-insensitive), PostgreSQL isə **sayır**. EF InMemory də hərfə həssasdır, ona görə mövcud testlər bu fərqi göstərmir; real bazada (Testcontainers PostgreSQL) yoxlanmalıdır.
 
+> **Keçid edildi (2026-12-09, `postgres-migration` branch-i):** provayder `UseNpgsql`, SQL Server paketləri çıxarıldı, filtrli indekslər (`"Col" IS NOT NULL`, `"IsOpening" = true`), `nvarchar(max)` → `text`, `StoreStockBalance.RowVersion` → `uint` + `IsRowVersion()` (`xmin`), `CompanyPurgeRepository` Postgres SQL-inə (`TEMP` cədvəllər) yenidən yazıldı, `DateTime` çeviriciləri UTC-yə uyğunlaşdırıldı. Köhnə SQL Server miqrasiyaları silindi, yerinə tək `InitialCreate` yaradıldı. Testlər: `Tests/PostgresDatabaseTests.cs` (miqrasiya boş bazada, modelin miqrasiyalarla uyğunluğu, `xmin` konkurensiyası, şirkətin silinməsi, Azərbaycan hərfləri).
+> **Qalır:** 1.4 (unikal indekslərin hərf həssaslığı), 1.5 (sıralama/collation), barkod/token/sənəd nömrəsi qərarları, `IşIQ` kimi `I`/`ı` halı (SQL Server-də də eyni idi). **Canlı baza yarandıqdan sonra miqrasiyaları silmək olmaz.**
+
 ## 1. Hərf həssaslığı (ən təhlükəli)
 
 ### 1.1 Sadə `==` müqayisələri

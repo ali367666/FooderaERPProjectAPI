@@ -104,6 +104,10 @@ export default function UsersPage() {
   const [employeeId, setEmployeeId] = useState("");
   const [code, setCode] = useState("");
   const [rfidCardId, setRfidCardId] = useState("");
+  // The stored code and card cannot be read back: a blank field keeps them.
+  const [hasCode, setHasCode] = useState(false);
+  const [hasRfidCard, setHasRfidCard] = useState(false);
+  const [removeRfidCard, setRemoveRfidCard] = useState(false);
   const [canAccessAdminPanel, setCanAccessAdminPanel] = useState(true);
   const [canAccessFrontOffice, setCanAccessFrontOffice] = useState(false);
   const [workplaceType, setWorkplaceType] = useState("1");
@@ -267,6 +271,9 @@ export default function UsersPage() {
     setEmployeeId("");
     setCode("");
     setRfidCardId("");
+    setHasCode(false);
+    setHasRfidCard(false);
+    setRemoveRfidCard(false);
     setCanAccessAdminPanel(true);
     setCanAccessFrontOffice(false);
     setWorkplaceType("1");
@@ -298,8 +305,11 @@ export default function UsersPage() {
       setIsActive(u.isActive);
       setCompanyId(String(u.companyId));
       setEmployeeId(u.linkedEmployeeId != null ? String(u.linkedEmployeeId) : "");
-      setCode(u.code || "");
-      setRfidCardId(u.rfidCardId || "");
+      setCode("");
+      setRfidCardId("");
+      setHasCode(u.hasCode);
+      setHasRfidCard(u.hasRfidCard);
+      setRemoveRfidCard(false);
       setCanAccessAdminPanel(u.canAccessAdminPanel);
       setCanAccessFrontOffice(u.canAccessFrontOffice);
       setWorkplaceType(String(u.workplaceType || 1));
@@ -344,7 +354,7 @@ export default function UsersPage() {
       toast.error(storeMode ? "Kod yalnız hərf və rəqəmlərdən ibarət olmalıdır." : "Kod yalnız rəqəmlərdən ibarət olmalıdır (maks. 20).");
       return;
     }
-    if (!editingProtected && !code.trim() && (canAccessAdminPanel || canAccessFrontOffice)) {
+    if (!editingProtected && !hasCode && !code.trim() && (canAccessAdminPanel || canAccessFrontOffice)) {
       toast.error("POS və ya admin panel girişi üçün kod tələb olunur.");
       return;
     }
@@ -372,6 +382,7 @@ export default function UsersPage() {
         employeeId: Number.isFinite(empN) && empN > 0 ? empN : null,
         code: code.trim() || null,
         rfidCardId: rfidCardId.trim() || null,
+        removeRfidCard,
         canAccessAdminPanel,
         canAccessFrontOffice,
         workplaceType: canAccessAdminPanel ? 1 : Number(workplaceType),
@@ -744,7 +755,7 @@ export default function UsersPage() {
                 className="mt-1"
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(storeMode ? /[^A-Za-z0-9]/g : /\D/g, "").slice(0, storeMode ? 450 : 20))}
-                placeholder={storeMode ? "Kodu yazın və ya kartı oxudun" : "məs. 0002"}
+                placeholder={hasCode ? "Dəyişmək üçün yeni kod yazın" : storeMode ? "Kodu yazın və ya kartı oxudun" : "məs. 0002"}
                 inputMode={storeMode ? "text" : "numeric"}
                 maxLength={storeMode ? 450 : 20}
                 autoComplete="off"
@@ -765,9 +776,15 @@ export default function UsersPage() {
                 className="mt-1"
                 value={rfidCardId}
                 onChange={(e) => setRfidCardId(e.target.value)}
-                placeholder="İstəyə bağlı"
+                placeholder={hasRfidCard ? "Kart təyin edilib" : "İstəyə bağlı"}
                 autoComplete="off"
               />
+              {hasRfidCard && (
+                <label className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                  <input type="checkbox" checked={removeRfidCard} onChange={(e) => setRemoveRfidCard(e.target.checked)} />
+                  Kartı sil
+                </label>
+              )}
               {getFieldErrorMessage(fieldErrors, "rfidCardId") && (
                 <p className="mt-1 text-xs text-destructive">{getFieldErrorMessage(fieldErrors, "rfidCardId")}</p>
               )}

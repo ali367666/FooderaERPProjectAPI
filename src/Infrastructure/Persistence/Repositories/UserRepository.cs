@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Abstracts.Repositories;
+﻿using Application.Common.Interfaces;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Infrastructure.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -9,9 +10,12 @@ public class UserRepository : IUserRepository
 {
     private readonly AppDbContext _context;
 
-    public UserRepository(AppDbContext context)
+    private readonly IStaffSecretHasher _staff;
+
+    public UserRepository(AppDbContext context, IStaffSecretHasher staff)
     {
         _context = context;
+        _staff = staff;
     }
 
     public async Task<User?> GetByIdAsync(int id, CancellationToken cancellationToken)
@@ -29,14 +33,16 @@ public class UserRepository : IUserRepository
 
     public async Task<User?> GetByCompanyAndCodeAsync(int companyId, string code, CancellationToken cancellationToken)
     {
+        var hash = await _staff.HashAsync(companyId, code, cancellationToken);
         return await _context.Users
-            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Code.ToLower() == code.ToLower(), cancellationToken);
+            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Code == hash, cancellationToken);
     }
 
-    public async Task<User?> GetByRfidCardIdAsync(string rfidCardId, CancellationToken cancellationToken)
+    public async Task<User?> GetByRfidCardIdAsync(int companyId, string rfidCardId, CancellationToken cancellationToken)
     {
+        var hash = await _staff.HashAsync(companyId, rfidCardId, cancellationToken);
         return await _context.Users
-            .FirstOrDefaultAsync(x => x.RfidCardId == rfidCardId, cancellationToken);
+            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.RfidCardId == hash, cancellationToken);
     }
 
     public async Task<bool> HasRotatingPinRoleAsync(int userId, CancellationToken cancellationToken)
@@ -57,6 +63,13 @@ public class UserRepository : IUserRepository
         var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == userId, cancellationToken);
         if (user is null) return false;
 
+        // The person's own removal beats the roles; an own grant counts like a role's permission (below, with the same ceiling).
+        var own = await _context.UserPermissions
+            .Where(x => x.UserId == userId && x.Permission.Name == permission)
+            .Select(x => (bool?)x.IsGranted)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (own == false) return false;
+
         var roles = await _context.UserRoles
             .Where(ur => ur.UserId == userId)
             .Join(_context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r)
@@ -66,7 +79,7 @@ public class UserRepository : IUserRepository
         if (roles.Count == 0) return false;
 
         var roleIds = roles.Select(r => r.Id).ToList();
-        var granted = await _context.RolePermissions
+        var granted = own == true || await _context.RolePermissions
             .AnyAsync(rp => roleIds.Contains(rp.RoleId) && rp.Permission.Name == permission, cancellationToken);
         if (!granted) return false;
 

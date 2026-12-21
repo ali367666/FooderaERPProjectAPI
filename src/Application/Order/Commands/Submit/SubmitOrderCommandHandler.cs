@@ -30,13 +30,13 @@ public class SubmitOrderCommandHandler : IRequestHandler<SubmitOrderCommand, Ord
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (order.Status != OrderStatus.Draft)
-            throw new Exception("Yalnız qaralama sifariş göndərilə bilər.");
+            throw new BadRequestException("Yalnız qaralama sifariş göndərilə bilər.");
 
         if (order.Lines.Count == 0)
-            throw new Exception("Göndərməzdən əvvəl sifarişə ən azı bir məhsul əlavə edin.");
+            throw new BadRequestException("Göndərməzdən əvvəl sifarişə ən azı bir məhsul əlavə edin.");
 
         // A set may cap how many products the waiter picks from a category (e.g. 1 of its 3 desserts).
         foreach (var setLine in order.Lines.DistinctBy(x => x.Id)
@@ -53,7 +53,7 @@ public class SubmitOrderCommandHandler : IRequestHandler<SubmitOrderCommand, Ord
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
 
         return new OrderResponse
         {
@@ -101,7 +101,7 @@ public class SubmitOrderCommandHandler : IRequestHandler<SubmitOrderCommand, Ord
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,
                 LineTotal = x.LineTotal,

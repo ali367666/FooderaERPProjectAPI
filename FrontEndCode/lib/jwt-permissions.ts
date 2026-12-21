@@ -45,6 +45,19 @@ export function getCompanyIdFromToken(token: string | null | undefined): number 
   }
 }
 
+/** False only when the token says the account may not use the admin panel (a POS-only account). Older tokens carry no such claim: allowed. */
+export function adminPanelAllowedByToken(token: string | null | undefined): boolean {
+  if (!token || typeof token !== "string") return true;
+  const parts = token.split(".");
+  if (parts.length < 2) return true;
+  try {
+    const payload = JSON.parse(base64UrlToUtf8(parts[1])) as Record<string, unknown>;
+    return String(payload.adminPanel ?? "1") !== "0";
+  } catch {
+    return true;
+  }
+}
+
 export function getRoleClaimsFromToken(token: string | null | undefined): string[] {
   if (!token || typeof token !== "string") return [];
   const parts = token.split(".");

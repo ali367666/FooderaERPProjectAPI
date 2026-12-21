@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Application.Common.Helpers;
+using Domain.Entities;
 using Application.Common.Interfaces;
 using Infrastructure.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -23,8 +24,11 @@ public class DeviceAccessService : IDeviceAccessService
     private readonly IMemoryCache _cache;
     private readonly IDeploymentInfo _deployment;
 
-    public DeviceAccessService(AppDbContext context, IMemoryCache cache, IDeploymentInfo deployment)
+    private readonly ILicenseKeyCheck _licenseKey;
+
+    public DeviceAccessService(AppDbContext context, IMemoryCache cache, IDeploymentInfo deployment, ILicenseKeyCheck licenseKey)
     {
+        _licenseKey = licenseKey;
         _context = context;
         _cache = cache;
         _deployment = deployment;
@@ -56,8 +60,8 @@ public class DeviceAccessService : IDeviceAccessService
                 return AccessDecision.SubscriptionExpired;
         }
 
-        // A Local installation is only reachable on the restaurant's own network, so there's no
-        // device gate — instead the whole system runs only while its licence key is valid.
+        // A Local installation runs only while the company's licence key is valid, and only on computers
+        // each registered with a monitor key of its own.
         if (_deployment.IsLocal)
         {
             var keyValid = await _cache.GetOrCreateAsync($"key:{companyId}:{version}", async entry =>
@@ -65,9 +69,15 @@ public class DeviceAccessService : IDeviceAccessService
                 entry.AbsoluteExpirationRelativeToNow = CacheFor;
                 var license = await _context.CompanyLicenses.AsNoTracking()
                     .FirstOrDefaultAsync(x => x.CompanyId == companyId, cancellationToken);
-                return license?.IsLicenseKeyValid(DateTime.UtcNow) ?? false;
+                return await _licenseKey.IsValidAsync(license, cancellationToken);
             });
-            return keyValid ? AccessDecision.Allowed : AccessDecision.LicenseRequired;
+            if (!keyValid)
+                return AccessDecision.LicenseRequired;
+
+            return await IsRegisteredAsync(companyId, deviceKey, version,
+                    device => _licenseKey.IsMonitorValidAsync(device, cancellationToken), cancellationToken)
+                ? AccessDecision.Allowed
+                : AccessDecision.DeviceNotRegistered;
         }
 
         var remoteActive = await _cache.GetOrCreateAsync($"lic:{companyId}:{version}", async entry =>
@@ -81,16 +91,24 @@ public class DeviceAccessService : IDeviceAccessService
         if (remoteActive)
             return AccessDecision.Allowed;
 
+        return await IsRegisteredAsync(companyId, deviceKey, version, _ => Task.FromResult(true), cancellationToken)
+            ? AccessDecision.Allowed
+            : AccessDecision.DeviceNotRegistered;
+    }
+
+    private async Task<bool> IsRegisteredAsync(
+        int companyId, string? deviceKey, int version, Func<TrustedDevice, Task<bool>> accepts, CancellationToken cancellationToken)
+    {
         if (string.IsNullOrWhiteSpace(deviceKey))
-            return AccessDecision.DeviceNotRegistered;
+            return false;
 
         var keyHash = SecretHash.Sha256Hex(deviceKey);
-        var deviceOk = await _cache.GetOrCreateAsync($"dev:{companyId}:{version}:{keyHash}", async entry =>
+        return await _cache.GetOrCreateAsync($"dev:{companyId}:{version}:{keyHash}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheFor;
             var device = await _context.TrustedDevices
                 .FirstOrDefaultAsync(x => x.KeyHash == keyHash && x.IsActive && x.CompanyId == companyId, cancellationToken);
-            if (device is null)
+            if (device is null || !await accepts(device))
                 return false;
 
             var now = DateTime.UtcNow;
@@ -101,8 +119,6 @@ public class DeviceAccessService : IDeviceAccessService
             }
             return true;
         });
-
-        return deviceOk ? AccessDecision.Allowed : AccessDecision.DeviceNotRegistered;
     }
 
     public void Invalidate(int companyId) => Versions.AddOrUpdate(companyId, 1, (_, v) => v + 1);

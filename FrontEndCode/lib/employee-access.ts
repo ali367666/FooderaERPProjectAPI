@@ -9,16 +9,23 @@ export type EmployeeAccess = {
   code: string;
   rfidCardId: string;
   warehouseId: string;
+  /** The account already has a code / a card. Neither can be read back, so a blank field keeps it. */
+  hasCode: boolean;
+  hasRfidCard: boolean;
+  removeRfidCard: boolean;
 };
 
-export const emptyAccess = (): EmployeeAccess => ({ mode: "none", userName: "", code: "", rfidCardId: "", warehouseId: "" });
+export const emptyAccess = (): EmployeeAccess => ({ mode: "none", userName: "", code: "", rfidCardId: "", warehouseId: "", hasCode: false, hasRfidCard: false, removeRfidCard: false });
 
 export function accessFromUser(user: AppUser): EmployeeAccess {
   return {
     mode: user.canAccessAdminPanel ? "admin" : user.canAccessFrontOffice ? "pos" : "none",
     userName: user.userName || "",
-    code: user.code || "",
-    rfidCardId: user.rfidCardId || "",
+    code: "",
+    rfidCardId: "",
+    hasCode: user.hasCode,
+    hasRfidCard: user.hasRfidCard,
+    removeRfidCard: false,
     warehouseId: user.warehouseId != null ? String(user.warehouseId) : "",
   };
 }
@@ -28,7 +35,7 @@ export function validateAccess(access: EmployeeAccess, storeMode: boolean): stri
   if (access.mode === "none") return null;
   if (!access.userName.trim()) return "İstifadəçi adı tələb olunur.";
   const code = access.code.trim();
-  if (!code) return "POS və ya admin panel girişi üçün kod tələb olunur.";
+  if (!code) return access.hasCode ? null : "POS və ya admin panel girişi üçün kod tələb olunur.";
   if (!(storeMode ? /^[A-Za-z0-9]{1,450}$/ : /^\d{1,20}$/).test(code)) {
     return storeMode ? "Kod yalnız hərf və rəqəmlərdən ibarət olmalıdır." : "Kod yalnız rəqəmlərdən ibarət olmalıdır (maks. 20).";
   }
@@ -54,6 +61,7 @@ export function buildUserInput(
     employeeId: context.employeeId,
     code: access.code.trim() || null,
     rfidCardId: access.rfidCardId.trim() || null,
+    removeRfidCard: access.removeRfidCard,
     canAccessAdminPanel: access.mode === "admin",
     canAccessFrontOffice: pos,
     workplaceType: pos ? 2 : 1,

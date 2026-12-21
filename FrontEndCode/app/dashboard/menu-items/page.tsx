@@ -159,6 +159,9 @@ export default function MenuItemsPage() {
   const [weightCode, setWeightCode] = useState<string | null>(null);
   const [resetWeightCode, setResetWeightCode] = useState(false);
   const [portion, setPortion] = useState("");
+  // The sizes the dish is sold in (20 sm / 30 sm / 35 sm): each has its own price and how many times the recipe it uses.
+  type SizeRow = { id: number | null; name: string; price: string; factor: string; isActive: boolean };
+  const [sizes, setSizes] = useState<SizeRow[]>([]);
   const [isActive, setIsActive] = useState(true);
 
   // Qiymətlər
@@ -507,6 +510,7 @@ export default function MenuItemsPage() {
     setWeightCode(null);
     setResetWeightCode(false);
     setPortion("");
+    setSizes([]);
     setIsActive(true);
 
     setPrice("");
@@ -573,6 +577,15 @@ export default function MenuItemsPage() {
       setWeightCode(item.weightCode);
       setResetWeightCode(false);
       setPortion(item.portion || "");
+      setSizes(
+        (item.variants ?? []).map((v) => ({
+          id: v.id,
+          name: v.name,
+          price: String(v.price),
+          factor: String(v.factor),
+          isActive: v.isActive,
+        })),
+      );
       setIsActive(item.isActive);
 
       setPrice(String(item.price ?? ""));
@@ -725,7 +738,39 @@ export default function MenuItemsPage() {
 
     const unit = Number(unitId) as UnitOfMeasureValue;
 
+    // A size needs a name and a price; the factor is 1 when left empty (the recipe as it is written).
+    for (const row of sizes) {
+      const sizePrice = Number(row.price);
+      const sizeFactor = row.factor.trim() === "" ? 1 : Number(row.factor.replace(",", "."));
+      if (!row.name.trim() || row.price.trim() === "" || !Number.isFinite(sizePrice) || sizePrice < 0) {
+        const msg = "Hər ölçünün adı və qiyməti yazılmalıdır.";
+        setError(msg);
+        void alertDialog(msg);
+        return;
+      }
+      if (!Number.isFinite(sizeFactor) || sizeFactor <= 0) {
+        const msg = "Ölçünün əmsalı 0-dan böyük olmalıdır.";
+        setError(msg);
+        void alertDialog(msg);
+        return;
+      }
+    }
+    if (new Set(sizes.map((r) => r.name.trim().toLowerCase())).size !== sizes.length) {
+      const msg = "Eyni ad iki ölçüdə təkrarlana bilməz.";
+      setError(msg);
+      void alertDialog(msg);
+      return;
+    }
+
     const basePayload = {
+      variants: sizes.map((row, index) => ({
+        id: row.id,
+        name: row.name.trim(),
+        price: Number(row.price),
+        factor: row.factor.trim() === "" ? 1 : Number(row.factor.replace(",", ".")),
+        sortOrder: index,
+        isActive: row.isActive,
+      })),
       name: trimmedName,
       description: description.trim() || null,
       imageUrl: imageUrl?.trim() || null,
@@ -1090,6 +1135,72 @@ export default function MenuItemsPage() {
                 <div>
                   <label className="mb-2 block text-sm font-medium text-foreground">Porsiya</label>
                   <Input value={portion} onChange={(e) => setPortion(e.target.value)} placeholder="məs. 250 q" />
+                </div>
+
+                <div className="md:col-span-2 space-y-2 rounded-md border p-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm font-medium text-foreground">Ölçülər</label>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSizes((rows) => [...rows, { id: null, name: "", price: "", factor: "1", isActive: true }])}
+                    >
+                      + Ölçü əlavə et
+                    </Button>
+                  </div>
+                  {sizes.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Ölçüsü yoxdur: məhsul yuxarıdakı qiymətlə satılır. Məsələn pizza üçün 20 sm, 30 sm, 35 sm əlavə edin; ofisiant sifarişdə birini seçəcək.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-xs text-muted-foreground">
+                        Ölçüsü olan məhsul həmişə bir ölçüdə satılır, bu ölçülərin qiyməti ilə. Əmsal: reseptdəki material bu ölçüdə neçə qat işlənir
+                        (30 sm = 1, 20 sm = 0,6, 35 sm = 1,3).
+                      </p>
+                      <div className="grid grid-cols-[1fr_7rem_5rem_auto_auto] items-center gap-2 text-xs text-muted-foreground">
+                        <span>Ad</span>
+                        <span>Qiymət</span>
+                        <span>Əmsal</span>
+                        <span>Aktiv</span>
+                        <span />
+                        {sizes.map((row, index) => (
+                          <div key={index} className="contents">
+                            <Input
+                              value={row.name}
+                              placeholder="məs. 30 sm"
+                              onChange={(e) => setSizes((rows) => rows.map((r, i) => (i === index ? { ...r, name: e.target.value } : r)))}
+                            />
+                            <Input
+                              inputMode="decimal"
+                              value={row.price}
+                              onChange={(e) => setSizes((rows) => rows.map((r, i) => (i === index ? { ...r, price: e.target.value } : r)))}
+                            />
+                            <Input
+                              inputMode="decimal"
+                              value={row.factor}
+                              onChange={(e) => setSizes((rows) => rows.map((r, i) => (i === index ? { ...r, factor: e.target.value } : r)))}
+                            />
+                            <input
+                              type="checkbox"
+                              checked={row.isActive}
+                              onChange={(e) => setSizes((rows) => rows.map((r, i) => (i === index ? { ...r, isActive: e.target.checked } : r)))}
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-label="Ölçünü sil"
+                              onClick={() => setSizes((rows) => rows.filter((_, i) => i !== index))}
+                            >
+                              ✕
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div>

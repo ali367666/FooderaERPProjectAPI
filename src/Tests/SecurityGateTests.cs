@@ -29,6 +29,43 @@ public class SecurityGateTests
         return Task.FromResult("done");
     };
 
+    // ---- CompanySelectedBehavior ----
+
+    private sealed record CreateThingCommand(Dto Request) : IRequest<string>;
+    private sealed record ListThingsQuery(int RestaurantId) : IRequest<string>;
+    private sealed class CompanyDto { public int RestaurantId { get; set; } public int CompanyId { get; set; } }
+    private sealed record CreateEmployeeCommand(CompanyDto Request) : IRequest<string>;
+
+    // The SuperAdmin's own company is 1; branch 10 belongs to company 1, branch 20 to company 2.
+    private Task<string> AsSuperAdmin<T>(T request, int actingCompany = 1, bool superAdmin = true) where T : notnull
+    {
+        _user.IsSuperAdmin.Returns(superAdmin);
+        _user.CompanyId.Returns(actingCompany);
+        return new CompanySelectedBehavior<T, string>(_user, _restaurants).Handle(request, Next(), default);
+    }
+
+    [Fact]
+    public async Task The_superadmin_cannot_create_something_under_a_branch_of_a_company_they_did_not_pick()
+    {
+        await Assert.ThrowsAsync<BadRequestException>(() => AsSuperAdmin(new CreateThingCommand(new Dto { RestaurantId = 20 })));
+        Assert.False(_reached);
+    }
+
+    [Fact]
+    public async Task Once_that_company_is_picked_the_command_goes_through()
+    {
+        Assert.Equal("done", await AsSuperAdmin(new CreateThingCommand(new Dto { RestaurantId = 20 }), actingCompany: 2));
+    }
+
+    [Fact]
+    public async Task A_branch_of_the_company_they_act_on_a_command_carrying_the_company_a_query_and_a_normal_user_are_not_blocked()
+    {
+        Assert.Equal("done", await AsSuperAdmin(new CreateThingCommand(new Dto { RestaurantId = 10 })));
+        Assert.Equal("done", await AsSuperAdmin(new CreateEmployeeCommand(new CompanyDto { RestaurantId = 20, CompanyId = 2 })));
+        Assert.Equal("done", await AsSuperAdmin(new ListThingsQuery(20)));
+        Assert.Equal("done", await AsSuperAdmin(new CreateThingCommand(new Dto { RestaurantId = 20 }), superAdmin: false));
+    }
+
     // ---- RestaurantOwnershipBehavior ----
 
     private sealed record Direct(int RestaurantId, int TableId = 0) : IRequest<string>;

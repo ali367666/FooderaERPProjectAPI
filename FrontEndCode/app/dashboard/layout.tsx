@@ -2,7 +2,8 @@
 
 import { DashboardLicenseBadge } from "@/components/dashboard-license-badge";
 import AuthGuard from "@/components/auth-guard";
-import { AppSidebar } from "@/components/app-sidebar";
+import { CloudManagedNotice } from "@/components/cloud-managed-notice";
+import { SideMenu } from "@/components/side-menu";
 import { DashboardCompanyToolbar } from "@/components/dashboard-company-toolbar";
 import { DashboardBranchToolbar } from "@/components/dashboard-branch-toolbar";
 import { DashboardPermissionGuard } from "@/components/dashboard-permission-guard";
@@ -26,12 +27,12 @@ export default function DashboardLayout({
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapsed();
 
   return (
-    <AuthGuard>
+    <AuthGuard adminOnly>
       <SelectedCompanyProvider>
         <SelectedRestaurantProvider>
           <MyProfileProvider>
             <div className="min-h-screen bg-background">
-              <AppSidebar collapsed={sidebarCollapsed} onCollapsedChange={setSidebarCollapsed} />
+              <SideMenu collapsed={sidebarCollapsed} onCollapsedChange={setSidebarCollapsed} />
               <main
                 className={cn(
                   "min-h-screen p-6 transition-all duration-300",
@@ -54,6 +55,7 @@ export default function DashboardLayout({
                 <Toaster richColors closeButton position="top-center" />
                 <PageFindHighlighter />
                 <SectionTabs />
+                <CloudManagedNotice />
                 <CompanyScopedPage>
                   <DashboardPermissionGuard>{children}</DashboardPermissionGuard>
                 </CompanyScopedPage>

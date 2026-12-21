@@ -11,7 +11,14 @@ public class Printer : CompanyEntity<int>
     public string Name { get; set; } = default!;
     public int StationTypeId { get; set; }
     public PrinterStationType StationType { get; set; } = default!;
-    public string IpAddress { get; set; } = default!;
+    /// <summary>Empty for a printer reached by its Windows name (a USB printer installed on the restaurant's server).</summary>
+    public string IpAddress { get; set; } = string.Empty;
+    /// <summary>The name of the printer in Windows; set instead of the network address for a printer that has none.</summary>
+    public string? WindowsName { get; set; }
+    /// <summary>Where the print service sends the job: the network address, or the Windows name marked as such.</summary>
+    public string PrintAddress => string.IsNullOrWhiteSpace(WindowsName)
+        ? IpAddress
+        : Constants.WindowsPrinterAddress.Prefix + WindowsName;
     public int Port { get; set; } = 9100;
     public PrinterLanguage Language { get; set; } = PrinterLanguage.EscPos;
     /// <summary>A cash drawer is plugged into this printer: it opens when a receipt is printed.</summary>

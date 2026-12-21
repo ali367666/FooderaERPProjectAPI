@@ -22,7 +22,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
                .HasMaxLength(Domain.Constants.StaffCodeRules.StoreMaxLength);
 
         builder.Property(x => x.RfidCardId)
-               .HasMaxLength(64);
+               .HasMaxLength(128);
 
         builder.Property(x => x.CanAccessAdminPanel)
             .HasDefaultValue(true);
@@ -52,10 +52,10 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.HasIndex(x => new { x.CompanyId, x.Code })
                .IsUnique()
-               .HasFilter("[Code] IS NOT NULL");
+               .HasFilter("\"Code\" IS NOT NULL");
 
         builder.HasIndex(x => x.RfidCardId)
                .IsUnique()
-               .HasFilter("[RfidCardId] IS NOT NULL");
+               .HasFilter("\"RfidCardId\" IS NOT NULL");
     }
 }

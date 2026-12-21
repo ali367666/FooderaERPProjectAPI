@@ -194,6 +194,35 @@ public class UpdateMenuItemCommandHandler
                 entity.Branches.Add(new Domain.Entities.MenuItemBranch { CompanyId = companyId, MenuItemId = entity.Id, RestaurantId = added });
         }
 
+        if (request.Request.Variants is not null)
+        {
+            // A size that stays keeps its row (the orders sold in it point at it); what is gone is removed, what is new is added.
+            var sizes = request.Request.Variants;
+            var keptIds = sizes.Where(v => v.Id is > 0).Select(v => v.Id!.Value).ToHashSet();
+            foreach (var gone in entity.Variants.Where(v => !keptIds.Contains(v.Id)).ToList())
+                entity.Variants.Remove(gone);
+
+            foreach (var size in sizes)
+            {
+                var row = size.Id is > 0 ? entity.Variants.FirstOrDefault(v => v.Id == size.Id) : null;
+                if (row is null)
+                {
+                    entity.Variants.Add(new Domain.Entities.MenuItemVariant
+                    {
+                        CompanyId = companyId, Name = size.Name.Trim(), Price = size.Price, Factor = size.Factor,
+                        SortOrder = size.SortOrder, IsActive = size.IsActive
+                    });
+                    continue;
+                }
+
+                row.Name = size.Name.Trim();
+                row.Price = size.Price;
+                row.Factor = size.Factor;
+                row.SortOrder = size.SortOrder;
+                row.IsActive = size.IsActive;
+            }
+        }
+
         _menuItemRepository.Update(entity);
         await _menuItemRepository.SaveChangesAsync(cancellationToken);
 

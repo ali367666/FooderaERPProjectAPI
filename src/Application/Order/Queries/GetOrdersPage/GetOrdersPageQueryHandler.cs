@@ -31,8 +31,9 @@ public class GetOrdersPageQueryHandler : IRequestHandler<GetOrdersPageQuery, Pag
             pageSize,
             cancellationToken);
 
+        // The page is read untracked; if older totals had to be corrected, the stored ones are corrected the same way.
         if (OrderTotalsRepair.Apply(orders))
-            await _orderRepository.SaveChangesAsync(cancellationToken);
+            await _orderRepository.RepairTotalsAsync(orders.Select(o => o.Id).ToList(), cancellationToken);
 
         return new PagedResponse<OrderResponse>
         {

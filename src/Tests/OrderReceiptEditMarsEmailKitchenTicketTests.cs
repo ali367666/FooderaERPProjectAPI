@@ -544,7 +544,7 @@ public class OrderReceiptEditMarsEmailKitchenTicketTests
     public async Task A_held_order_goes_to_the_kitchen_only_when_the_company_allows_it_and_the_ticket_says_do_not_prepare()
     {
         AddOrder(tweak: o => o.HoldUntilUtc = DateTime.UtcNow.AddMinutes(30), lines: new[] { (10, 1, 1, 10m, OrderLineStatus.Pending) });
-        await Assert.ThrowsAsync<Exception>(() => Ticket().Handle(new PrintKitchenTicketCommand(1, 1), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Ticket().Handle(new PrintKitchenTicketCommand(1, 1), default));
 
         Settings(s => s.PrintKitchenOnHold = true);
         await Ticket().Handle(new PrintKitchenTicketCommand(1, 1), default);
@@ -593,15 +593,15 @@ public class OrderReceiptEditMarsEmailKitchenTicketTests
     }
 
     [Fact]
-    public async Task When_the_station_printer_fails_the_claimed_lines_are_released_and_the_error_is_rethrown()
+    public async Task When_the_station_printer_fails_the_order_still_goes_to_the_kitchen_without_an_error()
     {
         AddOrder(lines: new[] { (10, 1, 1, 10m, OrderLineStatus.Pending) });
         _network.PrintAsync(default!, default, default!, default).ReturnsForAnyArgs<Task>(_ => throw new InvalidOperationException("offline"));
         var handler = Ticket();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(new PrintKitchenTicketCommand(1, 1), default));
+        await handler.Handle(new PrintKitchenTicketCommand(1, 1), default);
 
-        await _orders.Received(1).ReleaseKitchenLinesAsync(Arg.Is<IReadOnlyCollection<int>>(ids => ids.Contains(10)), Arg.Any<CancellationToken>());
+        await _orders.DidNotReceive().ReleaseKitchenLinesAsync(Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -611,9 +611,9 @@ public class OrderReceiptEditMarsEmailKitchenTicketTests
         _db.Printers.Add(new Printer { Id = 9, CompanyId = 1, RestaurantId = 1, Name = "Köhnə", StationTypeId = 1, IpAddress = "10.0.0.9", IsActive = false });
         _db.SaveChanges();
 
-        await Assert.ThrowsAsync<Exception>(() => Ticket().Handle(new PrintKitchenTicketCommand(99, 1), default));
-        await Assert.ThrowsAsync<Exception>(() => Ticket().Handle(new PrintKitchenTicketCommand(1, 99), default));
-        await Assert.ThrowsAsync<Exception>(() => Ticket().Handle(new PrintKitchenTicketCommand(1, 9), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Ticket().Handle(new PrintKitchenTicketCommand(99, 1), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Ticket().Handle(new PrintKitchenTicketCommand(1, 99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Ticket().Handle(new PrintKitchenTicketCommand(1, 9), default));
         await _network.DidNotReceiveWithAnyArgs().PrintAsync(default!, default, default!, default);
     }
 
@@ -655,7 +655,7 @@ public class OrderReceiptEditMarsEmailKitchenTicketTests
         await Update().Handle(Upd(r => r.Status = "Open"), default);
         Assert.Null(Fresh().ClosedAt);
 
-        await Assert.ThrowsAsync<Exception>(() => Update().Handle(Upd(r => r.Status = "lost"), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Update().Handle(Upd(r => r.Status = "lost"), default));
     }
 
     [Fact]
@@ -693,10 +693,10 @@ public class OrderReceiptEditMarsEmailKitchenTicketTests
         _db.Employees.Add(new Employee { Id = 9, CompanyId = 2, FirstName = "Başqa", LastName = "Şirkət", DepartmentId = 1, PositionId = 1, RestaurantId = 1 });
         _db.SaveChanges();
 
-        await Assert.ThrowsAsync<Exception>(() => Update().Handle(Upd(r => r.Id = 99), default));
-        await Assert.ThrowsAsync<Exception>(() => Update().Handle(Upd(r => r.TableId = 99), default));
-        await Assert.ThrowsAsync<Exception>(() => Update().Handle(Upd(r => r.WaiterId = 99), default));
-        await Assert.ThrowsAsync<Exception>(() => Update().Handle(Upd(r => r.WaiterId = 9), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Update().Handle(Upd(r => r.Id = 99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Update().Handle(Upd(r => r.TableId = 99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Update().Handle(Upd(r => r.WaiterId = 99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Update().Handle(Upd(r => r.WaiterId = 9), default));
         Assert.Equal(1, Fresh().WaiterId);
     }
 

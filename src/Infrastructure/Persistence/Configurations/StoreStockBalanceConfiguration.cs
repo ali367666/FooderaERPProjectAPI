@@ -11,6 +11,7 @@ public class StoreStockBalanceConfiguration : IEntityTypeConfiguration<StoreStoc
         b.ToTable("StoreStockBalances");
         b.HasKey(x => x.Id);
         b.Property(x => x.Quantity).HasColumnType("decimal(18,4)");
+        // PostgreSQL has no rowversion column: the row's own xmin system column plays that part.
         b.Property(x => x.RowVersion).IsRowVersion();
         b.HasOne(x => x.Company).WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Warehouse).WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);

@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Helpers;
 using System.Text.Json;
 using Application.Common.Interfaces;
@@ -55,7 +56,7 @@ public class DeleteOrderCommandHandler : IRequestHandler<DeleteOrderCommand, str
                 request.Id,
                 companyId);
 
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
         }
 
         OrderGuards.EnsureNotBillLocked(order);

@@ -1,4 +1,5 @@
-﻿using Application.Common.Helpers;
+﻿using Application.Common.Exceptions;
+using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Common.Interfaces.Abstracts.Services;
@@ -51,7 +52,7 @@ public class DeleteRestaurantTableCommandHandler : IRequestHandler<DeleteRestaur
                 request.Id,
                 companyId);
 
-            throw new Exception("Masa tapılmadı.");
+            throw new NotFoundException("Masa tapılmadı.");
         }
 
         if (await _orderRepository.HasOpenOrderForTableAsync(table.Id, companyId, cancellationToken))
@@ -62,7 +63,7 @@ public class DeleteRestaurantTableCommandHandler : IRequestHandler<DeleteRestaur
                 request.Id,
                 companyId);
 
-            throw new Exception("Dolu masa silinə bilməz.");
+            throw new BadRequestException("Dolu masa silinə bilməz.");
         }
 
         var oldRestaurantId = table.RestaurantId;

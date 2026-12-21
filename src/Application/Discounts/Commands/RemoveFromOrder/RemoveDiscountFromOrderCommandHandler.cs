@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
@@ -28,12 +29,12 @@ public class RemoveDiscountFromOrderCommandHandler : IRequestHandler<RemoveDisco
         var companyId = _currentUser.CompanyId;
 
         var order = await _orderRepository.GetByIdWithLinesAsync(request.OrderId, companyId, cancellationToken)
-            ?? throw new Exception("Sifariş tapılmadı.");
+            ?? throw new NotFoundException("Sifariş tapılmadı.");
 
         OrderGuards.EnsureNotBillLocked(order);
 
         if (order.IsPaid)
-            throw new Exception("Ödənilmiş sifarişdən endirim silinə bilməz.");
+            throw new BadRequestException("Ödənilmiş sifarişdən endirim silinə bilməz.");
 
         if (order.DiscountId.HasValue)
         {
@@ -104,7 +105,7 @@ public class RemoveDiscountFromOrderCommandHandler : IRequestHandler<RemoveDisco
             {
                 Id = x.Id,
                 MenuItemId = x.MenuItemId,
-                MenuItemName = x.MenuItem.Name,
+                MenuItemName = x.DisplayName,
                 MenuItemType = x.MenuItem.PreparationType.ToString(),
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice,

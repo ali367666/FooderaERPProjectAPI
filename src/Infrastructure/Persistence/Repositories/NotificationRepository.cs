@@ -1,6 +1,7 @@
 ﻿using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Infrastructure.Persistence.Context;
+using Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Repositories;
@@ -8,6 +9,9 @@ namespace Infrastructure.Repositories;
 public class NotificationRepository : INotificationRepository
 {
     private readonly AppDbContext _context;
+
+    // Security notices are about the installation, so picking a company does not hide them from their reader.
+    private const string AboutThePlatform = SecurityAlert.NotificationType;
 
     public NotificationRepository(AppDbContext context)
     {
@@ -25,7 +29,7 @@ public class NotificationRepository : INotificationRepository
         CancellationToken cancellationToken)
     {
         return await _context.Notifications
-            .Where(x => x.UserId == userId && x.CompanyId == companyId)
+            .Where(x => x.UserId == userId && (x.CompanyId == companyId || x.Type == AboutThePlatform))
             .OrderByDescending(x => x.Id)
             .Take(FeedLimit)
             .AsNoTracking()
@@ -55,7 +59,7 @@ public class NotificationRepository : INotificationRepository
             .FirstOrDefaultAsync(x =>
                 x.Id == id &&
                 x.UserId == userId &&
-                x.CompanyId == companyId,
+                (x.CompanyId == companyId || x.Type == AboutThePlatform),
                 cancellationToken);
     }
 
@@ -73,7 +77,7 @@ public class NotificationRepository : INotificationRepository
         return await _context.Notifications
             .CountAsync(x =>
                 x.UserId == userId &&
-                x.CompanyId == companyId &&
+                (x.CompanyId == companyId || x.Type == AboutThePlatform) &&
                 !x.IsRead,
                 cancellationToken);
     }
@@ -86,7 +90,7 @@ public class NotificationRepository : INotificationRepository
 
     public Task<int> MarkAllReadAsync(int userId, int? companyId, CancellationToken cancellationToken) =>
         _context.Notifications
-            .Where(x => x.UserId == userId && !x.IsRead && (companyId == null || x.CompanyId == companyId))
+            .Where(x => x.UserId == userId && !x.IsRead && (companyId == null || x.CompanyId == companyId || x.Type == AboutThePlatform))
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.IsRead, true)
                 .SetProperty(x => x.LastModifiedAtUtc, DateTime.UtcNow)
@@ -105,7 +109,7 @@ public class NotificationRepository : INotificationRepository
     {
         var entity = await _context.Notifications
             .FirstOrDefaultAsync(
-                x => x.Id == id && x.UserId == userId && x.CompanyId == companyId,
+                x => x.Id == id && x.UserId == userId && (x.CompanyId == companyId || x.Type == AboutThePlatform),
                 cancellationToken);
 
         if (entity == null)
