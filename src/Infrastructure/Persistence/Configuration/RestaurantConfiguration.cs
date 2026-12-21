@@ -19,6 +19,9 @@ public class RestaurantConfiguration : IEntityTypeConfiguration<Restaurant>
         builder.Property(x => x.Description)
                .HasMaxLength(500);
 
+        builder.Property(x => x.PosAllHallsTileSize)
+               .HasPrecision(4, 2);
+
         builder.Property(x => x.Address)
                .HasMaxLength(500);
 

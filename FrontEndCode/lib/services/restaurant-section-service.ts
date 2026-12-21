@@ -10,6 +10,8 @@ export type RestaurantSection = {
   isActive: boolean;
   isBanquet: boolean;
   type: RestaurantTableTypeValue;
+  /** Size of the hall's table tiles on the POS (0.5–1.5); null: fit every table on the screen. */
+  posTileSize: number | null;
 };
 
 function pick<T>(o: Record<string, unknown>, camel: string, pascal: string): T | undefined {
@@ -45,6 +47,11 @@ function normalize(item: unknown): RestaurantSection | null {
     name: String(pick(raw, "name", "Name") ?? ""),
     isActive: Boolean(pick(raw, "isActive", "IsActive") ?? true),
     isBanquet: Boolean(pick(raw, "isBanquet", "IsBanquet") ?? false),
+    posTileSize: (() => {
+      const v = pick<unknown>(raw, "posTileSize", "PosTileSize");
+      const n = v == null ? NaN : Number(v);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    })(),
     type: (() => {
       const n = Number(pick(raw, "type", "Type"));
       if (n === RestaurantTableType.Kabinet) return n;
@@ -92,5 +99,43 @@ export async function deleteRestaurantSection(id: number): Promise<void> {
     await api.delete<unknown>(`/RestaurantSections/${id}`);
   } catch (error) {
     throw toApiFormError(error, "Failed to delete section");
+  }
+}
+
+/** How big the hall's tables are drawn on the POS; null fits every table on the screen. */
+export async function setRestaurantSectionPosTileSize(id: number, size: number | null): Promise<RestaurantSection> {
+  try {
+    const response = await api.put<unknown>(`/RestaurantSections/${id}/pos-tile-size`, { size });
+    const section = normalize(unwrapData<unknown>(response.data));
+    if (!section) throw new Error("Invalid response from server.");
+    return section;
+  } catch (error) {
+    throw toApiFormError(error, "Masa ölçüsü saxlanmadı");
+  }
+}
+
+function readTileSize(body: unknown): number | null {
+  const data = unwrapData<Record<string, unknown>>(body);
+  const v = data ? pick<unknown>(data, "size", "Size") : null;
+  const n = v == null ? NaN : Number(v);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Size of the table tiles in the POS's "Hamısı" (every hall) view of a branch; null fits every table on the screen. */
+export async function getPosAllHallsTileSize(restaurantId: number): Promise<number | null> {
+  try {
+    const response = await api.get<unknown>("/RestaurantSections/pos-all-halls-tile-size", { params: { restaurantId } });
+    return readTileSize(response.data);
+  } catch (error) {
+    throw toApiFormError(error, "Masa ölçüsü yüklənmədi");
+  }
+}
+
+export async function setPosAllHallsTileSize(restaurantId: number, size: number | null): Promise<number | null> {
+  try {
+    const response = await api.put<unknown>("/RestaurantSections/pos-all-halls-tile-size", { restaurantId, size });
+    return readTileSize(response.data);
+  } catch (error) {
+    throw toApiFormError(error, "Masa ölçüsü saxlanmadı");
   }
 }

@@ -36,6 +36,7 @@ public class GetAllRestaurantSectionsQueryHandler : IRequestHandler<GetAllRestau
             Name = x.Name,
             IsActive = x.IsActive,
             IsBanquet = x.IsBanquet,
+            PosTileSize = x.PosTileSize,
             Type = x.Type
         }).ToList();
     }

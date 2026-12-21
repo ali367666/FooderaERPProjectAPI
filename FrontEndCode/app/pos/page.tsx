@@ -9,21 +9,19 @@ import {
   Banknote,
   BarChart3,
   CalendarPlus,
-  Lock,
   LogOut,
   PartyPopper,
   Receipt,
   RefreshCw,
   SearchX,
   ShoppingBag,
-  StickyNote,
   Truck,
   UserCog,
-  Users,
   X,
 } from "lucide-react";
 import { clearStoredAuth } from "@/lib/auth-client";
 import { usePosSearch } from "@/components/pos/pos-search-context";
+import { PosTableGroups, PosTableTile } from "@/components/pos/pos-table-tile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,7 +52,11 @@ import {
   type OrderWorkflowStatus,
 } from "@/lib/services/order-service";
 import { getEmployees, type Employee } from "@/lib/services/employee-service";
-import { getRestaurantSections, type RestaurantSection } from "@/lib/services/restaurant-section-service";
+import {
+  getPosAllHallsTileSize,
+  getRestaurantSections,
+  type RestaurantSection,
+} from "@/lib/services/restaurant-section-service";
 import { getReservations, type ReservationDto } from "@/lib/services/reservation-service";
 import { NewReservationDialog } from "@/components/pos/new-reservation-dialog";
 import { ReservationActionsDialog } from "@/components/pos/reservation-actions-dialog";
@@ -77,46 +79,6 @@ const HALL_STORAGE_KEY = "posSelectedHall";
 
 function isActiveStatus(status: OrderWorkflowStatus): boolean {
   return status !== "paid" && status !== "cancelled";
-}
-
-function statusBg(status: OrderWorkflowStatus | null): string {
-  switch (status) {
-    case "in_preparation":
-      return "bg-[#fb923c]";
-    case "ready":
-      return "bg-[#34d399]";
-    case "served":
-      return "bg-[#f472b6]";
-    case null:
-      return "";
-    default:
-      return "bg-[#6366f1]";
-  }
-}
-
-function statusLabel(status: OrderWorkflowStatus): string {
-  switch (status) {
-    case "open":
-      return "Açıq";
-    case "in_preparation":
-      return "Hazırlanır";
-    case "ready":
-      return "Hazır";
-    case "served":
-      return "Verildi";
-    default:
-      return status;
-  }
-}
-
-function formatElapsed(openedAt: string, now: number): string {
-  const opened = new Date(openedAt).getTime();
-  if (!Number.isFinite(opened)) return "";
-  const minutes = Math.max(0, Math.floor((now - opened) / 60000));
-  if (minutes < 60) return `${minutes} dəq`;
-  const hours = Math.floor(minutes / 60);
-  const remMinutes = minutes % 60;
-  return `${hours} saat ${remMinutes} dəq`;
 }
 
 export default function PosTablesPage() {
@@ -278,12 +240,22 @@ export default function PosTablesPage() {
     void load();
   }, [load]);
 
-  useEffect(() => {
+  // The halls carry the tile size set in Zal Dizaynı, and "Hamısı" has its own on the branch, so "Yenilə" fetches
+  // them again too.
+  const [allHallsTileSize, setAllHallsTileSize] = useState<number | null>(null);
+  const loadSections = useCallback(() => {
     if (!terminal?.restaurantId) return;
     getRestaurantSections(terminal.restaurantId)
       .then((s) => setSections(s.filter((x) => x.isActive)))
       .catch(() => setSections([]));
+    getPosAllHallsTileSize(terminal.restaurantId)
+      .then(setAllHallsTileSize)
+      .catch(() => setAllHallsTileSize(null));
   }, [terminal]);
+
+  useEffect(() => {
+    loadSections();
+  }, [loadSections]);
 
   // Reloaded every minute so a reservation the server cancelled automatically frees its table here too.
   const restaurantIdForReservations = terminal?.restaurantId;
@@ -692,6 +664,24 @@ export default function PosTablesPage() {
         ? [...regularGroups, ...cabinetGroup]
         : [{ key: activeHall.key, title: null, tables: activeHall.tables }];
 
+  // Tile size set for the hall in Zal Dizaynı; null fits every table on the screen. "Hamısı" has its own size, a search
+  // and the tables outside every hall are always fitted; the cabinets follow a cabinet hall that has a size.
+  const hallTileSize: number | null = (() => {
+    if (normalizedQuery || !activeHall) return null;
+    if (activeHall.key === "all") return allHallsTileSize;
+    if (activeHall.key === "kabinet")
+      return sections.find((s) => s.type === RestaurantTableType.Kabinet && s.posTileSize != null)?.posTileSize ?? null;
+    return sections.find((s) => `s${s.id}` === activeHall.key)?.posTileSize ?? null;
+  })();
+  // Anything that changes how much is in the table area makes the fitted size measure again.
+  const tablesLayoutKey = [
+    activeHall?.key ?? "",
+    normalizedQuery,
+    mode ?? "",
+    error ?? "",
+    tables.map((t) => `${t.id}:${t.sectionId}:${t.isActive ? 1 : 0}:${t.type}:${t.activeOrder?.isDelivery ? 1 : 0}`).join(","),
+  ].join("|");
+
   const toggleMode = (next: "pay" | "bill" | "move-pick" | "reserve") => {
     const active = next === "move-pick" ? mode === "move-pick" || mode === "move-target" : mode === next;
     resetMode();
@@ -699,95 +689,31 @@ export default function PosTablesPage() {
   };
 
   const renderTableTile = (table: TableWithOrder) => {
-    const occupied = table.activeOrder !== null;
-    const status = table.activeOrder?.status ?? null;
-    const isCreating = creatingTableId === table.id;
-
     const order = table.activeOrder;
+    const occupied = order !== null;
     const elapsedMinutes = order ? Math.floor((now.getTime() - new Date(order.openedAt).getTime()) / 60000) : 0;
-    const isOverdue = branding?.tableBusyWarning !== false && occupied && elapsedMinutes >= warningMinutes;
     const canOverrideOwnership = branding?.singleWaiterMode === true ? false : canViewAllTables;
-    const isOtherWaiterTable =
-      occupied && !canOverrideOwnership && currentEmployeeId != null && order!.waiterId !== currentEmployeeId;
     const reserved = !occupied ? findTableReservation(table.id) : null;
-    const reservationExpired = reserved !== null && isReservationExpired(reserved, now.getTime());
 
     return (
-      <button
+      <PosTableTile
         key={table.id}
-        type="button"
+        name={table.name}
+        capacity={table.capacity}
+        note={table.note}
+        isActive={table.isActive}
+        order={order}
+        reserved={reserved}
+        reservationExpired={reserved !== null && isReservationExpired(reserved, now.getTime())}
+        isOverdue={branding?.tableBusyWarning !== false && occupied && elapsedMinutes >= warningMinutes}
+        isOtherWaiterTable={
+          occupied && !canOverrideOwnership && currentEmployeeId != null && order.waiterId !== currentEmployeeId
+        }
+        isCreating={creatingTableId === table.id}
+        nowMs={now.getTime()}
+        branding={branding}
         onClick={() => void openTable(table)}
-        disabled={!table.isActive || isCreating}
-        className={cn(
-          "relative flex h-32 flex-col items-center justify-center gap-0.5 rounded-xl border-2 p-1.5 transition-all",
-          "select-none active:scale-95",
-          occupied
-            ? "border-transparent text-white shadow-md " + statusBg(status)
-            : "border-border bg-card text-card-foreground hover:border-primary/40",
-          !table.isActive && "cursor-not-allowed opacity-40",
-          isOverdue && "ring-2 ring-red-500 ring-offset-1",
-          reserved && !reservationExpired && "border-amber-400 bg-amber-50 dark:bg-amber-950/30",
-          reservationExpired && "animate-pulse border-red-500 bg-red-100 ring-2 ring-red-500 dark:bg-red-950/40",
-          isOtherWaiterTable && "opacity-60",
-        )}
-      >
-        {isOtherWaiterTable && <Lock className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-white/90" />}
-        {table.note && branding?.tableShowNote !== false && (
-          <span className="absolute left-1.5 top-1.5" title={table.note}>
-            <StickyNote className={cn("h-3.5 w-3.5", occupied ? "text-white/90" : "text-amber-600")} />
-          </span>
-        )}
-        <span className="text-lg font-bold leading-none">{table.name}</span>
-        {/* An open table shows who opened it (the waiter's account) in place of its seat count. */}
-        {occupied && order?.waiterName && branding?.tableShowWaiter !== false ? (
-          <span className="flex max-w-full items-center gap-1 text-xs text-white/90" title={order.waiterName}>
-            <UserCog className="h-3 w-3 shrink-0" />
-            <span className="truncate">{order.waiterName}</span>
-          </span>
-        ) : (
-          <span className={cn("flex items-center gap-1 text-xs", occupied ? "text-white/80" : "text-muted-foreground")}>
-            <Users className="h-3 w-3" />
-            {table.capacity}
-          </span>
-        )}
-        {occupied ? (
-          <>
-            <span className="text-xs font-medium text-white/90">{statusLabel(status!)}</span>
-            {order?.guestCount != null && <span className="text-[11px] text-white/80">{order.guestCount} nəfər</span>}
-            {branding?.tableShowTime !== false && (
-              <span className="text-[11px] text-white/80">{formatElapsed(order!.openedAt, now.getTime())}</span>
-            )}
-            {branding?.tableShowAmount !== false && (
-              <span className="text-xs font-semibold text-white">{order!.totalAmount.toFixed(2)} ₼</span>
-            )}
-            {order?.note && branding?.tableShowNote !== false && (
-              <span className="max-w-full truncate text-[10px] italic text-white/70">{order.note}</span>
-            )}
-          </>
-        ) : (
-          <>
-            <span
-              className={cn(
-                "mt-0.5 text-xs",
-                reservationExpired ? "font-bold text-red-600" : reserved ? "font-semibold text-amber-600" : "text-muted-foreground",
-              )}
-            >
-              {isCreating
-                ? "..."
-                : reservationExpired
-                  ? "Rezerv vaxtı bitdi"
-                  : reserved
-                    ? `Rezerv · ${reserved.reservationTime}`
-                    : "Boş"}
-            </span>
-            {reserved && (
-              <span className="max-w-full truncate text-[11px] text-muted-foreground">
-                {reserved.guestName} · {reserved.guestCount} nəfər
-              </span>
-            )}
-          </>
-        )}
-      </button>
+      />
     );
   };
 
@@ -882,20 +808,7 @@ export default function PosTablesPage() {
             </div>
           )}
 
-          {shownGroups
-            .filter((group) => group.tables.length > 0)
-            .map((group) => (
-              <div key={group.key}>
-                {group.title && (
-                  <p lang="az" className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                    {group.title}
-                  </p>
-                )}
-                <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8">
-                  {group.tables.map((table) => renderTableTile(table))}
-                </div>
-              </div>
-            ))}
+          <PosTableGroups groups={shownGroups} size={hallTileSize} layoutKey={tablesLayoutKey} renderTile={renderTableTile} />
         </div>
 
         {/* Halls on the right edge */}
@@ -925,7 +838,14 @@ export default function PosTablesPage() {
               </button>
             );
           })}
-          <Button variant="outline" className="mt-auto h-11 shrink-0" onClick={() => void load()}>
+          <Button
+            variant="outline"
+            className="mt-auto h-11 shrink-0"
+            onClick={() => {
+              void load();
+              loadSections();
+            }}
+          >
             <RefreshCw className="h-4 w-4" />
             <span className="hidden sm:inline">Yenilə</span>
           </Button>

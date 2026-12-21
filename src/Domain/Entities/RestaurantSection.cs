@@ -15,5 +15,8 @@ public class RestaurantSection : CompanyEntity<int>
     /// <summary>Banquet hall: every order opened on one of its tables is a banquet order (banquet menu, banquet prices).</summary>
     public bool IsBanquet { get; set; }
 
+    /// <summary>Size of this hall's table tiles on the POS (0.5–1.5); null: shrink or grow them so every table fits the screen.</summary>
+    public decimal? PosTileSize { get; set; }
+
     public ICollection<RestaurantTable> Tables { get; set; } = new List<RestaurantTable>();
 }

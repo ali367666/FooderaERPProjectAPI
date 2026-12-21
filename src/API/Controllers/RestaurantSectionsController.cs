@@ -44,6 +44,33 @@ public class RestaurantSectionsController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>How big the hall's tables are drawn on the POS; a null size fits them all on the screen.</summary>
+    [Authorize(Policy = AppPermissions.RestaurantSectionUpdate)]
+    [HttpPut("{id:int}/pos-tile-size")]
+    public async Task<ActionResult<RestaurantSectionResponse>> SetPosTileSize(int id, [FromBody] SetPosTileSizeRequest request)
+    {
+        var result = await _mediator.Send(new SetRestaurantSectionPosTileSizeCommand(id, request.Size));
+        return Ok(result);
+    }
+
+    /// <summary>How big the tables are drawn in the POS's "Hamısı" (every hall) view of a branch.</summary>
+    [Authorize(Policy = AppPermissions.RestaurantSectionView)]
+    [HttpGet("pos-all-halls-tile-size")]
+    public async Task<ActionResult<PosAllHallsTileSizeDto>> GetPosAllHallsTileSize([FromQuery] int restaurantId)
+    {
+        var result = await _mediator.Send(new GetPosAllHallsTileSizeQuery(restaurantId));
+        return Ok(result);
+    }
+
+    /// <summary>Sets how big the tables are drawn in the POS's "Hamısı" view; a null size fits them all on the screen.</summary>
+    [Authorize(Policy = AppPermissions.RestaurantSectionUpdate)]
+    [HttpPut("pos-all-halls-tile-size")]
+    public async Task<ActionResult<PosAllHallsTileSizeDto>> SetPosAllHallsTileSize([FromBody] PosAllHallsTileSizeDto request)
+    {
+        var result = await _mediator.Send(new SetPosAllHallsTileSizeCommand(request.RestaurantId, request.Size));
+        return Ok(result);
+    }
+
     [Authorize(Policy = AppPermissions.RestaurantSectionDelete)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
