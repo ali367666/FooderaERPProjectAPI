@@ -94,6 +94,7 @@ export async function markNotificationRead(id: number, companyId?: number | null
     const p = notificationParams(companyId);
     const response = await api.post<unknown>(`/Notifications/${id}/read`, {}, p ? { params: p } : {});
     assertApiSuccess(response.data);
+    announceNotificationsChanged();
   } catch (e) {
     throw toApiFormError(e, "Failed to mark as read");
   }
@@ -105,6 +106,7 @@ export async function markAllNotificationsRead(companyId?: number | null): Promi
     const p = notificationParams(companyId);
     const response = await api.post<unknown>("/Notifications/read-all", {}, p ? { params: p } : {});
     assertApiSuccess(response.data);
+    announceNotificationsChanged();
   } catch (e) {
     throw toApiFormError(e, "Failed to mark all as read");
   }
@@ -115,6 +117,7 @@ export async function markNotificationUnread(id: number, companyId?: number | nu
     const p = notificationParams(companyId);
     const response = await api.post<unknown>(`/Notifications/${id}/unread`, {}, p ? { params: p } : {});
     assertApiSuccess(response.data);
+    announceNotificationsChanged();
   } catch (e) {
     throw toApiFormError(e, "Failed to mark as unread");
   }
@@ -125,6 +128,7 @@ export async function deleteNotification(id: number, companyId?: number | null):
     const p = notificationParams(companyId);
     const response = await api.delete<unknown>(`/Notifications/${id}`, p ? { params: p } : {});
     assertApiSuccess(response.data);
+    announceNotificationsChanged();
   } catch (e) {
     throw toApiFormError(e, "Failed to delete notification");
   }
@@ -140,3 +144,13 @@ export function getNotificationDocumentHref(n: Pick<NotificationDto, "referenceT
   if (t.includes("order")) return `/dashboard/orders`;
   return null;
 }
+
+/** Sent on `window` after a notification is read, unread or deleted here, so the header bell updates its count. */
+export const NOTIFICATIONS_CHANGED_EVENT = "foodera:notifications-changed";
+
+function announceNotificationsChanged(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
+}
+
+/** Sent on `window` by the header bell with a notification id (`detail`), for the notifications page to open it. */
+export const OPEN_NOTIFICATION_EVENT = "foodera:open-notification";
