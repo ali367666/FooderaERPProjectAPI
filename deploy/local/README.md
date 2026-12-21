@@ -78,13 +78,32 @@ Restoran onu `/license` səhifəsində daxil edir.
 Hər gün saat 03:00-da avtomatik (`data\backups`, son 14). Əl ilə: `C:\Foodera\backup.ps1` (administrator).
 **Nüsxələri vaxtaşırı başqa diskə köçürün** — kompüter xarab olsa, eyni diskdəki nüsxə də gedir.
 
-Bazanı nüsxədən qaytarmaq (API dayandırılmış halda; mövcud məlumatın üstünə yazır):
+Nüsxələr **şifrəlidir** (`.enc`): kompüterdə yalnız açıq açar var, onunla nüsxə yaratmaq olur, oxumaq olmur.
+Quraşdırma bitəndə masaüstündə `Foodera-berpa-acari.xml` faylı yaranır: **onu USB-yə və ya başqa kompüterə köçürüb bu kompüterdən silin.**
+O fayl olmasa, nüsxəni heç kim aça bilməz; onu tapan isə bütün nüsxələri oxuya bilər.
+Köhnə quraşdırmada açar yoxdursa: `C:\Foodera\new-backup-key.ps1` (administrator).
+
+Nüsxəni açmaq:
+
+```powershell
+C:\Foodera\decrypt-backup.ps1 -File C:\Foodera\data\backups\foodera-TARIX.dump.enc -Key E:\Foodera-berpa-acari.xml
+```
+
+Bazanı açılmış nüsxədən qaytarmaq (API dayandırılmış halda; mövcud məlumatın üstünə yazır):
 
 ```powershell
 C:\Foodera\pgsql\bin\pg_restore.exe -h 127.0.0.1 -U postgres -d foodera --clean --if-exists C:\Foodera\data\backups\foodera-TARIX.dump
 ```
 
-Parol `config\appsettings.Local.json` faylındadır.
+Parol `config\appsettings.Local.json` faylındadır. İlk administratorun parolu orada saxlanmır (ilk açılışdan sonra silinir);
+baza sıfırlanıb administrator yenidən yaradılacaqsa, `Seed:SuperAdminPassword` müvəqqəti geri yazılmalıdır.
+
+## Təhlükəsizlik
+
+- API öz ayrıca Windows hesabı ilə (`NT SERVICE\FooderaApi`) işləyir; şəbəkəyə baxan veb proqram (`LocalService`) `config` və `data\keys` fayllarını oxuya bilmir.
+- Firewall yalnız restoranın öz şəbəkəsinə (`LocalSubnet`) açıqdır.
+- Köhnə quraşdırma növbəti `update.ps1` ilə eyni qorumanı alır.
+- Diski BitLocker ilə şifrələmək tövsiyə olunur: kompüterə fiziki giriş olarsa, başqa qorunma kömək etmir.
 
 ## Silmək
 

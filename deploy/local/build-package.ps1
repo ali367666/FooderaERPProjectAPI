@@ -79,7 +79,7 @@ foreach ($dll in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
 Copy-Item $LicensePublicKeyFile (Join-Path $Output "license-public-key.pem")
 if ($UpdatePublicKeyFile) { Copy-Item $UpdatePublicKeyFile (Join-Path $Output "update-public-key.xml") }
 Set-Content (Join-Path $Output "version.txt") -Encoding Ascii -Value $Version
-foreach ($script in "common.ps1", "setup.ps1", "update.ps1", "apply-update.ps1", "backup.ps1", "uninstall.ps1", "README.md") {
+foreach ($script in "common.ps1", "setup.ps1", "update.ps1", "apply-update.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1", "uninstall.ps1", "README.md") {
     Copy-Item (Join-Path $PSScriptRoot $script) $Output
 }
 

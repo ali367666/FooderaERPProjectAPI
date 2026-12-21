@@ -1,8 +1,11 @@
 ﻿# Foodera backup: the database, the uploaded files, the keys and the settings.
 #   .\backup.ps1            -> one backup now into data\backups (keeps the last 14)
 #   .\backup.ps1 -Schedule  -> a daily Windows task at 03:00, also run at the next start if the computer was off
+# Files are locked with the public key in config\backup-public-key.xml (see new-backup-key.ps1) and end in .enc.
 param(
     [switch]$Schedule,
+    # Leaves the files readable as well (an update needs the dump to put the old version back).
+    [switch]$KeepPlain,
     [string]$Root = $PSScriptRoot
 )
 
@@ -40,8 +43,20 @@ finally {
 Compress-Archive -Path (Join-Path $Root "data\files"), (Join-Path $Root "data\keys"), (Join-Path $Root "config") `
     -DestinationPath (Join-Path $backups "foodera-$stamp.zip")
 
+$publicKey = Join-Path $Root $BackupKeyFile
+if (Test-Path $publicKey) {
+    foreach ($name in "foodera-$stamp.dump", "foodera-$stamp.zip") {
+        $file = Join-Path $backups $name
+        if ($KeepPlain) { Copy-Item $file "$file.tmp"; [void](Protect-BackupFile "$file.tmp" $publicKey); Move-Item "$file.tmp.enc" "$file.enc" -Force }
+        else { [void](Protect-BackupFile $file $publicKey) }
+    }
+}
+else {
+    Write-Host "DİQQƏT: ehtiyat nüsxə şifrələnmədi (config\backup-public-key.xml yoxdur). new-backup-key.ps1 işlədin." -ForegroundColor Yellow
+}
+
 # Keep the newest 14 of each kind.
-foreach ($kind in "*.dump", "*.zip") {
+foreach ($kind in "*.dump", "*.zip", "*.dump.enc", "*.zip.enc") {
     Get-ChildItem $backups -Filter "foodera-$kind" | Sort-Object Name -Descending |
         Select-Object -Skip 14 | Remove-Item -Force
 }
