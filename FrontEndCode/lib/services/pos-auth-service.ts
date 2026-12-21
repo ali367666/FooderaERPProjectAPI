@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import { toApiFormError } from "@/lib/api-error";
+import { KeyEntryLockedError } from "@/lib/key-entry-locked-error";
 
 export type RestaurantLookupItem = {
   id: number;
@@ -161,6 +162,10 @@ export async function posLogin(payload: PosLoginPayload): Promise<PosLoginResult
     }
     return normalized;
   } catch (error) {
+    const res = (error as { response?: { status?: number; data?: { message?: string; retryAfterSeconds?: number } } }).response;
+    if (res?.status === 429 && res.data?.retryAfterSeconds) {
+      throw new KeyEntryLockedError(res.data.message ?? "Ekran kilidlənib", res.data.retryAfterSeconds);
+    }
     throw toApiFormError(error, "Invalid code or card");
   }
 }

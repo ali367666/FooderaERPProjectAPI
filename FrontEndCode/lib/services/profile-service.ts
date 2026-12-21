@@ -8,7 +8,6 @@ export type MyProfile = {
   userName: string | null;
   email: string | null;
   phoneNumber: string | null;
-  code: string | null;
   avatarUrl: string | null;
   roles: string[];
   /** 1 = head office, 2 = restaurant. */

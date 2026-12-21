@@ -23,6 +23,7 @@ import {
   type SaleReturn,
 } from "@/lib/services/sale-return-service";
 import { getPrinters, printToPrinter, type Printer as PrinterProfile } from "@/lib/services/printer-service";
+import { monitorReceiptPrinters } from "@/lib/pos-monitor-printers";
 import { getPosTerminalContext } from "@/lib/pos-terminal-client";
 import { useHasPermission } from "@/hooks/use-auth-permissions";
 import { cn } from "@/lib/utils";
@@ -96,7 +97,11 @@ export default function PosReturnsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const primaryPrinter = useMemo(() => printers.find((p) => p.isPrimary) ?? null, [printers]);
+  const primaryPrinter = useMemo(() => {
+    const restaurantId = getPosTerminalContext()?.restaurantId;
+    const own = restaurantId ? monitorReceiptPrinters(printers, restaurantId) : [];
+    return own[0] ?? printers.find((p) => p.isPrimary) ?? null;
+  }, [printers]);
 
   const lookup = async (value: string) => {
     const trimmed = value.trim();

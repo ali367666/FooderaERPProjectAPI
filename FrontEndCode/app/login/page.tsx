@@ -21,6 +21,8 @@ import {
 import { cn } from "@/lib/utils";
 import { getPermissionClaimsFromToken, getRoleClaimsFromToken } from "@/lib/jwt-permissions";
 import { persistAuthUser } from "@/lib/auth-client";
+import { EntryLockScreen } from "@/components/license/entry-lock-screen";
+import { useEntryLock } from "@/hooks/use-entry-lock";
 
 // Same API address as every other request (works from the server PC and from LAN terminals).
 const loginUrl = () => process.env.NEXT_PUBLIC_AUTH_LOGIN_URL ?? `${resolveApiBaseUrl()}/Auth/login`;
@@ -121,6 +123,7 @@ function LoginForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState(false);
   const [loginError, setLoginError] = useState(false);
+  const { locked, countdown, lockFor } = useEntryLock("loginLockedUntil");
 
   useEffect(() => {
     if (searchParams.get("expired") === "1") {
@@ -245,6 +248,9 @@ function LoginForm() {
       const json = await parseResponseBody(res);
 
       if (!res.ok) {
+        if (res.status === 429 && isObject(json) && typeof json.retryAfterSeconds === "number") {
+          lockFor(json.retryAfterSeconds);
+        }
         setLoginError(true);
         return;
       }
@@ -298,6 +304,10 @@ function LoginForm() {
       setIsLoading(false);
     }
   };
+
+  if (locked) {
+    return <EntryLockScreen countdown={countdown} reason="5 dəfə səhv giriş edildi. Kilid açılana qədər daxil olmaq olmur." />;
+  }
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden">
