@@ -63,15 +63,15 @@ public class ReservationUpdateDeleteTests
     {
         var r = ReservationFixtures.Res(status);
 
-        await Assert.ThrowsAsync<Exception>(() => Handler(r).Handle(Update(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Handler(r).Handle(Update(), default));
         Assert.Equal("Ali", r.GuestName);
     }
 
     [Fact]
     public async Task A_missing_reservation_or_a_bad_time_is_refused()
     {
-        await Assert.ThrowsAsync<Exception>(() => Handler(null).Handle(Update(), default));
-        await Assert.ThrowsAsync<Exception>(() => Handler(ReservationFixtures.Res()).Handle(Update(time: "late"), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Handler(null).Handle(Update(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Handler(ReservationFixtures.Res()).Handle(Update(time: "late"), default));
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public class ReservationUpdateDeleteTests
         await repo.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
 
         var none = ReservationFixtures.Repo(null);
-        await Assert.ThrowsAsync<Exception>(() =>
+        await Assert.ThrowsAnyAsync<Exception>(() =>
             new DeleteReservationCommandHandler(none, ReservationFixtures.User()).Handle(new DeleteReservationCommand { Id = 9 }, default));
         none.DidNotReceive().Remove(Arg.Any<Reservation>());
     }

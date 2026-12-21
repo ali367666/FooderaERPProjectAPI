@@ -11,6 +11,8 @@ using Infrastructure.Sync;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
+using Infrastructure.Services;
+
 namespace Infrastructure.Persistence.Repositories;
 
 public class LocalSyncRepository : ILocalSyncRepository
@@ -37,6 +39,7 @@ public class LocalSyncRepository : ILocalSyncRepository
 
     private readonly AppDbContext _context;
     private readonly IDataProtector _protector;
+    private readonly IDataProtector _staffKeyProtector;
     private readonly IQueryCache _cache;
 
     public LocalSyncRepository(AppDbContext context, IDataProtectionProvider protection, IQueryCache cache)
@@ -44,6 +47,7 @@ public class LocalSyncRepository : ILocalSyncRepository
         _cache = cache;
         _context = context;
         _protector = protection.CreateProtector("Sync.ServerToken.v1");
+        _staffKeyProtector = protection.CreateProtector(StaffSecretHasher.PairedKeyPurpose);
     }
 
     public Task<SyncState?> GetStateAsync(CancellationToken cancellationToken) =>
@@ -130,6 +134,7 @@ public class LocalSyncRepository : ILocalSyncRepository
         {
             CloudUrl = cloudUrl,
             ProtectedToken = _protector.Protect(paired.Token),
+            ProtectedStaffKey = paired.StaffKey is null ? null : _staffKeyProtector.Protect(paired.StaffKey),
             BranchServerId = paired.BranchServerId,
             CloudCompanyId = paired.CompanyId,
             CloudRestaurantId = paired.RestaurantId,

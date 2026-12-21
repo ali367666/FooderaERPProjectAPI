@@ -17,14 +17,16 @@ public class IssueLicenseKeyCommandHandler : IRequestHandler<IssueLicenseKeyComm
     private readonly ILicenseRepository _repo;
     private readonly ICompanyRepository _companyRepository;
     private readonly ILicenseKeyService _keys;
+    private readonly ILicenseKeyVault _vault;
     private readonly ICurrentUserService _currentUser;
 
     public IssueLicenseKeyCommandHandler(
         ILicenseRepository repo,
         ICompanyRepository companyRepository,
         ILicenseKeyService keys,
-        ICurrentUserService currentUser)
+        ICurrentUserService currentUser, ILicenseKeyVault vault)
     {
+        _vault = vault;
         _repo = repo;
         _companyRepository = companyRepository;
         _keys = keys;
@@ -55,7 +57,7 @@ public class IssueLicenseKeyCommandHandler : IRequestHandler<IssueLicenseKeyComm
             expires,
             DateTime.UtcNow));
 
-        license.LicenseKey = key;
+        license.LicenseKey = _vault.Protect(key);
         license.LicenseKeyExpiresAtUtc = expires;
         license.LastExpiryNoticeDays = null;
         await _repo.SaveChangesAsync(cancellationToken);

@@ -14,8 +14,9 @@ export type AppUser = {
   companyName: string | null;
   roles: string[];
   linkedEmployeeId: number | null;
-  code: string | null;
-  rfidCardId: string | null;
+  /** The code and the card are stored as hashes and are never sent back. */
+  hasCode: boolean;
+  hasRfidCard: boolean;
   canAccessAdminPanel: boolean;
   canAccessFrontOffice: boolean;
   /** 1 = HeadOffice, 2 = Restaurant (Domain.Enums.EmployeeWorkplaceType) */
@@ -39,6 +40,8 @@ export type AppUserInput = {
   employeeId: number | null;
   code: string | null;
   rfidCardId: string | null;
+  /** Only on update: a blank card field keeps the card unless this is set. */
+  removeRfidCard?: boolean;
   canAccessAdminPanel: boolean;
   canAccessFrontOffice: boolean;
   workplaceType: number;
@@ -72,8 +75,8 @@ function normalizeUser(item: unknown): AppUser | null {
     companyName: (pick<string | null>(raw, "companyName", "CompanyName") ?? null) as string | null,
     roles,
     linkedEmployeeId: le == null || le === 0 ? null : Number(le),
-    code: (pick<string | null>(raw, "code", "Code") ?? null) as string | null,
-    rfidCardId: (pick<string | null>(raw, "rfidCardId", "RfidCardId") ?? null) as string | null,
+    hasCode: Boolean(pick(raw, "hasCode", "HasCode")),
+    hasRfidCard: Boolean(pick(raw, "hasRfidCard", "HasRfidCard")),
     canAccessAdminPanel: Boolean(pick(raw, "canAccessAdminPanel", "CanAccessAdminPanel") ?? true),
     canAccessFrontOffice: Boolean(pick(raw, "canAccessFrontOffice", "CanAccessFrontOffice") ?? false),
     workplaceType: Number(pick(raw, "workplaceType", "WorkplaceType") ?? 1),
@@ -194,6 +197,7 @@ export async function updateUser(id: number, input: AppUserInput): Promise<void>
       employeeId: input.employeeId,
       code: input.code?.trim() || null,
       rfidCardId: input.rfidCardId?.trim() || null,
+      removeRfidCard: input.removeRfidCard ?? false,
       canAccessAdminPanel: input.canAccessAdminPanel,
       canAccessFrontOffice: input.canAccessFrontOffice,
       workplaceType: input.workplaceType,

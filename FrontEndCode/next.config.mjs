@@ -12,6 +12,20 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // No other site may show the panel inside its own page (clickjacking), and browsers must not guess file types.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "same-origin" },
+        ],
+      },
+    ]
+  },
   // Shown as "Versiya" on the POS login screen.
   env: {
     NEXT_PUBLIC_APP_VERSION: version,

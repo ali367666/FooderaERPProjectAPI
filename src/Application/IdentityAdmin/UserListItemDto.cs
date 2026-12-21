@@ -12,8 +12,9 @@ public class UserListItemDto
     public string? CompanyName { get; set; }
     public List<string> Roles { get; set; } = new();
     public int? LinkedEmployeeId { get; set; }
-    public string? Code { get; set; }
-    public string? RfidCardId { get; set; }
+    /// <summary>The code and the card themselves are stored as hashes and cannot be shown.</summary>
+    public bool HasCode { get; set; }
+    public bool HasRfidCard { get; set; }
     public bool CanAccessAdminPanel { get; set; }
     public bool CanAccessFrontOffice { get; set; }
     public Domain.Enums.EmployeeWorkplaceType WorkplaceType { get; set; }

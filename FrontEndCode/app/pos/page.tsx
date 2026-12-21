@@ -70,6 +70,7 @@ import {
 } from "@/lib/services/company-settings-service";
 import { playPosAlert } from "@/lib/pos-sound-alert";
 import { printBillForOrder, printReceiptForOrder } from "@/lib/pos-bill-print";
+import { usePrinterChoice } from "@/hooks/use-printer-choice";
 import { getFiscalMode, setFiscalMode } from "@/lib/pos-fiscal-mode";
 
 type TableWithOrder = RestaurantTable & { activeOrder: OrderDto | null };
@@ -112,6 +113,7 @@ export default function PosTablesPage() {
   const canRedirectUser = useHasPermission("Pos.RedirectUser");
   const [mode, setMode] = useState<"pay" | "bill" | "move-pick" | "move-target" | "waiter-pick" | "reserve" | null>(null);
   const [modeBusy, setModeBusy] = useState(false);
+  const { choosePrinter, printerChoiceDialog } = usePrinterChoice();
   const [moveSource, setMoveSource] = useState<TableWithOrder | null>(null);
   // "Ofisiant dəyiş" is shown and works by the Pos.ChangeWaiter permission alone — no code.
   const [waiterTable, setWaiterTable] = useState<TableWithOrder | null>(null);
@@ -404,7 +406,7 @@ export default function PosTablesPage() {
     setModeBusy(true);
     try {
       const printerName = await printBillForOrder(order.id, order.restaurantId, branding);
-      toast.success(`${table.name}: çek ${printerName}-ə göndərildi`);
+      if (printerName) toast.success(`${table.name}: çek ${printerName}-ə göndərildi`);
       resetMode();
       await load();
     } catch (err) {
@@ -460,8 +462,8 @@ export default function PosTablesPage() {
     }
     // The payment is done — a printer problem must not look like a failed payment.
     try {
-      const printerName = await printReceiptForOrder(order.id, order.restaurantId, branding);
-      toast.success(`${table.name}: nağd ödənildi, çek ${printerName}-ə göndərildi`);
+      const printerName = await printReceiptForOrder(order.id, order.restaurantId, branding, choosePrinter);
+      toast.success(printerName ? `${table.name}: nağd ödənildi, çek ${printerName}-ə göndərildi` : `${table.name}: nağd ödənildi`);
     } catch (err) {
       toast.warning(
         `${table.name}: nağd ödənildi, amma çek çıxmadı${err instanceof Error ? ` (${err.message})` : ""}`,
@@ -719,6 +721,7 @@ export default function PosTablesPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {printerChoiceDialog}
       <div className="flex min-h-0 flex-1 gap-3 p-3 sm:gap-4 sm:p-4">
         {/* Padding keeps the overdue ring of edge tiles from being clipped by the scroll box. */}
         <div className="-m-1 min-w-0 flex-1 space-y-4 overflow-y-auto p-1">

@@ -12,6 +12,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
+using Application.Common.Helpers;
+
 namespace Infrastructure.Services;
 
 public class JwtTokenService : IJwtTokenService
@@ -165,7 +167,7 @@ public class JwtTokenService : IJwtTokenService
         var refreshToken = new RefreshToken
         {
             UserId = user.Id,
-            Token = refreshTokenValue,
+            Token = SecretTokenHash.Of(refreshTokenValue),
             ExpiresAt = refreshTokenExpiration,
             CreatedAt = DateTime.UtcNow,
             CreatedByIp = ipAddress,

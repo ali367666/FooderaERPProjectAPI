@@ -19,6 +19,7 @@ import {
   createRegistrationCode,
   extendCompanyLicense,
   issueLicenseKey,
+  issueMonitorKeys,
   getCompanyLicense,
   revokeDevice,
   updateCompanyLicense,
@@ -88,6 +89,8 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
   const [onlineExtend, setOnlineExtend] = useState<ExtendState>(emptyExtend(null));
   const [newCode, setNewCode] = useState<{ code: string; expiresAtUtc: string } | null>(null);
   const [newKey, setNewKey] = useState<{ licenseKey: string; expiresAtUtc: string } | null>(null);
+  const [monitorCount, setMonitorCount] = useState("1");
+  const [monitorKeys, setMonitorKeys] = useState<string[]>([]);
 
   const apply = (d: CompanyLicenseDetail) => {
     setDetail(d);
@@ -105,6 +108,7 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
     if (!company) return;
     setNewCode(null);
     setNewKey(null);
+    setMonitorKeys([]);
     setBaseExtend(emptyExtend(null));
     setOnlineExtend(emptyExtend(null));
     setLoading(true);
@@ -175,6 +179,12 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
       if (!company) return;
       setNewKey(await issueLicenseKey(company.id));
       apply(await getCompanyLicense(company.id));
+    });
+
+  const handleMonitorKeys = () =>
+    run(async () => {
+      if (!company) return;
+      setMonitorKeys(await issueMonitorKeys(company.id, Number(monitorCount)));
     });
 
   const handleRevoke = (deviceId: number, name: string) =>
@@ -428,14 +438,62 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
               </section>
             )}
 
+            {/* One key per monitor: each computer of the restaurant registers with its own */}
+            {deploymentType === "Local" && (
+              <section className="space-y-3 rounded-lg border p-3">
+                <h3 className="text-sm font-semibold">Monitor açarları</h3>
+                <p className="text-xs text-muted-foreground">
+                  Hər kompüterə (POS monitoru və admin panel) ayrıca açar verilir, bir dəfə işlənir və 30 dəqiqə ərzində daxil
+                  edilməlidir. İşləmə müddəti hamısı üçün yuxarıdakı lisenziya ilə eynidir.
+                </p>
+                <div className="flex items-end gap-2">
+                  <div>
+                    <Label htmlFor="monitor-count">Monitor sayı</Label>
+                    <Input
+                      id="monitor-count"
+                      className={`mt-1 w-28 ${fieldClass}`}
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={50}
+                      value={monitorCount}
+                      onChange={(e) => setMonitorCount(e.target.value)}
+                    />
+                  </div>
+                  <Button variant="outline" onClick={() => void handleMonitorKeys()} disabled={saving}>
+                    Açarları yarat
+                  </Button>
+                </div>
+                {monitorKeys.map((key, index) => (
+                  <div key={key} className="flex items-center gap-2">
+                    <span className="w-6 text-xs text-muted-foreground">{index + 1}.</span>
+                    <Input readOnly value={key} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={`${index + 1}-ci açarı kopyala`}
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(key);
+                        toast.success("Açar kopyalandı");
+                      }}
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </section>
+            )}
+
             {/* Devices — not needed while Online (any device) is on */}
             {!(isCloud && remoteEnabled) && (
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Qeydiyyatlı cihazlar</h3>
-                <Button variant="outline" size="sm" onClick={() => void handleCode()} disabled={saving}>
-                  Qeydiyyat kodu yarat
-                </Button>
+                {isCloud && (
+                  <Button variant="outline" size="sm" onClick={() => void handleCode()} disabled={saving}>
+                    Qeydiyyat kodu yarat
+                  </Button>
+                )}
               </div>
               {newCode && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">

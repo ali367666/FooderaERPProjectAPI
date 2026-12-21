@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using MediatR;
@@ -29,7 +30,7 @@ public class GetMenuItemStockInfoQueryHandler : IRequestHandler<GetMenuItemStock
 
         var menuItem = await _menuItemRepository.GetByIdAsync(request.MenuItemId, companyId, cancellationToken);
         if (menuItem is null)
-            throw new Exception("Menu məhsulu tapılmadı.");
+            throw new NotFoundException("Menu məhsulu tapılmadı.");
 
         var response = new MenuItemStockInfoResponse
         {

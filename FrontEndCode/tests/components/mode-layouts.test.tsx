@@ -49,6 +49,8 @@ const links = () => screen.queryAllByRole("link").map((a) => a.textContent?.trim
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // jsdom has no layout: give the tab bar a wide screen so that every tab fits (the bar hides what does not fit).
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 2000 });
   access.permissions = new Set();
   access.roles = [];
   access.posSession = false;

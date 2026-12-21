@@ -43,7 +43,7 @@ public class CounterpartyTests
     [Fact]
     public async Task A_bank_name_cannot_be_used_for_a_counterparty()
     {
-        await Assert.ThrowsAsync<Exception>(() => Create("  paşa "));
+        await Assert.ThrowsAnyAsync<Exception>(() => Create("  paşa "));
         await _repo.DidNotReceive().AddAsync(Arg.Any<Counterparty>(), Arg.Any<CancellationToken>());
     }
 
@@ -51,8 +51,8 @@ public class CounterpartyTests
     public async Task A_duplicate_name_or_unknown_category_is_refused()
     {
         _repo.ExistsByNameAsync(1, "Ali MMC", null, Arg.Any<CancellationToken>()).Returns(true);
-        await Assert.ThrowsAsync<Exception>(() => Create());
-        await Assert.ThrowsAsync<Exception>(() => Create("Başqa", cat: 99));
+        await Assert.ThrowsAnyAsync<Exception>(() => Create());
+        await Assert.ThrowsAnyAsync<Exception>(() => Create("Başqa", cat: 99));
         await _repo.DidNotReceive().AddAsync(Arg.Any<Counterparty>(), Arg.Any<CancellationToken>());
     }
 
@@ -74,16 +74,16 @@ public class CounterpartyTests
 
     [Fact]
     public async Task A_missing_counterparty_cannot_be_updated()
-        => await Assert.ThrowsAsync<Exception>(() => Update(id: 77));
+        => await Assert.ThrowsAnyAsync<Exception>(() => Update(id: 77));
 
     [Fact]
     public async Task A_bank_cannot_be_updated_or_renamed_to_a_bank()
     {
         _repo.GetByIdAsync(5, 1, Arg.Any<CancellationToken>()).Returns(new Counterparty { Id = 5, CompanyId = 1, IsBank = true, Name = "ABB" });
-        await Assert.ThrowsAsync<Exception>(() => Update());
+        await Assert.ThrowsAnyAsync<Exception>(() => Update());
 
         _repo.GetByIdAsync(6, 1, Arg.Any<CancellationToken>()).Returns(new Counterparty { Id = 6, CompanyId = 1, Name = "X" });
-        await Assert.ThrowsAsync<Exception>(() => Update("Unibank", id: 6));
+        await Assert.ThrowsAnyAsync<Exception>(() => Update("Unibank", id: 6));
         _repo.DidNotReceive().Update(Arg.Any<Counterparty>());
     }
 
@@ -92,7 +92,7 @@ public class CounterpartyTests
     {
         _repo.GetByIdAsync(5, 1, Arg.Any<CancellationToken>()).Returns(new Counterparty { Id = 5, CompanyId = 1, Name = "X" });
         _repo.ExistsByNameAsync(1, "Yeni", 5, Arg.Any<CancellationToken>()).Returns(true);
-        await Assert.ThrowsAsync<Exception>(() => Update());
+        await Assert.ThrowsAnyAsync<Exception>(() => Update());
     }
 
     [Fact]
@@ -107,8 +107,8 @@ public class CounterpartyTests
         await handler.Handle(new DeleteCounterpartyCommand(5), default);
         _repo.Received(1).Delete(c);
 
-        await Assert.ThrowsAsync<Exception>(() => handler.Handle(new DeleteCounterpartyCommand(6), default));
-        await Assert.ThrowsAsync<Exception>(() => handler.Handle(new DeleteCounterpartyCommand(7), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => handler.Handle(new DeleteCounterpartyCommand(6), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => handler.Handle(new DeleteCounterpartyCommand(7), default));
         _repo.DidNotReceive().Delete(bank);
     }
 }

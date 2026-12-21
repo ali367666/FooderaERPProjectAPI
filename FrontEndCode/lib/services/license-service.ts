@@ -1,6 +1,7 @@
 import axios from "axios";
 import { api } from "@/lib/api";
 import { toApiFormError } from "@/lib/api-error";
+import { KeyEntryLockedError } from "@/lib/key-entry-locked-error";
 
 export type LicenseStatus = {
   companyId: number;
@@ -174,6 +175,26 @@ function errorMessage(error: unknown): string | null {
 }
 
 /** Central server: signs a licence key for a Local installation. */
+function throwIfLocked(error: unknown) {
+  if (!axios.isAxiosError(error) || error.response?.status !== 429) return;
+  const data = error.response.data as { message?: string; retryAfterSeconds?: number } | undefined;
+  // The general request limiter answers 429 too, without a time.
+  if (data?.retryAfterSeconds) throw new KeyEntryLockedError(data.message ?? "Ekran kilidlənib", data.retryAfterSeconds);
+}
+
+/** One signed key per monitor of a restaurant's own server. */
+export async function issueMonitorKeys(companyId: number, count: number): Promise<string[]> {
+  try {
+    const res = await api.post<Raw>(`/Licenses/${companyId}/monitor-keys`, { count });
+    const keys = pick(res.data, "keys", "Keys");
+    return Array.isArray(keys) ? keys.map(String) : [];
+  } catch (error) {
+    const message = errorMessage(error);
+    if (message) throw new Error(message);
+    throw toApiFormError(error, "Monitor açarları yaradılmadı");
+  }
+}
+
 export async function issueLicenseKey(companyId: number): Promise<{ licenseKey: string; expiresAtUtc: string }> {
   try {
     const res = await api.post<Raw>(`/Licenses/${companyId}/license-key`);
@@ -194,6 +215,7 @@ export async function importLicenseKey(licenseKey: string): Promise<LicenseStatu
     const res = await api.post<Raw>("/Licenses/import", { licenseKey });
     return normalizeStatus(res.data);
   } catch (error) {
+    throwIfLocked(error);
     const message = errorMessage(error);
     if (message) throw new Error(message);
     throw toApiFormError(error, "Lisenziya açarı qəbul edilmədi");
@@ -209,6 +231,7 @@ export async function registerDevice(code: string, name: string): Promise<{ devi
       deviceName: String(pick(res.data, "deviceName", "DeviceName")),
     };
   } catch (error) {
+    throwIfLocked(error);
     if (axios.isAxiosError(error)) {
       const message = (error.response?.data as { message?: string } | undefined)?.message;
       if (message) throw new Error(message);

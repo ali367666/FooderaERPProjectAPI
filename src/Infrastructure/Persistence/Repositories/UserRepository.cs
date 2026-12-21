@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Abstracts.Repositories;
+﻿using Application.Common.Interfaces;
+using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Infrastructure.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -9,9 +10,12 @@ public class UserRepository : IUserRepository
 {
     private readonly AppDbContext _context;
 
-    public UserRepository(AppDbContext context)
+    private readonly IStaffSecretHasher _staff;
+
+    public UserRepository(AppDbContext context, IStaffSecretHasher staff)
     {
         _context = context;
+        _staff = staff;
     }
 
     public async Task<User?> GetByIdAsync(int id, CancellationToken cancellationToken)
@@ -29,14 +33,16 @@ public class UserRepository : IUserRepository
 
     public async Task<User?> GetByCompanyAndCodeAsync(int companyId, string code, CancellationToken cancellationToken)
     {
+        var hash = await _staff.HashAsync(companyId, code, cancellationToken);
         return await _context.Users
-            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Code.ToLower() == code.ToLower(), cancellationToken);
+            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Code == hash, cancellationToken);
     }
 
-    public async Task<User?> GetByRfidCardIdAsync(string rfidCardId, CancellationToken cancellationToken)
+    public async Task<User?> GetByRfidCardIdAsync(int companyId, string rfidCardId, CancellationToken cancellationToken)
     {
+        var hash = await _staff.HashAsync(companyId, rfidCardId, cancellationToken);
         return await _context.Users
-            .FirstOrDefaultAsync(x => x.RfidCardId == rfidCardId, cancellationToken);
+            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.RfidCardId == hash, cancellationToken);
     }
 
     public async Task<bool> HasRotatingPinRoleAsync(int userId, CancellationToken cancellationToken)

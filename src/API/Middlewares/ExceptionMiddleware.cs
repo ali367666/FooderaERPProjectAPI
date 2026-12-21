@@ -72,6 +72,24 @@ public class ExceptionMiddleware
 
             await context.Response.WriteAsync(JsonSerializer.Serialize(response));
         }
+        catch (TooManyAttemptsException ex)
+        {
+            _logger.LogWarning("Çox sayda səhv cəhd. Path: {Path}, Ip: {Ip}", context.Request.Path, context.Connection.RemoteIpAddress);
+
+            context.Response.Clear();
+            context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            context.Response.ContentType = "application/json";
+
+            var response = new
+            {
+                // Spelled as the screens read it: this serializer keeps the names as written.
+                success = false,
+                message = ex.Message,
+                retryAfterSeconds = (int)Math.Ceiling(ex.RetryAfter.TotalSeconds)
+            };
+
+            await context.Response.WriteAsync(JsonSerializer.Serialize(response));
+        }
         catch (BadRequestException ex)
         {
             _logger.LogWarning(

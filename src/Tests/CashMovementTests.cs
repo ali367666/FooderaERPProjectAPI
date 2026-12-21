@@ -60,7 +60,7 @@ public class CashMovementTests
     [InlineData(-1)]
     public async Task The_amount_must_be_positive(decimal amount)
     {
-        await Assert.ThrowsAsync<Exception>(() => Create(r => r.Amount = amount));
+        await Assert.ThrowsAnyAsync<Exception>(() => Create(r => r.Amount = amount));
         await _movements.DidNotReceive().AddAsync(Arg.Any<CashMovement>(), Arg.Any<CancellationToken>());
     }
 

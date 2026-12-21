@@ -24,13 +24,13 @@ public class UpdateReservationCommandHandler
     public async Task<ReservationResponse> Handle(UpdateReservationCommand request, CancellationToken cancellationToken)
     {
         var r = await _repo.GetByIdAsync(request.Id, _currentUser.CompanyId, cancellationToken)
-            ?? throw new Exception("Rezervasiya tapılmadı.");
+            ?? throw new NotFoundException("Rezervasiya tapılmadı.");
 
         if (r.Status == ReservationStatus.Cancelled || r.Status == ReservationStatus.Completed)
-            throw new Exception("Ləğv edilmiş və ya tamamlanmış rezervasiyanı dəyişmək olmaz.");
+            throw new BadRequestException("Ləğv edilmiş və ya tamamlanmış rezervasiyanı dəyişmək olmaz.");
 
         if (!TimeSpan.TryParse(request.Request.ReservationTime, out var time))
-            throw new Exception("Vaxt formatı yanlışdır.");
+            throw new BadRequestException("Vaxt formatı yanlışdır.");
 
         var dto = request.Request;
         var duration = dto.DurationMinutes > 0 ? dto.DurationMinutes : 90;

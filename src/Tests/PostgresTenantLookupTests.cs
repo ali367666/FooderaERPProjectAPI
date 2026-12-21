@@ -46,7 +46,7 @@ public class PostgresTenantLookupTests
         }
 
         await using var work = _pg.NewContext();
-        var repo = new UserRepository(work);
+        var repo = new UserRepository(work, new PlainStaffSecretHasher());
 
         var found = await repo.GetCompanySuperAdminsByCompanyCodeAsync($"C{company}", default);
 

@@ -69,7 +69,7 @@ public class DiscountManagementTests
     public async Task Bad_discounts_are_refused(string code, decimal value, string type)
     {
         _discounts.CodeExistsAsync("DUP", 1, null, Arg.Any<CancellationToken>()).Returns(true);
-        await Assert.ThrowsAsync<Exception>(() => Create(r => { r.Code = code; r.Value = value; r.Type = type; }));
+        await Assert.ThrowsAnyAsync<Exception>(() => Create(r => { r.Code = code; r.Value = value; r.Type = type; }));
         await _discounts.DidNotReceive().AddAsync(Arg.Any<Discount>(), Arg.Any<CancellationToken>());
     }
 
@@ -77,7 +77,7 @@ public class DiscountManagementTests
     public async Task A_fixed_amount_over_100_is_fine_and_an_end_before_the_start_is_not()
     {
         await Create(r => { r.Type = "FixedAmount"; r.Value = 500; });
-        await Assert.ThrowsAsync<Exception>(() => Create(r => r.EndDate = new DateTime(2025, 12, 31)));
+        await Assert.ThrowsAnyAsync<Exception>(() => Create(r => r.EndDate = new DateTime(2025, 12, 31)));
     }
 
     private Task<DiscountResponse> Update(int id = 5, Action<UpdateDiscountRequest>? tweak = null)
@@ -108,15 +108,15 @@ public class DiscountManagementTests
     [Fact]
     public async Task Updating_refuses_a_missing_discount_a_taken_code_bad_values_and_a_reversed_period()
     {
-        await Assert.ThrowsAsync<Exception>(() => Update(99));
+        await Assert.ThrowsAnyAsync<Exception>(() => Update(99));
 
         var d = new Discount { Id = 5, CompanyId = 1 };
         _discounts.GetByIdAsync(5, 1, Arg.Any<CancellationToken>()).Returns(d);
-        await Assert.ThrowsAsync<Exception>(() => Update(tweak: r => r.Value = 0));
-        await Assert.ThrowsAsync<Exception>(() => Update(tweak: r => { r.Type = "Percentage"; r.Value = 150; }));
-        await Assert.ThrowsAsync<Exception>(() => Update(tweak: r => r.EndDate = new DateTime(2026, 2, 1)));   // before the start
+        await Assert.ThrowsAnyAsync<Exception>(() => Update(tweak: r => r.Value = 0));
+        await Assert.ThrowsAnyAsync<Exception>(() => Update(tweak: r => { r.Type = "Percentage"; r.Value = 150; }));
+        await Assert.ThrowsAnyAsync<Exception>(() => Update(tweak: r => r.EndDate = new DateTime(2026, 2, 1)));   // before the start
         _discounts.CodeExistsAsync("NEW", 1, 5, Arg.Any<CancellationToken>()).Returns(true);
-        await Assert.ThrowsAsync<Exception>(() => Update());
+        await Assert.ThrowsAnyAsync<Exception>(() => Update());
         _discounts.DidNotReceive().Update(Arg.Any<Discount>());
     }
 
@@ -129,7 +129,7 @@ public class DiscountManagementTests
 
         await h.Handle(new DeleteDiscountCommand { Id = 5 }, default);
         _discounts.Received(1).Remove(d);
-        await Assert.ThrowsAsync<Exception>(() => h.Handle(new DeleteDiscountCommand { Id = 6 }, default));
+        await Assert.ThrowsAnyAsync<Exception>(() => h.Handle(new DeleteDiscountCommand { Id = 6 }, default));
     }
 
     // ---- on an order ----
@@ -167,11 +167,11 @@ public class DiscountManagementTests
     public async Task Removing_a_discount_from_a_paid_locked_or_missing_order_is_refused()
     {
         var h = new RemoveDiscountFromOrderCommandHandler(_orders, _discounts, _user);
-        await Assert.ThrowsAsync<Exception>(() => h.Handle(new RemoveDiscountFromOrderCommand { OrderId = 10 }, default));
+        await Assert.ThrowsAnyAsync<Exception>(() => h.Handle(new RemoveDiscountFromOrderCommand { OrderId = 10 }, default));
 
         var order = Open(Line(1, 40));
         order.IsPaid = true;
-        await Assert.ThrowsAsync<Exception>(() => h.Handle(new RemoveDiscountFromOrderCommand { OrderId = 10 }, default));
+        await Assert.ThrowsAnyAsync<Exception>(() => h.Handle(new RemoveDiscountFromOrderCommand { OrderId = 10 }, default));
 
         order.IsPaid = false;
         order.IsBillLocked = true;
@@ -275,7 +275,7 @@ public class DiscountManagementTests
         discount.EndTime = Wrap(now.TimeOfDay + TimeSpan.FromHours(3));
         discount.UsedCount = 0;
         _orders.GetByIdWithLinesAsync(10, 1, Arg.Any<CancellationToken>()).Returns(new Order { Id = 10, CompanyId = 1, Status = OrderStatus.Open, Lines = [Line(1, 100)] });
-        await Assert.ThrowsAsync<Exception>(() => h.Handle(new ApplyDiscountToOrderCommand { OrderId = 10, Code = "hh" }, default));
+        await Assert.ThrowsAnyAsync<Exception>(() => h.Handle(new ApplyDiscountToOrderCommand { OrderId = 10, Code = "hh" }, default));
     }
 
     private static TimeSpan Wrap(TimeSpan t) => TimeSpan.FromTicks(((t.Ticks % TimeSpan.TicksPerDay) + TimeSpan.TicksPerDay) % TimeSpan.TicksPerDay);

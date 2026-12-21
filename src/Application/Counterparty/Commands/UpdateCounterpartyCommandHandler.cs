@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Counterparty.Dtos;
@@ -28,21 +29,21 @@ public class UpdateCounterpartyCommandHandler : IRequestHandler<UpdateCounterpar
 
         var counterparty = await _repository.GetByIdAsync(dto.Id, companyId, cancellationToken);
         if (counterparty is null)
-            throw new Exception("Konturagent tapılmadı.");
+            throw new NotFoundException("Konturagent tapılmadı.");
 
         // Banks are given and switched by the SuperAdmin only.
         if (counterparty.IsBank)
-            throw new Exception("Bankı yalnız SuperAdmin idarə edir.");
+            throw new BadRequestException("Bankı yalnız SuperAdmin idarə edir.");
         if (Domain.Constants.PaymentBankCatalog.IsBankName(dto.Name))
-            throw new Exception("Konturagentə bank adı verilə bilməz — banklar şirkətə SuperAdmin tərəfindən verilir.");
+            throw new BadRequestException("Konturagentə bank adı verilə bilməz — banklar şirkətə SuperAdmin tərəfindən verilir.");
 
         var name = dto.Name.Trim();
         if (await _repository.ExistsByNameAsync(companyId, name, counterparty.Id, cancellationToken))
-            throw new Exception("Bu adda konturagent artıq mövcuddur.");
+            throw new BadRequestException("Bu adda konturagent artıq mövcuddur.");
 
         var category = await _categoryRepository.GetByIdAsync(dto.CategoryId, companyId, cancellationToken);
         if (category is null)
-            throw new Exception("Kateqoriya tapılmadı.");
+            throw new NotFoundException("Kateqoriya tapılmadı.");
 
         counterparty.Name = name;
         counterparty.PhoneNumber = string.IsNullOrWhiteSpace(dto.PhoneNumber) ? null : dto.PhoneNumber.Trim();

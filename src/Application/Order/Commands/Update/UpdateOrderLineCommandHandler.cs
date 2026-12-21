@@ -154,7 +154,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
                 "OrderLine update olunmadı. Tapılmadı. OrderLineId: {OrderLineId}",
                 request.Request.Id);
 
-            throw new Exception("Order line tapılmadı.");
+            throw new NotFoundException("Order line tapılmadı.");
         }
 
         var order = await _orderRepository.GetByIdAsync(
@@ -168,7 +168,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
                 "OrderLine update olunmadı. Sifariş tapılmadı. OrderId: {OrderId}",
                 line.OrderId);
 
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
         }
 
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
@@ -178,7 +178,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
                 order.Id,
                 order.Status);
 
-            throw new Exception("Bu sifarişin line-ı dəyişdirilə bilməz.");
+            throw new BadRequestException("Bu sifarişin line-ı dəyişdirilə bilməz.");
         }
 
         OrderGuards.EnsureNotBillLocked(order);
@@ -238,7 +238,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
             var components = await _setComponentRepository.GetBySetMenuItemIdAsync(parentLine.MenuItemId, cancellationToken);
             var component = components.FirstOrDefault(x => x.ComponentMenuItemId == line.MenuItemId);
             if (component?.Limit is { } limit && newQuantity > limit * parentLine.Quantity)
-                throw new Exception($"{line.MenuItem.Name}: bu SET-də ən çox {limit * parentLine.Quantity} ola bilər.");
+                throw new BadRequestException($"{line.MenuItem.Name}: bu SET-də ən çox {limit * parentLine.Quantity} ola bilər.");
 
             // Only raising a component can break the category cap (the set starts with every component in it, and the waiter lowers).
             if (newQuantity > previousQuantity
@@ -276,7 +276,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
                     line.Id,
                     request.Request.Status);
 
-                throw new Exception("Order line status düzgün deyil.");
+                throw new BadRequestException("Order line status düzgün deyil.");
             }
 
             line.Status = parsedStatus;
@@ -299,7 +299,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
                 Domain.Enums.MenuItemPriceType.Special3 => item.SpecialPrice3,
                 Domain.Enums.MenuItemPriceType.Special4 => item.SpecialPrice4,
                 Domain.Enums.MenuItemPriceType.Special5 => item.SpecialPrice5,
-                _ => throw new Exception("Qiymət növü düzgün deyil.")
+                _ => throw new BadRequestException("Qiymət növü düzgün deyil.")
             };
             if (chosenPrice is null)
                 throw new Exception("Bu məhsul üçün belə qiymət təyin edilməyib.");
@@ -459,7 +459,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
                 "Yenilənmiş sifariş tapılmadı. OrderId: {OrderId}",
                 order.Id);
 
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
         }
 
         _logger.LogInformation(

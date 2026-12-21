@@ -112,14 +112,14 @@ public class CloseShiftTests
         shift.IsOpen = false;
         var f = new Fixture(shift);
 
-        await Assert.ThrowsAsync<Exception>(() => f.Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => f.Handler().Handle(Cmd(), default));
         await f.Shifts.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task A_missing_shift_is_reported()
     {
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(null).Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(null).Handler().Handle(Cmd(), default));
     }
 
     [Fact]

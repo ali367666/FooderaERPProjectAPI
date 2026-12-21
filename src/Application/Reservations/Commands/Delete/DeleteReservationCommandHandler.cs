@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using MediatR;
@@ -18,7 +19,7 @@ public class DeleteReservationCommandHandler : IRequestHandler<DeleteReservation
     public async Task Handle(DeleteReservationCommand request, CancellationToken cancellationToken)
     {
         var r = await _repo.GetByIdAsync(request.Id, _currentUser.CompanyId, cancellationToken)
-            ?? throw new Exception("Rezervasiya tapılmadı.");
+            ?? throw new NotFoundException("Rezervasiya tapılmadı.");
 
         _repo.Remove(r);
         await _repo.SaveChangesAsync(cancellationToken);

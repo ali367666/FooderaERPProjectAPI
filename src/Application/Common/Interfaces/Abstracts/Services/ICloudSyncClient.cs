@@ -19,6 +19,8 @@ public interface ICloudSyncClient
     Task DownloadPackageAsync(
         string cloudUrl, string token, Func<Stream, Task> save, CancellationToken cancellationToken);
 
+    Task SendSecurityAlertAsync(string cloudUrl, string token, SecurityAlertRequest request, CancellationToken cancellationToken);
+
     Task<UploadResponse> UploadAsync(
         string cloudUrl, string token, UploadRequest request, CancellationToken cancellationToken);
 

@@ -40,7 +40,7 @@ public static class SyncTableCatalog
     public static readonly IReadOnlySet<string> LocalOnly = new HashSet<string>
     {
         "AspNetUserTokens", "RefreshTokens", "KnownPosTerminals", "SyncStates", "SyncIdRanges",
-        "SyncOutboxEntries",
+        "SyncOutboxEntries", "SecretKeys",
     };
 
     /// <summary>Stays in the cloud.</summary>

@@ -62,7 +62,7 @@ public class CreateOrderTests
     {
         var f = new Fixture(Waiter(), Table(), tableBusy: true);
 
-        await Assert.ThrowsAsync<Exception>(() => f.Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => f.Handler().Handle(Cmd(), default));
         await f.Orders.DidNotReceive().AddAsync(Arg.Any<Order>(), Arg.Any<CancellationToken>());
     }
 
@@ -70,14 +70,14 @@ public class CreateOrderTests
     public async Task An_unknown_table_is_refused()
     {
         var f = new Fixture(Waiter(), table: null);
-        await Assert.ThrowsAsync<Exception>(() => f.Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => f.Handler().Handle(Cmd(), default));
     }
 
     [Fact]
     public async Task An_unknown_waiter_or_one_of_another_company_is_refused()
     {
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(null, Table()).Handler().Handle(Cmd(), default));
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(Waiter(companyId: 2), Table()).Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(null, Table()).Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(Waiter(companyId: 2), Table()).Handler().Handle(Cmd(), default));
     }
 
     [Fact]

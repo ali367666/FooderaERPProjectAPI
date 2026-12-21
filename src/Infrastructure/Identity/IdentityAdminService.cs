@@ -38,6 +38,7 @@ public class IdentityAdminService : IIdentityAdminService
     private readonly ICompanyRepository _companyRepository;
     private readonly IEmployeeRepository _employeeRepository;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IStaffSecretHasher _staff;
 
     public IdentityAdminService(
         UserManager<User> userManager,
@@ -45,8 +46,10 @@ public class IdentityAdminService : IIdentityAdminService
         AppDbContext db,
         ICompanyRepository companyRepository,
         IEmployeeRepository employeeRepository,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IStaffSecretHasher staff)
     {
+        _staff = staff;
         _userManager = userManager;
         _roleManager = roleManager;
         _db = db;
@@ -153,8 +156,8 @@ public class IdentityAdminService : IIdentityAdminService
                 CompanyName = u.Company?.Name,
                 Roles = roles,
                 LinkedEmployeeId = emp?.Id,
-                Code = u.Code,
-                RfidCardId = u.RfidCardId,
+                HasCode = u.Code != null,
+                HasRfidCard = u.RfidCardId != null,
                 CanAccessAdminPanel = u.CanAccessAdminPanel,
                 CanAccessFrontOffice = u.CanAccessFrontOffice,
                 WorkplaceType = u.WorkplaceType,
@@ -195,8 +198,8 @@ public class IdentityAdminService : IIdentityAdminService
             CompanyName = u.Company?.Name,
             Roles = roles,
             LinkedEmployeeId = emp?.Id,
-            Code = u.Code,
-            RfidCardId = u.RfidCardId,
+            HasCode = u.Code != null,
+            HasRfidCard = u.RfidCardId != null,
             CanAccessAdminPanel = u.CanAccessAdminPanel,
             CanAccessFrontOffice = u.CanAccessFrontOffice,
             WorkplaceType = u.WorkplaceType,
@@ -249,8 +252,9 @@ public class IdentityAdminService : IIdentityAdminService
                     new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Code"] = new[] { message } });
             }
 
+            var codeHash = await _staff.HashAsync(request.CompanyId, code, cancellationToken);
             var codeTaken = await _db.Users.AsNoTracking()
-                .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code.ToLower() == code.ToLower(), cancellationToken);
+                .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code == codeHash, cancellationToken);
             if (codeTaken)
                 return (false, null, "Bu kod şirkətdə artıq istifadə olunur.",
                     new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Code"] = new[] { "Bu kod artıq istifadə olunur." } });
@@ -304,8 +308,10 @@ public class IdentityAdminService : IIdentityAdminService
             RestaurantId = request.WorkplaceType == EmployeeWorkplaceType.Restaurant ? request.RestaurantId : null,
             WarehouseId = request.WarehouseId is > 0 ? request.WarehouseId : null,
             EmailConfirmed = true,
-            Code = code,
-            RfidCardId = string.IsNullOrWhiteSpace(request.RfidCardId) ? null : request.RfidCardId.Trim(),
+            Code = code is null ? null : await _staff.HashAsync(request.CompanyId, code, cancellationToken),
+            RfidCardId = string.IsNullOrWhiteSpace(request.RfidCardId)
+                ? null
+                : await _staff.HashAsync(request.CompanyId, request.RfidCardId, cancellationToken),
             CanAccessAdminPanel = request.CanAccessAdminPanel,
             CanAccessFrontOffice = request.CanAccessFrontOffice
         };
@@ -404,8 +410,9 @@ public class IdentityAdminService : IIdentityAdminService
                     new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Code"] = new[] { message } });
             }
 
+            var codeHash = await _staff.HashAsync(request.CompanyId, code, cancellationToken);
             var codeTaken = await _db.Users.AsNoTracking()
-                .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code.ToLower() == code.ToLower() && x.Id != id, cancellationToken);
+                .AnyAsync(x => x.CompanyId == request.CompanyId && x.Code == codeHash && x.Id != id, cancellationToken);
             if (codeTaken)
                 return (false, "Bu kod şirkətdə artıq istifadə olunur.",
                     new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Code"] = new[] { "Bu kod artıq istifadə olunur." } });
@@ -434,14 +441,22 @@ public class IdentityAdminService : IIdentityAdminService
         user.FullName = fullName;
         user.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
         user.IsActive = request.IsActive;
+        // Hashes are made with the company's key, so they mean nothing in another company.
+        if (user.CompanyId != request.CompanyId)
+            (user.Code, user.RfidCardId) = (null, null);
         user.CompanyId = request.CompanyId;
-        user.Code = code;
-        user.RfidCardId = string.IsNullOrWhiteSpace(request.RfidCardId) ? null : request.RfidCardId.Trim();
+        // The form cannot show the stored code or card: left blank, they stay as they are.
+        if (code is not null)
+            user.Code = await _staff.HashAsync(request.CompanyId, code, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(request.RfidCardId))
+            user.RfidCardId = await _staff.HashAsync(request.CompanyId, request.RfidCardId, cancellationToken);
+        else if (request.RemoveRfidCard)
+            user.RfidCardId = null;
         // Company staff sign in with their code; the SuperAdmin accounts keep their real password.
         var isProtectedAccount = await ProtectedUserIds.AnyAsync(x => x == user.Id, cancellationToken);
         if (!isProtectedAccount && request.CanAccessAdminPanel && request.CanAccessFrontOffice)
             return (false, "İstifadəçi ya POS-a, ya admin panelə giriş ala bilər — ikisi birlikdə yox.", null);
-        if (!isProtectedAccount && code is null && (request.CanAccessAdminPanel || request.CanAccessFrontOffice))
+        if (!isProtectedAccount && user.Code is null && (request.CanAccessAdminPanel || request.CanAccessFrontOffice))
             return (false, "Kod tələb olunur.",
                 new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["Code"] = new[] { "Kod tələb olunur." } });
 
@@ -1202,7 +1217,7 @@ public class IdentityAdminService : IIdentityAdminService
             IsActive = true,
             CompanyId = companyId,
             WorkplaceType = EmployeeWorkplaceType.HeadOffice,
-            Code = password.Trim(),
+            Code = await _staff.HashAsync(companyId, password, cancellationToken),
             CanAccessAdminPanel = true,
             CanAccessFrontOffice = true
         };

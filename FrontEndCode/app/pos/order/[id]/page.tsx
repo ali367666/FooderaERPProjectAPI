@@ -77,6 +77,8 @@ import {
 } from "@/lib/services/restaurant-table-service";
 import { getEmployees, type Employee } from "@/lib/services/employee-service";
 import { getPrinters, printImageToPrinter, type Printer as PrinterProfile } from "@/lib/services/printer-service";
+import { buttonPrintersFor, monitorReceiptPrinters, receiptPrintersFor } from "@/lib/pos-monitor-printers";
+import { usePrinterChoice } from "@/hooks/use-printer-choice";
 import { canvasToRaster, designFromBranding, renderReceipt } from "@/lib/receipt-render";
 import { ReceiptPreview } from "@/components/receipt-preview";
 import { getPosTerminalContext } from "@/lib/pos-terminal-client";
@@ -313,6 +315,7 @@ export default function PosOrderPage() {
 
   const [printers, setPrinters] = useState<PrinterProfile[]>([]);
   const [printingId, setPrintingId] = useState<number | null>(null);
+  const { choosePrinter, printerChoiceDialog } = usePrinterChoice();
   const [pinPrinter, setPinPrinter] = useState<PrinterProfile | null>(null);
   const [pinInput, setPinInput] = useState("");
   // "OK" — confirm the order and send it to the kitchen.
@@ -600,7 +603,7 @@ export default function PosOrderPage() {
   const receiptDesign = useMemo(() => designFromBranding(branding), [branding]);
 
   /** True when the printer took the receipt. */
-  const handlePrintReceiptToPrinter = async (printer: PrinterProfile, r?: OrderReceiptDto, opts?: { preCheck?: boolean; quiet?: boolean }): Promise<boolean> => {
+  const handlePrintReceiptToPrinter = async (printer: PrinterProfile, r?: OrderReceiptDto, opts?: { preCheck?: boolean; quiet?: boolean; silent?: boolean }): Promise<boolean> => {
     const target = r ?? receipt;
     if (!target) return false;
     setPrintingId(printer.id);
@@ -609,7 +612,7 @@ export default function PosOrderPage() {
       const trailer = order ? `
 ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
       await printImageToPrinter(printer.id, canvasToRaster(canvas), trailer);
-      toast.success(`${printer.name}-ə göndərildi`);
+      if (!opts?.silent) toast.success(`${printer.name}-ə göndərildi`);
       return true;
     } catch (err) {
       // The automatic print after payment must not get in the till's way: no error, the work goes on.
@@ -620,9 +623,10 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     }
   };
 
+  // The printers of this monitor; every branch printer when none was chosen on it.
   const sortedPrinters = useMemo(
-    () => [...printers].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary)),
-    [printers],
+    () => buttonPrintersFor(printers, order?.restaurantId ?? 0),
+    [printers, order?.restaurantId],
   );
 
   // Part payments ("Hesab"): who already paid for what.
@@ -653,11 +657,13 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
 
   const printPaymentReceipt = async (paymentId: number) => {
     if (!order) return;
-    const printer = sortedPrinters[0];
-    if (!printer) {
+    const choices = receiptPrintersFor(printers, order.restaurantId);
+    if (choices.length === 0) {
       toast.error("Çek çıxarmaq üçün aktiv printer tapılmadı.");
       return;
     }
+    const printer = await choosePrinter(choices);
+    if (!printer) return;
     try {
       const r = await getPaymentReceipt(order.id, paymentId);
       await handlePrintReceiptToPrinter(printer, r);
@@ -693,15 +699,16 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
   };
 
   // "Müştəri qəbzi": the pre-check for the guest. Nothing is recorded or locked — the order can still be changed.
+  // It comes straight out of the till's main printer: nothing is asked and nothing shows unless it fails.
   const printWholeReceipt = async () => {
     if (!order) return;
-    const printer = sortedPrinters[0];
+    const printer = receiptPrintersFor(printers, order.restaurantId)[0];
     if (!printer) {
       toast.error("Çek çıxarmaq üçün aktiv printer tapılmadı.");
       return;
     }
     try {
-      await handlePrintReceiptToPrinter(printer, await getOrderReceipt(order.id, fiscalOn), { preCheck: !order.isPaid });
+      await handlePrintReceiptToPrinter(printer, await getOrderReceipt(order.id, fiscalOn), { preCheck: !order.isPaid, silent: true });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Çek çıxarıla bilmədi");
     }
@@ -1414,12 +1421,16 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
       // no window, nothing to confirm — the till goes straight back to the tables. Only when the printer does not take it
       // the receipt stays on screen, so the cashier can send it again. A branch with no such printer falls back to the
       // company's own "print on payment" setting (the browser's print window).
-      const receiptPrinter = printers.find((p) => p.isPrimary && p.isActive);
+      // The monitor's own printers come first; with two the cashier picks, and closing the question keeps the receipt on screen.
+      const ownPrinters = monitorReceiptPrinters(printers, order.restaurantId);
+      const receiptPrinter = ownPrinters.length > 0
+        ? await choosePrinter(ownPrinters)
+        : printers.find((p) => p.isPrimary && p.isActive);
       // A printer that is off is no reason to hold the till: the sale is saved and the receipt can be printed again from the receipts list.
       if (receiptPrinter) await handlePrintReceiptToPrinter(receiptPrinter, r, { quiet: true });
       else {
         setReceipt(r);
-        maybeAutoPrint(true);
+        if (ownPrinters.length === 0) maybeAutoPrint(true);
       }
       if (branding?.printKitchenOnPayment === true && printerGroups.length > 0) {
         for (const group of printerGroups) {
@@ -3268,6 +3279,8 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {printerChoiceDialog}
 
       {/* Size dialog: the waiter picks the size of a product sold in sizes */}
       <Dialog open={sizeDialogItem !== null} onOpenChange={(open) => !open && setSizeDialogItem(null)}>

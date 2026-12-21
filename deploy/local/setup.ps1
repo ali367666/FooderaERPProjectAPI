@@ -7,7 +7,12 @@ param(
     [string]$Root = "C:\Foodera",
     [int]$DbPort = 5432,
     # Only when a printer or scale is plugged into this computer by USB or COM.
-    [switch]$WithDeviceAgent
+    [switch]$WithDeviceAgent,
+    # For an unattended installation (tests); otherwise the administrator is asked for.
+    [string]$AdminUser,
+    [string]$AdminEmail,
+    [string]$AdminName,
+    [string]$AdminPassword
 )
 
 . (Join-Path $PSScriptRoot "common.ps1")
@@ -22,11 +27,16 @@ foreach ($port in $DbPort, $ApiPort, $WebPort) {
 }
 
 Write-Host "Platforma administratorunun hesabı yaradılacaq." -ForegroundColor Cyan
-$adminUser = Read-Host "İstifadəçi adı"
-$adminEmail = Read-Host "E-poçt"
-$adminName = Read-Host "Ad, soyad"
-$secure = Read-Host "Parol (ən azı 6 simvol, hərf və rəqəm)" -AsSecureString
-$adminPassword = (New-Object System.Net.NetworkCredential("", $secure)).Password
+if ($AdminUser) {
+    $adminUser = $AdminUser; $adminEmail = $AdminEmail; $adminName = $AdminName; $adminPassword = $AdminPassword
+}
+else {
+    $adminUser = Read-Host "İstifadəçi adı"
+    $adminEmail = Read-Host "E-poçt"
+    $adminName = Read-Host "Ad, soyad"
+    $secure = Read-Host "Parol (ən azı 6 simvol, hərf və rəqəm)" -AsSecureString
+    $adminPassword = (New-Object System.Net.NetworkCredential("", $secure)).Password
+}
 if (-not $adminUser -or -not $adminEmail -or $adminPassword.Length -lt 6 -or $adminPassword -notmatch "\d" -or $adminPassword -cnotmatch "[a-zəğıöşüç]") {
     throw "Ad, e-poçt boş olmamalı; parolda ən azı 6 simvol, kiçik hərf və rəqəm olmalıdır."
 }
@@ -43,7 +53,7 @@ New-Item -ItemType Directory -Force -Path $Root | Out-Null
 foreach ($folder in "api", "agent", "web", "node", "pgsql") {
     Copy-Item (Join-Path $PSScriptRoot $folder) (Join-Path $Root $folder) -Recurse -Force
 }
-foreach ($script in "common.ps1", "backup.ps1", "version.txt") { Copy-Item (Join-Path $PSScriptRoot $script) $Root -Force }
+foreach ($script in "common.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1", "version.txt") { Copy-Item (Join-Path $PSScriptRoot $script) $Root -Force }
 
 $data = Join-Path $Root "data"
 $pgData = Join-Path $data "pg"
@@ -62,9 +72,8 @@ Invoke-Tool icacls @($Root, "/inheritance:r", "/grant:r", "${admins}:(OI)(CI)F",
 foreach ($private in $data, (Join-Path $Root "config")) {
     Invoke-Tool icacls @($private, "/inheritance:r", "/grant:r", "${admins}:(OI)(CI)F", "${system}:(OI)(CI)F", "/Q")
 }
-Invoke-Tool icacls @((Join-Path $Root "config"), "/grant", "${localService}:(OI)(CI)R", "/Q")
-Invoke-Tool icacls @($data, "/grant", "${localService}:RX", "${networkService}:RX", "/Q")
-foreach ($writable in $files, $keys, $logs) { Invoke-Tool icacls @($writable, "/grant", "${localService}:(OI)(CI)M", "/Q") }
+# What the API itself may read and write is granted below (Protect-Installation), once its service exists.
+Invoke-Tool icacls @($data, "/grant", "${networkService}:RX", "/Q")
 # initdb drops the administrator rights of whoever runs it, so that account needs the folder by name.
 Invoke-Tool icacls @($pgData, "/grant", "${networkService}:(OI)(CI)M", "${me}:(OI)(CI)F", "/Q")
 
@@ -118,17 +127,18 @@ $settings = [ordered]@{
 }
 [IO.File]::WriteAllText($config, ($settings | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding($false)))
 
-Enable-Updates $Root $PSScriptRoot
-
 Write-Host "Xidmətlər qurulur..." -ForegroundColor Cyan
 Invoke-Tool sc.exe @("create", $ApiService, "binPath=", "`"$Root\api\API.exe`"", "start=", "auto",
-    "obj=", "NT AUTHORITY\LocalService", "depend=", $PostgresService, "DisplayName=", "Foodera API")
+    "obj=", "NT SERVICE\$ApiService", "depend=", $PostgresService, "DisplayName=", "Foodera API")
 Invoke-Tool sc.exe @("failure", $ApiService, "reset=", "86400", "actions=", "restart/5000/restart/15000/restart/60000")
 
 if ($WithDeviceAgent) {
     Invoke-Tool sc.exe @("create", $AgentService, "binPath=", "`"$Root\agent\Foodera.DeviceAgent.exe`"", "start=", "auto", "DisplayName=", "Foodera cihaz proqramı")
     Invoke-Tool sc.exe @("failure", $AgentService, "reset=", "86400", "actions=", "restart/5000/restart/15000/restart/60000")
 }
+
+Enable-Updates $Root $PSScriptRoot
+Protect-Installation $Root
 
 $action = New-ScheduledTaskAction -Execute "$Root\node\node.exe" -Argument "`"$Root\web\server.js`"" -WorkingDirectory "$Root\web"
 $trigger = New-ScheduledTaskTrigger -AtStartup
@@ -137,12 +147,16 @@ $principal = New-ScheduledTaskPrincipal -UserId "S-1-5-19" -LogonType ServiceAcc
 $taskSettings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName $WebTask -Action $action -Trigger $trigger -Principal $principal -Settings $taskSettings -Force | Out-Null
 
-New-NetFirewallRule -DisplayName "Foodera" -Direction Inbound -Protocol TCP -LocalPort $ApiPort, $WebPort -Action Allow -Profile Private, Domain | Out-Null
+New-NetFirewallRule -DisplayName "Foodera" -Direction Inbound -Protocol TCP -LocalPort $ApiPort, $WebPort -Action Allow -Profile Private, Domain -RemoteAddress LocalSubnet | Out-Null
 
 Start-Foodera $Root
 if (-not (Test-Answer "http://localhost:$ApiPort/")) { throw "API açılmadı. Log: $logs" }
 if (-not (Test-Answer "http://localhost:$WebPort/")) { throw "Veb tətbiq açılmadı." }
 
+# The first administrator exists now; its password is not kept in the settings.
+Remove-SeedPassword $Root
+
+& (Join-Path $Root "new-backup-key.ps1") -Root $Root
 & (Join-Path $Root "backup.ps1") -Schedule
 
 $ip = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address.IPAddress

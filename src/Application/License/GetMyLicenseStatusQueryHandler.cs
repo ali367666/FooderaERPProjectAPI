@@ -14,8 +14,11 @@ public class GetMyLicenseStatusQueryHandler : IRequestHandler<GetMyLicenseStatus
     private readonly ICurrentUserService _currentUser;
     private readonly IDeploymentInfo _deployment;
 
-    public GetMyLicenseStatusQueryHandler(ILicenseRepository repo, ICurrentUserService currentUser, IDeploymentInfo deployment)
+    private readonly ILicenseKeyCheck _licenseKey;
+
+    public GetMyLicenseStatusQueryHandler(ILicenseRepository repo, ICurrentUserService currentUser, IDeploymentInfo deployment, ILicenseKeyCheck licenseKey)
     {
+        _licenseKey = licenseKey;
         _repo = repo;
         _currentUser = currentUser;
         _deployment = deployment;
@@ -27,6 +30,13 @@ public class GetMyLicenseStatusQueryHandler : IRequestHandler<GetMyLicenseStatus
         var license = await _repo.GetByCompanyIdAsync(companyId, cancellationToken);
         var response = new LicenseStatusResponse { IsLocalInstallation = _deployment.IsLocal };
         LicenseMapping.Fill(response, license, companyId, DateTime.UtcNow);
+        // On a restaurant's server the screen says what the gate decides, not what the date column claims.
+        if (_deployment.IsLocal)
+        {
+            response.LicenseKeyValid = await _licenseKey.IsValidAsync(license, cancellationToken);
+            if (!response.LicenseKeyValid)
+                response.DaysLeft = 0;
+        }
 
         if (!string.IsNullOrWhiteSpace(request.DeviceKey))
         {

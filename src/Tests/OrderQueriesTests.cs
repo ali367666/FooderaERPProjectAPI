@@ -178,8 +178,8 @@ public class OrderQueriesTests
     {
         AddOrder(1, company: 2);
 
-        await Assert.ThrowsAsync<Exception>(() => One().Handle(new GetOrderByIdQuery(1), default));
-        await Assert.ThrowsAsync<Exception>(() => One().Handle(new GetOrderByIdQuery(99), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => One().Handle(new GetOrderByIdQuery(1), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => One().Handle(new GetOrderByIdQuery(99), default));
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public class OrderQueriesTests
         AddOrder(2, waiter: 2);
 
         Assert.Equal(1, (await One().Handle(new GetOrderByIdQuery(1), default)).Id);
-        await Assert.ThrowsAsync<Exception>(() => One().Handle(new GetOrderByIdQuery(2), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => One().Handle(new GetOrderByIdQuery(2), default));
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public class OrderQueriesTests
         _user.UserId.Returns(99);
         AddOrder(1);
 
-        await Assert.ThrowsAsync<Exception>(() => One().Handle(new GetOrderByIdQuery(1), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => One().Handle(new GetOrderByIdQuery(1), default));
     }
 
     [Fact]

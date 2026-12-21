@@ -1,3 +1,4 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Orders.Dtos;
@@ -28,17 +29,17 @@ public class StopTimeBasedLineCommandHandler : IRequestHandler<StopTimeBasedLine
 
         var line = await _orderLineRepository.GetByIdAsync(request.OrderLineId, companyId, cancellationToken);
         if (line is null)
-            throw new Exception("Order line tapılmadı.");
+            throw new NotFoundException("Order line tapılmadı.");
 
         var order = await _orderRepository.GetByIdAsync(line.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         if (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
-            throw new Exception("Bu sifarişin line-ı dəyişdirilə bilməz.");
+            throw new BadRequestException("Bu sifarişin line-ı dəyişdirilə bilməz.");
 
         if (line.TimeBasedStartedAt is null || line.TimeBasedStoppedAt is not null)
-            throw new Exception("Taymer başladılmayıb.");
+            throw new BadRequestException("Taymer başladılmayıb.");
 
         var stoppedAt = DateTime.UtcNow;
         var elapsedHours = (decimal)(stoppedAt - line.TimeBasedStartedAt.Value).TotalHours;
@@ -58,7 +59,7 @@ public class StopTimeBasedLineCommandHandler : IRequestHandler<StopTimeBasedLine
 
         var updatedOrder = await _orderRepository.GetByIdAsync(order.Id, companyId, cancellationToken);
         if (updatedOrder is null)
-            throw new Exception("Yenilənmiş sifariş tapılmadı.");
+            throw new NotFoundException("Yenilənmiş sifariş tapılmadı.");
 
         return new OrderResponse
         {

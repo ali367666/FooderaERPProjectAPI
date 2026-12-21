@@ -11,7 +11,7 @@ public interface IUserRepository
     /// <summary>The SuperAdmin account(s) of the company that has this company code.</summary>
     Task<List<User>> GetCompanySuperAdminsByCompanyCodeAsync(string companyCode, CancellationToken cancellationToken);
 
-    Task<User?> GetByRfidCardIdAsync(string rfidCardId, CancellationToken cancellationToken);
+    Task<User?> GetByRfidCardIdAsync(int companyId, string rfidCardId, CancellationToken cancellationToken);
 
     Task<bool> HasRotatingPinRoleAsync(int userId, CancellationToken cancellationToken);
     Task<bool> HasPermissionAsync(int userId, string permission, CancellationToken cancellationToken);

@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces;
+﻿using Application.Common.Exceptions;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -75,7 +76,7 @@ public class NotificationService : INotificationService
             cancellationToken);
 
         if (notification is null)
-            throw new Exception("Notification tapılmadı.");
+            throw new NotFoundException("Notification tapılmadı.");
 
         if (notification.IsRead)
             return;

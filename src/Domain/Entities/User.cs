@@ -21,6 +21,7 @@ public class User : IdentityUser<int>
     public bool IsActive { get; set; } = true;
     public string? Code { get; set; }
 
+    /// <summary>Like <see cref="Code"/>, holds only a keyed hash — never the card number itself.</summary>
     public string? RfidCardId { get; set; }
 
     public bool CanAccessAdminPanel { get; set; } = true;

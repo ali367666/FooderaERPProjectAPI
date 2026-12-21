@@ -13,8 +13,11 @@ public class PairServerCommandHandler : IRequestHandler<PairServerCommand, PairS
     private readonly IBranchServerRepository _servers;
     private readonly IDeploymentInfo _deployment;
 
-    public PairServerCommandHandler(IBranchServerRepository servers, IDeploymentInfo deployment)
+    private readonly IStaffSecretHasher _staff;
+
+    public PairServerCommandHandler(IBranchServerRepository servers, IDeploymentInfo deployment, IStaffSecretHasher staff)
     {
+        _staff = staff;
         _servers = servers;
         _deployment = deployment;
     }
@@ -63,6 +66,7 @@ public class PairServerCommandHandler : IRequestHandler<PairServerCommand, PairS
             CompanyId = server.CompanyId,
             RestaurantId = server.RestaurantId,
             RestaurantName = code.Restaurant.Name,
+            StaffKey = await _staff.ExportCompanyKeyAsync(server.CompanyId, cancellationToken),
             IdBlocks = blocks
         };
     }

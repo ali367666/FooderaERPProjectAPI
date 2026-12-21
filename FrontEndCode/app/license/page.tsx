@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { importLicenseKey } from "@/lib/services/license-service";
 import { clearStoredAuth } from "@/lib/auth-client";
+import { EntryLockScreen } from "@/components/license/entry-lock-screen";
+import { useEntryLock } from "@/hooks/use-entry-lock";
+import { KeyEntryLockedError } from "@/lib/key-entry-locked-error";
 
 function LicenseKeyForm() {
   const router = useRouter();
@@ -16,6 +19,7 @@ function LicenseKeyForm() {
   const [key, setKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { locked, countdown, lockFor } = useEntryLock();
   const [activatedUntil, setActivatedUntil] = useState<string | null>(null);
 
   const handleSubmit = async () => {
@@ -30,11 +34,14 @@ function LicenseKeyForm() {
       setActivatedUntil(status.licenseKeyExpiresAtUtc);
       setTimeout(() => router.replace(next.startsWith("/") ? next : "/dashboard"), 1500);
     } catch (e) {
+      if (e instanceof KeyEntryLockedError) lockFor(e.retryAfterSeconds);
       setError(e instanceof Error ? e.message : "Lisenziya açarı qəbul edilmədi.");
     } finally {
       setSaving(false);
     }
   };
+
+  if (locked) return <EntryLockScreen countdown={countdown} />;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">

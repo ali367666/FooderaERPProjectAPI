@@ -25,10 +25,15 @@ if ((Get-Location).Path.StartsWith($full, [StringComparison]::OrdinalIgnoreCase)
 Write-Host "Bu kompüterdən Foodera BÜTÜN MƏLUMATLARI ilə silinəcək: $Root" -ForegroundColor Red
 if ((Read-Host "Davam etmək üçün SIL yazın") -cne "SIL") { Write-Host "Heç nə silinmədi."; return }
 
+# A half-removed installation (its database service already gone) cannot be backed up: go on and remove the rest.
+if (-not $NoBackup -and -not (Get-Service $PostgresService -ErrorAction SilentlyContinue)) {
+    Write-Host "Verilənlər bazası xidməti yoxdur: ehtiyat nüsxə alınmır, qalan hissə silinir." -ForegroundColor Yellow
+    $NoBackup = $true
+}
 if (-not $NoBackup -and (Test-Path (Join-Path $Root "config\appsettings.Local.json"))) {
     Write-Host "Son ehtiyat nüsxə alınır..." -ForegroundColor Cyan
     Start-Service $PostgresService
-    & (Join-Path $PSScriptRoot "backup.ps1") -Root $Root
+    & (Join-Path $PSScriptRoot "backup.ps1") -Root $Root -KeepPlain
     # It holds the settings with their passwords: delete it once it is no longer needed.
     $desktop = Join-Path ([Environment]::GetFolderPath("Desktop")) "Foodera-son-nusxe"
     New-Item -ItemType Directory -Force -Path $desktop | Out-Null

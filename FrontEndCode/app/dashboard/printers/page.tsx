@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { MonitorPrintersCard } from "@/components/printers/monitor-printers-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Plus, Trash2 } from "lucide-react";
@@ -414,6 +415,8 @@ export default function PrintersPage() {
           ))}
         </select>
       </div>
+
+      {!loading && restaurantId && <MonitorPrintersCard restaurantId={Number(restaurantId)} printers={printers} />}
 
       {loading ? (
         <div className="text-sm text-muted-foreground">Yüklənir…</div>

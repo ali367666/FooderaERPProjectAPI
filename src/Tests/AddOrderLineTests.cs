@@ -210,7 +210,7 @@ public class AddOrderLineTests
     {
         var order = Open(status);
         var f = new Fixture(order, Item());
-        await Assert.ThrowsAsync<Exception>(() => f.Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => f.Handler().Handle(Cmd(), default));
         Assert.Empty(order.Lines);
         await f.Orders.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -226,7 +226,7 @@ public class AddOrderLineTests
     [Fact]
     public async Task A_missing_order_or_menu_item_is_refused()
     {
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(null, Item()).Handler().Handle(Cmd(), default));
-        await Assert.ThrowsAsync<Exception>(() => new Fixture(Open(), null).Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(null, Item()).Handler().Handle(Cmd(), default));
+        await Assert.ThrowsAnyAsync<Exception>(() => new Fixture(Open(), null).Handler().Handle(Cmd(), default));
     }
 }

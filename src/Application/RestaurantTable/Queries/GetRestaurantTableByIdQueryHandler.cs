@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces;
+﻿using Application.Common.Exceptions;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.RestaurantTables.Dtos;
 using MediatR;
@@ -30,7 +31,7 @@ public class GetRestaurantTableByIdQueryHandler
             cancellationToken);
 
         if (table is null)
-            throw new Exception("Masa tapılmadı.");
+            throw new NotFoundException("Masa tapılmadı.");
 
         var taken = await _orderRepository.GetTableIdsWithOpenOrderAsync(
             new[] { table.Id }, _currentUserService.CompanyId, cancellationToken);

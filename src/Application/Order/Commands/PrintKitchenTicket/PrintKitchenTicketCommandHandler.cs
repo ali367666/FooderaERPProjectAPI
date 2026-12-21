@@ -47,13 +47,13 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
 
         var order = await _orderRepository.GetByIdAsync(request.OrderId, companyId, cancellationToken);
         if (order is null)
-            throw new Exception("Sifariş tapılmadı.");
+            throw new NotFoundException("Sifariş tapılmadı.");
 
         var settings = await _companySettingsRepository.GetByCompanyIdAsync(companyId, cancellationToken);
         var isOnHold = order.HoldUntilUtc is not null;
 
         if (isOnHold && settings?.PrintKitchenOnHold != true)
-            throw new Exception("Sifariş gözlədədir — mətbəxə göndərmək üçün əvvəlcə gözləməni ləğv edin.");
+            throw new BadRequestException("Sifariş gözlədədir — mətbəxə göndərmək üçün əvvəlcə gözləməni ləğv edin.");
 
         // "Ofisiant təsdiqlə" — on a shared terminal the order's own waiter confirms with their code.
         // Kitchen tickets sent automatically after payment are not asked again.
@@ -62,9 +62,9 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
 
         var printer = await _printerRepository.GetByIdAsync(request.PrinterId, companyId, cancellationToken);
         if (printer is null)
-            throw new Exception("Printer tapılmadı.");
+            throw new NotFoundException("Printer tapılmadı.");
         if (!printer.IsActive)
-            throw new Exception("Bu printer deaktivdir.");
+            throw new BadRequestException("Bu printer deaktivdir.");
 
         var linesToPrint = order.Lines
             .DistinctBy(x => x.Id)
