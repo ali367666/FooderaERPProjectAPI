@@ -255,6 +255,19 @@ export default function PosOrderPage() {
     if (!el) return;
     el.scrollBy({ top: direction * Math.max(el.clientHeight - 60, 60), behavior: "smooth" });
   };
+  /** The picked category moves to the top of the column (to the start of the row on small screens). */
+  const bringCategoryToTop = (button: HTMLElement) => {
+    const el = categoryScrollRef.current;
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    const target = button.getBoundingClientRect();
+    const gap = 8; // the column's p-2
+    el.scrollTo({
+      top: el.scrollTop + target.top - box.top - gap,
+      left: el.scrollLeft + target.left - box.left - gap,
+      behavior: "smooth",
+    });
+  };
   const canCreateReservation = useHasPermission("Reservation.Create");
 
   const isStoreMode = branding?.moduleDataSecimi === true;
@@ -2749,7 +2762,8 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
               const categoryButton = (
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    bringCategoryToTop(e.currentTarget);
                     setActiveCategoryId(cat.id);
                     setActiveSubCategoryId(null);
                     setProductSearch("");

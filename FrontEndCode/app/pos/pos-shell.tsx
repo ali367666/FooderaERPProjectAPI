@@ -2,9 +2,9 @@
 
 import { LicenseStatusBadge } from "@/components/license-status-badge";
 import { FiscalLamp } from "@/components/pos/fiscal-lamp";
+import { PosTabs, type PosTab } from "@/components/pos/pos-tabs";
 import { applyTheme } from "@/lib/theme";
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ChefHat,
@@ -134,6 +134,17 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
     "Pos.ReturnSale": hasReturnSale,
     "Pos.WarehouseAmountChange": hasWarehouseAmountChange,
   };
+  const visibleTabs: PosTab[] = useMemo(
+    () =>
+      TABS.filter((tab) => {
+        if (isStoreMode && tab.hideInStoreMode) return false;
+        if (tab.module && branding && branding[tab.module] === false) return false;
+        return !tab.permission || permissionMap[tab.permission];
+      }).map((tab) => ({ href: tab.href, label: isStoreMode ? tab.storeLabel : tab.label, icon: tab.icon })),
+    // permissionMap is rebuilt every render from these flags.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isStoreMode, branding, hasOrdersView, hasReservationView, hasKitchenView, hasPrintOldReceipt, hasReturnSale, hasWarehouseAmountChange],
+  );
 
   const [shift, setShift] = useState<Shift | null>(null);
   const [shiftDialogOpen, setShiftDialogOpen] = useState(false);
@@ -340,29 +351,10 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
           ) : (
             <>
               {showTabs && (
-                <nav className="flex shrink-0 gap-1 overflow-x-auto border-b bg-background px-3 py-2">
-                  {TABS.filter((tab) => {
-                    if (isStoreMode && tab.hideInStoreMode) return false;
-                    if (tab.module && branding && branding[tab.module] === false) return false;
-                    return !tab.permission || permissionMap[tab.permission];
-                  }).map((tab) => {
-                    const active = pathname === tab.href || (tab.href === "/pos" && pathname === "/pos/reports");
-                    const Icon = tab.icon;
-                    return (
-                      <Link
-                        key={tab.href}
-                        href={tab.href}
-                        className={cn(
-                          "flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                          active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
-                        )}
-                      >
-                        <Icon className="h-4 w-4" />
-                        {isStoreMode ? tab.storeLabel : tab.label}
-                      </Link>
-                    );
-                  })}
-                </nav>
+                <PosTabs
+                  tabs={visibleTabs}
+                  isActive={(href) => pathname === href || (href === "/pos" && pathname === "/pos/reports")}
+                />
               )}
               <main className="min-h-0 flex-1 overflow-auto">{children}</main>
             </>

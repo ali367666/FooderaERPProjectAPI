@@ -47,6 +47,7 @@ public class UpdateRestaurantSectionCommandHandler : IRequestHandler<UpdateResta
             Name = section.Name,
             IsActive = section.IsActive,
             IsBanquet = section.IsBanquet,
+            PosTileSize = section.PosTileSize,
             Type = section.Type
         };
     }

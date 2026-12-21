@@ -58,6 +58,7 @@ public class CreateRestaurantSectionCommandHandler : IRequestHandler<CreateResta
             Name = section.Name,
             IsActive = section.IsActive,
             IsBanquet = section.IsBanquet,
+            PosTileSize = section.PosTileSize,
             Type = section.Type
         };
     }

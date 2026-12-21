@@ -864,6 +864,10 @@ function PosLoginView({
             aria-hidden
             tabIndex={-1}
             autoComplete="off"
+            // This field only listens for the card reader and a hardware keyboard; the PIN is typed on the page's own
+            // keypad. Without these, every refocus pops the OS touch keyboard up on a touch-screen POS.
+            inputMode="none"
+            {...{ virtualkeyboardpolicy: "manual" }}
             onChange={(e) => {
               rfidBufferRef.current = e.target.value;
             }}

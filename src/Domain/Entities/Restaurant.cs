@@ -20,4 +20,7 @@ public class Restaurant : CompanyEntity<int>
 
     /// <summary>The company's head-office seat, opened with the company so the POS, tables and store sales have a place to work. It is not a branch: branch pickers leave it out. One per company.</summary>
     public bool IsHeadOffice { get; set; }
+
+    /// <summary>Size of the table tiles in the POS's "Hamısı" (every hall) view (0.5–1.5); null: fit every table on the screen. Each hall has its own (RestaurantSection.PosTileSize).</summary>
+    public decimal? PosAllHallsTileSize { get; set; }
 }

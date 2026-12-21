@@ -79,6 +79,47 @@ public class TableAndSectionTests
     }
 
     [Fact]
+    public async Task The_pos_tile_size_of_a_hall_is_kept_cleared_back_to_auto_and_refused_out_of_range()
+    {
+        var s = new RestaurantSection { Id = 5, CompanyId = 1, RestaurantId = 2, Name = "Zal", IsBanquet = true };
+        _sections.GetByIdAsync(5, 1, Arg.Any<CancellationToken>()).Returns(s);
+        var h = new SetRestaurantSectionPosTileSizeCommandHandler(_sections, _user);
+
+        var r = await h.Handle(new SetRestaurantSectionPosTileSizeCommand(5, 0.8m), default);
+        Assert.Equal(0.8m, s.PosTileSize);
+        Assert.Equal(0.8m, r.PosTileSize);
+        Assert.True(s.IsBanquet);
+
+        await h.Handle(new SetRestaurantSectionPosTileSizeCommand(5, null), default);
+        Assert.Null(s.PosTileSize);
+
+        await Assert.ThrowsAsync<BadRequestException>(() => h.Handle(new SetRestaurantSectionPosTileSizeCommand(5, 0.4m), default));
+        await Assert.ThrowsAsync<BadRequestException>(() => h.Handle(new SetRestaurantSectionPosTileSizeCommand(5, 1.6m), default));
+        await Assert.ThrowsAsync<NotFoundException>(() => h.Handle(new SetRestaurantSectionPosTileSizeCommand(9, 1m), default));
+        Assert.Null(s.PosTileSize);
+    }
+
+    [Fact]
+    public async Task The_pos_tile_size_of_the_all_halls_view_is_kept_on_the_branch_and_refused_for_another_company()
+    {
+        var branch = new Restaurant { Id = 2, CompanyId = 1 };
+        _restaurants.GetByIdAsync(2, Arg.Any<CancellationToken>()).Returns(branch);
+        var set = new SetPosAllHallsTileSizeCommandHandler(_restaurants, _user);
+        var get = new Application.RestaurantSection.Queries.GetPosAllHallsTileSizeQueryHandler(_restaurants, _user);
+
+        await set.Handle(new SetPosAllHallsTileSizeCommand(2, 0.7m), default);
+        Assert.Equal(0.7m, branch.PosAllHallsTileSize);
+        Assert.Equal(0.7m, (await get.Handle(new Application.RestaurantSection.Queries.GetPosAllHallsTileSizeQuery(2), default)).Size);
+
+        await set.Handle(new SetPosAllHallsTileSizeCommand(2, null), default);
+        Assert.Null(branch.PosAllHallsTileSize);
+
+        await Assert.ThrowsAsync<BadRequestException>(() => set.Handle(new SetPosAllHallsTileSizeCommand(2, 2m), default));
+        // Branch 3 belongs to company 2.
+        await Assert.ThrowsAsync<NotFoundException>(() => set.Handle(new SetPosAllHallsTileSizeCommand(3, 1m), default));
+    }
+
+    [Fact]
     public async Task Deleting_a_section_frees_its_tables_first()
     {
         var s = new RestaurantSection { Id = 5, CompanyId = 1, RestaurantId = 2 };

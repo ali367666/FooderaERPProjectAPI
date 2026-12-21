@@ -29,6 +29,9 @@ public class RestaurantSectionConfiguration : IEntityTypeConfiguration<Restauran
             .IsRequired()
             .HasDefaultValue(false);
 
+        builder.Property(x => x.PosTileSize)
+            .HasPrecision(4, 2);
+
         builder.HasOne(x => x.Restaurant)
             .WithMany()
             .HasForeignKey(x => x.RestaurantId)
