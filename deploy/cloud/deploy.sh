@@ -78,8 +78,6 @@ settings = {
     "App": {"PublicApiUrl": f"https://{domain}"},
     "Cors": {"Origins": [f"https://{domain}"]},
     "ForwardedHeaders": {"KnownProxies": ["172.30.0.10"]},
-    # Replaces the second log target of appsettings.json (a Seq server, which is not installed here).
-    "Serilog": {"WriteTo": {"1": {"Name": "Console"}}},
     "Seed": {"SuperAdminUserName": e["ADMIN_USER"], "SuperAdminEmail": e["ADMIN_EMAIL"],
              "SuperAdminFullName": e["ADMIN_NAME"], "SuperAdminPassword": e["ADMIN_PASSWORD"]},
 }
@@ -92,6 +90,18 @@ elif [ -n "$(compose ps -q db)" ]; then
   echo "== Yeniləmədən əvvəl ehtiyat nüsxə"
   BASE_DIR="$BASE_DIR" bash "$HERE/backup.sh"
 fi
+
+# Servers set up earlier were told to log to the screen a second time, which wrote every line twice.
+python3 - "$CONFIG" <<'PY'
+import json, sys
+path = sys.argv[1]
+with open(path) as source:
+    settings = json.load(source)
+if settings.get("Serilog") == {"WriteTo": {"1": {"Name": "Console"}}}:
+    del settings["Serilog"]
+    with open(path, "w") as out:
+        json.dump(settings, out, indent=2)
+PY
 
 echo "== Proqram yığılır və açılır (ilk dəfə 5-15 dəqiqə)"
 compose up -d --build
