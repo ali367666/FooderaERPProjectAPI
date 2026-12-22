@@ -197,7 +197,7 @@ describe("licenses", () => {
     expect((await importLicenseKey("K")).licenseKeyValid).toBe(true);
     expect(mocked.post).toHaveBeenLastCalledWith("/Licenses/import", { licenseKey: "K" });
     mocked.post.mockResolvedValueOnce({ data: { deviceKey: "dk", deviceName: "dn" } });
-    expect(await registerDevice("c", "dn")).toEqual({ deviceKey: "dk", deviceName: "dn" });
+    expect(await registerDevice("c", "dn")).toEqual({ deviceKey: "dk", deviceName: "dn", monitor: null });
   });
 });
 

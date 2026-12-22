@@ -24,10 +24,13 @@ public class RegisterDeviceCommandHandler : IRequestHandler<RegisterDeviceComman
     private readonly ILicenseKeyVault _vault;
     private readonly IRegistrationThrottle _throttle;
     private readonly ISecurityAlert _alert;
+    private readonly IWorkstationRepository _workstations;
 
     public RegisterDeviceCommandHandler(ILicenseRepository repo, IDeviceAccessService access, IDeploymentInfo deployment,
-        ICompanyRepository companies, ILicenseKeyService keys, ILicenseKeyVault vault, IRegistrationThrottle throttle, ISecurityAlert alert)
+        ICompanyRepository companies, ILicenseKeyService keys, ILicenseKeyVault vault, IRegistrationThrottle throttle, ISecurityAlert alert,
+        IWorkstationRepository workstations)
     {
+        _workstations = workstations;
         _throttle = throttle;
         _alert = alert;
         _deployment = deployment;
@@ -98,7 +101,8 @@ public class RegisterDeviceCommandHandler : IRequestHandler<RegisterDeviceComman
         var device = new TrustedDevice
         {
             CompanyId = company.Id,
-            Name = name,
+            // A key made for a POS terminal names the computer itself; what was typed does not count.
+            Name = payload.MonitorName ?? name,
             KeyHash = SecretHash.Sha256Hex(deviceKey),
             MonitorKeyId = payload.KeyId,
             ProtectedMonitorKey = _vault.Protect(monitorKey),
@@ -111,6 +115,21 @@ public class RegisterDeviceCommandHandler : IRequestHandler<RegisterDeviceComman
         await _repo.SaveChangesAsync(cancellationToken);
         _access.Invalidate(company.Id);
 
-        return new RegisterDeviceResponse { DeviceKey = deviceKey, DeviceName = device.Name, CompanyId = company.Id };
+        var terminal = payload.MonitorName is null
+            ? null
+            : (await _workstations.GetAllByCompanyAsync(company.Id, null, cancellationToken)).FirstOrDefault(x => x.IsActive
+                && string.Equals(x.Name, payload.MonitorName, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(x.Restaurant?.Name, payload.BranchName, StringComparison.OrdinalIgnoreCase));
+
+        return new RegisterDeviceResponse
+        {
+            DeviceKey = deviceKey,
+            DeviceName = device.Name,
+            CompanyId = company.Id,
+            WorkstationId = terminal?.Id,
+            WorkstationName = terminal?.Name,
+            RestaurantId = terminal?.RestaurantId,
+            RestaurantName = terminal?.Restaurant?.Name,
+        };
     }
 }

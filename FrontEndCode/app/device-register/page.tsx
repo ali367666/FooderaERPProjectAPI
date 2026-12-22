@@ -12,6 +12,7 @@ import { EntryLockScreen } from "@/components/license/entry-lock-screen";
 import { useEntryLock } from "@/hooks/use-entry-lock";
 import { KeyEntryLockedError } from "@/lib/key-entry-locked-error";
 import { getDeviceName, storeDevice } from "@/lib/device-key";
+import { monitorNameOfKey } from "@/lib/monitor-key";
 
 function DeviceRegisterForm() {
   const router = useRouter();
@@ -19,7 +20,10 @@ function DeviceRegisterForm() {
   const next = params.get("next") || "/dashboard";
 
   const [code, setCode] = useState("");
-  const [name, setName] = useState(getDeviceName() ?? "");
+  const [typedName, setName] = useState(getDeviceName() ?? "");
+  // A key made for a POS terminal brings the computer's name with it.
+  const keyName = monitorNameOfKey(code);
+  const name = keyName ?? typedName;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { locked, countdown, lockFor } = useEntryLock();
@@ -34,7 +38,7 @@ function DeviceRegisterForm() {
     setSaving(true);
     try {
       const result = await registerDevice(code.trim(), name.trim());
-      storeDevice(result.deviceKey, result.deviceName);
+      storeDevice(result.deviceKey, result.deviceName, result.monitor);
       setDone(true);
       setTimeout(() => router.replace(next.startsWith("/") ? next : "/dashboard"), 1200);
     } catch (e) {
@@ -90,9 +94,11 @@ function DeviceRegisterForm() {
               <Input
                 id="reg-name"
                 value={name}
+                readOnly={keyName !== null}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="məs. Kassa 1, Ofisiant planşeti"
               />
+              {keyName && <p className="text-xs text-muted-foreground">Ad monitor açarından götürüldü.</p>}
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full" disabled={saving}>

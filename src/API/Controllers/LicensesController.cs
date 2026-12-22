@@ -58,6 +58,11 @@ public class LicensesController : ControllerBase
     public async Task<ActionResult<LicenseKeyResponse>> IssueKey(int companyId) =>
         Ok(await _mediator.Send(new IssueLicenseKeyCommand(companyId)));
 
+    [Authorize(Policy = AppPermissions.CompanyUpdate)]
+    [HttpGet("{companyId:int}/monitors")]
+    public async Task<ActionResult<List<CompanyMonitorResponse>>> Monitors(int companyId) =>
+        Ok(await _mediator.Send(new GetCompanyMonitorsQuery(companyId)));
+
     /// <summary>One signed key per monitor of a restaurant's own server.</summary>
     [Authorize(Policy = AppPermissions.CompanyUpdate)]
     [HttpPost("{companyId:int}/monitor-keys")]

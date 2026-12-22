@@ -59,6 +59,7 @@ import {
   type PosTerminalContext,
   type PosTerminalMode,
 } from "@/lib/pos-terminal-client";
+import { getDeviceMonitor } from "@/lib/device-key";
 import {
   lookupCompanyByCode,
   posLogin,
@@ -135,7 +136,22 @@ export default function PosLoginPage() {
   const [branding, setBranding] = useState<CompanySettingsBranding | null>(null);
 
   useEffect(() => {
-    setTerminal(getPosTerminalContext());
+    // A computer registered with the key of a POS terminal is that terminal, whatever was picked before.
+    const saved = getPosTerminalContext();
+    const monitor = getDeviceMonitor();
+    if (saved && monitor && saved.companyId === monitor.companyId && saved.workstationId !== monitor.workstationId) {
+      const own = {
+        ...saved,
+        restaurantId: monitor.restaurantId,
+        restaurantName: monitor.restaurantName,
+        workstationId: monitor.workstationId,
+        workstationName: monitor.workstationName,
+      };
+      savePosTerminalContext(own);
+      setTerminal(own);
+    } else {
+      setTerminal(saved);
+    }
     setTerminalChecked(true);
   }, []);
 
@@ -253,6 +269,12 @@ function TerminalSetupView({
   const chooseMode = (picked: PosTerminalMode) => {
     if (!lookup) return;
     setMode(picked);
+    const monitor = getDeviceMonitor();
+    const own = lookup.workstations.find((x) => x.id === monitor?.workstationId);
+    if (monitor?.companyId === lookup.companyId && own) {
+      finishSetup(lookup.restaurants.find((x) => x.id === monitor.restaurantId) ?? null, own, picked);
+      return;
+    }
     if (lookup.restaurants.length === 0) {
       if (lookup.workstations.length === 0) {
         onDone({
@@ -271,10 +293,14 @@ function TerminalSetupView({
     }
   };
 
-  const finishSetup = (restaurant: RestaurantLookupItem | null, workstation: WorkstationLookupItem | null) => {
+  const finishSetup = (
+    restaurant: RestaurantLookupItem | null,
+    workstation: WorkstationLookupItem | null,
+    picked: PosTerminalMode | null = mode,
+  ) => {
     if (!lookup) return;
     onDone({
-      mode: mode ?? undefined,
+      mode: picked ?? undefined,
       companyId: lookup.companyId,
       companyCode: companyCode.trim(),
       companyName: lookup.companyName,
