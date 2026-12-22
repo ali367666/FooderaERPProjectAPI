@@ -36,6 +36,8 @@ type Props = {
   cardEnabled: boolean;
   creditEnabled: boolean;
   touchScreen: boolean;
+  /** "Pul qalığı paneli": the money handed over and the change. */
+  showChangePanel?: boolean;
   /** "Hesab bölüşdür" — pay item by item, guest by guest. */
   onSplit: () => void;
   /** Called after a payment; `orderClosed` tells whether it settled the whole bill. */
@@ -60,6 +62,7 @@ export function PayDialog({
   cardEnabled,
   creditEnabled,
   touchScreen,
+  showChangePanel = true,
   onSplit,
   onPaid,
   initialMethod = null,
@@ -254,10 +257,15 @@ export function PayDialog({
                     setAmountInput(v);
                     setAmountFresh(fresh);
                   }}
-                  label={view === "Cash" ? "Alınan məbləğ" : view === "Card" ? "Kartla ödənilən məbləğ" : "Borca yazılan məbləğ"}
-                  quickNotes={view === "Cash"}
+                  label={
+                    view === "Cash"
+                      ? showChangePanel ? "Alınan məbləğ" : "Nağd ödənilən məbləğ"
+                      : view === "Card" ? "Kartla ödənilən məbləğ" : "Borca yazılan məbləğ"
+                  }
+                  keypad={touchScreen}
+                  quickNotes={view === "Cash" && showChangePanel}
                   status={
-                    view === "Cash" && isFinal
+                    view === "Cash" && isFinal && showChangePanel
                       ? cashStatus(amount, due)
                       : !isFinal && amount > 0
                         ? {

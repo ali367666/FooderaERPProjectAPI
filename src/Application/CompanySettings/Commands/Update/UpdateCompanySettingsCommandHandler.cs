@@ -76,7 +76,10 @@ public class UpdateCompanySettingsCommandHandler
         settings.TransparencyLevel = dto.TransparencyLevel;
         settings.ProductColor = dto.ProductColor?.Trim();
         settings.FloorLabel = dto.FloorLabel?.Trim();
-        settings.LogoSize = dto.LogoSize;
+        // Kept within what stays readable on the sign-in screen.
+        settings.LogoSize = dto.LogoSize is { } logo ? Math.Clamp(logo, 40, 600) : null;
+        settings.LoginNameFontSize = dto.LoginNameFontSize is { } font ? Math.Clamp(font, 10, 72) : null;
+        settings.LoginNameOpacity = dto.LoginNameOpacity is { } opacity ? Math.Clamp(opacity, 10, 100) : null;
         settings.Slogan = dto.Slogan?.Trim();
         settings.SocialLinks = dto.SocialLinks?.Trim();
         settings.ContactPhoneNumber = dto.ContactPhoneNumber?.Trim();
@@ -105,6 +108,11 @@ public class UpdateCompanySettingsCommandHandler
         settings.ReceiptSimpleShowVat = dto.ReceiptSimpleShowVat;
         settings.ReceiptSimpleShowFooter = dto.ReceiptSimpleShowFooter;
         settings.PrintKitchenShowBusinessName = dto.PrintKitchenShowBusinessName;
+        settings.KitchenShowWaiterName = dto.KitchenShowWaiterName;
+        settings.KitchenShowOrderNumber = dto.KitchenShowOrderNumber;
+        settings.KitchenShowTime = dto.KitchenShowTime;
+        settings.KitchenHeaderText = string.IsNullOrWhiteSpace(dto.KitchenHeaderText) ? null : dto.KitchenHeaderText.Trim();
+        settings.KitchenFooterText = string.IsNullOrWhiteSpace(dto.KitchenFooterText) ? null : dto.KitchenFooterText.Trim();
         settings.ReceiptShowBusinessName = dto.ReceiptShowBusinessName;
         settings.PrintKitchenOnHold = dto.PrintKitchenOnHold;
         settings.PrintTransferDocAuto = dto.PrintTransferDocAuto;

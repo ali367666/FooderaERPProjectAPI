@@ -37,6 +37,8 @@ export type CompanySettings = {
   productColor: string | null;
   floorLabel: string | null;
   logoSize: number | null;
+  loginNameFontSize: number | null;
+  loginNameOpacity: number | null;
   slogan: string | null;
   socialLinks: string | null;
   contactPhoneNumber: string | null;
@@ -112,6 +114,11 @@ export type CompanySettings = {
   askGuestCountOnOpen: boolean;
   singleWaiterMode: boolean;
   defaultVatPercent: number | null;
+  kitchenShowWaiterName: boolean;
+  kitchenShowOrderNumber: boolean;
+  kitchenShowTime: boolean;
+  kitchenHeaderText: string | null;
+  kitchenFooterText: string | null;
 };
 
 export type CompanySettingsInput = Omit<CompanySettings, "id" | "companyId">;
@@ -179,6 +186,8 @@ function normalize(item: unknown): CompanySettings | null {
     productColor: strOrNull("productColor", "ProductColor"),
     floorLabel: strOrNull("floorLabel", "FloorLabel"),
     logoSize: numOrNull("logoSize", "LogoSize"),
+    loginNameFontSize: numOrNull("loginNameFontSize", "LoginNameFontSize"),
+    loginNameOpacity: numOrNull("loginNameOpacity", "LoginNameOpacity"),
     slogan: strOrNull("slogan", "Slogan"),
     socialLinks: strOrNull("socialLinks", "SocialLinks"),
     contactPhoneNumber: strOrNull("contactPhoneNumber", "ContactPhoneNumber"),
@@ -249,6 +258,11 @@ function normalize(item: unknown): CompanySettings | null {
     askGuestCountOnOpen: bool("askGuestCountOnOpen", "AskGuestCountOnOpen"),
     singleWaiterMode: bool("singleWaiterMode", "SingleWaiterMode"),
     defaultVatPercent: numOrNull("defaultVatPercent", "DefaultVatPercent"),
+    kitchenShowWaiterName: bool("kitchenShowWaiterName", "KitchenShowWaiterName", true),
+    kitchenShowOrderNumber: bool("kitchenShowOrderNumber", "KitchenShowOrderNumber", true),
+    kitchenShowTime: bool("kitchenShowTime", "KitchenShowTime", true),
+    kitchenHeaderText: strOrNull("kitchenHeaderText", "KitchenHeaderText"),
+    kitchenFooterText: strOrNull("kitchenFooterText", "KitchenFooterText"),
   };
 }
 
@@ -303,6 +317,8 @@ export type CompanySettingsBranding = {
   transparencyLevel: number | null;
   floorLabel: string | null;
   logoSize: number | null;
+  loginNameFontSize: number | null;
+  loginNameOpacity: number | null;
   socialLinks: string | null;
   slogan: string | null;
   productColor: string | null;
@@ -431,6 +447,8 @@ function normalizeBranding(item: unknown): CompanySettingsBranding {
     transparencyLevel: numOrNull("transparencyLevel", "TransparencyLevel"),
     floorLabel: strOrNull("floorLabel", "FloorLabel"),
     logoSize: numOrNull("logoSize", "LogoSize"),
+    loginNameFontSize: numOrNull("loginNameFontSize", "LoginNameFontSize"),
+    loginNameOpacity: numOrNull("loginNameOpacity", "LoginNameOpacity"),
     socialLinks: strOrNull("socialLinks", "SocialLinks"),
     slogan: strOrNull("slogan", "Slogan"),
     productColor: strOrNull("productColor", "ProductColor"),

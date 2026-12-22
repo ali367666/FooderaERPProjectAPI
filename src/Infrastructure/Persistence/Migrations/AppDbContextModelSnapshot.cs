@@ -564,6 +564,21 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<bool>("KitchenApprovalRequired")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("KitchenFooterText")
+                        .HasColumnType("text");
+
+                    b.Property<string>("KitchenHeaderText")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("KitchenShowOrderNumber")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("KitchenShowTime")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("KitchenShowWaiterName")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -580,6 +595,12 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<string>("LoginLogoUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("LoginNameFontSize")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("LoginNameOpacity")
+                        .HasColumnType("integer");
 
                     b.Property<int?>("LogoSize")
                         .HasColumnType("integer");

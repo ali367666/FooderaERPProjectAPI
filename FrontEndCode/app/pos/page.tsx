@@ -382,8 +382,13 @@ export default function PosTablesPage() {
     }
   };
 
-  // Every table is opened with its guest count; it is changed later from inside the order ("Adam sayı").
+  // With "ask the guest count" on, a table is opened with its count; it is changed later from inside the order
+  // ("Adam sayı"). Off, the table opens straight away.
   const proceedToOpenTable = (table: TableWithOrder) => {
+    if (branding?.askGuestCountOnOpen !== true) {
+      void createOrderForTable(table);
+      return;
+    }
     setGuestCountInput("");
     setGuestCountTable(table);
   };
@@ -941,14 +946,16 @@ export default function PosTablesPage() {
           className="outline-none sm:max-w-sm"
           // No input to focus (it would show a blinking caret): focus the dialog itself so a physical keyboard still works.
           onOpenAutoFocus={(e) => {
+            if (branding?.touchScreenMode !== true) return; // the text box takes the focus
             e.preventDefault();
             (e.currentTarget as HTMLElement | null)?.focus();
           }}
           onKeyDown={(e) => {
-            if (/^\d$/.test(e.key)) {
+            const typingInBox = e.target instanceof HTMLInputElement;
+            if (!typingInBox && /^\d$/.test(e.key)) {
               e.preventDefault();
               setGuestCountInput((v) => (v === "0" ? e.key : v + e.key).slice(0, 3));
-            } else if (e.key === "Backspace") {
+            } else if (!typingInBox && e.key === "Backspace") {
               e.preventDefault();
               setGuestCountInput((v) => v.slice(0, -1));
             } else if (e.key === "Enter" && !(e.target as HTMLElement).closest('[data-slot="dialog-footer"]')) {
@@ -963,9 +970,21 @@ export default function PosTablesPage() {
             <DialogDescription>{guestCountTable?.name} — masanı açmaq üçün adam sayını seçin.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            {/* POS screens have no keyboard: the count is entered through the on-screen numpad. */}
+            {/* A touch screen gets the on-screen numpad; otherwise the count is typed. */}
             <div className="space-y-1.5">
-              <Label>Adam sayı</Label>
+              <Label htmlFor="guestCount">Adam sayı</Label>
+              {branding?.touchScreenMode !== true ? (
+                <Input
+                  id="guestCount"
+                  inputMode="numeric"
+                  autoFocus
+                  autoComplete="off"
+                  value={guestCountInput}
+                  onChange={(e) => setGuestCountInput(e.target.value.replace(/\D/g, "").slice(0, 3))}
+                  className="h-12 text-center text-2xl font-bold"
+                />
+              ) : (
+              <>
               <div
                 aria-live="polite"
                 className={cn(
@@ -979,6 +998,8 @@ export default function PosTablesPage() {
                 value={guestCountInput}
                 onChange={(v) => setGuestCountInput(v.replace(/\D/g, "").slice(0, 3))}
               />
+              </>
+              )}
             </div>
           </div>
           <DialogFooter className="gap-2 sm:gap-2">

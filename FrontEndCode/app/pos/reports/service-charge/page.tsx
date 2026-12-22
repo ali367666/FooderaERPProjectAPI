@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { TouchNumpad } from "@/components/pos/touch-numpad";
 import { PosReportShell } from "@/components/pos/pos-report-shell";
 import { getPosTerminalContext } from "@/lib/pos-terminal-client";
+import { getCompanySettingsBranding } from "@/lib/services/company-settings-service";
 import { getOrders, setOrderServiceCharge, type OrderDto } from "@/lib/services/order-service";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +33,15 @@ function ServiceChargeContent() {
   const [kind, setKind] = useState<"Percent" | "Amount">("Percent");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [touchScreen, setTouchScreen] = useState(false);
+
+  useEffect(() => {
+    const companyId = getPosTerminalContext()?.companyId;
+    if (!companyId) return;
+    getCompanySettingsBranding(companyId)
+      .then((b) => setTouchScreen(b?.touchScreenMode === true))
+      .catch(() => setTouchScreen(false));
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -139,7 +149,7 @@ function ServiceChargeContent() {
             onChange={(e) => setInput(e.target.value)}
             placeholder={kind === "Percent" ? "10" : "0.00"}
           />
-          <TouchNumpad value={input} onChange={setInput} allowDecimal />
+          {touchScreen && <TouchNumpad value={input} onChange={setInput} allowDecimal />}
           <p className="text-sm text-muted-foreground">Servis haqqı: {amount.toFixed(2)} ₼</p>
           <DialogFooter className="gap-2 sm:gap-2">
             {target?.serviceChargeAmount ? (

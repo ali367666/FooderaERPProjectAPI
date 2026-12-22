@@ -16,6 +16,9 @@ public class CompanySettingsBrandingResponse
     public int? TransparencyLevel { get; set; }
     public string? FloorLabel { get; set; }
     public int? LogoSize { get; set; }
+    /// <summary>The company name under the logo on the POS sign-in screen: font size (px) and how solid it is (%).</summary>
+    public int? LoginNameFontSize { get; set; }
+    public int? LoginNameOpacity { get; set; }
     public string? SocialLinks { get; set; }
     public string? Slogan { get; set; }
     public string? ProductColor { get; set; }

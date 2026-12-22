@@ -79,7 +79,6 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
             return 0;
 
         var groupQuantities = settings?.PrintKitchenGroupQuantities ?? false;
-        var showBusinessName = settings?.PrintKitchenShowBusinessName ?? true;
 
         var now = DateTime.UtcNow;
 
@@ -101,8 +100,9 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
         {
             foreach (var ticketLines in tickets)
             {
-                var content = BuildTicketContent(order, ticketLines, now, groupQuantities, showBusinessName, isOnHold, chiefCopyOf: null);
-                await _networkPrinterService.PrintAsync(printer.PrintAddress, printer.Port, content, cancellationToken, printer.Language);
+                var content = BuildTicketContent(order, ticketLines, now, settings, groupQuantities, isOnHold, chiefCopyOf: null);
+                await _networkPrinterService.PrintAsync(printer.PrintAddress, printer.Port, content, cancellationToken, printer.Language,
+                        ReceiptPaper.WidthDots(settings?.ReceiptPaperWidth));
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -119,10 +119,11 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
             var chief = await _printerRepository.GetChiefAsync(companyId, order.RestaurantId, null, cancellationToken);
             if (chief is not null && chief.IsActive && chief.Id != printer.Id)
             {
-                var chiefContent = BuildTicketContent(order, linesToPrint, now, groupQuantities, showBusinessName, isOnHold, chiefCopyOf: printer.Name);
+                var chiefContent = BuildTicketContent(order, linesToPrint, now, settings, groupQuantities, isOnHold, chiefCopyOf: printer.Name);
                 try
                 {
-                    await _networkPrinterService.PrintAsync(chief.PrintAddress, chief.Port, chiefContent, cancellationToken, chief.Language);
+                    await _networkPrinterService.PrintAsync(chief.PrintAddress, chief.Port, chiefContent, cancellationToken, chief.Language,
+                        ReceiptPaper.WidthDots(settings?.ReceiptPaperWidth));
                 }
                 catch
                 {
@@ -160,26 +161,31 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
             throw new BadRequestException("Kod bu sifarişin ofisiantına aid deyil.");
     }
 
+    // The settings page shows the same layout (components/kitchen-ticket-preview.tsx): change the two together.
     private static string BuildTicketContent(
         Domain.Entities.Order order,
         List<Domain.Entities.OrderLine> lines,
         DateTime now,
+        Domain.Entities.CompanySettings? settings,
         bool groupQuantities,
-        bool showBusinessName,
         bool isOnHold,
         string? chiefCopyOf)
     {
         var sb = new StringBuilder();
-        if (showBusinessName)
+        if (settings?.PrintKitchenShowBusinessName ?? true)
             sb.AppendLine(order.Restaurant?.Name ?? "");
+        if (!string.IsNullOrWhiteSpace(settings?.KitchenHeaderText))
+            sb.AppendLine(settings.KitchenHeaderText);
         sb.AppendLine(chiefCopyOf is null ? "MƏTBƏX" : $"ŞEF NÜSXƏSİ ({chiefCopyOf})");
         if (isOnHold)
             sb.AppendLine("*** GÖZLƏMƏDƏ — HAZIRLAMAYIN ***");
         sb.AppendLine(new string('-', 32));
         sb.AppendLine($"Masa: {order.Table?.Name ?? "-"}");
-        sb.AppendLine($"Sifariş: {order.OrderNumber}");
-        sb.AppendLine($"Vaxt: {BusinessTime.FromUtc(now):dd.MM.yyyy HH:mm}");
-        if (order.Waiter is not null)
+        if (settings?.KitchenShowOrderNumber ?? true)
+            sb.AppendLine($"Sifariş: {order.OrderNumber}");
+        if (settings?.KitchenShowTime ?? true)
+            sb.AppendLine($"Vaxt: {BusinessTime.FromUtc(now):dd.MM.yyyy HH:mm}");
+        if (order.Waiter is not null && (settings?.KitchenShowWaiterName ?? true))
             sb.AppendLine($"Ofisiant: {order.Waiter.FirstName} {order.Waiter.LastName}");
         sb.AppendLine(new string('-', 32));
 
@@ -193,6 +199,8 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
         }
 
         sb.AppendLine(new string('-', 32));
+        if (!string.IsNullOrWhiteSpace(settings?.KitchenFooterText))
+            sb.AppendLine(settings.KitchenFooterText);
         return sb.ToString();
     }
 

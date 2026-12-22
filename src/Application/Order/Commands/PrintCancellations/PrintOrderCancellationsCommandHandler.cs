@@ -19,6 +19,7 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
     private readonly IOrderRepository _orderRepository;
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IPrinterRepository _printerRepository;
+    private readonly ICompanySettingsRepository _companySettingsRepository;
     private readonly INetworkPrinterService _networkPrinterService;
     private readonly ICurrentUserService _currentUserService;
 
@@ -28,8 +29,10 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
         IMenuItemRepository menuItemRepository,
         IPrinterRepository printerRepository,
         INetworkPrinterService networkPrinterService,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        ICompanySettingsRepository companySettingsRepository)
     {
+        _companySettingsRepository = companySettingsRepository;
         _cancellationRepository = cancellationRepository;
         _orderRepository = orderRepository;
         _menuItemRepository = menuItemRepository;
@@ -50,6 +53,8 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
             return 0;
 
         // Where each cancelled product goes: the printer its dish is sent to, and the branch's cashier printer.
+        var settings = await _companySettingsRepository.GetByCompanyIdAsync(companyId, cancellationToken);
+        var widthDots = ReceiptPaper.WidthDots(settings?.ReceiptPaperWidth);
         var cashier = await _printerRepository.GetPrimaryAsync(companyId, order.RestaurantId, null, cancellationToken);
         if (cashier is not null && !cashier.IsActive)
             cashier = null;
@@ -87,7 +92,7 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
             try
             {
                 await _networkPrinterService.PrintAsync(
-                    printer.PrintAddress, printer.Port, BuildSlip(order, items, now), cancellationToken, printer.Language);
+                    printer.PrintAddress, printer.Port, BuildSlip(order, items, now), cancellationToken, printer.Language, widthDots);
                 foreach (var item in items)
                     delivered.Add(item.Id);
             }

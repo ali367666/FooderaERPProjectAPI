@@ -226,7 +226,8 @@ public class MoveOrderTableCommandHandler : IRequestHandler<MoveOrderTableComman
             {
                 try
                 {
-                    await _networkPrinterService.PrintAsync(printer.PrintAddress, printer.Port, content, cancellationToken, printer.Language);
+                    await _networkPrinterService.PrintAsync(printer.PrintAddress, printer.Port, content, cancellationToken, printer.Language,
+                        ReceiptPaper.WidthDots(settings.ReceiptPaperWidth));
                 }
                 catch
                 {

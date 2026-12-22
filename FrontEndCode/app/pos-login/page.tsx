@@ -177,6 +177,9 @@ export default function PosLoginPage() {
           terminal={terminal}
           logoUrl={branding?.loginLogoUrl ?? null}
           location={branding?.loginLocation ?? null}
+          logoSize={branding?.logoSize ?? null}
+          nameFontSize={branding?.loginNameFontSize ?? null}
+          nameOpacity={branding?.loginNameOpacity ?? null}
           licenseDaysLeft={branding?.licenseDaysLeft ?? null}
           onChangeTerminal={() => {
             clearPosTerminalContext();
@@ -447,6 +450,9 @@ function PosLoginView({
   terminal,
   logoUrl,
   location,
+  logoSize,
+  nameFontSize,
+  nameOpacity,
   licenseDaysLeft,
   onChangeTerminal,
   onSuccess,
@@ -454,6 +460,9 @@ function PosLoginView({
   terminal: PosTerminalContext;
   logoUrl: string | null;
   location: string | null;
+  logoSize: number | null;
+  nameFontSize: number | null;
+  nameOpacity: number | null;
   licenseDaysLeft: number | null;
   onChangeTerminal: () => void;
   onSuccess: () => void;
@@ -683,18 +692,31 @@ function PosLoginView({
               <img
                 src={logoUrl}
                 alt={terminal.companyName}
-                className="max-h-full w-full max-w-xl flex-1 object-contain lg:max-h-[52vh]"
+                className={
+                  logoSize
+                    ? "max-h-full w-auto max-w-full shrink object-contain"
+                    : "max-h-full w-full max-w-xl flex-1 object-contain lg:max-h-[52vh]"
+                }
+                style={logoSize ? { height: logoSize } : undefined}
               />
             ) : (
               <div className="flex flex-col items-center gap-3 text-center">
-                <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-primary text-primary-foreground shadow-lg lg:h-32 lg:w-32">
+                <div
+                  className="flex h-24 w-24 items-center justify-center rounded-3xl bg-primary text-primary-foreground shadow-lg lg:h-32 lg:w-32"
+                  style={logoSize ? { height: logoSize, width: logoSize } : undefined}
+                >
                   <ChefHat className="h-12 w-12 lg:h-16 lg:w-16" />
                 </div>
                 <p className="text-2xl font-bold tracking-tight text-foreground lg:text-3xl">Foodera</p>
               </div>
             )}
-            <div className="text-center">
-              <p className="text-base font-semibold text-foreground lg:text-lg">{terminal.companyName}</p>
+            <div className="text-center" style={nameOpacity ? { opacity: nameOpacity / 100 } : undefined}>
+              <p
+                className="text-base font-semibold text-foreground lg:text-lg"
+                style={nameFontSize ? { fontSize: nameFontSize, lineHeight: 1.2 } : undefined}
+              >
+                {terminal.companyName}
+              </p>
               {location && (
                 <p className="mt-0.5 inline-flex items-center gap-1 text-sm text-muted-foreground">
                   <MapPin className="h-3.5 w-3.5" />

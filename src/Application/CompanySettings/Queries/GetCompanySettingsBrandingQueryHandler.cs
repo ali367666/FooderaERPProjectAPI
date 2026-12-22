@@ -50,6 +50,8 @@ public class GetCompanySettingsBrandingQueryHandler
                 TransparencyLevel = settings.TransparencyLevel,
                 FloorLabel = settings.FloorLabel,
                 LogoSize = settings.LogoSize,
+                LoginNameFontSize = settings.LoginNameFontSize,
+                LoginNameOpacity = settings.LoginNameOpacity,
                 SocialLinks = settings.SocialLinks,
                 Slogan = settings.Slogan,
                 ProductColor = settings.ProductColor,
