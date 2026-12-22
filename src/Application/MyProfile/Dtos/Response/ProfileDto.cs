@@ -3,6 +3,9 @@ namespace Application.MyProfile.Dtos.Response;
 public class ProfileDto
 {
     public int Id { get; set; }
+
+    /// <summary>False for staff who sign in with their code.</summary>
+    public bool UsesPassword { get; set; }
     public string FullName { get; set; } = default!;
     public string? UserName { get; set; }
     public string? Email { get; set; }

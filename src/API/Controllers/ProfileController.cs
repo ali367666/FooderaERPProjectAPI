@@ -1,4 +1,8 @@
+using API.Extensions;
 using Application.Common.Responce;
+using Application.MyProfile.Commands.ChangeMyPassword;
+using Application.MyProfile.Commands.UpdateMyProfile;
+using Application.MyProfile.Dtos.Request;
 using Application.MyProfile.Commands.RemoveMyAvatar;
 using Application.MyProfile.Commands.UploadMyAvatar;
 using Application.MyProfile.Dtos.Response;
@@ -6,6 +10,7 @@ using Application.MyProfile.Queries.GetMyProfile;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -38,6 +43,21 @@ public class ProfileController : ControllerBase
         if (profile is null)
             return NotFound(BaseResponse<ProfileDto>.Fail("İstifadəçi tapılmadı."));
         return Ok(BaseResponse<ProfileDto>.Ok(profile));
+    }
+
+    [HttpPut]
+    public async Task<IActionResult> Update([FromBody] UpdateMyProfileRequest request, CancellationToken cancellationToken)
+    {
+        await _mediator.Send(new UpdateMyProfileCommand(request), cancellationToken);
+        return Ok(BaseResponse.Ok("Məlumatlar yadda saxlanıldı."));
+    }
+
+    [EnableRateLimiting(RateLimitingExtensions.Secret)]
+    [HttpPost("password")]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangeMyPasswordRequest request, CancellationToken cancellationToken)
+    {
+        await _mediator.Send(new ChangeMyPasswordCommand(request), cancellationToken);
+        return Ok(BaseResponse.Ok("Parol dəyişdirildi."));
     }
 
     [HttpPost("avatar")]

@@ -146,7 +146,9 @@ public class ControllerSecurityTests
         "NotificationsController.MarkRead",
         "NotificationsController.MarkUnread",
         "OrdersController.Submit",
+        "ProfileController.ChangePassword",            // a user's own password, with the current one
         "ProfileController.RemoveAvatar",              // a user's own profile
+        "ProfileController.Update",
         "ProfileController.UploadAvatar",
         "ReservationsController.ChangeStatus",   // the handler asks for Confirm or Cancel by the action
         "SyncController.Connect",                      // the handler lets only the SuperAdmin

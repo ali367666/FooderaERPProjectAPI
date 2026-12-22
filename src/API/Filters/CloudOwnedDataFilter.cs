@@ -30,7 +30,7 @@ public class CloudOwnedDataFilter : IAsyncActionFilter
     // Writes to the cloud's data that sit in controllers otherwise used for selling.
     private static readonly HashSet<string> OtherActions = new(StringComparer.OrdinalIgnoreCase)
     {
-        "CashMovements.AddCategory", "CashMovements.DeleteCategory", "Profile.UploadAvatar", "Profile.RemoveAvatar",
+        "CashMovements.AddCategory", "CashMovements.DeleteCategory", "Profile.UploadAvatar", "Profile.RemoveAvatar", "Profile.Update", "Profile.ChangePassword",
     };
 
     private readonly IMediator _mediator;

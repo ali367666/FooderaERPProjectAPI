@@ -1,11 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, Loader2, Trash2 } from "lucide-react";
+import { Camera, KeyRound, Loader2, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileAvatar } from "@/components/profile/profile-avatar";
+import { ProfileEditDialog } from "@/components/profile/profile-edit-dialog";
+import { ChangePasswordDialog } from "@/components/profile/change-password-dialog";
 import { useMyProfile } from "@/contexts/my-profile-context";
 import { removeMyAvatar, uploadMyAvatar } from "@/lib/services/profile-service";
 import { roleDisplayName } from "@/lib/role-labels";
@@ -37,6 +39,8 @@ export default function ProfilePage() {
   const { profile, loading, error, reload, setAvatarUrl } = useMyProfile();
   const inputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
@@ -114,6 +118,16 @@ export default function ProfilePage() {
                   Şəkli sil
                 </Button>
               )}
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                <Pencil />
+                Məlumatları dəyiş
+              </Button>
+              {profile.usesPassword && (
+                <Button variant="outline" onClick={() => setChangingPassword(true)}>
+                  <KeyRound />
+                  Parolu dəyiş
+                </Button>
+              )}
             </div>
             <p className="mt-2 text-xs text-muted-foreground">JPG, PNG və ya WEBP, ən çox 5MB.</p>
             <input
@@ -158,6 +172,9 @@ export default function ProfilePage() {
           ]}
         />
       </div>
+
+      <ProfileEditDialog open={editing} onOpenChange={setEditing} profile={profile} onSaved={() => void reload()} />
+      {changingPassword && <ChangePasswordDialog open onOpenChange={setChangingPassword} />}
     </div>
   );
 }

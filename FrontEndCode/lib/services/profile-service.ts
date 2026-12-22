@@ -4,6 +4,8 @@ import { toApiFormError } from "@/lib/api-error";
 
 export type MyProfile = {
   id: number;
+  /** False for staff who sign in with their code. */
+  usesPassword: boolean;
   fullName: string;
   userName: string | null;
   email: string | null;
@@ -35,6 +37,22 @@ export async function getMyProfile(): Promise<MyProfile> {
     return data;
   } catch (error) {
     throw toApiFormError(error, "Profil yüklənmədi");
+  }
+}
+
+export async function updateMyProfile(input: { fullName: string; email: string; phoneNumber: string }): Promise<void> {
+  try {
+    assertApiSuccess((await api.put("/profile", input)).data);
+  } catch (error) {
+    throw toApiFormError(error, "Məlumatlar yadda saxlanılmadı");
+  }
+}
+
+export async function changeMyPassword(input: { currentPassword: string; newPassword: string }): Promise<void> {
+  try {
+    assertApiSuccess((await api.post("/profile/password", input)).data);
+  } catch (error) {
+    throw toApiFormError(error, "Parol dəyişdirilmədi");
   }
 }
 

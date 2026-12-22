@@ -164,13 +164,13 @@ describe("DashboardScopeChip", () => {
 describe("LogoutButton", () => {
   it("logs out on click and hides the label when collapsed", () => {
     const { unmount } = render(<LogoutButton />);
-    fireEvent.click(screen.getByText("Logout"));
+    fireEvent.click(screen.getByText("Çıxış"));
     expect(logout).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button").getAttribute("title")).toBeNull();
     unmount();
     render(<LogoutButton collapsed />);
-    expect(screen.getByRole("button").getAttribute("title")).toBe("Logout");
-    expect(screen.getByText("Logout").className).toContain("lg:sr-only");
+    expect(screen.getByRole("button").getAttribute("title")).toBe("Çıxış");
+    expect(screen.getByText("Çıxış").className).toContain("lg:sr-only");
   });
 });
 

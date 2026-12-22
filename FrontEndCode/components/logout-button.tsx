@@ -11,14 +11,14 @@ export function LogoutButton({ collapsed = false }: { collapsed?: boolean }) {
     <button
       type="button"
       onClick={logout}
-      title={collapsed ? "Logout" : undefined}
+      title={collapsed ? "Çıxış" : undefined}
       className={cn(
         "flex w-full items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-sidebar-foreground hover:bg-muted transition-colors",
         collapsed && "lg:justify-center lg:px-0",
       )}
     >
       <LogOut size={18} />
-      <span className={cn(collapsed && "lg:sr-only")}>Logout</span>
+      <span className={cn(collapsed && "lg:sr-only")}>Çıxış</span>
     </button>
   );
 }
