@@ -712,7 +712,8 @@ function PosLoginView({
         {/* Left: logo display + licence / service */}
         <section className="order-2 flex min-h-0 flex-col gap-4 rounded-3xl bg-card/95 p-4 shadow-2xl ring-1 ring-black/5 backdrop-blur lg:order-1 lg:p-6">
           <div className="relative flex min-h-48 flex-1 flex-col items-center justify-center gap-4 overflow-hidden rounded-2xl border border-dashed border-border bg-muted/40 p-6">
-            {logoUrl ? (
+            {/* Without a saved logo the area holds only the company name: our own mark is by the keypad. */}
+            {logoUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={logoUrl}
@@ -724,16 +725,6 @@ function PosLoginView({
                 }
                 style={logoSize ? { height: logoSize } : undefined}
               />
-            ) : (
-              <div className="flex flex-col items-center gap-3 text-center">
-                <div
-                  className="flex h-24 w-24 items-center justify-center rounded-3xl bg-white shadow-lg lg:h-32 lg:w-32"
-                  style={logoSize ? { height: logoSize, width: logoSize } : undefined}
-                >
-                  <img src="/logo-mark.png" alt="" className="h-3/4 w-3/4 object-contain" />
-                </div>
-                <p className="text-2xl font-bold tracking-tight text-foreground lg:text-3xl">Integra ERP</p>
-              </div>
             )}
             <div className="text-center" style={nameOpacity ? { opacity: nameOpacity / 100 } : undefined}>
               <p
@@ -768,10 +759,14 @@ function PosLoginView({
         {/* Right: PIN login */}
         <section className="order-1 flex min-h-0 flex-col rounded-3xl lg:justify-center bg-card/95 p-5 shadow-2xl ring-1 ring-black/5 backdrop-blur lg:order-2 lg:p-6">
           <header className="mb-4 text-center">
-            <h1 className="text-3xl font-black tracking-tight text-foreground lg:text-4xl">
-              POS<span className="mx-1 font-light text-primary/50">/</span>
-              <span className="text-primary">PRO</span>
-            </h1>
+            <div className="flex items-center justify-center gap-3">
+              {/* Our own mark, whatever company is signed in: the large area beside is the company's. */}
+              <img src="/logo-mark.png" alt="Integra ERP" className="h-10 w-10 lg:h-12 lg:w-12" />
+              <h1 className="text-3xl font-black tracking-tight text-foreground lg:text-4xl">
+                POS<span className="mx-1 font-light text-primary/50">/</span>
+                <span className="text-primary">PRO</span>
+              </h1>
+            </div>
             <p className="mt-0.5 text-sm font-medium uppercase tracking-[0.2em] text-muted-foreground">
               {terminal.mode === "store" ? "System" : "Restoran System"}
             </p>
