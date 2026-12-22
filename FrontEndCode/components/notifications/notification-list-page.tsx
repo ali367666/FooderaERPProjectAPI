@@ -8,7 +8,12 @@ import {
   MailOpen,
   Mail,
   ExternalLink,
+  CalendarClock,
+  FileText,
+  Hash,
+  Layers,
 } from "lucide-react";
+import { notificationTimeAgo, notificationTypeLook } from "@/components/notifications/notification-look";
 import { AdvancedTableFilters, matchesDateTimeRange, type TableFilterDef } from "@/components/advanced-table-filters";
 import { DocumentActionToolbar } from "@/components/documents/document-action-toolbar";
 import { ListSelectionSync } from "@/components/documents/list-selection-sync";
@@ -20,6 +25,8 @@ import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -31,6 +38,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   markNotificationUnread,
+  OPEN_NOTIFICATION_EVENT,
   type NotificationDto,
 } from "@/lib/services/notification-service";
 import { toApiFormError } from "@/lib/api-error";
@@ -119,6 +127,33 @@ export function NotificationListPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // "?open=12" (from the header bell) opens that notification once the list is in.
+  const [openFromLink, setOpenFromLink] = useState<string | null>(null);
+  useEffect(() => {
+    setOpenFromLink(new URLSearchParams(window.location.search).get("open"));
+  }, []);
+  // The bell clicked while this page is already open: the URL changes but the page stays, so it says which one.
+  useEffect(() => {
+    const onBellClick = (e: Event) => {
+      const id = (e as CustomEvent<number>).detail;
+      if (id != null) {
+        setOpenFromLink(String(id));
+        void load();
+      }
+    };
+    window.addEventListener(OPEN_NOTIFICATION_EVENT, onBellClick);
+    return () => window.removeEventListener(OPEN_NOTIFICATION_EVENT, onBellClick);
+  }, [load]);
+  useEffect(() => {
+    if (!openFromLink || loading) return;
+    if (items.some((r) => String(r.id) === openFromLink)) {
+      setSelectedRowId(openFromLink);
+      setDetailOpen(true);
+    }
+    setOpenFromLink(null);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [openFromLink, loading, items]);
 
   useEffect(() => {
     setSelectedRowId(null);
@@ -576,84 +611,132 @@ export function NotificationListPage() {
                   open={detailOpen && selectedRow != null}
                   onOpenChange={setDetailOpen}
                 >
-                  <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
-                    {selectedRow ? (
-                      <>
-                        <SheetHeader>
-                          <SheetTitle className="pr-8">{selectedRow.title}</SheetTitle>
-                        </SheetHeader>
-                        <div className="mt-4 space-y-3 text-sm">
-                          <div className="flex flex-wrap gap-2">
-                            <Badge variant="outline" className={typeBadgeClass(selectedRow.typeLabel)}>
-                              {selectedRow.typeLabel}
-                            </Badge>
-                            <Badge variant={selectedRow.isRead ? "secondary" : "default"}>
-                              {selectedRow.isRead ? "Oxunub" : "Oxunmayıb"}
-                            </Badge>
+                  <SheetContent className="w-full gap-0 p-0 sm:max-w-md">
+                    {selectedRow ? (() => {
+                      const { icon: TypeIcon, box } = notificationTypeLook(selectedRow.typeLabel);
+                      const href = getNotificationDocumentHref(selectedRow.raw);
+                      const ago = notificationTimeAgo(selectedRow.raw.createdAtUtc, Date.now());
+                      const details: { icon: typeof Hash; label: string; value: string; mono?: boolean }[] = [
+                        { icon: CalendarClock, label: "Yaradılıb", value: selectedRow.createdLabel },
+                        { icon: Layers, label: "Modul", value: selectedRow.relatedModule },
+                        { icon: FileText, label: "Sənəd", value: selectedRow.relatedDoc, mono: true },
+                        { icon: Hash, label: "Bildiriş ID", value: String(selectedRow.numericId), mono: true },
+                      ];
+                      return (
+                        <>
+                          <SheetHeader className="gap-0 border-b px-6 pb-5 pt-6">
+                            <div className="flex items-start gap-3 pr-8">
+                              <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", box)}>
+                                <TypeIcon className="size-5" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <SheetTitle className="text-base leading-snug break-words">{selectedRow.title}</SheetTitle>
+                                <SheetDescription className="mt-1 text-xs">
+                                  {ago || selectedRow.createdLabel}
+                                </SheetDescription>
+                              </div>
+                            </div>
+                            <div className="mt-4 flex flex-wrap items-center gap-2">
+                              <Badge variant="outline" className={cn("font-normal", typeBadgeClass(selectedRow.typeLabel))}>
+                                {selectedRow.typeLabel}
+                              </Badge>
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  "gap-1.5 font-normal",
+                                  selectedRow.isRead
+                                    ? "text-muted-foreground"
+                                    : "border-primary/30 bg-primary/10 text-primary",
+                                )}
+                              >
+                                <span
+                                  className={cn(
+                                    "size-1.5 rounded-full",
+                                    selectedRow.isRead ? "bg-muted-foreground/50" : "bg-primary",
+                                  )}
+                                />
+                                {selectedRow.isRead ? "Oxunub" : "Oxunmayıb"}
+                              </Badge>
+                            </div>
+                          </SheetHeader>
+
+                          <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+                            <section>
+                              <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                Mesaj
+                              </h3>
+                              <div className="rounded-xl border bg-muted/30 p-4 text-sm leading-relaxed whitespace-pre-wrap break-words text-foreground">
+                                {selectedRow.raw.message || "—"}
+                              </div>
+                            </section>
+
+                            <section>
+                              <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                Təfərrüatlar
+                              </h3>
+                              <dl className="divide-y rounded-xl border bg-card">
+                                {details.map(({ icon: Icon, label, value, mono }) => (
+                                  <div key={label} className="flex items-center gap-3 px-4 py-3 text-sm">
+                                    <Icon className="size-4 shrink-0 text-muted-foreground" />
+                                    <dt className="w-24 shrink-0 text-muted-foreground">{label}</dt>
+                                    <dd
+                                      className={cn("min-w-0 flex-1 truncate text-right", mono && "font-mono text-xs")}
+                                      title={value}
+                                    >
+                                      {value}
+                                    </dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            </section>
                           </div>
-                          <p className="text-muted-foreground whitespace-pre-wrap">{selectedRow.raw.message}</p>
-                          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                            <dt className="text-muted-foreground">ID</dt>
-                            <dd className="tabular-nums">{selectedRow.numericId}</dd>
-                            <dt className="text-muted-foreground">Yaradılıb</dt>
-                            <dd>{selectedRow.createdLabel}</dd>
-                            <dt className="text-muted-foreground">Modul</dt>
-                            <dd>{selectedRow.relatedModule}</dd>
-                            <dt className="text-muted-foreground">Sənəd</dt>
-                            <dd className="font-mono">{selectedRow.relatedDoc}</dd>
-                          </dl>
-                          {(() => {
-                            const href = getNotificationDocumentHref(selectedRow.raw);
-                            if (!href) return null;
-                            return (
-                              <Button type="button" variant="outline" size="sm" className="gap-2" asChild>
+
+                          <SheetFooter className="mt-0 flex-row items-center gap-2 border-t bg-muted/20 px-6 py-4">
+                            {href ? (
+                              <Button type="button" className="flex-1 gap-2" asChild>
                                 <Link href={href}>
                                   <ExternalLink className="size-4" />
                                   Sənədə keç
                                 </Link>
                               </Button>
-                            );
-                          })()}
-                          <div className="flex flex-wrap gap-2 pt-2">
-                            {!selectedRow.isRead ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={async () => {
-                                  try {
-                                    await markNotificationRead(selectedRow.numericId, mutationCompanyId(selectedRow.raw));
-                                    toast.success("Oxunmuş kimi qeyd edildi");
-                                    setDetailOpen(false);
-                                    void load();
-                                  } catch (e) {
-                                    toast.error(toApiFormError(e, "Yenilənmədi").message);
-                                  }
-                                }}
-                              >
-                                Oxunmuş kimi qeyd et
-                              </Button>
-                            ) : (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={async () => {
-                                  try {
+                            ) : null}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className={cn("gap-2 bg-card", !href && "flex-1")}
+                              onClick={async () => {
+                                try {
+                                  if (selectedRow.isRead) {
                                     await markNotificationUnread(selectedRow.numericId, mutationCompanyId(selectedRow.raw));
                                     toast.success("Oxunmamış kimi qeyd edildi");
-                                    void load();
-                                  } catch (e) {
-                                    toast.error(toApiFormError(e, "Yenilənmədi").message);
+                                  } else {
+                                    await markNotificationRead(selectedRow.numericId, mutationCompanyId(selectedRow.raw));
+                                    toast.success("Oxunmuş kimi qeyd edildi");
                                   }
-                                }}
-                              >
-                                Oxunmamış kimi qeyd et
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      </>
-                    ) : null}
+                                  void load();
+                                } catch (e) {
+                                  toast.error(toApiFormError(e, "Yenilənmədi").message);
+                                }
+                              }}
+                            >
+                              {selectedRow.isRead ? <Mail className="size-4" /> : <MailOpen className="size-4" />}
+                              {selectedRow.isRead ? "Oxunmamış et" : "Oxunmuş et"}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              className="shrink-0 bg-card text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              aria-label="Sil"
+                              title="Sil"
+                              onClick={() => setDeleteOpen(true)}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </SheetFooter>
+                        </>
+                      );
+                    })() : null}
                   </SheetContent>
                 </Sheet>
               </div>
@@ -678,6 +761,7 @@ export function NotificationListPage() {
             await deleteNotification(id, target ? mutationCompanyId(target) : undefined);
             toast.success("Silindi");
             setDeleteOpen(false);
+            setDetailOpen(false);
             setSelectedRowId(null);
             void load();
           } catch (e) {

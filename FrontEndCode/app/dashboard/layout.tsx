@@ -16,6 +16,7 @@ import { SelectedRestaurantProvider } from "@/contexts/selected-restaurant-conte
 import { MyProfileProvider } from "@/contexts/my-profile-context";
 import { ProfileCorner } from "@/components/profile/profile-corner";
 import { PlatformContactButton } from "@/components/platform-contact-button";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { useSidebarCollapsed } from "@/hooks/use-sidebar-collapsed";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +50,7 @@ export default function DashboardLayout({
                   <div className="ml-auto flex items-center gap-2">
                     <DashboardLicenseBadge />
                     <PlatformContactButton />
+                    <NotificationBell />
                     <ProfileCorner />
                   </div>
                 </div>
