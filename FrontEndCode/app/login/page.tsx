@@ -408,11 +408,11 @@ function LoginForm() {
           )}
         >
           <div className="text-center">
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <ChefHat className="h-8 w-8" />
+            <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-white shadow-sm">
+              <img src="/logo-mark.png" alt="" className="h-12 w-12" />
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Foodera ERP
+              Integra ERP
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Hesabınıza daxil olun

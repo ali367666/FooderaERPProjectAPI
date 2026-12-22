@@ -23,6 +23,9 @@ public class FileAddress
     /// <summary>The address to save for a newly uploaded file.</summary>
     public string For(string objectName)
     {
+        if (BrowsedSecurely() is { } origin)
+            return $"{origin}/{_configuration["Minio:Bucket"]}/{objectName}";
+
         var endpoint = PublicEndpoint() is { } publicEndpoint
             ? publicEndpoint.Replace(HostToken, BrowsedHost() ?? "localhost")
             : _configuration["Minio:Endpoint"]!;
@@ -48,6 +51,9 @@ public class FileAddress
 
         if (endpoint.Contains(HostToken))
         {
+            if (BrowsedSecurely() is { } origin)
+                return $"{origin}{value[path..]}";
+
             if (BrowsedHost() is not { } host)
                 return value;
             endpoint = endpoint.Replace(HostToken, host);
@@ -55,6 +61,16 @@ public class FileAddress
 
         return $"{Scheme()}://{endpoint}{value[path..]}";
     }
+
+    /// <summary>
+    /// The address a browser came in on over https, when the files have no address of their own ("{host}"): the https
+    /// proxy serves them beside the app, and a secure page may not load them over http.
+    /// </summary>
+    private string? BrowsedSecurely() =>
+        _httpContextAccessor.HttpContext?.Request is { IsHttps: true, Host.HasValue: true } request
+        && PublicEndpoint()?.Contains(HostToken) == true
+            ? $"https://{request.Host.Value}"
+            : null;
 
     private string? PublicEndpoint() =>
         _configuration["Minio:PublicEndpoint"] is { Length: > 0 } endpoint ? endpoint : null;

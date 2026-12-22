@@ -37,7 +37,7 @@ public class CompanyEmailService : ICompanyEmailService
         try
         {
             await SmtpMailer.SendAsync(
-                settings, to, "Foodera ERP — test məktubu",
+                settings, to, "Integra ERP — test məktubu",
                 "<p>Bu test məktubudur. Poçt ayarlarınız işləyir.</p>", cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -19,8 +19,7 @@ import {
 } from "@/components/ui/card";
 import {
   ArrowLeftRight,
-  CalendarDays,
-  ChefHat,
+  CalendarDays,
   Clock3,
   CreditCard,
   Delete,
@@ -728,12 +727,12 @@ function PosLoginView({
             ) : (
               <div className="flex flex-col items-center gap-3 text-center">
                 <div
-                  className="flex h-24 w-24 items-center justify-center rounded-3xl bg-primary text-primary-foreground shadow-lg lg:h-32 lg:w-32"
+                  className="flex h-24 w-24 items-center justify-center rounded-3xl bg-white shadow-lg lg:h-32 lg:w-32"
                   style={logoSize ? { height: logoSize, width: logoSize } : undefined}
                 >
-                  <ChefHat className="h-12 w-12 lg:h-16 lg:w-16" />
+                  <img src="/logo-mark.png" alt="" className="h-3/4 w-3/4 object-contain" />
                 </div>
-                <p className="text-2xl font-bold tracking-tight text-foreground lg:text-3xl">Foodera</p>
+                <p className="text-2xl font-bold tracking-tight text-foreground lg:text-3xl">Integra ERP</p>
               </div>
             )}
             <div className="text-center" style={nameOpacity ? { opacity: nameOpacity / 100 } : undefined}>

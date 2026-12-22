@@ -9,6 +9,7 @@ $WebTask = "Foodera Web"
 $BackupTask = "Foodera Backup"
 $UpdateTask = "Foodera Update"
 $BackupKeyFile = "config\backup-public-key.xml"
+$HttpsTask = "Foodera HTTPS"
 $ApiPort = 5167
 $WebPort = 3000
 
@@ -32,12 +33,14 @@ function Start-Foodera {
     Start-Service $ApiService
     if (Get-Service $AgentService -ErrorAction SilentlyContinue) { Start-Service $AgentService }
     Start-ScheduledTask -TaskName $WebTask
+    if (Get-ScheduledTask -TaskName $HttpsTask -ErrorAction SilentlyContinue) { Start-ScheduledTask -TaskName $HttpsTask }
 }
 
 # The database keeps running: a backup and an update both need it.
 function Stop-FooderaPrograms {
     param([string]$Root)
     Stop-ScheduledTask -TaskName $WebTask -ErrorAction SilentlyContinue
+    Stop-ScheduledTask -TaskName $HttpsTask -ErrorAction SilentlyContinue
     # Only this installation's own node.exe, never another program that happens to use Node.
     $node = Join-Path $Root "node\node.exe"
     Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $node } | Stop-Process -Force
@@ -108,6 +111,45 @@ function Enable-Updates {
         $principal = New-ScheduledTaskPrincipal -UserId "S-1-5-18" -LogonType ServiceAccount
         $options = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
         Register-ScheduledTask -TaskName $UpdateTask -Action $action -Trigger $trigger -Principal $principal -Settings $options -Force | Out-Null
+    }
+}
+
+# The https address of the server (see https.ps1). Safe to run again; called by setup, updates and https-yenile.cmd.
+# Without it the system still works over http, only devices cannot install the app.
+function Enable-Https {
+    param([string]$Root, [string]$Package)
+    . (Join-Path $Package "https.ps1")
+
+    $folder = Join-Path $Root "https"
+    New-Item -ItemType Directory -Force -Path $folder | Out-Null
+    $script = Join-Path $Package "https-proxy.js"
+    if ((Resolve-Path $Package).Path -ne (Resolve-Path $folder).Path) { Copy-Item $script $folder -Force }
+
+    if (-not (Test-Path (Join-Path $folder "server.pfx"))) {
+        New-ServerCertificate $folder | Out-Null
+    }
+    # The server computer trusts its own authority.
+    Import-Certificate -FilePath (Join-Path $folder "integra-ca.crt") -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+
+    # The keys here are for this program and administrators only.
+    Invoke-Tool icacls @($folder, "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-19:(OI)(CI)RX", "/Q")
+
+    # Without this every https caller would look like the server computer itself to the API.
+    $config = Join-Path $Root "config\appsettings.Local.json"
+    $settings = Get-Content $config -Raw -Encoding UTF8 | ConvertFrom-Json
+    if (-not $settings.ForwardedHeaders) {
+        $settings | Add-Member -NotePropertyName ForwardedHeaders -NotePropertyValue @{ KnownProxies = @("127.0.0.1") }
+        [IO.File]::WriteAllText($config, ($settings | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding($false)))
+    }
+
+    $action = New-ScheduledTaskAction -Execute "$Root\node\node.exe" -Argument "`"$folder\https-proxy.js`"" -WorkingDirectory $folder
+    $trigger = New-ScheduledTaskTrigger -AtStartup
+    $principal = New-ScheduledTaskPrincipal -UserId "S-1-5-19" -LogonType ServiceAccount
+    $options = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    Register-ScheduledTask -TaskName $HttpsTask -Action $action -Trigger $trigger -Principal $principal -Settings $options -Force | Out-Null
+
+    if (-not (Get-NetFirewallRule -DisplayName $HttpsTask -ErrorAction SilentlyContinue)) {
+        New-NetFirewallRule -DisplayName $HttpsTask -Direction Inbound -Protocol TCP -LocalPort 443, 3080 -Action Allow -Profile Private, Domain -RemoteAddress LocalSubnet | Out-Null
     }
 }
 
@@ -224,7 +266,7 @@ function Unprotect-BackupFile {
     $in = [IO.File]::OpenRead($Path)
     try {
         $head = New-Object byte[] 8
-        if ($in.Read($head, 0, 8) -ne 8 -or [Text.Encoding]::ASCII.GetString($head, 0, 4) -ne "FBK1") { throw "Bu Foodera ehtiyat nüsxəsi deyil." }
+        if ($in.Read($head, 0, 8) -ne 8 -or [Text.Encoding]::ASCII.GetString($head, 0, 4) -ne "FBK1") { throw "Bu Integra ERP ehtiyat nüsxəsi deyil." }
         $wrapped = New-Object byte[] ([BitConverter]::ToInt32($head, 4))
         [void]$in.Read($wrapped, 0, $wrapped.Length)
         $iv = New-Object byte[] 16

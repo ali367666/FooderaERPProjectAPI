@@ -1,4 +1,4 @@
-# Foodera — mərkəzi server (VPS)
+# Integra ERP — mərkəzi server (VPS)
 
 Ubuntu 22.04 / 24.04, ən azı 2 nüvə, 4 GB RAM. Domenin `panel` A yazısı serverin IP ünvanına baxmalıdır
 (https sertifikatı yalnız bundan sonra verilir).

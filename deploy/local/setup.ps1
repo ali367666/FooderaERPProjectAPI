@@ -24,7 +24,7 @@ param(
 Assert-Administrator
 
 $config = Join-Path $Root "config\appsettings.Local.json"
-if (Test-Path $config) { throw "Foodera artıq quraşdırılıb ($Root). Yeni versiya üçün update.ps1 işlədin." }
+if (Test-Path $config) { throw "Integra ERP artıq quraşdırılıb ($Root). Yeni versiya üçün update.ps1 işlədin." }
 foreach ($port in $DbPort, $ApiPort, $WebPort) {
     if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) {
         throw "Port $port məşğuldur. Onu tutan proqramı dayandırın (baza portu üçün -DbPort verə bilərsiniz)."
@@ -61,7 +61,7 @@ New-Item -ItemType Directory -Force -Path $Root | Out-Null
 foreach ($folder in "api", "agent", "web", "node", "pgsql") {
     Copy-Item (Join-Path $PSScriptRoot $folder) (Join-Path $Root $folder) -Recurse -Force
 }
-foreach ($script in "common.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1", "connect-cloud.ps1", "version.txt") { Copy-Item (Join-Path $PSScriptRoot $script) $Root -Force }
+foreach ($script in "common.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1", "connect-cloud.ps1", "https.ps1", "version.txt") { Copy-Item (Join-Path $PSScriptRoot $script) $Root -Force }
 
 $data = Join-Path $Root "data"
 $pgData = Join-Path $data "pg"
@@ -139,11 +139,11 @@ if ($adminPassword) {
 
 Write-Host "Xidmətlər qurulur..." -ForegroundColor Cyan
 Invoke-Tool sc.exe @("create", $ApiService, "binPath=", "`"$Root\api\API.exe`"", "start=", "auto",
-    "obj=", "NT SERVICE\$ApiService", "depend=", $PostgresService, "DisplayName=", "Foodera API")
+    "obj=", "NT SERVICE\$ApiService", "depend=", $PostgresService, "DisplayName=", "Integra ERP API")
 Invoke-Tool sc.exe @("failure", $ApiService, "reset=", "86400", "actions=", "restart/5000/restart/15000/restart/60000")
 
 if ($WithDeviceAgent) {
-    Invoke-Tool sc.exe @("create", $AgentService, "binPath=", "`"$Root\agent\Foodera.DeviceAgent.exe`"", "start=", "auto", "DisplayName=", "Foodera cihaz proqramı")
+    Invoke-Tool sc.exe @("create", $AgentService, "binPath=", "`"$Root\agent\Foodera.DeviceAgent.exe`"", "start=", "auto", "DisplayName=", "Integra ERP cihaz proqramı")
     Invoke-Tool sc.exe @("failure", $AgentService, "reset=", "86400", "actions=", "restart/5000/restart/15000/restart/60000")
 }
 
@@ -158,6 +158,9 @@ $taskSettings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Ze
 Register-ScheduledTask -TaskName $WebTask -Action $action -Trigger $trigger -Principal $principal -Settings $taskSettings -Force | Out-Null
 
 New-NetFirewallRule -DisplayName "Foodera" -Direction Inbound -Protocol TCP -LocalPort $ApiPort, $WebPort -Action Allow -Profile Private, Domain -RemoteAddress LocalSubnet | Out-Null
+
+try { Enable-Https $Root $PSScriptRoot }
+catch { Write-Host "DİQQƏT: https qurulmadı: $($_.Exception.Message)" -ForegroundColor Yellow }
 
 Start-Foodera $Root
 if (-not (Test-Answer "http://localhost:$ApiPort/")) { throw "API açılmadı. Log: $logs" }
@@ -177,7 +180,10 @@ $ip = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-
 Write-Host ""
 Write-Host "Hazırdır." -ForegroundColor Green
 Write-Host "  Bu kompüterdə:  http://localhost:$WebPort"
-if ($ip) { Write-Host "  Terminallardan: http://${ip}:$WebPort   (bu IP-ni routerdə sabitləyin)" }
+if ($ip) {
+    Write-Host "  Terminallardan: https://$ip   (bu IP-ni routerdə sabitləyin)"
+    Write-Host "  Yeni cihazda BİR dəfə: http://${ip}:3080 açıb sertifikatı quraşdırın."
+}
 if (Get-NetConnectionProfile | Where-Object { $_.NetworkCategory -eq "Public" }) {
     Write-Host "  DİQQƏT: şəbəkə 'Public' seçilib, terminallar qoşula bilməyəcək. Windows ayarlarında 'Private' edin." -ForegroundColor Yellow
 }

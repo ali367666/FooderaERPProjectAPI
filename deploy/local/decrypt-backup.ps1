@@ -1,6 +1,6 @@
 ﻿# Opens a locked backup (.enc) with the recovery key.
 #
-#   .\decrypt-backup.ps1 -File C:\Foodera\data\backups\foodera-TARIX.dump.enc -Key E:\Foodera-berpa-acari.xml
+#   .\decrypt-backup.ps1 -File C:\Foodera\data\backups\foodera-TARIX.dump.enc -Key E:\IntegraERP-berpa-acari.xml
 #
 # The opened file is written next to it (without .enc). Delete it when it is no longer needed.
 param(

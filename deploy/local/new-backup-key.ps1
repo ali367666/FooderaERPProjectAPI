@@ -7,7 +7,7 @@
 # Whoever has that file can read every backup, and without it no backup can be opened.
 param(
     [string]$Root = $PSScriptRoot,
-    [string]$Output = (Join-Path ([Environment]::GetFolderPath("Desktop")) "Foodera-berpa-acari.xml"),
+    [string]$Output = (Join-Path ([Environment]::GetFolderPath("Desktop")) "IntegraERP-berpa-acari.xml"),
     [switch]$Replace
 )
 

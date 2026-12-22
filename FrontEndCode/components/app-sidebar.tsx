@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { navGroups } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { LogoutButton } from "@/components/logout-button";
-import { ChefHat, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
+import { Menu, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import { PAGE_SEARCH_INDEX } from "@/lib/search-index.generated";
 import { matchesAllWords, searchWords } from "@/lib/search-text";
 import { searchData, type GlobalSearchResult } from "@/lib/services/global-search-service";
@@ -75,9 +75,9 @@ export function AppSidebar({ collapsed: foldedSetting, onCollapsedChange }: AppS
   }, [permissionSet]);
 
   // The platform SuperAdmin sees the product's own name; a company's users see their company's name. It stays empty
-  // while the profile loads, so "Foodera" never flashes at a tenant.
+  // while the profile loads, so "Integra" never flashes at a tenant.
   const { profile } = useMyProfile();
-  const brandName = isSuperAdmin ? "Foodera" : profile?.companyName ?? "";
+  const brandName = isSuperAdmin ? "Integra" : profile?.companyName ?? "";
 
   useEffect(() => {
     // A SuperAdmin browsing another company (Company filter) — and, within it, one specific branch
@@ -226,8 +226,8 @@ export function AppSidebar({ collapsed: foldedSetting, onCollapsedChange }: AppS
           )}
         >
           <Link href="/dashboard" className="flex min-w-0 flex-1 items-center gap-3" title={brandName}>
-            <div className="w-10 h-10 shrink-0 rounded-lg bg-sidebar-primary flex items-center justify-center">
-              <ChefHat size={24} className="text-sidebar-primary-foreground" />
+            <div className="w-10 h-10 shrink-0 rounded-lg bg-white flex items-center justify-center">
+              <img src="/logo-mark.png" alt="" className="h-8 w-8" />
             </div>
             <div className={cn("flex min-w-0 flex-col", collapsed && "lg:hidden")}>
               <span className="line-clamp-2 break-words font-bold text-lg leading-tight text-sidebar-foreground" title={brandName}>
@@ -422,7 +422,7 @@ export function AppSidebar({ collapsed: foldedSetting, onCollapsedChange }: AppS
         <div className={cn("mt-auto p-4 border-t border-sidebar-border", collapsed && "lg:px-2")}>
           <LogoutButton collapsed={collapsed} />
           <p className={cn("mt-2 min-w-0 text-xs text-sidebar-foreground/60", collapsed && "lg:hidden")}>
-            © {new Date().getFullYear()} {isSuperAdmin ? "Foodera ERP" : brandName}
+            © {new Date().getFullYear()} {isSuperAdmin ? "Integra ERP" : brandName}
           </p>
         </div>
       </aside>
