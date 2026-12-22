@@ -79,7 +79,7 @@ foreach ($dll in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
 Copy-Item $LicensePublicKeyFile (Join-Path $Output "license-public-key.pem")
 if ($UpdatePublicKeyFile) { Copy-Item $UpdatePublicKeyFile (Join-Path $Output "update-public-key.xml") }
 Set-Content (Join-Path $Output "version.txt") -Encoding Ascii -Value $Version
-foreach ($script in "common.ps1", "setup.ps1", "update.ps1", "apply-update.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1", "uninstall.ps1", "README.md") {
+foreach ($script in "common.ps1", "setup.ps1", "update.ps1", "apply-update.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1", "connect-cloud.ps1", "uninstall.ps1", "README.md") {
     Copy-Item (Join-Path $PSScriptRoot $script) $Output
 }
 
@@ -88,6 +88,21 @@ Set-Content (Join-Path $Output "qurasdir.cmd") -Encoding Ascii -Value @(
     "@echo off",
     "net session >nul 2>&1 || (powershell -NoProfile -Command `"Start-Process -FilePath '%~f0' -Verb RunAs`" & exit /b)",
     "powershell -NoProfile -ExecutionPolicy Bypass -NoExit -File `"%~dp0setup.ps1`""
+)
+
+Set-Content (Join-Path $Output "yenile.cmd") -Encoding Ascii -Value @(
+    "@echo off",
+    "net session >nul 2>&1 || (powershell -NoProfile -Command `"Start-Process -FilePath '%~f0' -Verb RunAs`" & exit /b)",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0update.ps1`"",
+    "pause"
+)
+
+# For when the cloud could not be reached during the installation.
+Set-Content (Join-Path $Output "buluda-qos.cmd") -Encoding Ascii -Value @(
+    "@echo off",
+    "net session >nul 2>&1 || (powershell -NoProfile -Command `"Start-Process -FilePath '%~f0' -Verb RunAs`" & exit /b)",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0connect-cloud.ps1`"",
+    "pause"
 )
 
 Set-Content (Join-Path $Output "sil.cmd") -Encoding Ascii -Value @(

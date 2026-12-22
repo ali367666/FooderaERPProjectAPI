@@ -1,0 +1,72 @@
+# The central server: panel, API and database behind https. Started by deploy.sh, which makes BASE_DIR and the passwords.
+name: foodera
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    logging: *logging
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [api, web]
+    networks:
+      inside:
+        # The only address the API believes about who the caller is (ForwardedHeaders:KnownProxies).
+        ipv4_address: 172.30.0.10
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: foodera
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "foodera"]
+      interval: 5s
+      retries: 30
+    networks: [inside]
+
+  api:
+    build: { context: ../.., dockerfile: deploy/Dockerfile.api }
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      # config/appsettings.Local.json is read from here: the keys and passwords of this server.
+      - ${BASE_DIR:?}/config:/config:ro
+      - ${BASE_DIR:?}/data:/data
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [inside]
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_URL: https://${DOMAIN:?}/api
+    restart: unless-stopped
+    logging: *logging
+    networks: [inside]
+
+networks:
+  inside:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

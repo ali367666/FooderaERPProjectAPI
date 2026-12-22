@@ -12,6 +12,9 @@ public interface ILocalSyncRepository
     /// <summary>True when the installation already has a company of its own or orders.</summary>
     Task<bool> HasOwnDataAsync(CancellationToken cancellationToken);
 
+    /// <summary>Whether anybody can sign in on this server yet.</summary>
+    Task<bool> HasUsersAsync(CancellationToken cancellationToken);
+
     Dictionary<string, string> ReadHashes(SyncState state);
 
     /// <summary>Makes the cloud-owned tables equal to what came from the cloud, in one transaction.</summary>

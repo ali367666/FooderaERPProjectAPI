@@ -14,7 +14,8 @@ public static class AdminSeeder
         UserManager<User> userManager,
         AppDbContext dbContext,
         IConfiguration configuration,
-        int companyId)
+        int companyId,
+        bool required = true)
     {
         var seedSection = configuration.GetSection("Seed");
         var username = seedSection["SuperAdminUserName"] ?? "admin";
@@ -32,9 +33,15 @@ public static class AdminSeeder
         }
 
         // No built-in password: a server started without one would otherwise open with a password known to everyone.
-        if (string.IsNullOrWhiteSpace(password))
+        // The sample text of appsettings.json is not a password.
+        if (string.IsNullOrWhiteSpace(password) || password.StartsWith("REPLACE_WITH_", StringComparison.Ordinal))
+        {
+            // A restaurant's server joined to the cloud has no platform administrator at all.
+            if (!required)
+                return;
             throw new InvalidOperationException(
                 "Seed:SuperAdminPassword is required to create the first administrator (none exists yet).");
+        }
 
         var user = new User
         {

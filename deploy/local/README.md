@@ -46,17 +46,24 @@ Və ya PowerShell-i **administrator** kimi açın, paket qovluğuna keçin:
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
-Skript administrator hesabını soruşur, sonra hər şeyi özü qurur. USB/COM ilə qoşulmuş printer və ya tərəzi
-varsa `-WithDeviceAgent` əlavə edin və `C:\Foodera\agent\appsettings.json` faylında cihazı yazın
+Restoran serverində **platforma administratoru yaradılmır**. Skript mərkəzi panelin ünvanını və qoşulma kodunu
+soruşur; şirkət, istifadəçilər, menyu buluddan enir. USB/COM ilə qoşulmuş printer və ya tərəzi varsa
+`-WithDeviceAgent` əlavə edin və `C:\Foodera\agent\appsettings.json` faylında cihazı yazın
 (bax `src/DeviceAgent/README.md`).
 
-Sonra:
+Əvvəlcə mərkəzi paneldə (superadmin ilə):
 
-1. `http://localhost:3000` → administratorla daxil olun → **Şirkətlər** → restoranın şirkətini yaradın.
-   **Company Code mərkəzi serverdəki ilə eyni olmalıdır** — lisenziya açarı şirkəti bu kodla tanıyır.
-2. Mərkəzi serverdə: Şirkətlər → Lisenziya → **Yerli** → **Ödənildi, uzat** → **Açar yarat**.
-3. Restoranda: `http://localhost:3000/license` → açarı yapışdırın → **Aktivləşdir**.
-4. Terminallarda brauzerdə: `http://<server IP>:3000`.
+1. **Şirkətlər** → şirkəti, filialı və şirkətin administratorunu yaradın.
+2. Lisenziya → **Yerli** → **Ödənildi, uzat** → **Açar yarat**, sonra monitor açarlarını yaradın.
+3. **Bulud bağlantısı** → filialı seçin → **Qoşulma kodu yarat**.
+
+Restoranda:
+
+1. Quraşdırma zamanı ünvanı və kodu yazın (alınmasa, sonra `buluda-qos.cmd`).
+2. Server kompüterində `http://localhost:3000/license` → lisenziya açarı → **Aktivləşdir**.
+3. Hər monitorda `http://<server IP>:3000` → monitor açarı ilə qeydiyyat.
+
+Bulud olmadan sınaq üçün: `setup.ps1 -WithAdministrator` (server öz administratorunu yaradır).
 
 Kompüter yenidən yananda hər şey özü açılır; Windows-a daxil olmaq lazım deyil.
 

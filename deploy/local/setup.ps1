@@ -8,6 +8,11 @@ param(
     [int]$DbPort = 5432,
     # Only when a printer or scale is plugged into this computer by USB or COM.
     [switch]$WithDeviceAgent,
+    # A server with no cloud (tests): makes a platform administrator on it. A real restaurant has none.
+    [switch]$WithAdministrator,
+    # The central panel's address and the one-time code made there; asked for when not given.
+    [string]$CloudUrl,
+    [string]$PairingCode,
     # For an unattended installation (tests); otherwise the administrator is asked for.
     [string]$AdminUser,
     [string]$AdminEmail,
@@ -26,18 +31,21 @@ foreach ($port in $DbPort, $ApiPort, $WebPort) {
     }
 }
 
-Write-Host "Platforma administratorunun hesabı yaradılacaq." -ForegroundColor Cyan
-if ($AdminUser) {
+if (-not $WithAdministrator -and -not $AdminUser) {
+    # No account is made here: the company, its administrator and everything else come from the cloud.
+}
+elseif ($AdminUser) {
     $adminUser = $AdminUser; $adminEmail = $AdminEmail; $adminName = $AdminName; $adminPassword = $AdminPassword
 }
 else {
+    Write-Host "Bu serverin administrator hesabı yaradılacaq." -ForegroundColor Cyan
     $adminUser = Read-Host "İstifadəçi adı"
     $adminEmail = Read-Host "E-poçt"
     $adminName = Read-Host "Ad, soyad"
     $secure = Read-Host "Parol (ən azı 6 simvol, hərf və rəqəm)" -AsSecureString
     $adminPassword = (New-Object System.Net.NetworkCredential("", $secure)).Password
 }
-if (-not $adminUser -or -not $adminEmail -or $adminPassword.Length -lt 6 -or $adminPassword -notmatch "\d" -or $adminPassword -cnotmatch "[a-zəğıöşüç]") {
+if (($WithAdministrator -or $AdminUser) -and (-not $adminUser -or -not $adminEmail -or $adminPassword.Length -lt 6 -or $adminPassword -notmatch "\d" -or $adminPassword -cnotmatch "[a-zəğıöşüç]")) {
     throw "Ad, e-poçt boş olmamalı; parolda ən azı 6 simvol, kiçik hərf və rəqəm olmalıdır."
 }
 
@@ -53,7 +61,7 @@ New-Item -ItemType Directory -Force -Path $Root | Out-Null
 foreach ($folder in "api", "agent", "web", "node", "pgsql") {
     Copy-Item (Join-Path $PSScriptRoot $folder) (Join-Path $Root $folder) -Recurse -Force
 }
-foreach ($script in "common.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1", "version.txt") { Copy-Item (Join-Path $PSScriptRoot $script) $Root -Force }
+foreach ($script in "common.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1", "connect-cloud.ps1", "version.txt") { Copy-Item (Join-Path $PSScriptRoot $script) $Root -Force }
 
 $data = Join-Path $Root "data"
 $pgData = Join-Path $data "pg"
@@ -123,7 +131,9 @@ $settings = [ordered]@{
     Minio             = @{ Endpoint = "localhost"; PublicEndpoint = "{host}:$ApiPort"; Bucket = "foodera-files"; UseSSL = "false" }
     # Replaces the second log target of appsettings.json (a Seq server, which a restaurant does not have) with a file.
     Serilog           = @{ WriteTo = @{ "1" = @{ Name = "File"; Args = @{ path = (Join-Path $logs "api-.log"); rollingInterval = "Day"; retainedFileCountLimit = 14 } } } }
-    Seed              = @{ SuperAdminUserName = $adminUser; SuperAdminEmail = $adminEmail; SuperAdminPassword = $adminPassword; SuperAdminFullName = $adminName }
+}
+if ($adminPassword) {
+    $settings.Seed = @{ SuperAdminUserName = $adminUser; SuperAdminEmail = $adminEmail; SuperAdminPassword = $adminPassword; SuperAdminFullName = $adminName }
 }
 [IO.File]::WriteAllText($config, ($settings | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding($false)))
 
@@ -155,6 +165,10 @@ if (-not (Test-Answer "http://localhost:$WebPort/")) { throw "Veb tətbiq açıl
 
 # The first administrator exists now; its password is not kept in the settings.
 Remove-SeedPassword $Root
+
+if (-not $adminPassword) {
+    & (Join-Path $Root "connect-cloud.ps1") -CloudUrl $CloudUrl -Code $PairingCode
+}
 
 & (Join-Path $Root "new-backup-key.ps1") -Root $Root
 & (Join-Path $Root "backup.ps1") -Schedule

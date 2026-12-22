@@ -31,7 +31,9 @@ public class ConnectToCloudCommandHandler : IRequestHandler<ConnectToCloudComman
         if (!_deployment.IsLocal)
             throw new BadRequestException("Yalnız restoranın öz serveri buluda qoşulur.");
         // Whoever connects the server decides where its data goes.
-        if (!_currentUser.IsSuperAdmin)
+        // The installer may do it only while the server is still empty: once anyone has an account, an administrator must.
+        if (!_currentUser.IsSuperAdmin
+            && !(request.DuringInstallation && !await _local.HasUsersAsync(cancellationToken)))
             throw new BadRequestException("Serveri yalnız administrator qoşa bilər.");
 
         if (await _local.GetStateAsync(cancellationToken) is not null)

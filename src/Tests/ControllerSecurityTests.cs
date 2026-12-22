@@ -74,6 +74,7 @@ public class ControllerSecurityTests
         "StockRequestsController.ConfirmApproveFromMail", // the button on the page those links open
         "StockRequestsController.ConfirmRejectFromMail",
         "SyncController.Pair",                         // a restaurant's server, by a one-time code
+        "SyncController.Setup",                        // the installer, on the server computer, while it has no account
         "SyncController.IdBlocks",                     // the rest are checked by the server's own token
         "SyncController.License",
         "SyncController.Release",
