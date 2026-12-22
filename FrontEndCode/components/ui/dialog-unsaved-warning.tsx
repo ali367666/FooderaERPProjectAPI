@@ -8,10 +8,12 @@ import { Button } from '@/components/ui/button'
 type Props = {
   onStay: () => void
   onLeave: () => void
+  /** Absent for a window that has no draft of its own. */
+  onKeep?: () => void
 }
 
 /** Shown inside an add / edit window that someone tried to close with text typed and not saved. */
-export function DialogUnsavedWarning({ onStay, onLeave }: Props) {
+export function DialogUnsavedWarning({ onStay, onLeave, onKeep }: Props) {
   return (
     <div
       role="alertdialog"
@@ -28,6 +30,13 @@ export function DialogUnsavedWarning({ onStay, onLeave }: Props) {
         <Button type="button" size="sm" onClick={onStay} autoFocus>
           Davam et
         </Button>
+        {onKeep && (
+          <DialogPrimitive.Close asChild>
+            <Button type="button" size="sm" variant="secondary" onClick={onKeep}>
+              Qaralama kimi saxla
+            </Button>
+          </DialogPrimitive.Close>
+        )}
         <DialogPrimitive.Close asChild>
           <Button type="button" size="sm" variant="outline" onClick={onLeave}>
             Saxlamadan çıx

@@ -1,3 +1,4 @@
+import { announceSaved } from "@/lib/api-saved";
 import axios, { type InternalAxiosRequestConfig } from "axios";
 import { getDeviceKey } from "@/lib/device-key";
 import { clearStoredAuth, getStoredRefreshToken, getStoredToken, persistAuth } from "@/lib/auth-client";
@@ -99,7 +100,10 @@ async function refreshAccessToken(): Promise<string | null> {
 }
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    announceSaved(response.config?.method, response.config?.url, response.data);
+    return response;
+  },
   async (error) => {
     if (!axios.isAxiosError(error) || typeof window === "undefined") {
       return Promise.reject(error);

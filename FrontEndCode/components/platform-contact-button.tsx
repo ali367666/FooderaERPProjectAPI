@@ -52,6 +52,9 @@ export function PlatformContactButton() {
   const [form, setForm] = useState<PlatformContact | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // The window stays open after saving and after giving up an edit, so it says itself when text would be lost.
+  const unsaved = form !== null && JSON.stringify(form) !== JSON.stringify({ ...EMPTY, ...contact });
+
   const show = async () => {
     setOpen(true);
     setForm(null);
@@ -104,7 +107,7 @@ export function PlatformContactButton() {
         <Headset className="size-5" />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md" unsaved={unsaved}>
           <DialogHeader>
             <DialogTitle>Bizimlə əlaqə</DialogTitle>
             <DialogDescription>Sualınız və ya probleminiz olanda bizə yazın və ya zəng edin.</DialogDescription>

@@ -94,13 +94,19 @@ function DialogContent({
           onInput={guard.onEdit}
           onChange={guard.onEdit}
           onClick={guard.onClick}
+          onKeyDownCapture={guard.onTouch}
+          onPointerDownCapture={guard.onTouch}
         >
           {guard.warning && (
-            <DialogUnsavedWarning onStay={guard.stay} onLeave={guard.forget} />
+            <DialogUnsavedWarning
+              onStay={guard.stay}
+              onLeave={guard.forget}
+              onKeep={guard.canKeep ? guard.keep : undefined}
+            />
           )}
           {guard.restored && !guard.warning && (
             <p className="rounded-md border border-sky-300 bg-sky-50 p-2 text-sm text-sky-950">
-              Yarımçıq qalmış məlumat bərpa edildi.
+              Qaralama bərpa edildi. Yoxlayıb yadda saxlayın.
             </p>
           )}
           {children}

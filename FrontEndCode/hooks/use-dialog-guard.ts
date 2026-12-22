@@ -1,19 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { API_SAVED } from "@/lib/api-saved";
+import { DRAFT_PREFIX, markOf } from "@/lib/dialog-drafts";
 
 /**
  * Keeps what is typed into an add / edit window from being lost by a slip: a tap beside the window, Escape, the cross,
- * a page reload. Edited text is kept as a draft (this tab only, 12 hours) and the window asks before it closes with
- * unsaved text.
+ * a page reload. The window asks before it closes with unsaved text, and can keep it as a draft that is put back the
+ * next time the same window is opened.
  *
- * The text boxes and the tick boxes, switches and radio buttons are kept; passwords, files and drop-down lists are not, and drafts are written only to the tab's own storage.
- * A draft is put back only into an empty window, so it never overwrites a record that is being edited.
+ * The text boxes and the tick boxes, switches and radio buttons are kept; passwords, files and drop-down lists are not.
+ * A draft is put back only into a window that holds what it held before the typing, so one record never gets another's.
  */
 const FIELDS =
   'input:not([type=password]):not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]), textarea';
-const PREFIX = "foodera.draft:";
-const MAX_AGE_MS = 12 * 60 * 60 * 1000;
+// Text typed to find something is not a record: there is nothing to lose.
+const SEARCH = /axtar|search/i;
+
+const isSearch = (target: unknown) =>
+  target instanceof HTMLInputElement &&
+  (target.type === "search" || SEARCH.test(`${target.placeholder} ${target.getAttribute("aria-label") ?? ""}`));
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+// A window that loads its record shows the values a moment after it opens.
+const RESTORE_AT_MS = [50, 400, 1200];
 
 const TOGGLES = 'button[role=checkbox], button[role=switch], button[role=radio], input[type=checkbox]:not([aria-hidden=true])';
 
@@ -56,24 +65,51 @@ function setValue(box: Box, value: string) {
  */
 export function useDialogGuard(enabled: boolean, pathname: string | null, unsaved?: boolean) {
   const own = unsaved !== undefined;
-  const root = useRef<HTMLDivElement>(null);
+  // The window's content comes and goes while this component stays: everything starts again with each opening.
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const root = useRef<HTMLDivElement | null>(null);
+  const attach = useCallback((element: HTMLDivElement | null) => {
+    root.current = element;
+    setNode(element);
+  }, []);
   const ownUnsaved = useRef(false);
   ownUnsaved.current = unsaved === true;
   const dirty = useRef(false);
+  const kept = useRef(false);
+  // What the window held before anything was typed.
+  const before = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [warning, setWarning] = useState(false);
   const [restored, setRestored] = useState(false);
 
-  // The window is already gone when the cleanup runs, so the last key is remembered.
+  // The window is already gone when the cleanup runs, so the last title and key are remembered.
+  const lastTitle = useRef("");
   const lastKey = useRef("");
-  const keyOf = useCallback(() => {
-    const title = root.current?.querySelector('[data-slot="dialog-title"]')?.textContent;
-    if (title !== undefined) lastKey.current = `${PREFIX}${pathname ?? ""}|${title}`;
-    return lastKey.current;
-  }, [pathname]);
+  const keyFor = useCallback(
+    (held: string) => {
+      const title = root.current?.querySelector('[data-slot="dialog-title"]')?.textContent;
+      if (title !== undefined) lastTitle.current = `${DRAFT_PREFIX}${pathname ?? ""}|${title}`;
+      return `${lastTitle.current}|${markOf(held)}`;
+    },
+    [pathname],
+  );
+
+  const snapshot = useCallback(() => {
+    if (!root.current) return "";
+    return JSON.stringify([
+      boxesIn(root.current).map((box) => [nameOf(box), box.value]),
+      togglesIn(root.current).map((toggle) => [toggleName(toggle), isOn(toggle)]),
+    ]);
+  }, []);
+
+  /** Called before a key or a tap does anything, so the values are still the untouched ones. */
+  const onTouch = useCallback(() => {
+    if (enabled && !own && !dirty.current) before.current = snapshot();
+  }, [enabled, own, snapshot]);
 
   const save = useCallback(() => {
     if (!root.current) return;
+    before.current ??= snapshot();
     const boxes = boxesIn(root.current).map((box) => ({ name: nameOf(box), value: box.value }));
     const toggles = togglesIn(root.current).map((toggle) => ({
       name: toggleName(toggle),
@@ -81,45 +117,61 @@ export function useDialogGuard(enabled: boolean, pathname: string | null, unsave
       radio: isRadio(toggle),
     }));
     try {
-      sessionStorage.setItem(keyOf(), JSON.stringify({ at: Date.now(), boxes, toggles } satisfies Draft));
+      lastKey.current = keyFor(before.current);
+      localStorage.setItem(lastKey.current, JSON.stringify({ at: Date.now(), boxes, toggles } satisfies Draft));
     } catch {
       // Storage full or blocked: the warning still works.
     }
-  }, [keyOf]);
+  }, [keyFor, snapshot]);
 
   const forget = useCallback(() => {
     clearTimeout(timer.current);
     dirty.current = false;
+    kept.current = false;
+    before.current = null;
     try {
-      sessionStorage.removeItem(keyOf());
+      if (lastKey.current) localStorage.removeItem(lastKey.current);
     } catch {
       // nothing kept
     }
-  }, [keyOf]);
+    lastKey.current = "";
+  }, []);
 
-  // Put back what was typed before a reload, if this window is empty.
+  /** "Keep as a draft": what is typed stays for the next opening, and the window closes without a word. */
+  const keep = useCallback(() => {
+    clearTimeout(timer.current);
+    save();
+    kept.current = true;
+    dirty.current = false;
+  }, [save]);
+
+  // Put back what was left unfinished in this same window.
   useEffect(() => {
-    if (!enabled || own) return;
-    const id = setTimeout(() => {
-      if (!root.current) return;
+    if (!node || !enabled || own) return;
+    const restore = () => {
+      if (dirty.current) return;
       try {
-        const raw = sessionStorage.getItem(keyOf());
+        const key = keyFor(snapshot());
+        const raw = localStorage.getItem(key);
         if (!raw) return;
         const draft = JSON.parse(raw) as Draft;
-        const boxes = boxesIn(root.current);
-        const toggles = togglesIn(root.current);
+        const boxes = boxesIn(node);
+        const toggles = togglesIn(node);
         const saved = draft.toggles ?? [];
         const fits =
           Date.now() - draft.at < MAX_AGE_MS &&
           draft.boxes.length === boxes.length &&
           saved.length === toggles.length &&
-          boxes.every((box, i) => box.value === "" && nameOf(box) === draft.boxes[i].name) &&
+          boxes.every((box, i) => nameOf(box) === draft.boxes[i].name) &&
           toggles.every((toggle, i) => toggleName(toggle) === saved[i].name);
         if (!fits) {
-          sessionStorage.removeItem(keyOf());
+          localStorage.removeItem(key);
           return;
         }
-        boxes.forEach((box, i) => draft.boxes[i].value !== "" && setValue(box, draft.boxes[i].value));
+        before.current = snapshot();
+        lastKey.current = key;
+        dirty.current = true;
+        boxes.forEach((box, i) => box.value !== draft.boxes[i].value && setValue(box, draft.boxes[i].value));
         // A radio button cannot be switched off by a click: the one that was chosen is switched on instead.
         toggles.forEach((toggle, i) => {
           if (isOn(toggle) !== saved[i].on && (saved[i].on || !saved[i].radio)) toggle.click();
@@ -128,12 +180,25 @@ export function useDialogGuard(enabled: boolean, pathname: string | null, unsave
       } catch {
         // an unreadable draft is ignored
       }
-    }, 50);
-    return () => clearTimeout(id);
-  }, [enabled, own, keyOf]);
+    };
+    const ids = RESTORE_AT_MS.map((wait) => setTimeout(restore, wait));
+    return () => ids.forEach(clearTimeout);
+  }, [node, enabled, own, keyFor, snapshot]);
 
-  // A window that closes by itself (saved, or the page was left) no longer needs its draft.
-  useEffect(() => () => forget(), [forget]);
+  // A window that closes by itself (saved, cancelled, or the page was left) drops its draft unless asked to keep it.
+  useEffect(() => {
+    if (!node) return;
+    return () => {
+      if (kept.current) {
+        clearTimeout(timer.current);
+        kept.current = false;
+        lastKey.current = "";
+        before.current = null;
+      } else forget();
+      setWarning(false);
+      setRestored(false);
+    };
+  }, [node, forget]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -146,9 +211,16 @@ export function useDialogGuard(enabled: boolean, pathname: string | null, unsave
     return () => window.removeEventListener("beforeunload", onUnload);
   }, [enabled]);
 
-  /** Typing or choosing something inside the window. */
-  const onEdit = useCallback(() => {
+  // A window that stays open after saving has nothing left to lose.
+  useEffect(() => {
     if (!enabled || own) return;
+    window.addEventListener(API_SAVED, forget);
+    return () => window.removeEventListener(API_SAVED, forget);
+  }, [enabled, own, forget]);
+
+  /** Typing or choosing something inside the window. */
+  const onEdit = useCallback((event?: { target: unknown }) => {
+    if (!enabled || own || isSearch(event?.target)) return;
     dirty.current = true;
     clearTimeout(timer.current);
     timer.current = setTimeout(save, 300);
@@ -173,5 +245,17 @@ export function useDialogGuard(enabled: boolean, pathname: string | null, unsave
     [enabled],
   );
 
-  return { root, warning, restored, onEdit, holdClose, onClick, forget, stay: () => setWarning(false) };
+  return {
+    root: attach,
+    warning,
+    restored,
+    canKeep: !own,
+    keep,
+    onTouch,
+    onEdit,
+    holdClose,
+    onClick,
+    forget,
+    stay: () => setWarning(false),
+  };
 }
