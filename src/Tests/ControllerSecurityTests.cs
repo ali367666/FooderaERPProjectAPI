@@ -67,6 +67,7 @@ public class ControllerSecurityTests
         "DeliveryWebhooksController.Wolt",
         "DevicesController.Register",
         "LicensesController.Import",
+        "LicensesController.ImportAllowed",             // says only whether this computer is the server
         "PublicMenuController.Get",                    // the QR menu a guest opens
         "StockRequestsController.ApproveFromMail",     // the links in the approval e-mail
         "StockRequestsController.RejectFromMail",

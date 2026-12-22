@@ -50,8 +50,15 @@ function setValue(box: Box, value: string) {
   box.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-export function useDialogGuard(enabled: boolean, pathname: string | null) {
+/**
+ * @param unsaved for a window with its own save button: it says itself whether something would be lost, and then
+ * nothing typed there is watched or kept as a draft.
+ */
+export function useDialogGuard(enabled: boolean, pathname: string | null, unsaved?: boolean) {
+  const own = unsaved !== undefined;
   const root = useRef<HTMLDivElement>(null);
+  const ownUnsaved = useRef(false);
+  ownUnsaved.current = unsaved === true;
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [warning, setWarning] = useState(false);
@@ -92,7 +99,7 @@ export function useDialogGuard(enabled: boolean, pathname: string | null) {
 
   // Put back what was typed before a reload, if this window is empty.
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || own) return;
     const id = setTimeout(() => {
       if (!root.current) return;
       try {
@@ -123,7 +130,7 @@ export function useDialogGuard(enabled: boolean, pathname: string | null) {
       }
     }, 50);
     return () => clearTimeout(id);
-  }, [enabled, keyOf]);
+  }, [enabled, own, keyOf]);
 
   // A window that closes by itself (saved, or the page was left) no longer needs its draft.
   useEffect(() => () => forget(), [forget]);
@@ -131,7 +138,7 @@ export function useDialogGuard(enabled: boolean, pathname: string | null) {
   useEffect(() => {
     if (!enabled) return;
     const onUnload = (event: BeforeUnloadEvent) => {
-      if (!dirty.current) return;
+      if (!dirty.current && !ownUnsaved.current) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -141,11 +148,11 @@ export function useDialogGuard(enabled: boolean, pathname: string | null) {
 
   /** Typing or choosing something inside the window. */
   const onEdit = useCallback(() => {
-    if (!enabled) return;
+    if (!enabled || own) return;
     dirty.current = true;
     clearTimeout(timer.current);
     timer.current = setTimeout(save, 300);
-  }, [enabled, save]);
+  }, [enabled, own, save]);
 
   /** A click counts as an edit only when it lands on a tick box, switch or radio button. */
   const onClick = useCallback(
@@ -158,7 +165,7 @@ export function useDialogGuard(enabled: boolean, pathname: string | null) {
   /** For every way of closing that was not chosen on purpose. Returns true when the close was stopped. */
   const holdClose = useCallback(
     (event: { preventDefault: () => void }) => {
-      if (!enabled || !dirty.current) return false;
+      if (!enabled || !(dirty.current || ownUnsaved.current)) return false;
       event.preventDefault();
       setWarning(true);
       return true;

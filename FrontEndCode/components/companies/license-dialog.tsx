@@ -189,10 +189,21 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
       apply(await getCompanyLicense(company.id));
     });
 
+  const settingsChanged =
+    detail !== null &&
+    (deploymentType !== detail.deploymentType ||
+      remoteEnabled !== detail.remoteAccessEnabled ||
+      expiresAt !== toDateInput(detail.remoteAccessExpiresAtUtc) ||
+      onlinePrice !== (detail.monthlyPrice == null ? "" : String(detail.monthlyPrice)) ||
+      basePrice !== (detail.baseMonthlyPrice == null ? "" : String(detail.baseMonthlyPrice)) ||
+      offlineMode !== detail.offlineModeEnabled);
+
   const handleMonitorKeys = () =>
     run(async () => {
       if (!company) return;
-      setMonitorKeys(await issueMonitorKeys(company.id, Number(monitorCount)));
+      const issued = await issueMonitorKeys(company.id, Number(monitorCount));
+      // The terminals' keys on the screen stay; only the earlier unnamed ones are replaced.
+      setMonitorKeys((old) => [...old.filter((k) => k.monitorName !== null), ...issued]);
     });
 
   // A terminal's new key takes the place of the one shown for it before.
@@ -266,7 +277,8 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
 
   return (
     <Dialog open={company !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      {/* Only the settings have to be saved; keys and payments are actions of their own. */}
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl" unsaved={settingsChanged}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound className="h-5 w-5" />
@@ -336,6 +348,17 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
                     <div>
                       <Label>Ödənilmiş tarix (açar bu tarixə qədər)</Label>
                       <Input className={`mt-1 ${fieldClass}`} type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+                    </div>
+                    {/* A restaurant with its own server can also be let in to the cloud from anywhere. */}
+                    <div className="sm:col-span-2">
+                      <label className="flex items-center gap-2 text-sm">
+                        <Checkbox className="border-slate-500 bg-white data-[state=checked]:bg-primary" checked={remoteEnabled} onCheckedChange={(v) => setRemoteEnabled(v === true)} />
+                        Online (uzaqdan giriş)
+                      </label>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Buluddakı ünvana istənilən cihazdan ad və kodla daxil olmaq olar, ödənilmiş tarixə qədər. Restoranın
+                        yerli serverində isə hər kompüter yenə monitor açarı ilə qeydiyyatdan keçir.
+                      </p>
                     </div>
                   </>
                 )}
@@ -507,8 +530,10 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
                 </div>
                 {monitorKeys.map((issued, index) => (
                   <div key={issued.key} className="flex items-center gap-2">
-                    <span className="w-24 shrink-0 truncate text-xs text-muted-foreground">
-                      {issued.monitorName ?? `${index + 1}.`}
+                    {/* Every key of a company starts the same way: its end is what tells them apart. */}
+                    <span className="w-28 shrink-0 text-xs text-muted-foreground">
+                      <span className="block truncate">{issued.monitorName ?? `Adsız ${index + 1}`}</span>
+                      <span className="block font-mono">…{issued.key.slice(-6)}</span>
                     </span>
                     <Input readOnly value={issued.key} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
                     <Button

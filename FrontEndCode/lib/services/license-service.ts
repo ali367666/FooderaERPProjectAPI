@@ -243,6 +243,17 @@ export async function importLicenseKey(licenseKey: string): Promise<LicenseStatu
 }
 
 /** Anonymous — the device has no account of its own, only the one-time code. */
+/** Whether the licence key may be entered here: only on the restaurant's server computer. */
+export async function canImportLicenseKey(): Promise<boolean> {
+  try {
+    const res = await api.get<Raw>("/Licenses/import/allowed");
+    return pick(res.data, "allowed", "Allowed") !== false;
+  } catch {
+    // The server refuses the key anyway where it must not be entered.
+    return true;
+  }
+}
+
 export async function registerDevice(
   code: string,
   name: string,

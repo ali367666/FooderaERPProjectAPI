@@ -56,15 +56,18 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  unsaved,
   onInteractOutside,
   onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  /** For a window with its own save button: whether something typed there is not saved yet. */
+  unsaved?: boolean
 }) {
   // The window only exists in the browser, where the address is known without waiting for the router.
   const pathname = typeof window === 'undefined' ? '' : window.location.pathname
-  const guard = useDialogGuard(GUARDED_AREA.test(pathname ?? ''), pathname)
+  const guard = useDialogGuard(GUARDED_AREA.test(pathname ?? ''), pathname, unsaved)
 
   return (
     <DialogPortal data-slot="dialog-portal">
