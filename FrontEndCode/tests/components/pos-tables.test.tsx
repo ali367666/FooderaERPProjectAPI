@@ -50,6 +50,7 @@ import { getRestaurantTables } from "@/lib/services/restaurant-table-service";
 import * as orders from "@/lib/services/order-service";
 import { printReceiptForOrder } from "@/lib/pos-bill-print";
 import { getReservations } from "@/lib/services/reservation-service";
+import { getCompanySettingsBranding } from "@/lib/services/company-settings-service";
 
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 
@@ -93,6 +94,7 @@ describe("tables", () => {
 
   it("opens a free table with the number of guests", async () => {
     vi.mocked(orders.createOrder).mockResolvedValue({ id: 91 } as never);
+    vi.mocked(getCompanySettingsBranding).mockResolvedValueOnce({ askGuestCountOnOpen: true, touchScreenMode: true } as never);
     await show();
     await tapTable("Masa 2");
     expect(button("Masanı aç").disabled).toBe(true);
@@ -100,6 +102,14 @@ describe("tables", () => {
     await press("Masanı aç");
     expect(orders.createOrder).toHaveBeenCalledWith({ restaurantId: 3, tableId: 2, waiterId: 5, guestCount: 4 });
     expect(router.push).toHaveBeenCalledWith("/pos/order/91");
+  });
+
+  it("opens a free table straight away when the guest count is not asked", async () => {
+    vi.mocked(orders.createOrder).mockResolvedValue({ id: 92 } as never);
+    await show();
+    await tapTable("Masa 2");
+    expect(screen.queryByRole("button", { name: "Masanı aç" })).toBeNull();
+    expect(orders.createOrder).toHaveBeenCalledWith({ restaurantId: 3, tableId: 2, waiterId: 5, guestCount: null });
   });
 
   it("holds every table of a banquet, not only its first", async () => {

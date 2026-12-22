@@ -8,6 +8,11 @@ export function resolveApiBaseUrl(): string {
   // address the browser used, so the server PC (localhost) and every terminal (LAN IP) work alike.
   const configured = process.env.NEXT_PUBLIC_API_URL;
   if (configured) {
+    // Over https the API is behind the same address as the app (a restaurant's https proxy, the central server):
+    // a page opened securely may not call plain http.
+    if (typeof window !== "undefined" && window.location.protocol === "https:" && configured.includes("{host}")) {
+      return `${window.location.origin}/api`;
+    }
     return typeof window === "undefined"
       ? configured.replace("{host}", "localhost")
       : configured.replace("{host}", window.location.hostname);

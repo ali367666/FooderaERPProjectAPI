@@ -4,7 +4,7 @@ namespace Application.Common.Interfaces.Abstracts.İnterfaces;
 public interface INetworkPrinterService
 {
     Task PrintAsync(string ipAddress, int port, string content, CancellationToken cancellationToken,
-        PrinterLanguage language = PrinterLanguage.EscPos);
+        PrinterLanguage language = PrinterLanguage.EscPos, int widthDots = 576);
 
     /// <summary>
     /// Prints a 1-bit image (ESC/POS raster, GS v 0). Used for the customer receipt: it is drawn as

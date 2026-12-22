@@ -19,8 +19,29 @@ public class NetworkPrinterService : INetworkPrinterService
     }
 
     public Task PrintAsync(string ipAddress, int port, string content, CancellationToken cancellationToken,
-        PrinterLanguage language = PrinterLanguage.EscPos) =>
-        SendAsync(ipAddress, port, PrintJobBuilder.Text(language, content), cancellationToken);
+        PrinterLanguage language = PrinterLanguage.EscPos, int widthDots = 576) =>
+        SendAsync(ipAddress, port, TextJob(language, content, widthDots), cancellationToken);
+
+    /// <summary>A receipt printer gets the text as a picture (see <see cref="TextRasterizer"/>); label printers read UTF-8.</summary>
+    private byte[] TextJob(PrinterLanguage language, string content, int widthDots)
+    {
+        if (language == PrinterLanguage.EscPos)
+        {
+            try
+            {
+                if (TextRasterizer.Render(content, widthDots) is { } image)
+                    return PrintJobBuilder.Raster(language, widthDots, image.Height, image.Bits, trailer: null, openDrawer: false);
+                _logger.LogWarning("Azərbaycan hərfləri olan şrift tapılmadı, çek mətn kimi göndərilir.");
+            }
+            catch (Exception ex)
+            {
+                // A ticket with wrong letters is better than none.
+                _logger.LogWarning(ex, "Çek şəkil kimi hazırlanmadı, mətn kimi göndərilir.");
+            }
+        }
+
+        return PrintJobBuilder.Text(language, content);
+    }
 
     public Task PrintRasterAsync(string ipAddress, int port, int widthDots, int height, byte[] bits, string? trailer,
         CancellationToken cancellationToken, PrinterLanguage language = PrinterLanguage.EscPos, bool openDrawer = false) =>

@@ -20,10 +20,13 @@ import {
   extendCompanyLicense,
   issueLicenseKey,
   issueMonitorKeys,
+  getCompanyMonitors,
   getCompanyLicense,
   revokeDevice,
   updateCompanyLicense,
   type CompanyLicenseDetail,
+  type CompanyMonitor,
+  type IssuedMonitorKey,
 } from "@/lib/services/license-service";
 import { confirmDialog } from "@/lib/app-dialog";
 
@@ -90,7 +93,8 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
   const [newCode, setNewCode] = useState<{ code: string; expiresAtUtc: string } | null>(null);
   const [newKey, setNewKey] = useState<{ licenseKey: string; expiresAtUtc: string } | null>(null);
   const [monitorCount, setMonitorCount] = useState("1");
-  const [monitorKeys, setMonitorKeys] = useState<string[]>([]);
+  const [monitorKeys, setMonitorKeys] = useState<IssuedMonitorKey[]>([]);
+  const [monitors, setMonitors] = useState<CompanyMonitor[]>([]);
 
   const apply = (d: CompanyLicenseDetail) => {
     setDetail(d);
@@ -109,6 +113,10 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
     setNewCode(null);
     setNewKey(null);
     setMonitorKeys([]);
+    setMonitors([]);
+    getCompanyMonitors(company.id)
+      .then(setMonitors)
+      .catch(() => setMonitors([]));
     setBaseExtend(emptyExtend(null));
     setOnlineExtend(emptyExtend(null));
     setLoading(true);
@@ -181,10 +189,32 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
       apply(await getCompanyLicense(company.id));
     });
 
+  const settingsChanged =
+    detail !== null &&
+    (deploymentType !== detail.deploymentType ||
+      remoteEnabled !== detail.remoteAccessEnabled ||
+      expiresAt !== toDateInput(detail.remoteAccessExpiresAtUtc) ||
+      onlinePrice !== (detail.monthlyPrice == null ? "" : String(detail.monthlyPrice)) ||
+      basePrice !== (detail.baseMonthlyPrice == null ? "" : String(detail.baseMonthlyPrice)) ||
+      offlineMode !== detail.offlineModeEnabled);
+
   const handleMonitorKeys = () =>
     run(async () => {
       if (!company) return;
-      setMonitorKeys(await issueMonitorKeys(company.id, Number(monitorCount)));
+      const issued = await issueMonitorKeys(company.id, Number(monitorCount));
+      // The terminals' keys on the screen stay; only the earlier unnamed ones are replaced.
+      setMonitorKeys((old) => [...old.filter((k) => k.monitorName !== null), ...issued]);
+    });
+
+  // A terminal's new key takes the place of the one shown for it before.
+  const handleTerminalKey = (workstationId: number) =>
+    run(async () => {
+      if (!company) return;
+      const issued = await issueMonitorKeys(company.id, 0, [workstationId]);
+      setMonitorKeys((old) => [
+        ...old.filter((k) => !issued.some((n) => n.monitorName === k.monitorName && n.branchName === k.branchName)),
+        ...issued,
+      ]);
     });
 
   const handleRevoke = (deviceId: number, name: string) =>
@@ -247,7 +277,8 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
 
   return (
     <Dialog open={company !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      {/* Only the settings have to be saved; keys and payments are actions of their own. */}
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl" unsaved={settingsChanged}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound className="h-5 w-5" />
@@ -317,6 +348,17 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
                     <div>
                       <Label>Ödənilmiş tarix (açar bu tarixə qədər)</Label>
                       <Input className={`mt-1 ${fieldClass}`} type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+                    </div>
+                    {/* A restaurant with its own server can also be let in to the cloud from anywhere. */}
+                    <div className="sm:col-span-2">
+                      <label className="flex items-center gap-2 text-sm">
+                        <Checkbox className="border-slate-500 bg-white data-[state=checked]:bg-primary" checked={remoteEnabled} onCheckedChange={(v) => setRemoteEnabled(v === true)} />
+                        Online (uzaqdan giriş)
+                      </label>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Buluddakı ünvana istənilən cihazdan ad və kodla daxil olmaq olar, ödənilmiş tarixə qədər. Restoranın
+                        yerli serverində isə hər kompüter yenə monitor açarı ilə qeydiyyatdan keçir.
+                      </p>
                     </div>
                   </>
                 )}
@@ -446,6 +488,28 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
                   Hər kompüterə (POS monitoru və admin panel) ayrıca açar verilir, bir dəfə işlənir və 30 dəqiqə ərzində daxil
                   edilməlidir. İşləmə müddəti hamısı üçün yuxarıdakı lisenziya ilə eynidir.
                 </p>
+                {monitors.map((m) => (
+                  <div key={m.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5">
+                    <span className="text-sm">
+                      {m.name}
+                      {m.branchName && <span className="text-muted-foreground"> · {m.branchName}</span>}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={`${m.name} üçün açar yarat`}
+                      onClick={() => void handleTerminalKey(m.id)}
+                      disabled={saving}
+                    >
+                      Açar yarat
+                    </Button>
+                  </div>
+                ))}
+                <p className="text-xs text-muted-foreground">
+                  {monitors.length === 0
+                    ? "POS terminalı yaradılmayıb: açarlar adsız olacaq."
+                    : "POS olmayan kompüter (məs. ofis) üçün adsız açar:"}
+                </p>
                 <div className="flex items-end gap-2">
                   <div>
                     <Label htmlFor="monitor-count">Monitor sayı</Label>
@@ -464,16 +528,20 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
                     Açarları yarat
                   </Button>
                 </div>
-                {monitorKeys.map((key, index) => (
-                  <div key={key} className="flex items-center gap-2">
-                    <span className="w-6 text-xs text-muted-foreground">{index + 1}.</span>
-                    <Input readOnly value={key} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+                {monitorKeys.map((issued, index) => (
+                  <div key={issued.key} className="flex items-center gap-2">
+                    {/* Every key of a company starts the same way: its end is what tells them apart. */}
+                    <span className="w-28 shrink-0 text-xs text-muted-foreground">
+                      <span className="block truncate">{issued.monitorName ?? `Adsız ${index + 1}`}</span>
+                      <span className="block font-mono">…{issued.key.slice(-6)}</span>
+                    </span>
+                    <Input readOnly value={issued.key} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
                     <Button
                       size="sm"
                       variant="outline"
                       aria-label={`${index + 1}-ci açarı kopyala`}
                       onClick={() => {
-                        void navigator.clipboard?.writeText(key);
+                        void navigator.clipboard?.writeText(issued.key);
                         toast.success("Açar kopyalandı");
                       }}
                     >

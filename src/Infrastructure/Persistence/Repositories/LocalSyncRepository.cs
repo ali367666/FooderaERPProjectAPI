@@ -59,6 +59,9 @@ public class LocalSyncRepository : ILocalSyncRepository
         await _context.Orders.AnyAsync(cancellationToken)
         || await _context.Companies.AnyAsync(x => x.CompanyCode != Domain.Constants.PlatformCompany.Code, cancellationToken);
 
+    public Task<bool> HasUsersAsync(CancellationToken cancellationToken) =>
+        _context.Users.IgnoreQueryFilters().AnyAsync(cancellationToken);
+
     public Dictionary<string, string> ReadHashes(SyncState state) =>
         JsonSerializer.Deserialize<Dictionary<string, string>>(state.TableHashes) ?? new();
 

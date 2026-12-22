@@ -8,6 +8,11 @@ param(
     [int]$DbPort = 5432,
     # Only when a printer or scale is plugged into this computer by USB or COM.
     [switch]$WithDeviceAgent,
+    # A server with no cloud (tests): makes a platform administrator on it. A real restaurant has none.
+    [switch]$WithAdministrator,
+    # The central panel's address and the one-time code made there; asked for when not given.
+    [string]$CloudUrl,
+    [string]$PairingCode,
     # For an unattended installation (tests); otherwise the administrator is asked for.
     [string]$AdminUser,
     [string]$AdminEmail,
@@ -19,25 +24,28 @@ param(
 Assert-Administrator
 
 $config = Join-Path $Root "config\appsettings.Local.json"
-if (Test-Path $config) { throw "Foodera artıq quraşdırılıb ($Root). Yeni versiya üçün update.ps1 işlədin." }
+if (Test-Path $config) { throw "Integra ERP artıq quraşdırılıb ($Root). Yeni versiya üçün update.ps1 işlədin." }
 foreach ($port in $DbPort, $ApiPort, $WebPort) {
     if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) {
         throw "Port $port məşğuldur. Onu tutan proqramı dayandırın (baza portu üçün -DbPort verə bilərsiniz)."
     }
 }
 
-Write-Host "Platforma administratorunun hesabı yaradılacaq." -ForegroundColor Cyan
-if ($AdminUser) {
+if (-not $WithAdministrator -and -not $AdminUser) {
+    # No account is made here: the company, its administrator and everything else come from the cloud.
+}
+elseif ($AdminUser) {
     $adminUser = $AdminUser; $adminEmail = $AdminEmail; $adminName = $AdminName; $adminPassword = $AdminPassword
 }
 else {
+    Write-Host "Bu serverin administrator hesabı yaradılacaq." -ForegroundColor Cyan
     $adminUser = Read-Host "İstifadəçi adı"
     $adminEmail = Read-Host "E-poçt"
     $adminName = Read-Host "Ad, soyad"
     $secure = Read-Host "Parol (ən azı 6 simvol, hərf və rəqəm)" -AsSecureString
     $adminPassword = (New-Object System.Net.NetworkCredential("", $secure)).Password
 }
-if (-not $adminUser -or -not $adminEmail -or $adminPassword.Length -lt 6 -or $adminPassword -notmatch "\d" -or $adminPassword -cnotmatch "[a-zəğıöşüç]") {
+if (($WithAdministrator -or $AdminUser) -and (-not $adminUser -or -not $adminEmail -or $adminPassword.Length -lt 6 -or $adminPassword -notmatch "\d" -or $adminPassword -cnotmatch "[a-zəğıöşüç]")) {
     throw "Ad, e-poçt boş olmamalı; parolda ən azı 6 simvol, kiçik hərf və rəqəm olmalıdır."
 }
 
@@ -53,7 +61,7 @@ New-Item -ItemType Directory -Force -Path $Root | Out-Null
 foreach ($folder in "api", "agent", "web", "node", "pgsql") {
     Copy-Item (Join-Path $PSScriptRoot $folder) (Join-Path $Root $folder) -Recurse -Force
 }
-foreach ($script in "common.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1", "version.txt") { Copy-Item (Join-Path $PSScriptRoot $script) $Root -Force }
+foreach ($script in "common.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1", "connect-cloud.ps1", "https.ps1", "version.txt") { Copy-Item (Join-Path $PSScriptRoot $script) $Root -Force }
 
 $data = Join-Path $Root "data"
 $pgData = Join-Path $data "pg"
@@ -123,17 +131,19 @@ $settings = [ordered]@{
     Minio             = @{ Endpoint = "localhost"; PublicEndpoint = "{host}:$ApiPort"; Bucket = "foodera-files"; UseSSL = "false" }
     # Replaces the second log target of appsettings.json (a Seq server, which a restaurant does not have) with a file.
     Serilog           = @{ WriteTo = @{ "1" = @{ Name = "File"; Args = @{ path = (Join-Path $logs "api-.log"); rollingInterval = "Day"; retainedFileCountLimit = 14 } } } }
-    Seed              = @{ SuperAdminUserName = $adminUser; SuperAdminEmail = $adminEmail; SuperAdminPassword = $adminPassword; SuperAdminFullName = $adminName }
+}
+if ($adminPassword) {
+    $settings.Seed = @{ SuperAdminUserName = $adminUser; SuperAdminEmail = $adminEmail; SuperAdminPassword = $adminPassword; SuperAdminFullName = $adminName }
 }
 [IO.File]::WriteAllText($config, ($settings | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding($false)))
 
 Write-Host "Xidmətlər qurulur..." -ForegroundColor Cyan
 Invoke-Tool sc.exe @("create", $ApiService, "binPath=", "`"$Root\api\API.exe`"", "start=", "auto",
-    "obj=", "NT SERVICE\$ApiService", "depend=", $PostgresService, "DisplayName=", "Foodera API")
+    "obj=", "NT SERVICE\$ApiService", "depend=", $PostgresService, "DisplayName=", "Integra ERP API")
 Invoke-Tool sc.exe @("failure", $ApiService, "reset=", "86400", "actions=", "restart/5000/restart/15000/restart/60000")
 
 if ($WithDeviceAgent) {
-    Invoke-Tool sc.exe @("create", $AgentService, "binPath=", "`"$Root\agent\Foodera.DeviceAgent.exe`"", "start=", "auto", "DisplayName=", "Foodera cihaz proqramı")
+    Invoke-Tool sc.exe @("create", $AgentService, "binPath=", "`"$Root\agent\Foodera.DeviceAgent.exe`"", "start=", "auto", "DisplayName=", "Integra ERP cihaz proqramı")
     Invoke-Tool sc.exe @("failure", $AgentService, "reset=", "86400", "actions=", "restart/5000/restart/15000/restart/60000")
 }
 
@@ -149,12 +159,19 @@ Register-ScheduledTask -TaskName $WebTask -Action $action -Trigger $trigger -Pri
 
 New-NetFirewallRule -DisplayName "Foodera" -Direction Inbound -Protocol TCP -LocalPort $ApiPort, $WebPort -Action Allow -Profile Private, Domain -RemoteAddress LocalSubnet | Out-Null
 
+try { Enable-Https $Root $PSScriptRoot }
+catch { Write-Host "DİQQƏT: https qurulmadı: $($_.Exception.Message)" -ForegroundColor Yellow }
+
 Start-Foodera $Root
 if (-not (Test-Answer "http://localhost:$ApiPort/")) { throw "API açılmadı. Log: $logs" }
 if (-not (Test-Answer "http://localhost:$WebPort/")) { throw "Veb tətbiq açılmadı." }
 
 # The first administrator exists now; its password is not kept in the settings.
 Remove-SeedPassword $Root
+
+if (-not $adminPassword) {
+    & (Join-Path $Root "connect-cloud.ps1") -CloudUrl $CloudUrl -Code $PairingCode
+}
 
 & (Join-Path $Root "new-backup-key.ps1") -Root $Root
 & (Join-Path $Root "backup.ps1") -Schedule
@@ -163,7 +180,10 @@ $ip = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-
 Write-Host ""
 Write-Host "Hazırdır." -ForegroundColor Green
 Write-Host "  Bu kompüterdə:  http://localhost:$WebPort"
-if ($ip) { Write-Host "  Terminallardan: http://${ip}:$WebPort   (bu IP-ni routerdə sabitləyin)" }
+if ($ip) {
+    Write-Host "  Terminallardan: https://$ip   (bu IP-ni routerdə sabitləyin)"
+    Write-Host "  Yeni cihazda BİR dəfə: http://${ip}:3080 açıb sertifikatı quraşdırın."
+}
 if (Get-NetConnectionProfile | Where-Object { $_.NetworkCategory -eq "Public" }) {
     Write-Host "  DİQQƏT: şəbəkə 'Public' seçilib, terminallar qoşula bilməyəcək. Windows ayarlarında 'Private' edin." -ForegroundColor Yellow
 }

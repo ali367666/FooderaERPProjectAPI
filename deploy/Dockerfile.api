@@ -6,6 +6,8 @@ COPY src/ ./src/
 RUN dotnet publish src/API/API.csproj -c Release -o /app --nologo
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0
+# Kitchen tickets are drawn as pictures: that needs a font with the Azerbaijani letters.
+RUN apt-get update && apt-get install -y --no-install-recommends libfontconfig1 fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
 ENV ASPNETCORE_URLS=http://+:5167

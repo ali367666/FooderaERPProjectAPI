@@ -45,7 +45,7 @@ export default function LoginPage() {
 
         {/* Header */}
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-foreground">Foodera ERP</h1>
+          <h1 className="text-3xl font-bold text-foreground">Integra ERP</h1>
           <p className="text-muted-foreground mt-2">
             Enterprise Resource Planning System
           </p>
@@ -133,7 +133,7 @@ export default function LoginPage() {
 
         {/* Footer */}
         <p className="text-center text-xs text-muted-foreground mt-6">
-          © 2024 Foodera ERP. All rights reserved.
+          © 2024 Integra ERP. All rights reserved.
         </p>
       </Card>
     </div>

@@ -39,6 +39,8 @@ type Props = {
   cardEnabled: boolean;
   creditEnabled: boolean;
   touchScreen: boolean;
+  /** "Pul qalığı paneli": off, cash is taken as exactly what is due, without the change step. */
+  showChangePanel?: boolean;
   /** Called after a share was paid — the page reloads the order and prints the guest's receipt. */
   onPaid: (result: PartPaymentResultDto) => void | Promise<void>;
   onPrintPayment: (paymentId: number) => void;
@@ -59,6 +61,7 @@ export function SplitBillDialog({
   cardEnabled,
   creditEnabled,
   touchScreen,
+  showChangePanel = true,
   onPaid,
   onPrintPayment,
 }: Props) {
@@ -139,7 +142,9 @@ export function SplitBillDialog({
       toast.error("Ödəniş üçün məhsul seçin.");
       return;
     }
-    if (method === "Cash" && received < due) {
+    // Without the change panel the cashier types nothing: what is due is what was taken.
+    const given = showChangePanel ? received : due;
+    if (method === "Cash" && given < due) {
       toast.error("Alınan məbləğ ödənilməli məbləğdən az ola bilməz.");
       return;
     }
@@ -156,7 +161,7 @@ export function SplitBillDialog({
     try {
       const result = await payOrderPart(order.id, {
         paymentMethod: method,
-        paidAmount: method === "Cash" ? received : due,
+        paidAmount: method === "Cash" ? given : due,
         isFiscal: fiscal,
         bankId,
         lines: selectedLines.map((l) => ({ orderLineId: l.id, quantity: selection[l.id] ?? 0 })),
@@ -204,6 +209,7 @@ export function SplitBillDialog({
                 setReceivedFresh(fresh);
               }}
               quickNotes
+              keypad={touchScreen}
               status={due > 0 ? cashStatus(received, due) : null}
               onEnter={() => {
                 if (!busy && received >= due) void handlePay();
@@ -395,7 +401,7 @@ export function SplitBillDialog({
                 disabled={busy || (selectedLines.length === 0 && !isFinal) || due < 0 || needsBank}
                 onClick={() => {
                   // Cash goes to its own calculator step; card / credit are paid straight away.
-                  if (method === "Cash") {
+                  if (method === "Cash" && showChangePanel) {
                     setReceivedInput(due > 0 ? due.toFixed(2) : "");
                     setReceivedFresh(true);
                     setCashStep(true);

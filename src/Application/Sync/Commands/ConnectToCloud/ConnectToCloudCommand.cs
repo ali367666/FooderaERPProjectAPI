@@ -4,4 +4,5 @@ using MediatR;
 
 namespace Application.Sync.Commands.ConnectToCloud;
 
-public record ConnectToCloudCommand(ConnectToCloudRequest Request) : IRequest<SyncStatusResponse>;
+/// <param name="DuringInstallation">Sent by the installer on the server computer, when nobody has an account yet.</param>
+public record ConnectToCloudCommand(ConnectToCloudRequest Request, bool DuringInstallation = false) : IRequest<SyncStatusResponse>;

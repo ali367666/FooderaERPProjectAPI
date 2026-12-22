@@ -1,4 +1,4 @@
-# Foodera — restoranda yerli quraşdırma
+# Integra ERP — restoranda yerli quraşdırma
 
 Proqram restoranın öz kompüterində işləyir; kassa və ofisiant planşetləri ona restoranın Wi-Fi / kabel
 şəbəkəsi ilə qoşulur. İnternet lazım deyil. Restoran kompüterinə Visual Studio, .NET, Node, SQL Server və
@@ -46,17 +46,31 @@ Və ya PowerShell-i **administrator** kimi açın, paket qovluğuna keçin:
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
-Skript administrator hesabını soruşur, sonra hər şeyi özü qurur. USB/COM ilə qoşulmuş printer və ya tərəzi
-varsa `-WithDeviceAgent` əlavə edin və `C:\Foodera\agent\appsettings.json` faylında cihazı yazın
+Restoran serverində **platforma administratoru yaradılmır**. Skript mərkəzi panelin ünvanını və qoşulma kodunu
+soruşur; şirkət, istifadəçilər, menyu buluddan enir. USB/COM ilə qoşulmuş printer və ya tərəzi varsa
+`-WithDeviceAgent` əlavə edin və `C:\Foodera\agent\appsettings.json` faylında cihazı yazın
 (bax `src/DeviceAgent/README.md`).
 
-Sonra:
+Əvvəlcə mərkəzi paneldə (superadmin ilə):
 
-1. `http://localhost:3000` → administratorla daxil olun → **Şirkətlər** → restoranın şirkətini yaradın.
-   **Company Code mərkəzi serverdəki ilə eyni olmalıdır** — lisenziya açarı şirkəti bu kodla tanıyır.
-2. Mərkəzi serverdə: Şirkətlər → Lisenziya → **Yerli** → **Ödənildi, uzat** → **Açar yarat**.
-3. Restoranda: `http://localhost:3000/license` → açarı yapışdırın → **Aktivləşdir**.
-4. Terminallarda brauzerdə: `http://<server IP>:3000`.
+1. **Şirkətlər** → şirkəti, filialı və şirkətin administratorunu yaradın.
+2. Lisenziya → **Yerli** → **Ödənildi, uzat** → **Açar yarat**, sonra monitor açarlarını yaradın.
+3. **Bulud bağlantısı** → filialı seçin → **Qoşulma kodu yarat**.
+
+Restoranda:
+
+1. Quraşdırma zamanı ünvanı və kodu yazın (alınmasa, sonra `buluda-qos.cmd`).
+2. Server kompüterində `http://localhost:3000/license` → lisenziya açarı → **Aktivləşdir**.
+3. Hər monitorda `http://<server IP>:3000` → monitor açarı ilə qeydiyyat.
+
+### https və proqramı cihaza "quraşdırmaq" (PWA)
+
+Quraşdırma serverdə öz sertifikat mərkəzini yaradır. Server kompüteri ona özü etibar edir. Hər **yeni cihazda bir dəfə**:
+`http://<server IP>:3080` açın, sertifikatı quraşdırın, sonra `https://<server IP>` ünvanı ilə işləyin və brauzerdən
+"Quraşdır" seçin. Ünvan dəyişdikdə monitor yenidən qeydiyyat istəyir, ona görə cihazı əvvəldən `https` ilə qeydiyyatdan
+keçirin. Server IP-si dəyişsə: `https-yenile.cmd`.
+
+Bulud olmadan sınaq üçün: `setup.ps1 -WithAdministrator` (server öz administratorunu yaradır).
 
 Kompüter yenidən yananda hər şey özü açılır; Windows-a daxil olmaq lazım deyil.
 
@@ -79,14 +93,14 @@ Hər gün saat 03:00-da avtomatik (`data\backups`, son 14). Əl ilə: `C:\Fooder
 **Nüsxələri vaxtaşırı başqa diskə köçürün** — kompüter xarab olsa, eyni diskdəki nüsxə də gedir.
 
 Nüsxələr **şifrəlidir** (`.enc`): kompüterdə yalnız açıq açar var, onunla nüsxə yaratmaq olur, oxumaq olmur.
-Quraşdırma bitəndə masaüstündə `Foodera-berpa-acari.xml` faylı yaranır: **onu USB-yə və ya başqa kompüterə köçürüb bu kompüterdən silin.**
+Quraşdırma bitəndə masaüstündə `IntegraERP-berpa-acari.xml` faylı yaranır: **onu USB-yə və ya başqa kompüterə köçürüb bu kompüterdən silin.**
 O fayl olmasa, nüsxəni heç kim aça bilməz; onu tapan isə bütün nüsxələri oxuya bilər.
 Köhnə quraşdırmada açar yoxdursa: `C:\Foodera\new-backup-key.ps1` (administrator).
 
 Nüsxəni açmaq:
 
 ```powershell
-C:\Foodera\decrypt-backup.ps1 -File C:\Foodera\data\backups\foodera-TARIX.dump.enc -Key E:\Foodera-berpa-acari.xml
+C:\Foodera\decrypt-backup.ps1 -File C:\Foodera\data\backups\foodera-TARIX.dump.enc -Key E:\IntegraERP-berpa-acari.xml
 ```
 
 Bazanı açılmış nüsxədən qaytarmaq (API dayandırılmış halda; mövcud məlumatın üstünə yazır):
@@ -108,7 +122,7 @@ baza sıfırlanıb administrator yenidən yaradılacaqsa, `Seed:SuperAdminPasswo
 ## Silmək
 
 Paket qovluğunda `sil.cmd` → sağ klik → **Run as administrator**, sonra `SIL` yazın. Proqram bütün məlumatları ilə silinir;
-əvvəlcə son nüsxə masaüstünə (`Foodera-son-nusxe`) qoyulur. Həmin nüsxədə parollar var, lazım olmayanda silin.
+əvvəlcə son nüsxə masaüstünə (`IntegraERP-son-nusxe`) qoyulur. Həmin nüsxədə parollar var, lazım olmayanda silin.
 
 ## Yeniləmə
 

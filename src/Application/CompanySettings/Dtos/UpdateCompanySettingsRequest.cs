@@ -31,6 +31,9 @@ public class UpdateCompanySettingsRequest
     public string? ProductColor { get; set; }
     public string? FloorLabel { get; set; }
     public int? LogoSize { get; set; }
+    /// <summary>The company name under the logo on the POS sign-in screen: font size (px) and how solid it is (%).</summary>
+    public int? LoginNameFontSize { get; set; }
+    public int? LoginNameOpacity { get; set; }
     public string? Slogan { get; set; }
     public string? SocialLinks { get; set; }
     public string? ContactPhoneNumber { get; set; }
@@ -60,6 +63,11 @@ public class UpdateCompanySettingsRequest
     public bool ReceiptSimpleShowFooter { get; set; }
 
     public bool PrintKitchenShowBusinessName { get; set; } = true;
+    public bool KitchenShowWaiterName { get; set; } = true;
+    public bool KitchenShowOrderNumber { get; set; } = true;
+    public bool KitchenShowTime { get; set; } = true;
+    public string? KitchenHeaderText { get; set; }
+    public string? KitchenFooterText { get; set; }
     public bool ReceiptShowBusinessName { get; set; } = true;
     public bool PrintKitchenOnHold { get; set; }
     public bool PrintTransferDocAuto { get; set; }

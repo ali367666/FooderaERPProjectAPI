@@ -60,7 +60,8 @@ public class LicenseHandlerTests
 
     private Task<RegisterDeviceResponse> Register(string code, string name = "Kassa 1") =>
         new RegisterDeviceCommandHandler(_repo, _access, _deployment, _companies, _keys, new PlainLicenseKeyVault(),
-            new RegistrationThrottle(new MemoryCache(new MemoryCacheOptions())), Substitute.For<ISecurityAlert>())
+            new RegistrationThrottle(new MemoryCache(new MemoryCacheOptions())), Substitute.For<ISecurityAlert>(),
+            Substitute.For<IWorkstationRepository>())
             .Handle(new RegisterDeviceCommand(new RegisterDeviceRequest { Code = code, Name = name }), default);
 
     [Fact]

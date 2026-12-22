@@ -1,3 +1,4 @@
+import type { DeviceMonitor } from "@/lib/device-key";
 import axios from "axios";
 import { api } from "@/lib/api";
 import { toApiFormError } from "@/lib/api-error";
@@ -183,11 +184,30 @@ function throwIfLocked(error: unknown) {
 }
 
 /** One signed key per monitor of a restaurant's own server. */
-export async function issueMonitorKeys(companyId: number, count: number): Promise<string[]> {
+export type CompanyMonitor = { id: number; name: string; branchName: string | null };
+export type IssuedMonitorKey = { key: string; monitorName: string | null; branchName: string | null };
+
+const text = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
+
+/** The company's POS terminals, for each of which a key of its own can be made. */
+export async function getCompanyMonitors(companyId: number): Promise<CompanyMonitor[]> {
+  const res = await api.get<Raw[]>(`/Licenses/${companyId}/monitors`);
+  return (Array.isArray(res.data) ? res.data : []).map((raw) => ({
+    id: Number(pick(raw, "id", "Id")),
+    name: String(pick(raw, "name", "Name")),
+    branchName: text(pick(raw, "branchName", "BranchName")),
+  }));
+}
+
+export async function issueMonitorKeys(companyId: number, count: number, workstationIds: number[] = []): Promise<IssuedMonitorKey[]> {
   try {
-    const res = await api.post<Raw>(`/Licenses/${companyId}/monitor-keys`, { count });
+    const res = await api.post<Raw>(`/Licenses/${companyId}/monitor-keys`, { count, workstationIds });
     const keys = pick(res.data, "keys", "Keys");
-    return Array.isArray(keys) ? keys.map(String) : [];
+    return (Array.isArray(keys) ? (keys as Raw[]) : []).map((raw) => ({
+      key: String(pick(raw, "key", "Key")),
+      monitorName: text(pick(raw, "monitorName", "MonitorName")),
+      branchName: text(pick(raw, "branchName", "BranchName")),
+    }));
   } catch (error) {
     const message = errorMessage(error);
     if (message) throw new Error(message);
@@ -223,12 +243,35 @@ export async function importLicenseKey(licenseKey: string): Promise<LicenseStatu
 }
 
 /** Anonymous — the device has no account of its own, only the one-time code. */
-export async function registerDevice(code: string, name: string): Promise<{ deviceKey: string; deviceName: string }> {
+/** Whether the licence key may be entered here: only on the restaurant's server computer. */
+export async function canImportLicenseKey(): Promise<boolean> {
+  try {
+    const res = await api.get<Raw>("/Licenses/import/allowed");
+    return pick(res.data, "allowed", "Allowed") !== false;
+  } catch {
+    // The server refuses the key anyway where it must not be entered.
+    return true;
+  }
+}
+
+export async function registerDevice(
+  code: string,
+  name: string,
+): Promise<{ deviceKey: string; deviceName: string; monitor: DeviceMonitor | null }> {
   try {
     const res = await api.post<Raw>("/Devices/register", { code, name });
     return {
       deviceKey: String(pick(res.data, "deviceKey", "DeviceKey")),
       deviceName: String(pick(res.data, "deviceName", "DeviceName")),
+      monitor: pick(res.data, "workstationId", "WorkstationId")
+        ? {
+            companyId: Number(pick(res.data, "companyId", "CompanyId")),
+            workstationId: Number(pick(res.data, "workstationId", "WorkstationId")),
+            workstationName: String(pick(res.data, "workstationName", "WorkstationName")),
+            restaurantId: Number(pick(res.data, "restaurantId", "RestaurantId")) || null,
+            restaurantName: text(pick(res.data, "restaurantName", "RestaurantName")),
+          }
+        : null,
     };
   } catch (error) {
     throwIfLocked(error);

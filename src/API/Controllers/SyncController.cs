@@ -1,3 +1,5 @@
+using Application.Common.Exceptions;
+using API.Helpers;
 using Application.Sync.Commands.ReportSecurityAlert;
 using API.Extensions;
 using Application.Sync.Commands.ConnectToCloud;
@@ -139,6 +141,18 @@ public class SyncController : ControllerBase
     {
         await _mediator.Send(new DownloadCloudDataCommand());
         return Ok(await _mediator.Send(new GetSyncStatusQuery()));
+    }
+
+    /// <summary>The installer's step: join the cloud with a one-time code, with no account on this server.</summary>
+    [EnableRateLimiting(RateLimitingExtensions.Secret)]
+    [AllowAnonymous]
+    [HttpPost("setup")]
+    public async Task<ActionResult<SyncStatusResponse>> Setup([FromBody] ConnectToCloudRequest request)
+    {
+        if (!ServerComputer.Is(HttpContext.Connection.RemoteIpAddress))
+            throw new BadRequestException("Qoşulma yalnız server kompüterindən edilir.");
+
+        return Ok(await _mediator.Send(new ConnectToCloudCommand(request, DuringInstallation: true)));
     }
 
     [HttpPost("connect")]

@@ -127,6 +127,8 @@ type AmountCalculatorProps = {
   /** Take the keyboard focus when shown (no text input, so no caret / on-screen keyboard). */
   autoFocus?: boolean;
   disabled?: boolean;
+  /** The on-screen keys: the company's "touch screen" setting. */
+  keypad?: boolean;
 };
 
 const STATUS_CLASS: Record<AmountStatus["tone"], string> = {
@@ -137,8 +139,8 @@ const STATUS_CLASS: Record<AmountStatus["tone"], string> = {
 
 /**
  * Calculator for the money handed over: a display (due / received / change), one-tap amounts and a keypad
- * with qəpik. POS screens have no keyboard — a physical one still works (digits, "." / ",", Backspace,
- * Delete, Enter).
+ * with qəpik. The on-screen keys are for touch screens; a physical keyboard always works (digits, "." / ",",
+ * Backspace, Delete, Enter).
  */
 export function AmountCalculator({
   due,
@@ -151,6 +153,7 @@ export function AmountCalculator({
   onEnter,
   autoFocus = true,
   disabled,
+  keypad = true,
 }: AmountCalculatorProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const quick = quickNotes ? quickCashAmounts(due) : [];
@@ -225,7 +228,9 @@ export function AmountCalculator({
         ))}
       </div>
 
-      <AmountKeypad value={value} fresh={fresh} onChange={(v) => onChange(v, false)} disabled={disabled} />
+      {keypad && (
+        <AmountKeypad value={value} fresh={fresh} onChange={(v) => onChange(v, false)} disabled={disabled} />
+      )}
     </div>
   );
 }

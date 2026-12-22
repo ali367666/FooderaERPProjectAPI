@@ -1,4 +1,4 @@
-﻿# Removes Foodera from this computer. Run from the PACKAGE folder, as administrator:
+﻿# Removes Integra ERP from this computer. Run from the PACKAGE folder, as administrator:
 #
 #   powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
 #
@@ -15,14 +15,14 @@ Assert-Administrator
 # Never delete a folder that is not a Foodera installation (a mistyped -Root, a whole drive).
 if (-not (Test-Path $Root)) { Write-Host "Qovluq yoxdur: $Root. Yalnız xidmətlər silinəcək." -ForegroundColor Yellow }
 elseif (-not ((Test-Path (Join-Path $Root "pgsql\bin\pg_ctl.exe")) -or (Test-Path (Join-Path $Root "api\API.exe")))) {
-    throw "Bu qovluq Foodera quraşdırmasına oxşamır, heç nə silinmədi: $Root"
+    throw "Bu qovluq Integra ERP quraşdırmasına oxşamır, heç nə silinmədi: $Root"
 }
 $full = [IO.Path]::GetFullPath($Root).TrimEnd('\')
 if ((Get-Location).Path.StartsWith($full, [StringComparison]::OrdinalIgnoreCase) -or $PSScriptRoot.StartsWith($full, [StringComparison]::OrdinalIgnoreCase)) {
     throw "Skript $Root qovluğunun içindən yox, paket qovluğundan işə salınmalıdır."
 }
 
-Write-Host "Bu kompüterdən Foodera BÜTÜN MƏLUMATLARI ilə silinəcək: $Root" -ForegroundColor Red
+Write-Host "Bu kompüterdən Integra ERP BÜTÜN MƏLUMATLARI ilə silinəcək: $Root" -ForegroundColor Red
 if ((Read-Host "Davam etmək üçün SIL yazın") -cne "SIL") { Write-Host "Heç nə silinmədi."; return }
 
 # A half-removed installation (its database service already gone) cannot be backed up: go on and remove the rest.
@@ -35,7 +35,7 @@ if (-not $NoBackup -and (Test-Path (Join-Path $Root "config\appsettings.Local.js
     Start-Service $PostgresService
     & (Join-Path $PSScriptRoot "backup.ps1") -Root $Root -KeepPlain
     # It holds the settings with their passwords: delete it once it is no longer needed.
-    $desktop = Join-Path ([Environment]::GetFolderPath("Desktop")) "Foodera-son-nusxe"
+    $desktop = Join-Path ([Environment]::GetFolderPath("Desktop")) "IntegraERP-son-nusxe"
     New-Item -ItemType Directory -Force -Path $desktop | Out-Null
     foreach ($kind in "foodera-*.dump", "foodera-*.zip") {
         Get-ChildItem (Join-Path $Root "data\backups") -Filter $kind | Sort-Object Name -Descending |
@@ -45,7 +45,7 @@ if (-not $NoBackup -and (Test-Path (Join-Path $Root "config\appsettings.Local.js
 }
 
 Write-Host "Xidmətlər silinir..." -ForegroundColor Cyan
-foreach ($task in $WebTask, $BackupTask, $UpdateTask) {
+foreach ($task in $WebTask, $BackupTask, $UpdateTask, $HttpsTask) {
     Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
 }
@@ -59,6 +59,11 @@ foreach ($service in $ApiService, $AgentService, $PostgresService) {
     }
 }
 Remove-NetFirewallRule -DisplayName "Foodera" -ErrorAction SilentlyContinue
+Remove-NetFirewallRule -DisplayName $HttpsTask -ErrorAction SilentlyContinue
+# The authority this installation made is no longer trusted by this computer.
+Get-ChildItem Cert:\LocalMachine\My, Cert:\LocalMachine\Root |
+    Where-Object { $_.Subject -eq "CN=Integra ERP $($env:COMPUTERNAME.ToLowerInvariant()) CA" } |
+    Remove-Item -ErrorAction SilentlyContinue
 
 if (Test-Path $Root) {
     Write-Host "Fayllar silinir..." -ForegroundColor Cyan
@@ -72,4 +77,4 @@ if (Test-Path $Root) {
 }
 
 Write-Host ""
-Write-Host "Foodera silindi." -ForegroundColor Green
+Write-Host "Integra ERP silindi." -ForegroundColor Green

@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ChefHat,
+import {
   ChevronDown,
   Menu,
   PanelLeftClose,
@@ -59,7 +58,7 @@ export function NewSideMenu({ collapsed: foldedSetting, onCollapsedChange }: New
 
   const { sections, allowedPages, isSuperAdmin, isStoreMode, brandingReady } = useSideMenuNav();
   const { profile } = useMyProfile();
-  const brandName = isSuperAdmin ? "Foodera" : profile?.companyName ?? "";
+  const brandName = isSuperAdmin ? "Integra" : profile?.companyName ?? "";
   const { selectedCompanyId } = useSelectedCompany();
 
   const activeHref = useMemo(() => findActiveHref(pathname, allowedPages.keys()), [pathname, allowedPages]);
@@ -162,8 +161,8 @@ export function NewSideMenu({ collapsed: foldedSetting, onCollapsedChange }: New
           )}
         >
           <Link href="/dashboard" className="flex min-w-0 flex-1 items-center gap-3" title={brandName}>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sidebar-primary shadow-sm">
-              <ChefHat size={22} className="text-sidebar-primary-foreground" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
+              <img src="/logo-mark.png" alt="" className="h-8 w-8" />
             </div>
             <div className={cn("flex min-w-0 flex-col", collapsed && "lg:hidden")}>
               <span className="line-clamp-2 break-words text-lg font-bold leading-tight text-sidebar-foreground" title={brandName}>
@@ -363,7 +362,7 @@ export function NewSideMenu({ collapsed: foldedSetting, onCollapsedChange }: New
         <div className={cn("mt-auto border-t border-sidebar-border p-4", collapsed && "lg:px-2")}>
           <LogoutButton collapsed={collapsed} />
           <p className={cn("mt-2 min-w-0 text-xs text-sidebar-foreground/60", collapsed && "lg:hidden")}>
-            © {new Date().getFullYear()} {isSuperAdmin ? "Foodera ERP" : brandName}
+            © {new Date().getFullYear()} {isSuperAdmin ? "Integra ERP" : brandName}
           </p>
         </div>
       </aside>

@@ -8,7 +8,11 @@ vi.mock("next/navigation", () => {
   return { useRouter: () => router, useSearchParams: () => nav.query, useParams: () => nav.params };
 });
 vi.mock("@/lib/api", () => ({ resolveApiBaseUrl: () => "http://localhost/api", api: {} }));
-vi.mock("@/lib/services/license-service", () => ({ importLicenseKey: vi.fn(), registerDevice: vi.fn() }));
+vi.mock("@/lib/services/license-service", () => ({
+  importLicenseKey: vi.fn(),
+  registerDevice: vi.fn(),
+  canImportLicenseKey: vi.fn(async () => true),
+}));
 vi.mock("@/lib/services/public-menu-service", () => ({ getPublicMenu: vi.fn() }));
 
 import LoginPage from "@/app/login/page";
@@ -16,7 +20,7 @@ import LicensePage from "@/app/license/page";
 import DeviceRegisterPage from "@/app/device-register/page";
 import SubscriptionExpiredPage from "@/app/subscription-expired/page";
 import PublicMenuPage from "@/app/menu/[restaurantId]/page";
-import { importLicenseKey, registerDevice } from "@/lib/services/license-service";
+import { canImportLicenseKey, importLicenseKey, registerDevice } from "@/lib/services/license-service";
 import { getPublicMenu } from "@/lib/services/public-menu-service";
 
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
@@ -86,6 +90,13 @@ describe("login", () => {
 });
 
 describe("license key", () => {
+  it("shows other computers where the key is entered, not a box for it", async () => {
+    vi.mocked(canImportLicenseKey).mockResolvedValueOnce(false);
+    await show(<LicensePage />);
+    expect(screen.queryByLabelText("Açar")).toBeNull();
+    await press("Yenidən yoxla");
+    expect(nav.replace).toHaveBeenCalledWith("/dashboard");
+  });
   it("asks for a key before checking it", async () => {
     await show(<LicensePage />);
     await press("Aktivləşdir");

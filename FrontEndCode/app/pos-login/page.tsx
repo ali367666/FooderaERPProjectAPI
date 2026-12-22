@@ -19,8 +19,7 @@ import {
 } from "@/components/ui/card";
 import {
   ArrowLeftRight,
-  CalendarDays,
-  ChefHat,
+  CalendarDays,
   Clock3,
   CreditCard,
   Delete,
@@ -59,6 +58,7 @@ import {
   type PosTerminalContext,
   type PosTerminalMode,
 } from "@/lib/pos-terminal-client";
+import { getDeviceMonitor } from "@/lib/device-key";
 import {
   lookupCompanyByCode,
   posLogin,
@@ -135,7 +135,22 @@ export default function PosLoginPage() {
   const [branding, setBranding] = useState<CompanySettingsBranding | null>(null);
 
   useEffect(() => {
-    setTerminal(getPosTerminalContext());
+    // A computer registered with the key of a POS terminal is that terminal, whatever was picked before.
+    const saved = getPosTerminalContext();
+    const monitor = getDeviceMonitor();
+    if (saved && monitor && saved.companyId === monitor.companyId && saved.workstationId !== monitor.workstationId) {
+      const own = {
+        ...saved,
+        restaurantId: monitor.restaurantId,
+        restaurantName: monitor.restaurantName,
+        workstationId: monitor.workstationId,
+        workstationName: monitor.workstationName,
+      };
+      savePosTerminalContext(own);
+      setTerminal(own);
+    } else {
+      setTerminal(saved);
+    }
     setTerminalChecked(true);
   }, []);
 
@@ -177,6 +192,9 @@ export default function PosLoginPage() {
           terminal={terminal}
           logoUrl={branding?.loginLogoUrl ?? null}
           location={branding?.loginLocation ?? null}
+          logoSize={branding?.logoSize ?? null}
+          nameFontSize={branding?.loginNameFontSize ?? null}
+          nameOpacity={branding?.loginNameOpacity ?? null}
           licenseDaysLeft={branding?.licenseDaysLeft ?? null}
           onChangeTerminal={() => {
             clearPosTerminalContext();
@@ -250,6 +268,12 @@ function TerminalSetupView({
   const chooseMode = (picked: PosTerminalMode) => {
     if (!lookup) return;
     setMode(picked);
+    const monitor = getDeviceMonitor();
+    const own = lookup.workstations.find((x) => x.id === monitor?.workstationId);
+    if (monitor?.companyId === lookup.companyId && own) {
+      finishSetup(lookup.restaurants.find((x) => x.id === monitor.restaurantId) ?? null, own, picked);
+      return;
+    }
     if (lookup.restaurants.length === 0) {
       if (lookup.workstations.length === 0) {
         onDone({
@@ -268,10 +292,14 @@ function TerminalSetupView({
     }
   };
 
-  const finishSetup = (restaurant: RestaurantLookupItem | null, workstation: WorkstationLookupItem | null) => {
+  const finishSetup = (
+    restaurant: RestaurantLookupItem | null,
+    workstation: WorkstationLookupItem | null,
+    picked: PosTerminalMode | null = mode,
+  ) => {
     if (!lookup) return;
     onDone({
-      mode: mode ?? undefined,
+      mode: picked ?? undefined,
       companyId: lookup.companyId,
       companyCode: companyCode.trim(),
       companyName: lookup.companyName,
@@ -447,6 +475,9 @@ function PosLoginView({
   terminal,
   logoUrl,
   location,
+  logoSize,
+  nameFontSize,
+  nameOpacity,
   licenseDaysLeft,
   onChangeTerminal,
   onSuccess,
@@ -454,6 +485,9 @@ function PosLoginView({
   terminal: PosTerminalContext;
   logoUrl: string | null;
   location: string | null;
+  logoSize: number | null;
+  nameFontSize: number | null;
+  nameOpacity: number | null;
   licenseDaysLeft: number | null;
   onChangeTerminal: () => void;
   onSuccess: () => void;
@@ -683,18 +717,31 @@ function PosLoginView({
               <img
                 src={logoUrl}
                 alt={terminal.companyName}
-                className="max-h-full w-full max-w-xl flex-1 object-contain lg:max-h-[52vh]"
+                className={
+                  logoSize
+                    ? "max-h-full w-auto max-w-full shrink object-contain"
+                    : "max-h-full w-full max-w-xl flex-1 object-contain lg:max-h-[52vh]"
+                }
+                style={logoSize ? { height: logoSize } : undefined}
               />
             ) : (
               <div className="flex flex-col items-center gap-3 text-center">
-                <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-primary text-primary-foreground shadow-lg lg:h-32 lg:w-32">
-                  <ChefHat className="h-12 w-12 lg:h-16 lg:w-16" />
+                <div
+                  className="flex h-24 w-24 items-center justify-center rounded-3xl bg-white shadow-lg lg:h-32 lg:w-32"
+                  style={logoSize ? { height: logoSize, width: logoSize } : undefined}
+                >
+                  <img src="/logo-mark.png" alt="" className="h-3/4 w-3/4 object-contain" />
                 </div>
-                <p className="text-2xl font-bold tracking-tight text-foreground lg:text-3xl">Foodera</p>
+                <p className="text-2xl font-bold tracking-tight text-foreground lg:text-3xl">Integra ERP</p>
               </div>
             )}
-            <div className="text-center">
-              <p className="text-base font-semibold text-foreground lg:text-lg">{terminal.companyName}</p>
+            <div className="text-center" style={nameOpacity ? { opacity: nameOpacity / 100 } : undefined}>
+              <p
+                className="text-base font-semibold text-foreground lg:text-lg"
+                style={nameFontSize ? { fontSize: nameFontSize, lineHeight: 1.2 } : undefined}
+              >
+                {terminal.companyName}
+              </p>
               {location && (
                 <p className="mt-0.5 inline-flex items-center gap-1 text-sm text-muted-foreground">
                   <MapPin className="h-3.5 w-3.5" />

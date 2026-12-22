@@ -18,6 +18,7 @@ import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { applyTheme } from "@/lib/theme";
 import { designFromBranding } from "@/lib/receipt-render";
 import { ReceiptPreview } from "@/components/receipt-preview";
+import { KitchenTicketPreview } from "@/components/kitchen-ticket-preview";
 import { CompanyEmailSettings } from "@/components/settings/company-email-settings";
 import type { CompanySettingsBranding } from "@/lib/services/company-settings-service";
 import type { OrderReceiptDto } from "@/lib/services/order-service";
@@ -66,6 +67,8 @@ const DEFAULTS: CompanySettingsInput = {
   productColor: null,
   floorLabel: null,
   logoSize: null,
+  loginNameFontSize: null,
+  loginNameOpacity: null,
   slogan: null,
   socialLinks: null,
   contactPhoneNumber: null,
@@ -125,6 +128,11 @@ const DEFAULTS: CompanySettingsInput = {
   receiptPaperWidth: 80,
   receiptHeaderText: null,
   receiptFooterText: null,
+  kitchenShowWaiterName: true,
+  kitchenShowOrderNumber: true,
+  kitchenShowTime: true,
+  kitchenHeaderText: null,
+  kitchenFooterText: null,
   receiptSortMode: "order",
   receiptShowLogo: true,
   receiptLogoWidth: 50,
@@ -198,15 +206,12 @@ const PRINT_TOGGLE_FIELDS: Array<{ key: keyof CompanySettingsInput; label: strin
   { key: "printKitchenOnPayment", label: "Ödənişdə mətbəx çapı avtomatik göndərilsin" },
   { key: "printShowPreview", label: "Çapdan əvvəl önizləmə göstər" },
   { key: "printGroupQuantities", label: "Qəbzdə eyni məhsulun miqdarını qruplaşdır" },
-  { key: "printKitchenGroupQuantities", label: "Mətbəx qəbzində eyni məhsulun miqdarını qruplaşdır" },
   { key: "printAskBeforeAutoPrint", label: "Avtomatik çapdan əvvəl təsdiq soruş" },
-  { key: "printKitchenShowBusinessName", label: "Mətbəx çapında biznes adı" },
   { key: "receiptShowBusinessName", label: "Adisyonda (müştəri qəbzində) biznes adı" },
   { key: "printKitchenOnHold", label: "Gözlətmədə mətbəx çapı (sifariş gözləmədə olsa da mətbəxə göndərilsin)" },
   { key: "printTransferDocAuto", label: "Köçürmə sənədi avtomatik (masa köçürüləndə mətbəxə çap)" },
   { key: "printTransferDocDouble", label: "Köçürmə sənədinin ikili çapı" },
   { key: "printChiefCopy", label: "ChiefPrint (mətbəx çeklərinin nüsxəsi şef printerinə)" },
-  { key: "printKitchenSeparateTickets", label: "Mətbəx qəbzində hər məhsul ayrı qəbzdə çıxsın" },
   { key: "receiptSimpleMode", label: "Sadə qəbz rejimi aktiv olsun" },
 ];
 
@@ -229,6 +234,15 @@ const RECEIPT_SIMPLE_FIELD_TOGGLES: Array<{ key: keyof CompanySettingsInput; lab
 
 const PREVIEW_CATEGORIES: Record<number, string> = { 1: "İsti yeməklər", 2: "İçkilər" };
 const previewCategoryName = (id: number | null | undefined) => (id ? PREVIEW_CATEGORIES[id] ?? "" : "");
+
+const KITCHEN_TICKET_FIELDS: Array<{ key: BoolSettingKey; label: string }> = [
+  { key: "printKitchenShowBusinessName", label: "Biznes adı" },
+  { key: "kitchenShowOrderNumber", label: "Sifariş nömrəsi" },
+  { key: "kitchenShowTime", label: "Tarix və vaxt" },
+  { key: "kitchenShowWaiterName", label: "Ofisiantın adı" },
+  { key: "printKitchenGroupQuantities", label: "Eyni məhsulların sayını birləşdir" },
+  { key: "printKitchenSeparateTickets", label: "Hər məhsul ayrı çekdə çıxsın" },
+];
 
 /** Sample bill for the live "Çek dizaynı" preview — includes a gift and a service charge. */
 const PREVIEW_RECEIPT: OrderReceiptDto = {
@@ -570,8 +584,22 @@ export default function SettingsPage() {
             {confirmableField("floorLabel", <div className="mt-1">{textField("floorLabel", form.floorLabel)}</div>)}
           </div>
           <div>
-            <Label>Logo ölçüsü (px)</Label>
+            <Label>POS giriş: loqonun hündürlüyü (px, 40-600)</Label>
             {confirmableField("logoSize", <div className="mt-1">{numberField("logoSize", form.logoSize)}</div>)}
+          </div>
+          <div>
+            <Label>POS giriş: şirkət adının ölçüsü (px, 10-72)</Label>
+            {confirmableField(
+              "loginNameFontSize",
+              <div className="mt-1">{numberField("loginNameFontSize", form.loginNameFontSize)}</div>,
+            )}
+          </div>
+          <div>
+            <Label>POS giriş: adın tündlüyü (%, 10-100)</Label>
+            {confirmableField(
+              "loginNameOpacity",
+              <div className="mt-1">{numberField("loginNameOpacity", form.loginNameOpacity)}</div>,
+            )}
           </div>
           <div className="sm:col-span-2">
             <Label>Slogan</Label>
@@ -947,6 +975,54 @@ export default function SettingsPage() {
           <div>
             <Label className="mb-1 block">Önizləmə (printerə gedən şəkil)</Label>
             <ReceiptPreview receipt={PREVIEW_RECEIPT} design={receiptDesign} categoryName={previewCategoryName} />
+          </div>
+        </div>
+      </section>
+
+      {/* Mətbəx çeki dizaynı */}
+      <section className="space-y-4 rounded-xl border bg-card p-6">
+        <h2 className="text-lg font-semibold">Mətbəx çeki dizaynı</h2>
+        <p className="text-xs text-muted-foreground">
+          Mətbəxə gedən çekdə nə görünsün. Masa, məhsullar, say və qeydlər həmişə yazılır.
+        </p>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="space-y-3">
+            {KITCHEN_TICKET_FIELDS.map((f) => (
+              <div key={f.key} className="flex items-center gap-2">
+                <Checkbox
+                  id={`kitchen-${f.key}`}
+                  checked={form[f.key] === true}
+                  onCheckedChange={(v) => update(f.key, v === true)}
+                />
+                <Label htmlFor={`kitchen-${f.key}`} className="text-sm font-normal">
+                  {f.label}
+                </Label>
+              </div>
+            ))}
+            <div>
+              <Label htmlFor="kitchenHeaderText">Yuxarıdakı yazı</Label>
+              <Input
+                id="kitchenHeaderText"
+                className="mt-1"
+                maxLength={200}
+                value={form.kitchenHeaderText ?? ""}
+                onChange={(e) => update("kitchenHeaderText", e.target.value || null)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="kitchenFooterText">Aşağıdakı yazı</Label>
+              <Input
+                id="kitchenFooterText"
+                className="mt-1"
+                maxLength={200}
+                value={form.kitchenFooterText ?? ""}
+                onChange={(e) => update("kitchenFooterText", e.target.value || null)}
+              />
+            </div>
+          </div>
+          <div>
+            <Label className="mb-1 block">Önizləmə (mətbəx printerinə gedən mətn)</Label>
+            <KitchenTicketPreview design={form} businessName="Filialın adı" />
           </div>
         </div>
       </section>

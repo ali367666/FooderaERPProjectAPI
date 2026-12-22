@@ -1,0 +1,12 @@
+# https with a free certificate that renews itself.
+{$DOMAIN} {
+	encode gzip
+
+	@api path /api /api/* /hubs/* /foodera-files/*
+	handle @api {
+		reverse_proxy api:5167
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

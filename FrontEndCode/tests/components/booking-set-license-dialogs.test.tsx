@@ -20,6 +20,7 @@ vi.mock("@/lib/services/restaurant-section-service", () => ({ getRestaurantSecti
 vi.mock("@/lib/services/license-service", () => ({
   createRegistrationCode: vi.fn(), extendCompanyLicense: vi.fn(), issueLicenseKey: vi.fn(),
   getCompanyLicense: vi.fn(), revokeDevice: vi.fn(), updateCompanyLicense: vi.fn(),
+  getCompanyMonitors: vi.fn(async () => []),
 }));
 
 import { SetSelectionDialog, isSetPickAllowed } from "@/components/pos/set-selection-dialog";

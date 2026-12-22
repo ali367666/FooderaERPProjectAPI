@@ -43,6 +43,8 @@ try {
     # The devices plugged into this computer are written here by hand.
     Copy-Item (Join-Path $previous "agent\appsettings.json") (Join-Path $Root "agent\appsettings.json") -Force
     Enable-Updates $Root $PSScriptRoot
+    try { Enable-Https $Root $PSScriptRoot }
+    catch { Write-Host "DİQQƏT: https qurulmadı: $($_.Exception.Message)" -ForegroundColor Yellow }
     Protect-Installation $Root
 
     Write-Host "Proqram açılır (baza özü yenilənir)..." -ForegroundColor Cyan
@@ -71,7 +73,7 @@ catch {
 Remove-SeedPassword $Root
 # The copy kept for putting the old version back is no longer needed; the locked backup stays.
 Remove-PlainBackups $Root
-foreach ($script in "common.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1") { Copy-Item (Join-Path $PSScriptRoot $script) $Root -Force }
+foreach ($script in "common.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1", "connect-cloud.ps1", "https.ps1") { Copy-Item (Join-Path $PSScriptRoot $script) $Root -Force }
 $version = Join-Path $PSScriptRoot "version.txt"
 if (Test-Path $version) { Copy-Item $version $Root -Force }
 Write-Host "Yeniləndi." -ForegroundColor Green

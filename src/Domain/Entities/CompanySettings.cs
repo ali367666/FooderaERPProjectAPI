@@ -74,6 +74,9 @@ public class CompanySettings : CompanyEntity<int>
     public string? ProductColor { get; set; }
     public string? FloorLabel { get; set; }
     public int? LogoSize { get; set; }
+    /// <summary>The company name under the logo on the POS sign-in screen: font size (px) and how solid it is (%).</summary>
+    public int? LoginNameFontSize { get; set; }
+    public int? LoginNameOpacity { get; set; }
     public string? Slogan { get; set; }
     public string? SocialLinks { get; set; }
     public string? ContactPhoneNumber { get; set; }
@@ -112,6 +115,13 @@ public class CompanySettings : CompanyEntity<int>
 
     /// <summary>Print the business (branch) name at the top of kitchen tickets.</summary>
     public bool PrintKitchenShowBusinessName { get; set; } = true;
+
+    // "Mətbəx çeki dizaynı": what the kitchen ticket shows besides the table and the dishes.
+    public bool KitchenShowWaiterName { get; set; } = true;
+    public bool KitchenShowOrderNumber { get; set; } = true;
+    public bool KitchenShowTime { get; set; } = true;
+    public string? KitchenHeaderText { get; set; }
+    public string? KitchenFooterText { get; set; }
 
     /// <summary>Print the business (branch) name at the top of the customer bill (adisyon).</summary>
     public bool ReceiptShowBusinessName { get; set; } = true;

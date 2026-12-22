@@ -1,11 +1,11 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { importLicenseKey } from "@/lib/services/license-service";
+import { canImportLicenseKey, importLicenseKey } from "@/lib/services/license-service";
 import { clearStoredAuth } from "@/lib/auth-client";
 import { EntryLockScreen } from "@/components/license/entry-lock-screen";
 import { useEntryLock } from "@/hooks/use-entry-lock";
@@ -21,6 +21,13 @@ function LicenseKeyForm() {
   const [error, setError] = useState<string | null>(null);
   const { locked, countdown, lockFor } = useEntryLock();
   const [activatedUntil, setActivatedUntil] = useState<string | null>(null);
+
+  // Only the server computer shows the box for the key; the others are told where to go.
+  const [onServer, setOnServer] = useState(true);
+  useEffect(() => {
+    void canImportLicenseKey().then(setOnServer);
+  }, []);
+  const goBack = () => router.replace(next.startsWith("/") ? next : "/dashboard");
 
   const handleSubmit = async () => {
     setError(null);
@@ -50,15 +57,25 @@ function LicenseKeyForm() {
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
             {activatedUntil ? <ShieldCheck className="h-6 w-6 text-primary" /> : <KeyRound className="h-6 w-6 text-primary" />}
           </div>
-          <h1 className="text-lg font-semibold">{activatedUntil ? "Lisenziya aktivləşdi" : "Lisenziya açarı"}</h1>
+          <h1 className="text-lg font-semibold">
+            {activatedUntil ? "Lisenziya aktivləşdi" : onServer ? "Lisenziya açarı" : "Lisenziyanın vaxtı bitib"}
+          </h1>
           <p className="text-sm text-muted-foreground">
             {activatedUntil
               ? `Sistem ${new Date(activatedUntil).toLocaleDateString("az-AZ")} tarixinə qədər aktivdir. Yönləndirilirsiniz…`
-              : "Bu yerli quraşdırmanın lisenziya açarı yoxdur və ya vaxtı bitib. Xidmət təminatçınızdan aldığınız açarı aşağıya yapışdırın."}
+              : onServer
+                ? "Bu yerli quraşdırmanın lisenziya açarı yoxdur və ya vaxtı bitib. Xidmət təminatçınızdan aldığınız açarı aşağıya yapışdırın."
+                : "Yeni açarı server kompüterində daxil edin. Bundan sonra bütün cihazlar yenidən işləyəcək."}
           </p>
         </div>
 
-        {!activatedUntil && (
+        {!activatedUntil && !onServer && (
+          <Button type="button" className="w-full" onClick={goBack}>
+            Yenidən yoxla
+          </Button>
+        )}
+
+        {!activatedUntil && onServer && (
           <form
             className="space-y-4"
             onSubmit={(e) => {

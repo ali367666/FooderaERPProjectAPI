@@ -18,7 +18,7 @@ public static class CompanySeeder
         var company = new Company
         {
             CompanyCode = Domain.Constants.PlatformCompany.Code,
-            Name = "Foodera Default Company",
+            Name = "Integra ERP Default Company",
             Description = "System default company for initial admin user",
             Address = "Baku, Azerbaijan",
             Country = Country.Azerbaijan,

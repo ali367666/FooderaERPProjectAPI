@@ -3652,6 +3652,8 @@ export const PAGE_SEARCH_INDEX: Record<string, string[]> = {
   ],
   "/dashboard/floor-plan": [
     "Masaları sürüşdürərək restoranın planını qurun və saxlayın.",
+    "Plan dizaynı",
+    "POS görünüşü",
     "Yenilə",
     "Zal Dizaynı"
   ],
@@ -4377,6 +4379,7 @@ export const PAGE_SEARCH_INDEX: Record<string, string[]> = {
     "Başlıq / mesaj",
     "Başlıq, mesaj, modul, sənəd üzrə axtar...",
     "Bax",
+    "Bildiriş ID",
     "Bildiriş silinsin?",
     "Bildiriş sizin siyahınızdan silinəcək.",
     "Bildirişlər",
@@ -4403,6 +4406,7 @@ export const PAGE_SEARCH_INDEX: Record<string, string[]> = {
     "Sənədə keç",
     "Sil",
     "Status",
+    "Təfərrüatlar",
     "Yaradılıb",
     "Yaradılma tarixi",
     "Yüklənir…"

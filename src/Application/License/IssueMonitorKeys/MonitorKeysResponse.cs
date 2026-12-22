@@ -2,5 +2,5 @@ namespace Application.License;
 
 public class MonitorKeysResponse
 {
-    public List<string> Keys { get; set; } = new();
+    public List<IssuedMonitorKey> Keys { get; set; } = new();
 }

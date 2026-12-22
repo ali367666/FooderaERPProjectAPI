@@ -3022,7 +3022,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
               onChange={(e) => setQtyInput(e.target.value.replace(/\D/g, ""))}
               className="h-12 text-center text-2xl font-bold"
             />
-            <TouchNumpad value={qtyInput} onChange={setQtyInput} />
+            {branding?.touchScreenMode === true && <TouchNumpad value={qtyInput} onChange={setQtyInput} />}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setQtyLine(null)}>
                 İmtina et
@@ -3161,6 +3161,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
         cardEnabled={branding?.paymentCardEnabled !== false}
         creditEnabled={branding?.paymentCreditEnabled !== false}
         touchScreen={branding?.touchScreenMode === true}
+        showChangePanel={branding?.posShowChangePanel !== false}
         onPaid={handlePartPaid}
         onPrintPayment={(id) => void printPaymentReceipt(id)}
       />
@@ -3185,6 +3186,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
         cardEnabled={branding?.paymentCardEnabled !== false}
         creditEnabled={branding?.paymentCreditEnabled !== false}
         touchScreen={branding?.touchScreenMode === true}
+        showChangePanel={branding?.posShowChangePanel !== false}
         onSplit={() => {
           setPayOpen(false);
           setSplitOpen(true);

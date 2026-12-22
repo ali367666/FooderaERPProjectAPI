@@ -67,12 +67,14 @@ public class ControllerSecurityTests
         "DeliveryWebhooksController.Wolt",
         "DevicesController.Register",
         "LicensesController.Import",
+        "LicensesController.ImportAllowed",             // says only whether this computer is the server
         "PublicMenuController.Get",                    // the QR menu a guest opens
         "StockRequestsController.ApproveFromMail",     // the links in the approval e-mail
         "StockRequestsController.RejectFromMail",
         "StockRequestsController.ConfirmApproveFromMail", // the button on the page those links open
         "StockRequestsController.ConfirmRejectFromMail",
         "SyncController.Pair",                         // a restaurant's server, by a one-time code
+        "SyncController.Setup",                        // the installer, on the server computer, while it has no account
         "SyncController.IdBlocks",                     // the rest are checked by the server's own token
         "SyncController.License",
         "SyncController.Release",

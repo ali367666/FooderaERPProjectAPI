@@ -62,7 +62,8 @@ public class DatabaseStartupService : IHostedService
 
         var companyId = await CompanySeeder.SeedDefaultCompanyAsync(context);
         await IdentitySeeder.SeedRolesAndPermissionsAsync(roleManager, context);
-        await AdminSeeder.SeedAdminAsync(userManager, context, configuration, companyId);
+        await AdminSeeder.SeedAdminAsync(userManager, context, configuration, companyId,
+            required: !services.GetRequiredService<IDeploymentInfo>().IsLocal);
 
         // Every existing company must have its own role set (no-ops once already provisioned) —
         // covers companies created before per-tenant roles existed, and any created outside the

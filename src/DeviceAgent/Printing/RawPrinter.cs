@@ -16,7 +16,7 @@ public class RawPrinter
 
         try
         {
-            var document = new DocumentInfo { Name = "Foodera", DataType = "RAW" };
+            var document = new DocumentInfo { Name = "Integra ERP", DataType = "RAW" };
             if (StartDocPrinter(printer, 1, document) == 0)
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
