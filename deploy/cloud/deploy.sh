@@ -106,6 +106,10 @@ PY
 echo "== Proqram yığılır və açılır (ilk dəfə 5-15 dəqiqə)"
 compose up -d --build
 
+# Every update leaves what it was built from; without this the disk fills up. The last 3 days are kept for speed.
+docker builder prune -f --filter "until=72h" >/dev/null || true
+docker image prune -f >/dev/null || true
+
 DOMAIN="$(grep '^DOMAIN=' "$ENV_FILE" | cut -d= -f2)"
 echo "== Server yoxlanılır"
 ready=0

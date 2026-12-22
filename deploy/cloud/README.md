@@ -26,7 +26,7 @@ Yeniləmədən əvvəl avtomatik ehtiyat nüsxə alınır.
 
 ## Ehtiyat nüsxə
 
-Hər gün 03:00-da `/opt/foodera/backups` (son 14). **Onlar serverin özündədir**: həftədə bir kompüterinizə köçürün.
+Hər gün 03:00-da `/opt/foodera/backups` (bazanın son 14 nüsxəsi, fayl və şəkillərin son 3 günü). **Onlar serverin özündədir**: həftədə bir kompüterinizə köçürün.
 Nüsxələr şifrəli deyil və içində gizli açar var.
 
 ```powershell
