@@ -107,7 +107,8 @@ function Enable-Updates {
 
     if (-not (Get-ScheduledTask -TaskName $UpdateTask -ErrorAction SilentlyContinue)) {
         $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$Root\apply-update.ps1`" -Root `"$Root`""
-        $trigger = New-ScheduledTaskTrigger -Daily -At 4am
+        # Every minute, so that "update now" in the panel is acted on; the script itself leaves at once otherwise.
+        $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
         $principal = New-ScheduledTaskPrincipal -UserId "S-1-5-18" -LogonType ServiceAccount
         $options = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
         Register-ScheduledTask -TaskName $UpdateTask -Action $action -Trigger $trigger -Principal $principal -Settings $options -Force | Out-Null

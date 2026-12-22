@@ -1,6 +1,8 @@
 using Application.Common.Exceptions;
 using API.Helpers;
 using Application.Sync.Commands.ReportSecurityAlert;
+using Application.Sync.Commands.RequestUpdateInstall;
+using Application.Sync.Queries.GetUpdateStatus;
 using API.Extensions;
 using Application.Sync.Commands.ConnectToCloud;
 using Application.Sync.Commands.CreatePairingCode;
@@ -162,4 +164,19 @@ public class SyncController : ControllerBase
     [HttpGet("status")]
     public async Task<ActionResult<SyncStatusResponse>> Status() =>
         Ok(await _mediator.Send(new GetSyncStatusQuery()));
+
+    // ---- restaurant: its own administrator updates it ---------------------------------------
+
+    [Authorize(Policy = AppPermissions.CompanySettingsUpdate)]
+    [HttpGet("update")]
+    public async Task<ActionResult<UpdateStatusResponse>> Update() =>
+        Ok(await _mediator.Send(new GetUpdateStatusQuery(ServerComputer.Is(HttpContext.Connection.RemoteIpAddress))));
+
+    [Authorize(Policy = AppPermissions.CompanySettingsUpdate)]
+    [HttpPost("update/install")]
+    public async Task<IActionResult> InstallUpdate()
+    {
+        await _mediator.Send(new RequestUpdateInstallCommand(ServerComputer.Is(HttpContext.Connection.RemoteIpAddress)));
+        return NoContent();
+    }
 }

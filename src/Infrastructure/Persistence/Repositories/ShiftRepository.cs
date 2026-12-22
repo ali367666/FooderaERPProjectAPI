@@ -19,6 +19,11 @@ public class ShiftRepository : IShiftRepository
         await _context.Shifts.AddAsync(shift, cancellationToken);
     }
 
+    public async Task<bool> AnyOpenAsync(CancellationToken cancellationToken)
+    {
+        return await _context.Shifts.IgnoreQueryFilters().AnyAsync(x => x.IsOpen, cancellationToken);
+    }
+
     public async Task<Shift?> GetByIdAsync(int id, int companyId, CancellationToken cancellationToken)
     {
         return await _context.Shifts

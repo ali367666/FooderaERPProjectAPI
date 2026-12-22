@@ -1,11 +1,27 @@
-﻿# Run every night by the "Foodera Update" task: installs a release the API has downloaded.
+﻿# Run every minute by the "Foodera Update" task: installs a release the API has downloaded, when the administrator
+# pressed "update now" in the panel, or else in the night once the release has waited a week.
 param([string]$Root = "C:\Foodera")
+
+$inbox = Join-Path $Root "data\updates"
+$request = Join-Path $inbox "install-now"
+$asked = Test-Path $request
+# One try for each press of the button.
+if ($asked) { Remove-Item $request -Force }
+$description = Join-Path $inbox "release.json"
+if (-not (Test-Path $description) -or -not (Test-Path (Join-Path $inbox "package.zip"))) { return }
+
+if (-not $asked) {
+    $hour = (Get-Date).Hour
+    if ($hour -lt 4 -or $hour -ge 6 -or (Get-Item $description).LastWriteTime -gt (Get-Date).AddDays(-7)) { return }
+    # Once a night: a shift left open would otherwise be asked about every minute.
+    $tried = Join-Path $Root "data\logs\update-tried.txt"
+    $today = (Get-Date).ToString("yyyy-MM-dd")
+    if ((Test-Path $tried) -and (Get-Content $tried -Raw).Trim() -eq $today) { return }
+    Set-Content $tried $today -Encoding Ascii
+}
 
 . (Join-Path $Root "common.ps1")
 Assert-Administrator
-
-$inbox = Join-Path $Root "data\updates"
-if (-not (Test-Path (Join-Path $inbox "release.json")) -or -not (Test-Path (Join-Path $inbox "package.zip"))) { return }
 
 $log = Join-Path $Root "data\logs\update.log"
 function Write-Log { param([string]$Text) Add-Content $log -Encoding UTF8 -Value "$(Get-Date -Format s)  $Text" }

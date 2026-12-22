@@ -140,7 +140,9 @@ Sizin kompüterdə:
 
 1. **Əvvəl bulud serverini** yeni versiyaya keçirin.
 2. `C:\build\release` içindəki üç faylı bulud serverində bir qovluğa qoyun və `appsettings`-də `Updates:Path` həmin qovluğu göstərsin.
-3. Restoran serveri paketi özü yükləyir və gecə saat 04:00-da quraşdırır. Növbə açıqdırsa, növbəti gecəyə qalır.
+3. Restoran serveri paketi özü yükləyir və admin paneldə "Yeni versiya hazırdır" yazısı çıxır. Administrator
+   **server kompüterində** **İndi yenilə** basır (açıq növbə olmamalıdır). 7 gün basılmasa, gecə 04:00–06:00 arasında
+   özü quraşdırılır.
    Yeni versiya açılmasa, köhnə proqram və baza özü qaytarılır. Loq: `C:\Foodera\data\logs\update.log`.
 
 Alınmayan buraxılış ikinci dəfə yoxlanmır: düzəldib daha böyük versiya nömrəsi ilə yenidən dərc edin.
