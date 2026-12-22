@@ -9,7 +9,7 @@ const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: 'Integra ERP',
-  description: 'Enterprise Resource Planning System for Food Industry',
+  description: 'Bizneslər üçün idarəetmə sistemi',
   generator: 'v0.app',
   // Lets the computer install it as an app; the till and the kitchen screen name their own.
   manifest: '/admin.webmanifest',
