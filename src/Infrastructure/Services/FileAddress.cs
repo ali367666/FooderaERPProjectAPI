@@ -63,12 +63,14 @@ public class FileAddress
     }
 
     /// <summary>
-    /// The address a browser came in on over https, when the files have no address of their own ("{host}"): the https
-    /// proxy serves them beside the app, and a secure page may not load them over http.
+    /// The address a browser came in on over https, on a server that keeps the files on its own disk and has no fixed
+    /// address for them ("{host}"): the https proxy serves them beside the app, and a secure page may not load them over
+    /// http. With a separate file store (MinIO) the API's own address serves no files, so it is not used.
     /// </summary>
     private string? BrowsedSecurely() =>
         _httpContextAccessor.HttpContext?.Request is { IsHttps: true, Host.HasValue: true } request
         && PublicEndpoint()?.Contains(HostToken) == true
+        && !string.IsNullOrWhiteSpace(_configuration["Files:LocalPath"])
             ? $"https://{request.Host.Value}"
             : null;
 
