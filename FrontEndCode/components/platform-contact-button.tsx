@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { useIsSuperAdmin } from "@/hooks/use-auth-permissions";
 import { uploadFile } from "@/lib/services/file-service";
 import { getPlatformContact, savePlatformContact, type PlatformContact } from "@/lib/services/platform-contact-service";
+import { PLATFORM_CONTACT_SAVED, whatsAppLink } from "@/lib/whatsapp";
 
 const EMPTY: PlatformContact = {
   name: "",
@@ -37,7 +38,6 @@ const FIELDS: { key: TextField; label: string; placeholder?: string }[] = [
 ];
 
 const dial = (phone: string) => `tel:${phone.replace(/[^0-9+]/g, "")}`;
-const whatsAppLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "")}`;
 
 const rowClass = "flex items-center gap-3 rounded-md border p-3 text-sm";
 const linkClass = `${rowClass} transition-colors hover:bg-muted`;
@@ -89,6 +89,7 @@ export function PlatformContactButton() {
     try {
       setContact(await savePlatformContact(form));
       setForm(null);
+      window.dispatchEvent(new Event(PLATFORM_CONTACT_SAVED));
       toast.success("Yadda saxlanıldı.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Yadda saxlanılmadı.");

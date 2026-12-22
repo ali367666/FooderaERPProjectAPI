@@ -17,6 +17,7 @@ import { MyProfileProvider } from "@/contexts/my-profile-context";
 import { ProfileCorner } from "@/components/profile/profile-corner";
 import { PlatformContactButton } from "@/components/platform-contact-button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { WhatsAppChatButton } from "@/components/whatsapp-chat-button";
 import { useSidebarCollapsed } from "@/hooks/use-sidebar-collapsed";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +37,7 @@ export default function DashboardLayout({
               <SideMenu collapsed={sidebarCollapsed} onCollapsedChange={setSidebarCollapsed} />
               <main
                 className={cn(
-                  "min-h-screen p-6 transition-all duration-300",
+                  "min-h-screen p-6 pb-20 transition-all duration-300",
                   // The sidebar's width plus the same gap as the other sides (p-6), so pages never touch it.
                   sidebarCollapsed ? "lg:pl-26" : "lg:pl-70",
                 )}
@@ -62,6 +63,7 @@ export default function DashboardLayout({
                   <DashboardPermissionGuard>{children}</DashboardPermissionGuard>
                 </CompanyScopedPage>
               </main>
+              <WhatsAppChatButton />
             </div>
           </MyProfileProvider>
         </SelectedRestaurantProvider>
