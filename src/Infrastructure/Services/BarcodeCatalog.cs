@@ -19,7 +19,7 @@ public class BarcodeCatalog : IBarcodeCatalog
 
         // The company's own item first: the form then says "already in stock" instead of offering a copy.
         var own = await _db.StockItems.AsNoTracking()
-            .Where(x => x.CompanyId == companyId && x.Barcode == code)
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted && x.Barcode == code)
             .Select(x => new { x.Id, x.Name, Type = (int)x.Type, Unit = (int)x.Unit })
             .FirstOrDefaultAsync(cancellationToken);
         if (own is not null)
@@ -34,7 +34,7 @@ public class BarcodeCatalog : IBarcodeCatalog
 
         // Products entered before the catalog existed: another company's item with this barcode teaches the same identity.
         var other = await _db.StockItems.AsNoTracking()
-            .Where(x => x.Barcode == code)
+            .Where(x => x.Barcode == code && !x.IsDeleted)
             .OrderBy(x => x.Id)
             .Select(x => new { x.Name, Type = (int)x.Type, Unit = (int)x.Unit })
             .FirstOrDefaultAsync(cancellationToken);

@@ -2,8 +2,10 @@ using Domain.Common;
 
 namespace Domain.Entities;
 
-public class MenuCategory : CompanyEntity<int>
+public class MenuCategory : CompanyEntity<int>, Domain.Common.ISoftDeletable
 {
+    public bool IsDeleted { get; set; }
+
     public string Name { get; set; } = default!;
     public string? Description { get; set; }
     public string? ImageUrl { get; set; }

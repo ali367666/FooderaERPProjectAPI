@@ -19,7 +19,7 @@ public class StockAssetRepository : IStockAssetRepository
         => _context.StockItems.AsNoTracking()
             .Include(x => x.Category)
             .Include(x => x.WarehouseStocks).ThenInclude(w => w.Warehouse)
-            .Where(x => x.CompanyId == companyId && (allTypes || x.Type == StockItemType.NonFood))
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted && (allTypes || x.Type == StockItemType.NonFood))
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
 

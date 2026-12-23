@@ -3,8 +3,10 @@ using Domain.Enums;
 
 namespace Domain.Entities;
 
-public class RestaurantTable : CompanyEntity<int>
+public class RestaurantTable : CompanyEntity<int>, Domain.Common.ISoftDeletable
 {
+    public bool IsDeleted { get; set; }
+
     public int RestaurantId { get; set; }
     public Restaurant Restaurant { get; set; } = default!;
 

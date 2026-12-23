@@ -4,8 +4,10 @@ using Domain.Enums;
 
 namespace Domain.Entities;
 
-public class Warehouse : CompanyEntity<int>
+public class Warehouse : CompanyEntity<int>, Domain.Common.ISoftDeletable
 {
+    public bool IsDeleted { get; set; }
+
     public string Name { get; set; } = default!;
     public WarehouseType Type { get; set; }
     public bool IsActive { get; set; } = true;

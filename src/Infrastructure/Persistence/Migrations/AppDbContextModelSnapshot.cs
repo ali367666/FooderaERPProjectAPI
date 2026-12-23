@@ -199,6 +199,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<int?>("CreatedByUserId")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -213,7 +216,8 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId", "Name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("CashExpenseCategories", (string)null);
                 });
@@ -905,6 +909,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -925,7 +932,8 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("CategoryId");
 
                     b.HasIndex("CompanyId", "Name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("Counterparties", (string)null);
                 });
@@ -952,6 +960,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -966,7 +977,8 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId", "Name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("CounterpartyCategories", (string)null);
                 });
@@ -1210,6 +1222,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1251,7 +1266,7 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CompanyId", "Code")
                         .IsUnique()
-                        .HasFilter("\"Code\" <> ''");
+                        .HasFilter("(\"Code\" <> '') AND \"IsDeleted\" = false");
 
                     b.ToTable("Discounts", (string)null);
                 });
@@ -1619,6 +1634,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsSetCategory")
                         .HasColumnType("boolean");
 
@@ -1692,6 +1710,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsSet")
@@ -1787,11 +1808,11 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CompanyId", "Barcode")
                         .IsUnique()
-                        .HasFilter("\"Barcode\" IS NOT NULL");
+                        .HasFilter("(\"Barcode\" IS NOT NULL) AND \"IsDeleted\" = false");
 
                     b.HasIndex("CompanyId", "WeightCode")
                         .IsUnique()
-                        .HasFilter("\"WeightCode\" IS NOT NULL");
+                        .HasFilter("(\"WeightCode\" IS NOT NULL) AND \"IsDeleted\" = false");
 
                     b.ToTable("MenuItems", (string)null);
                 });
@@ -1904,6 +1925,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1918,7 +1942,8 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId", "Name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("MenuItemTypes", (string)null);
                 });
@@ -3187,6 +3212,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -3215,7 +3243,8 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("CompanyId");
 
                     b.HasIndex("RestaurantId", "Name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("RestaurantSections", (string)null);
                 });
@@ -3296,6 +3325,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsOccupied")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -3362,7 +3394,7 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("QrToken")
                         .IsUnique()
-                        .HasFilter("\"QrToken\" IS NOT NULL");
+                        .HasFilter("(\"QrToken\" IS NOT NULL) AND \"IsDeleted\" = false");
 
                     b.HasIndex("RestaurantId");
 
@@ -3371,10 +3403,11 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("CompanyId", "RestaurantId", "Name")
                         .IsUnique()
                         .HasDatabaseName("IX_RestaurantTables_CompanyId_RestaurantId_Name_NoSection")
-                        .HasFilter("\"SectionId\" IS NULL");
+                        .HasFilter("(\"SectionId\" IS NULL) AND \"IsDeleted\" = false");
 
                     b.HasIndex("CompanyId", "RestaurantId", "SectionId", "Name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("RestaurantTables", (string)null);
                 });
@@ -6758,6 +6791,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -6789,7 +6825,8 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("RestaurantId");
 
                     b.HasIndex("CompanyId", "Name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("Warehouses");
                 });
@@ -6865,6 +6902,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -6884,7 +6924,8 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("ParentId");
 
                     b.HasIndex("CompanyId", "Name", "ParentId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("Categories");
                 });
@@ -6924,6 +6965,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -6956,10 +7000,11 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CompanyId", "Barcode")
                         .IsUnique()
-                        .HasFilter("\"Barcode\" IS NOT NULL");
+                        .HasFilter("(\"Barcode\" IS NOT NULL) AND \"IsDeleted\" = false");
 
                     b.HasIndex("CompanyId", "Name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("StockItems");
                 });

@@ -1,3 +1,4 @@
+using Domain.Common;
 using Domain.Entities;
 using Domain.Entities.WarehouseAndStock;
 using Domain.Entities.StoreMode;
@@ -194,6 +195,18 @@ public class AppDbContext : IdentityDbContext<User, AppRole, int>
             b.Property(t => t.QrToken).HasMaxLength(32);
             b.HasIndex(t => t.QrToken).IsUnique().HasFilter("\"QrToken\" IS NOT NULL");
         });
+
+        // A deleted row must not keep its name, code or number from a new one.
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes()
+                     .Where(t => typeof(ISoftDeletable).IsAssignableFrom(t.ClrType)))
+        {
+            foreach (var index in entityType.GetIndexes().Where(i => i.IsUnique))
+            {
+                const string alive = "\"IsDeleted\" = false";
+                var filter = index.GetFilter();
+                index.SetFilter(filter is null ? alive : $"({filter}) AND {alive}");
+            }
+        }
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {

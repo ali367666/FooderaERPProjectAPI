@@ -25,6 +25,8 @@ public class RestaurantController : ControllerBase
     }
 
     [Authorize(Policy = AppPermissions.RestaurantCreate)]
+    // Branches are what a company pays for: only the platform opens and removes them.
+    [Authorize(Roles = AppRoles.SuperAdmin)]
     [HttpPost]
     public async Task<IActionResult> Create(
         [FromBody] CreateRestaurantRequest request,
@@ -108,6 +110,8 @@ public class RestaurantController : ControllerBase
     }
 
     [Authorize(Policy = AppPermissions.RestaurantDelete)]
+    // Branches are what a company pays for: only the platform opens and removes them.
+    [Authorize(Roles = AppRoles.SuperAdmin)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(
         [FromRoute] int id,

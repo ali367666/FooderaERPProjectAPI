@@ -42,7 +42,7 @@ public class PaymentBankProvisioner : IPaymentBankProvisioner
         }
 
         var existing = await _context.Counterparties
-            .Where(x => x.CompanyId == companyId && PaymentBankCatalog.Names.Contains(x.Name))
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted && PaymentBankCatalog.Names.Contains(x.Name))
             .ToListAsync(cancellationToken);
 
         foreach (var name in PaymentBankCatalog.Names)

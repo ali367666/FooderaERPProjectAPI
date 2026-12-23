@@ -28,7 +28,7 @@ public class MenuItemTypeRepository : IMenuItemTypeRepository
     public async Task<List<MenuItemType>> GetAllByCompanyAsync(int companyId, CancellationToken cancellationToken)
     {
         return await _context.MenuItemTypes
-            .Where(x => x.CompanyId == companyId)
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted)
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
     }
@@ -36,7 +36,7 @@ public class MenuItemTypeRepository : IMenuItemTypeRepository
     public async Task<bool> ExistsByNameAsync(int companyId, string name, int? excludeId, CancellationToken cancellationToken)
     {
         return await _context.MenuItemTypes
-            .AnyAsync(x => x.CompanyId == companyId && x.Name.ToLower() == name.ToLower() && (excludeId == null || x.Id != excludeId), cancellationToken);
+            .AnyAsync(x => x.CompanyId == companyId && !x.IsDeleted && x.Name.ToLower() == name.ToLower() && (excludeId == null || x.Id != excludeId), cancellationToken);
     }
 
     public void Update(MenuItemType itemType) => _context.MenuItemTypes.Update(itemType);

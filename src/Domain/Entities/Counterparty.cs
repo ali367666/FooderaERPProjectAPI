@@ -2,8 +2,10 @@ using Domain.Common;
 
 namespace Domain.Entities;
 
-public class Counterparty : CompanyEntity<int>
+public class Counterparty : CompanyEntity<int>, Domain.Common.ISoftDeletable
 {
+    public bool IsDeleted { get; set; }
+
     public string Name { get; set; } = default!;
     public string? PhoneNumber { get; set; }
     public int CategoryId { get; set; }

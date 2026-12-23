@@ -44,7 +44,7 @@ public class MenuItemRepository : IMenuItemRepository
             .Include(x => x.SetComponents)
                 .ThenInclude(x => x.ComponentMenuItem)
                     .ThenInclude(m => m.Branches)
-            .Where(x => x.CompanyId == companyId && ids.Contains(x.Id))
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted && ids.Contains(x.Id))
             .ToListAsync(cancellationToken);
     }
 
@@ -59,7 +59,7 @@ public class MenuItemRepository : IMenuItemRepository
             .Include(x => x.SetPrinter)
             .Include(x => x.Branches)
             .Include(x => x.Variants)
-            .Where(x => x.CompanyId == companyId)
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted)
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
     }
@@ -73,7 +73,7 @@ public class MenuItemRepository : IMenuItemRepository
 
         return await _context.MenuItems
             .AnyAsync(x =>
-                x.CompanyId == companyId &&
+                x.CompanyId == companyId && !x.IsDeleted &&
                 x.MenuCategoryId == categoryId &&
                 x.Name.ToLower() == name,
                 cancellationToken);
@@ -81,7 +81,7 @@ public class MenuItemRepository : IMenuItemRepository
 
     public async Task<bool> ExistsByItemTypeIdAsync(int itemTypeId, CancellationToken cancellationToken)
     {
-        return await _context.MenuItems.AnyAsync(x => x.ItemTypeId == itemTypeId, cancellationToken);
+        return await _context.MenuItems.AnyAsync(x => x.ItemTypeId == itemTypeId && !x.IsDeleted, cancellationToken);
     }
 
     public void Update(MenuItem menuItem)

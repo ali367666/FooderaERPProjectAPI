@@ -16,7 +16,7 @@ public class CashExpenseCategoryRepository : ICashExpenseCategoryRepository
 
     public Task<List<CashExpenseCategory>> GetAllAsync(int companyId, CancellationToken cancellationToken)
         => _context.CashExpenseCategories.AsNoTracking()
-            .Where(c => c.CompanyId == companyId)
+            .Where(c => c.CompanyId == companyId && !c.IsDeleted)
             .OrderBy(c => c.Name)
             .ToListAsync(cancellationToken);
 
@@ -24,7 +24,7 @@ public class CashExpenseCategoryRepository : ICashExpenseCategoryRepository
         => _context.CashExpenseCategories.FirstOrDefaultAsync(c => c.Id == id && c.CompanyId == companyId, cancellationToken);
 
     public Task<bool> NameExistsAsync(int companyId, string name, CancellationToken cancellationToken)
-        => _context.CashExpenseCategories.AnyAsync(c => c.CompanyId == companyId && c.Name.ToLower() == name.ToLower(), cancellationToken);
+        => _context.CashExpenseCategories.AnyAsync(c => c.CompanyId == companyId && !c.IsDeleted && c.Name.ToLower() == name.ToLower(), cancellationToken);
 
     public async Task AddAsync(CashExpenseCategory category, CancellationToken cancellationToken)
         => await _context.CashExpenseCategories.AddAsync(category, cancellationToken);

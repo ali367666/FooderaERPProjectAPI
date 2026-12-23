@@ -39,6 +39,7 @@ public class WarehouseRepository : IWarehouseRepository
             .Include(x => x.Restaurant)
             .Include(x => x.DriverUser)
             .Include(x => x.ResponsibleEmployee)
+            .Where(x => !x.IsDeleted)
             .AsNoTracking()
             .OrderByDescending(x => x.Id)
             .ToListAsync(cancellationToken);
@@ -50,7 +51,7 @@ public class WarehouseRepository : IWarehouseRepository
             .Include(x => x.Restaurant)
             .Include(x => x.DriverUser)
             .Include(x => x.ResponsibleEmployee)
-            .Where(x => x.CompanyId == companyId)
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted)
             .AsNoTracking()
             .OrderByDescending(x => x.Id)
             .ToListAsync(cancellationToken);
@@ -62,7 +63,7 @@ public class WarehouseRepository : IWarehouseRepository
             .Include(x => x.Restaurant)
             .Include(x => x.DriverUser)
             .Include(x => x.ResponsibleEmployee)
-            .Where(x => x.CompanyId == companyId)
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted)
             .AsNoTracking()
             .OrderByDescending(x => x.Id)
             .ToListAsync(cancellationToken);
@@ -74,7 +75,7 @@ public class WarehouseRepository : IWarehouseRepository
             .Include(x => x.Restaurant)
             .Include(x => x.DriverUser)
             .Include(x => x.ResponsibleEmployee)
-            .Where(x => x.RestaurantId == restaurantId)
+            .Where(x => x.RestaurantId == restaurantId && !x.IsDeleted)
             .AsNoTracking()
             .OrderByDescending(x => x.Id)
             .ToListAsync(cancellationToken);
@@ -86,7 +87,7 @@ public class WarehouseRepository : IWarehouseRepository
             .Include(x => x.Restaurant)
             .Include(x => x.DriverUser)
             .Include(x => x.ResponsibleEmployee)
-            .Where(x => x.DriverUserId == driverUserId)
+            .Where(x => x.DriverUserId == driverUserId && !x.IsDeleted)
             .AsNoTracking()
             .OrderByDescending(x => x.Id)
             .ToListAsync(cancellationToken);
@@ -104,7 +105,7 @@ public class WarehouseRepository : IWarehouseRepository
 
         return await _context.Warehouses
             .AnyAsync(x =>
-                x.CompanyId == companyId &&
+                x.CompanyId == companyId && !x.IsDeleted &&
                 x.Name.ToLower() == normalizedName,
                 cancellationToken);
     }
@@ -115,7 +116,7 @@ public class WarehouseRepository : IWarehouseRepository
 
         return await _context.Warehouses
             .AnyAsync(x =>
-                x.CompanyId == companyId &&
+                x.CompanyId == companyId && !x.IsDeleted &&
                 x.Id != excludeId &&
                 x.Name.ToLower() == normalizedName,
                 cancellationToken);
@@ -156,7 +157,7 @@ public class WarehouseRepository : IWarehouseRepository
             .Include(x => x.Restaurant)
             .Include(x => x.DriverUser)
             .Include(x => x.ResponsibleEmployee)
-            .Where(x => x.CompanyId == companyId)
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -177,7 +178,7 @@ public class WarehouseRepository : IWarehouseRepository
     public async Task<WarehouseCards> GetCardsAsync(int companyId, CancellationToken ct)
     {
         var rows = await _context.Warehouses.AsNoTracking()
-            .Where(w => w.CompanyId == companyId)
+            .Where(w => w.CompanyId == companyId && !w.IsDeleted)
             .Select(w => w.IsActive)
             .ToListAsync(ct);
         return new WarehouseCards(rows.Count, rows.Count(active => active));

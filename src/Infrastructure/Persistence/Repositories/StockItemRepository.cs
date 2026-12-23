@@ -28,7 +28,7 @@ public class StockItemRepository : IStockItemRepository
     {
         return await _context.StockItems
             .Include(x => x.Category)
-            .Where(x => x.CompanyId == companyId)
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted)
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
     }
@@ -37,6 +37,7 @@ public class StockItemRepository : IStockItemRepository
     {
         var query = _context.StockItems
             .Include(x => x.Category)
+            .Where(x => !x.IsDeleted)
             .AsQueryable();
 
         if (request.CompanyId.HasValue)
@@ -92,13 +93,13 @@ public class StockItemRepository : IStockItemRepository
             || await _context.StockPurchaseReturnLines.AnyAsync(x => x.StockItemId == stockItemId, cancellationToken)
             || await _context.StockRequestLines.AnyAsync(x => x.StockItemId == stockItemId, cancellationToken)
             || await _context.StockWriteOffs.AnyAsync(x => x.StockItemId == stockItemId, cancellationToken)
-            || await _context.MenuItems.AnyAsync(x => x.StockItemId == stockItemId, cancellationToken);
+            || await _context.MenuItems.AnyAsync(x => x.StockItemId == stockItemId && !x.IsDeleted, cancellationToken);
     }
 
     public async Task<bool> BarcodeExistsAsync(string barcode, int companyId, CancellationToken cancellationToken)
     {
         return await _context.StockItems.AnyAsync(
-            x => x.Barcode == barcode && x.CompanyId == companyId,
+            x => x.Barcode == barcode && x.CompanyId == companyId && !x.IsDeleted,
             cancellationToken);
     }
 
@@ -110,7 +111,7 @@ public class StockItemRepository : IStockItemRepository
     public async Task<StockItemCards> GetCardsAsync(int companyId, CancellationToken ct)
     {
         var rows = await _context.StockItems.AsNoTracking()
-            .Where(i => i.CompanyId == companyId)
+            .Where(i => i.CompanyId == companyId && !i.IsDeleted)
             .Select(i => new { i.IsActive, i.Unit, i.MinimumStock, Quantity = i.WarehouseStocks.Sum(s => s.Quantity) })
             .ToListAsync(ct);
         return new StockItemCards(

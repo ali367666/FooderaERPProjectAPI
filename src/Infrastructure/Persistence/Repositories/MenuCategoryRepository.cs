@@ -30,7 +30,7 @@ public class MenuCategoryRepository : IMenuCategoryRepository
     {
         return await _context.MenuCategories
             .Include(x => x.ParentCategory)
-            .Where(x => x.CompanyId == companyId)
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted)
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
     }
@@ -38,7 +38,7 @@ public class MenuCategoryRepository : IMenuCategoryRepository
     public async Task<bool> ExistsByNameAsync(int companyId, string name, CancellationToken cancellationToken)
     {
         return await _context.MenuCategories
-            .AnyAsync(x => x.CompanyId == companyId && x.Name.ToLower() == name.ToLower(), cancellationToken);
+            .AnyAsync(x => x.CompanyId == companyId && !x.IsDeleted && x.Name.ToLower() == name.ToLower(), cancellationToken);
     }
 
     public void Update(MenuCategory menuCategory)
@@ -63,10 +63,10 @@ public class MenuCategoryRepository : IMenuCategoryRepository
     }
 
     public Task<bool> HasSubCategoriesAsync(int id, CancellationToken cancellationToken) =>
-        _context.MenuCategories.AnyAsync(x => x.ParentCategoryId == id, cancellationToken);
+        _context.MenuCategories.AnyAsync(x => x.ParentCategoryId == id && !x.IsDeleted, cancellationToken);
 
     public Task<bool> HasMenuItemsAsync(int id, CancellationToken cancellationToken) =>
-        _context.MenuItems.AnyAsync(x => x.MenuCategoryId == id, cancellationToken);
+        _context.MenuItems.AnyAsync(x => x.MenuCategoryId == id && !x.IsDeleted, cancellationToken);
 
     public async Task<bool> ExistsByIdAsync(int id, int companyId, CancellationToken cancellationToken)
     {

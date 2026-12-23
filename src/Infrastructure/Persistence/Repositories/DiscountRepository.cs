@@ -13,14 +13,14 @@ public class DiscountRepository : IDiscountRepository
     public DiscountRepository(AppDbContext context) => _context = context;
 
     public Task<List<Discount>> GetAllAsync(int companyId, CancellationToken ct)
-        => _context.Discounts.Where(x => x.CompanyId == companyId)
+        => _context.Discounts.Where(x => x.CompanyId == companyId && !x.IsDeleted)
             .OrderByDescending(x => x.Id).ToListAsync(ct);
 
     public Task<Discount?> GetByIdAsync(int id, int companyId, CancellationToken ct)
         => _context.Discounts.FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId, ct);
 
     public Task<Discount?> GetByCodeAsync(string code, int companyId, CancellationToken ct)
-        => _context.Discounts.FirstOrDefaultAsync(x => x.Code.ToLower() == code.ToLower() && x.CompanyId == companyId, ct);
+        => _context.Discounts.FirstOrDefaultAsync(x => x.Code.ToLower() == code.ToLower() && x.CompanyId == companyId && !x.IsDeleted, ct);
 
     public async Task<HashSet<int>> GetDiscountExcludedMenuItemIdsAsync(int companyId, IReadOnlyCollection<int> menuItemIds, CancellationToken ct)
     {
@@ -51,7 +51,7 @@ public class DiscountRepository : IDiscountRepository
 
     public Task<bool> CodeExistsAsync(string code, int companyId, int? excludeId, CancellationToken ct)
         => _context.Discounts.AnyAsync(x =>
-            x.Code.ToLower() == code.ToLower() && x.CompanyId == companyId && (excludeId == null || x.Id != excludeId), ct);
+            x.Code.ToLower() == code.ToLower() && x.CompanyId == companyId && !x.IsDeleted && (excludeId == null || x.Id != excludeId), ct);
 
     public async Task AddAsync(Discount discount, CancellationToken ct)
         => await _context.Discounts.AddAsync(discount, ct);
@@ -63,7 +63,7 @@ public class DiscountRepository : IDiscountRepository
     public async Task<DiscountCards> GetCardsAsync(int companyId, DateTime today, DateTime monthFromUtc, CancellationToken ct)
     {
         var active = await _context.Discounts.AsNoTracking()
-            .Where(d => d.CompanyId == companyId && d.IsActive && d.EndDate >= today
+            .Where(d => d.CompanyId == companyId && !d.IsDeleted && d.IsActive && d.EndDate >= today
                 && (d.MaxUsageCount == null || d.UsedCount < d.MaxUsageCount))
             .Select(d => new { d.Code, HasHours = d.StartTime != null })
             .ToListAsync(ct);

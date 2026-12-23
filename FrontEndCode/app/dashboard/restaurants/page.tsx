@@ -39,6 +39,8 @@ import {
 import { defaultFormCompanyId } from "@/lib/resolve-company-id";
 import { SuperAdminOnly } from "@/components/super-admin-only";
 import { alertDialog, confirmDialog } from "@/lib/app-dialog";
+import { getRoleClaimsFromToken } from "@/lib/jwt-permissions";
+import { getStoredToken } from "@/lib/auth-client";
 
 type RestaurantFormState = {
   id: number | null;
@@ -98,6 +100,11 @@ export default function RestaurantsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  // Only the platform opens and removes branches; a company edits their details.
+  const [isPlatform, setIsPlatform] = useState(false);
+  useEffect(() => {
+    setIsPlatform(getRoleClaimsFromToken(getStoredToken()).some((r) => r.trim().toLowerCase() === "superadmin"));
+  }, []);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState<RestaurantFormState>(emptyForm);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -539,9 +546,9 @@ export default function RestaurantsPage() {
               idSortKey="restaurantId"
               searchableFields={["name", "companyName", "address", "phone", "description", "id"]}
               searchPlaceholder="Filialları axtar..."
-              onAdd={handleAdd}
+              onAdd={isPlatform ? handleAdd : undefined}
               onEdit={handleEdit}
-              onDelete={handleDelete}
+              onDelete={isPlatform ? handleDelete : undefined}
             />
           )}
         </AdvancedTableFilters>

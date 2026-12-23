@@ -4,8 +4,10 @@ using Domain.Enums;
 
 namespace Domain.Entities.WarehouseAndStock;
 
-public class StockItem : BaseEntity<int>
+public class StockItem : BaseEntity<int>, Domain.Common.ISoftDeletable
 {
+    public bool IsDeleted { get; set; }
+
     public string Name { get; set; } = default!;
     public string? Barcode { get; set; }
     public StockItemType Type { get; set; }

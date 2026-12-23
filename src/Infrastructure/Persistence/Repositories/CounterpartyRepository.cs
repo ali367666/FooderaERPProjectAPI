@@ -33,7 +33,7 @@ public class CounterpartyRepository : ICounterpartyRepository
     {
         return await _context.Counterparties
             .Include(x => x.Category)
-            .Where(x => x.CompanyId == companyId)
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted)
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
     }
@@ -41,12 +41,12 @@ public class CounterpartyRepository : ICounterpartyRepository
     public async Task<bool> ExistsByNameAsync(int companyId, string name, int? excludeId, CancellationToken cancellationToken)
     {
         return await _context.Counterparties
-            .AnyAsync(x => x.CompanyId == companyId && x.Name.ToLower() == name.ToLower() && (excludeId == null || x.Id != excludeId), cancellationToken);
+            .AnyAsync(x => x.CompanyId == companyId && !x.IsDeleted && x.Name.ToLower() == name.ToLower() && (excludeId == null || x.Id != excludeId), cancellationToken);
     }
 
     public async Task<bool> ExistsByCategoryIdAsync(int categoryId, CancellationToken cancellationToken)
     {
-        return await _context.Counterparties.AnyAsync(x => x.CategoryId == categoryId, cancellationToken);
+        return await _context.Counterparties.AnyAsync(x => x.CategoryId == categoryId && !x.IsDeleted, cancellationToken);
     }
 
     public async Task AddDebtEntryAsync(CounterpartyDebtEntry entry, CancellationToken cancellationToken)
@@ -73,7 +73,7 @@ public class CounterpartyRepository : ICounterpartyRepository
     public async Task<CounterpartyCards> GetCardsAsync(int companyId, CancellationToken ct)
     {
         var rows = await _context.Counterparties.AsNoTracking()
-            .Where(c => c.CompanyId == companyId)
+            .Where(c => c.CompanyId == companyId && !c.IsDeleted)
             .Select(c => new { c.IsActive, c.IsBank, c.CurrentDebtAmount, Category = c.Category.Name })
             .ToListAsync(ct);
 

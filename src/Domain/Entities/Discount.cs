@@ -3,8 +3,10 @@ using Domain.Enums;
 
 namespace Domain.Entities;
 
-public class Discount : CompanyEntity<int>
+public class Discount : CompanyEntity<int>, Domain.Common.ISoftDeletable
 {
+    public bool IsDeleted { get; set; }
+
     public string Code { get; set; } = default!;
     public string Name { get; set; } = default!;
 

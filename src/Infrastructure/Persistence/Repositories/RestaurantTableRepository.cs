@@ -35,7 +35,7 @@ public class RestaurantTableRepository : IRestaurantTableRepository
     {
         var tables = await _context.RestaurantTables
             .Include(x => x.Restaurant)
-            .Where(x => x.CompanyId == companyId)
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted)
             .ToListAsync(cancellationToken);
         return tables
             .OrderBy(x => x.RestaurantId)
@@ -47,7 +47,7 @@ public class RestaurantTableRepository : IRestaurantTableRepository
     {
         var tables = await _context.RestaurantTables
             .Include(x => x.Restaurant)
-            .Where(x => x.CompanyId == companyId && x.RestaurantId == restaurantId)
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted && x.RestaurantId == restaurantId)
             .ToListAsync(cancellationToken);
         return tables.OrderBy(x => x.Name, NaturalNameComparer.Instance).ToList();
     }
@@ -57,7 +57,7 @@ public class RestaurantTableRepository : IRestaurantTableRepository
     {
         return await _context.RestaurantTables
             .Include(x => x.Restaurant)
-            .Where(x => x.CompanyId == companyId && x.RestaurantId == restaurantId && x.Type == type && x.Name.ToLower() == name.ToLower())
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted && x.RestaurantId == restaurantId && x.Type == type && x.Name.ToLower() == name.ToLower())
             .OrderBy(x => x.Id)
             .FirstOrDefaultAsync(cancellationToken);
     }
@@ -67,7 +67,7 @@ public class RestaurantTableRepository : IRestaurantTableRepository
         return await _context.RestaurantTables
             .AsNoTracking()
             .Include(x => x.Section)
-            .Where(x => x.CompanyId == companyId && (restaurantId == null || x.RestaurantId == restaurantId))
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted && (restaurantId == null || x.RestaurantId == restaurantId))
             .ToListAsync(cancellationToken);
     }
 
@@ -89,7 +89,7 @@ public class RestaurantTableRepository : IRestaurantTableRepository
     {
         return await _context.RestaurantTables
             .AnyAsync(x =>
-                x.CompanyId == companyId &&
+                x.CompanyId == companyId && !x.IsDeleted &&
                 x.RestaurantId == restaurantId &&
                 x.SectionId == sectionId &&
                 x.Name.ToLower() == name.ToLower(),
@@ -100,7 +100,7 @@ public class RestaurantTableRepository : IRestaurantTableRepository
     {
         return await _context.RestaurantTables
             .AnyAsync(x =>
-                x.CompanyId == companyId &&
+                x.CompanyId == companyId && !x.IsDeleted &&
                 x.RestaurantId == restaurantId &&
                 x.SectionId == sectionId &&
                 x.Id != excludeId &&
