@@ -105,7 +105,9 @@ function Enable-Updates {
         [IO.File]::WriteAllText($config, ($settings | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding($false)))
     }
 
-    if (-not (Get-ScheduledTask -TaskName $UpdateTask -ErrorAction SilentlyContinue)) {
+    # A server set up before the panel had the button has a task that runs once a night: it is replaced too.
+    $task = Get-ScheduledTask -TaskName $UpdateTask -ErrorAction SilentlyContinue
+    if (-not $task -or $task.Triggers[0].Repetition.Interval -ne "PT1M") {
         $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$Root\apply-update.ps1`" -Root `"$Root`""
         # Every minute, so that "update now" in the panel is acted on; the script itself leaves at once otherwise.
         $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
