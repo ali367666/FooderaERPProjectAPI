@@ -159,6 +159,14 @@ Register-ScheduledTask -TaskName $WebTask -Action $action -Trigger $trigger -Pri
 
 New-NetFirewallRule -DisplayName "Foodera" -Direction Inbound -Protocol TCP -LocalPort $ApiPort, $WebPort -Action Allow -Profile Private, Domain -RemoteAddress LocalSubnet | Out-Null
 
+# The other monitors find this computer by its name: Windows answers to it only on a network marked private.
+try {
+    Get-NetConnectionProfile | Where-Object NetworkCategory -eq "Public" | Set-NetConnectionProfile -NetworkCategory Private
+    # "Network Discovery", by its resource id so that any language of Windows finds it.
+    Get-NetFirewallRule -Group "@FirewallAPI.dll,-32752" | Where-Object { "$($_.Profile)" -match "Private" } | Enable-NetFirewallRule
+}
+catch { Write-Host "DİQQƏT: kompüter yerli şəbəkədə adı ilə görünməyə bilər: $($_.Exception.Message)" -ForegroundColor Yellow }
+
 try { Enable-Https $Root $PSScriptRoot }
 catch { Write-Host "DİQQƏT: https qurulmadı: $($_.Exception.Message)" -ForegroundColor Yellow }
 
