@@ -57,15 +57,43 @@ public static class TextRasterizer
     private static SKTypeface? FindTypeface()
     {
         foreach (var family in Families)
-        {
-            var typeface = SKTypeface.FromFamilyName(family);
-            // An unknown family answers with a substitute: only a face that has every letter is taken.
-            if (typeface is not null && typeface.ContainsGlyphs(Azerbaijani))
+            if (Usable(SKTypeface.FromFamilyName(family)) is { } typeface)
                 return typeface;
-            typeface?.Dispose();
-        }
+
+        // The restaurant server runs the API as a service under its own restricted account, where asking the system for a font
+        // by name can come back empty. The font files themselves can still be read, so they are opened directly.
+        foreach (var file in FontFiles())
+            if (File.Exists(file) && Usable(SKTypeface.FromFile(file)) is { } typeface)
+                return typeface;
 
         return null;
+    }
+
+    /// <summary>An unknown family answers with a substitute: only a face that has every letter is taken.</summary>
+    private static SKTypeface? Usable(SKTypeface? typeface)
+    {
+        if (typeface is not null && typeface.ContainsGlyphs(Azerbaijani))
+            return typeface;
+        typeface?.Dispose();
+        return null;
+    }
+
+    private static IEnumerable<string> FontFiles()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var fonts = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+            if (string.IsNullOrEmpty(fonts))
+                fonts = Path.Combine(Environment.GetEnvironmentVariable("WINDIR") ?? @"C:\Windows", "Fonts");
+            yield return Path.Combine(fonts, "consola.ttf");
+            yield return Path.Combine(fonts, "cour.ttf");
+        }
+        else
+        {
+            yield return "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf";
+            yield return "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf";
+            yield return "/usr/share/fonts/TTF/DejaVuSansMono.ttf";
+        }
     }
 
     /// <summary>A line longer than the paper goes on below, indented, instead of being cut off.</summary>
