@@ -31,8 +31,12 @@ public static class RequestPipelineExtensions
         app.UseLocalFiles();
         app.UseRateLimiter();
         app.UseAuthentication();
+        // Cloud: a restaurant's server acting for one of the company's people.
+        app.UseMiddleware<BranchActingUserMiddleware>();
         app.UseMiddleware<DeviceAccessMiddleware>();
         app.UseAuthorization();
+        // Restaurant's server: what belongs to the cloud is changed there.
+        app.UseMiddleware<CloudForwardingMiddleware>();
         app.MapControllers();
         app.MapHub<StoreHub>("/hubs/store");
 

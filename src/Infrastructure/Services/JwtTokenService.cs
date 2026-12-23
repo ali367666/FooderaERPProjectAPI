@@ -45,6 +45,58 @@ public class JwtTokenService : IJwtTokenService
         var accessTokenExpiration = DateTime.UtcNow.AddMinutes(Minutes("Jwt:ExpirationMinutes", 15));
         var refreshTokenExpiration = DateTime.UtcNow.AddMinutes(Minutes("Jwt:RefreshExpirationMinutes", 7 * 24 * 60));
 
+        var claims = await BuildClaimsAsync(user, permissions, roles);
+        var effectivePermissions = claims.Where(x => x.Type == "Permission").Select(x => x.Value).ToList();
+        var roleList = claims.Where(x => x.Type == ClaimTypes.Role).Select(x => x.Value).ToList();
+
+        var key = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(_configuration["Jwt:Secret"]!));
+
+        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var jwtToken = new JwtSecurityToken(
+            issuer: _configuration["Jwt:Issuer"],
+            audience: _configuration["Jwt:Audience"],
+            claims: claims,
+            expires: accessTokenExpiration,
+            signingCredentials: credentials
+        );
+
+        var accessToken = new JwtSecurityTokenHandler().WriteToken(jwtToken);
+
+        var refreshTokenValue = GenerateRefreshToken();
+
+        var refreshToken = new RefreshToken
+        {
+            UserId = user.Id,
+            Token = SecretTokenHash.Of(refreshTokenValue),
+            ExpiresAt = refreshTokenExpiration,
+            CreatedAt = DateTime.UtcNow,
+            CreatedByIp = ipAddress,
+            IsRevoked = false
+        };
+
+        await _refreshTokenRepository.AddAsync(refreshToken, CancellationToken.None);
+        await _refreshTokenRepository.SaveChangesAsync(CancellationToken.None);
+
+        return new LoginResponse
+        {
+            AccessToken = accessToken,
+            AccessTokenExpiration = accessTokenExpiration,
+            RefreshToken = refreshTokenValue,
+            RefreshTokenExpiration = refreshTokenExpiration,
+            Roles = roleList,
+            Permissions = effectivePermissions
+                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+                .ToList()
+        };
+    }
+
+    public async Task<List<Claim>> BuildClaimsAsync(
+        User user,
+        IEnumerable<string> permissions,
+        IEnumerable<string>? roles = null)
+    {
         var idStr = user.Id.ToString();
         var claims = new List<Claim>
         {
@@ -147,47 +199,7 @@ public class JwtTokenService : IJwtTokenService
             }
         }
 
-        var key = new SymmetricSecurityKey(
-            Encoding.UTF8.GetBytes(_configuration["Jwt:Secret"]!));
-
-        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-        var jwtToken = new JwtSecurityToken(
-            issuer: _configuration["Jwt:Issuer"],
-            audience: _configuration["Jwt:Audience"],
-            claims: claims,
-            expires: accessTokenExpiration,
-            signingCredentials: credentials
-        );
-
-        var accessToken = new JwtSecurityTokenHandler().WriteToken(jwtToken);
-
-        var refreshTokenValue = GenerateRefreshToken();
-
-        var refreshToken = new RefreshToken
-        {
-            UserId = user.Id,
-            Token = SecretTokenHash.Of(refreshTokenValue),
-            ExpiresAt = refreshTokenExpiration,
-            CreatedAt = DateTime.UtcNow,
-            CreatedByIp = ipAddress,
-            IsRevoked = false
-        };
-
-        await _refreshTokenRepository.AddAsync(refreshToken, CancellationToken.None);
-        await _refreshTokenRepository.SaveChangesAsync(CancellationToken.None);
-
-        return new LoginResponse
-        {
-            AccessToken = accessToken,
-            AccessTokenExpiration = accessTokenExpiration,
-            RefreshToken = refreshTokenValue,
-            RefreshTokenExpiration = refreshTokenExpiration,
-            Roles = roleList,
-            Permissions = effectivePermissions
-                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
-                .ToList()
-        };
+        return claims;
     }
 
     public string GenerateRefreshToken()

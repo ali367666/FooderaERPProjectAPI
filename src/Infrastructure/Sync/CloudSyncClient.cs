@@ -10,6 +10,8 @@ namespace Infrastructure.Sync;
 public class CloudSyncClient : ICloudSyncClient
 {
     public const string TokenHeader = "X-Branch-Token";
+    public const string UserHeader = "X-Branch-User";
+    public const string SchemaHeader = "X-Branch-Schema";
 
     private readonly HttpClient _http;
 
@@ -50,6 +52,38 @@ public class CloudSyncClient : ICloudSyncClient
 
         await using var package = await response.Content.ReadAsStreamAsync(cancellationToken);
         await save(package);
+    }
+
+    public async Task<ForwardedResponse> ForwardAsync(
+        string cloudUrl, string token, ForwardedRequest request, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(
+            new HttpMethod(request.Method), $"{cloudUrl.TrimEnd('/')}{request.PathAndQuery}");
+        message.Headers.Add(TokenHeader, token);
+        message.Headers.Add(UserHeader, request.UserId.ToString());
+        message.Headers.Add(SchemaHeader, request.SchemaVersion);
+        if (request.Body.Length > 0 || request.ContentType is not null)
+        {
+            message.Content = new ByteArrayContent(request.Body);
+            if (request.ContentType is not null)
+                message.Content.Headers.TryAddWithoutValidation("Content-Type", request.ContentType);
+        }
+
+        try
+        {
+            using var response = await _http.SendAsync(message, cancellationToken);
+            return new ForwardedResponse
+            {
+                StatusCode = (int)response.StatusCode,
+                ContentType = response.Content.Headers.ContentType?.ToString(),
+                Body = await response.Content.ReadAsByteArrayAsync(cancellationToken)
+            };
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            throw new CloudUnreachableException(
+                "İnternet yoxdur: bu dəyişiklik üçün internet lazımdır. Satış davam edir.");
+        }
     }
 
     public Task<UploadResponse> UploadAsync(

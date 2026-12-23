@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Application.Auth.Dtos.Responce;
 using Application.Common.Exceptions;
 using Infrastructure.Persistence.Context;
@@ -33,6 +34,27 @@ public class AuthTokenIssuer : IAuthTokenIssuer
     }
 
     public async Task<LoginResponse> IssueForUserAsync(User user, string? ipAddress, CancellationToken cancellationToken)
+    {
+        var (permissions, roles) = await GatherAsync(user, cancellationToken);
+
+        var tokenResponse = await _jwtTokenService.CreateTokenAsync(user, permissions, roles, ipAddress);
+
+        _logger.LogInformation(
+            "JWT permissions for user {UserId}: {Permissions}",
+            user.Id,
+            string.Join(", ", tokenResponse.Permissions));
+
+        return tokenResponse;
+    }
+
+    public async Task<List<Claim>> ClaimsForAsync(User user, CancellationToken cancellationToken)
+    {
+        var (permissions, roles) = await GatherAsync(user, cancellationToken);
+        return await _jwtTokenService.BuildClaimsAsync(user, permissions, roles);
+    }
+
+    private async Task<(HashSet<string> Permissions, IList<string> Roles)> GatherAsync(
+        User user, CancellationToken cancellationToken)
     {
         // A suspended company cannot sign in, whichever way (admin panel, POS, token refresh) — all of them end up here.
         if (await _context.Companies.AsNoTracking().AnyAsync(c => c.Id == user.CompanyId && c.IsArchived, cancellationToken))
@@ -72,13 +94,6 @@ public class AuthTokenIssuer : IAuthTokenIssuer
             user.Id,
             string.Join(", ", permissions.OrderBy(x => x, StringComparer.OrdinalIgnoreCase)));
 
-        var tokenResponse = await _jwtTokenService.CreateTokenAsync(user, permissions, roles, ipAddress);
-
-        _logger.LogInformation(
-            "JWT permissions for user {UserId}: {Permissions}",
-            user.Id,
-            string.Join(", ", tokenResponse.Permissions));
-
-        return tokenResponse;
+        return (permissions, roles);
     }
 }

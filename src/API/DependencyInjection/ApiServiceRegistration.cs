@@ -17,7 +17,7 @@ public static class ApiServiceRegistration
     {
         // Does nothing unless the program was started by Windows as a service (a restaurant's own server).
         services.AddWindowsService();
-        services.AddControllers(options => options.Filters.Add<API.Filters.CloudOwnedDataFilter>());
+        services.AddControllers();
         services.AddApiRateLimiting();
 
         // Big JSON (reports, lists) shrinks about tenfold on the wire. The API uses bearer tokens, so compressing over HTTPS is safe.

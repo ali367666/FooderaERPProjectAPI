@@ -53,6 +53,17 @@ public class LocalSyncRepository : ILocalSyncRepository
     public Task<SyncState?> GetStateAsync(CancellationToken cancellationToken) =>
         _context.SyncStates.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
 
+    public async Task SetMenuItemPrintersAsync(
+        int menuItemId, int companyId, int? printerId, int? setPrinterId, CancellationToken cancellationToken)
+    {
+        await _context.MenuItems.IgnoreQueryFilters()
+            .Where(x => x.Id == menuItemId && x.CompanyId == companyId)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(x => x.PrinterId, printerId).SetProperty(x => x.SetPrinterId, setPrinterId),
+                cancellationToken);
+        await _cache.InvalidateAsync(companyId, new[] { CacheTag.CompanyWide }, CancellationToken.None);
+    }
+
     public string ReadToken(SyncState state) => _protector.Unprotect(state.ProtectedToken);
 
     public async Task<bool> HasOwnDataAsync(CancellationToken cancellationToken) =>

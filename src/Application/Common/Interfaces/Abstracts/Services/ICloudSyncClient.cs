@@ -21,6 +21,10 @@ public interface ICloudSyncClient
 
     Task SendSecurityAlertAsync(string cloudUrl, string token, SecurityAlertRequest request, CancellationToken cancellationToken);
 
+    /// <summary>A change made in the restaurant's admin panel, done in the cloud in that person's name.</summary>
+    Task<ForwardedResponse> ForwardAsync(
+        string cloudUrl, string token, ForwardedRequest request, CancellationToken cancellationToken);
+
     Task<UploadResponse> UploadAsync(
         string cloudUrl, string token, UploadRequest request, CancellationToken cancellationToken);
 

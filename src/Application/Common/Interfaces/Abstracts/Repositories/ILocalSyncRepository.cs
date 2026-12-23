@@ -7,6 +7,10 @@ namespace Application.Common.Interfaces.Abstracts.Repositories;
 /// <summary>Restaurant's server side: the pairing, the id ranges and the change capture.</summary>
 public interface ILocalSyncRepository
 {
+    /// <summary>Which printers a dish goes to is the restaurant's own setting: a download does not bring it.</summary>
+    Task SetMenuItemPrintersAsync(
+        int menuItemId, int companyId, int? printerId, int? setPrinterId, CancellationToken cancellationToken);
+
     Task<SyncState?> GetStateAsync(CancellationToken cancellationToken);
     string ReadToken(SyncState state);
     /// <summary>True when the installation already has a company of its own or orders.</summary>

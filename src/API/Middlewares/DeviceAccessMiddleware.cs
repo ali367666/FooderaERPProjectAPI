@@ -41,6 +41,7 @@ public class DeviceAccessMiddleware
         if (context.User.Identity?.IsAuthenticated == true
             && !currentUser.IsSuperAdmin
             && currentUser.CompanyId > 0
+            && !context.Items.ContainsKey(BranchActingUserMiddleware.ActingItem)
             && !OpenPrefixes.Any(p => path.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
         {
             var deviceKey = context.Request.Headers[DeviceKeyHeader].ToString();

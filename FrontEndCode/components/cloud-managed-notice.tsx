@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Cloud } from "lucide-react";
 import { getSyncStatus } from "@/lib/services/sync-service";
 
-/** Screens whose data a restaurant server connected to the cloud only reads (the API refuses changes there). */
+/** Screens whose changes a restaurant server connected to the cloud makes in the cloud (they need internet). */
 const CLOUD_MANAGED = [
   "companies",
   "company",
@@ -38,7 +38,7 @@ export function CloudManagedNotice() {
     if (!managed || connected) return;
     getSyncStatus()
       .then((status) => setConnected(status.isLocal && status.isConnected))
-      // Without an answer nothing is claimed; the API still refuses what it must.
+      // Without an answer nothing is claimed.
       .catch(() => {});
   }, [managed, connected]);
 
@@ -47,7 +47,7 @@ export function CloudManagedNotice() {
   return (
     <div className="mb-4 flex items-start gap-2 rounded-lg border bg-muted/50 p-3 text-sm">
       <Cloud className="mt-0.5 h-4 w-4 shrink-0" />
-      <p>Bu restoran buluda qoşulub: buradakı məlumat yalnız buluddakı paneldən dəyişdirilir.</p>
+      <p>Bu restoran buluda qoşulub: buradakı dəyişikliklər buludda saxlanılır və bunun üçün internet lazımdır.</p>
     </div>
   );
 }
