@@ -252,4 +252,8 @@ public class CompanySettings : CompanyEntity<int>
 
     // ƏDV
     public decimal? DefaultVatPercent { get; set; }
+
+    // Servis haqqı
+    /// <summary>Service charge (% of the bill after discount) put on every order opened at a table; null = none.</summary>
+    public decimal? ServiceChargePercent { get; set; }
 }

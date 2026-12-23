@@ -57,6 +57,7 @@ public static class ReceiptEditor
         // A fixed discount cannot exceed what is left to discount.
         order.DiscountAmount = Math.Min(order.DiscountAmount, subtotal);
         var bill = OrderPaymentMath.BillTotal(order, subtotal);
+        OrderTotals.RefreshServiceCharge(order, subtotal - order.DiscountAmount);
         var service = order.ServiceChargeAmount ?? 0;
         order.TotalAmount = bill + service;
 
@@ -65,6 +66,7 @@ public static class ReceiptEditor
             var payment = payments[0];
             var due = bill + service;
             payment.Amount = bill;
+            payment.ServiceChargeAmount = order.ServiceChargeAmount;
             payment.ReceivedAmount = payment.Method == PaymentMethod.Card ? due : Math.Max(payment.ReceivedAmount, due);
             payment.ChangeAmount = payment.Method == PaymentMethod.Card ? 0 : payment.ReceivedAmount - due;
 

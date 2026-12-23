@@ -57,6 +57,7 @@ import {
   type PaymentMethod,
 } from "@/lib/services/order-service";
 import { useCancelReason } from "@/components/cancel-reason-dialog";
+import { orderGrandTotal, serviceChargeLabel } from "@/lib/order-totals";
 import { getCounterparties, type Counterparty } from "@/lib/services/counterparty-service";
 import { getMenuCategories, type MenuCategory } from "@/lib/services/menu-category-service";
 import {
@@ -1792,9 +1793,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
 
   // After payment totalAmount already includes the service charge; before it, rental is added on top.
   const service = order.serviceChargeAmount ?? 0;
-  const grandTotal = isPaid
-    ? order.totalAmount
-    : order.totalAmount + (isRentalRunning ? rentalLiveTotal : order.tableRentalAmount ?? 0) + service;
+  const grandTotal = orderGrandTotal(order, rentalLiveTotal);
   const subtotal = grandTotal + order.discountAmount - service;
   const receivedAmount = isPaid ? order.paidAmount : hasPartPayments ? payments!.paidAmount : null;
 
@@ -2561,7 +2560,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
               <TotalRow label="Endirim" value={order.discountAmount > 0 ? `-${order.discountAmount.toFixed(2)} ₼` : "0.00 ₼"} />
               <TotalRow label="Alınan pul" value={receivedAmount != null ? `${receivedAmount.toFixed(2)} ₼` : "—"} />
               <TotalRow label="Qaytarılan məbləğ" value={isPaid ? `${order.changeAmount.toFixed(2)} ₼` : "—"} />
-              {service > 0 && <TotalRow label="Servis haqqı" value={`${service.toFixed(2)} ₼`} />}
+              {service > 0 && <TotalRow label={serviceChargeLabel(order.serviceChargePercent)} value={`${service.toFixed(2)} ₼`} />}
               {!isPaid && hasPartPayments && (
                 <TotalRow label="Qalıq" value={`${payments!.remainingAmount.toFixed(2)} ₼`} strong />
               )}

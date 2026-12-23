@@ -83,6 +83,8 @@ public class SubmitOrderCommandHandler : IRequestHandler<SubmitOrderCommand, Ord
                 .Sum(x => x.UnitPrice * x.Quantity) - updatedOrder.DiscountAmount),
             DiscountCode = updatedOrder.DiscountCode,
             DiscountAmount = updatedOrder.DiscountAmount,
+            ServiceChargeAmount = updatedOrder.ServiceChargeAmount,
+            ServiceChargePercent = updatedOrder.ServiceChargePercent,
             TableHourlyRate = updatedOrder.Table?.HourlyRate,
             TableRentalStartedAt = updatedOrder.TableRentalStartedAt,
             TableRentalStoppedAt = updatedOrder.TableRentalStoppedAt,

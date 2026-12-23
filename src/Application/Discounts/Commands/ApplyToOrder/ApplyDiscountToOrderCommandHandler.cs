@@ -116,7 +116,7 @@ public class ApplyDiscountToOrderCommandHandler : IRequestHandler<ApplyDiscountT
         order.DiscountId = discount.Id;
         order.DiscountCode = discount.Code;
         order.DiscountAmount = Math.Round(discountAmount, 2);
-        order.TotalAmount = Math.Max(0, subtotal - order.DiscountAmount);
+        OrderTotals.Apply(order, subtotal);
 
         _orderRepository.Update(order);
         await _discountRepository.SaveChangesAsync(cancellationToken);
@@ -146,6 +146,8 @@ public class ApplyDiscountToOrderCommandHandler : IRequestHandler<ApplyDiscountT
             TotalAmount = order.TotalAmount,
             DiscountCode = order.DiscountCode,
             DiscountAmount = order.DiscountAmount,
+            ServiceChargeAmount = order.ServiceChargeAmount,
+            ServiceChargePercent = order.ServiceChargePercent,
             IsPaid = order.IsPaid,
             PaidAt = order.PaidAt,
             PaymentMethod = order.PaymentMethod?.ToString(),

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { Lock, StickyNote, UserCog, Users } from "lucide-react";
+import { orderGrandTotal } from "@/lib/order-totals";
 import { cn } from "@/lib/utils";
 import { useFitZoom } from "@/hooks/use-fit-zoom";
 import type { CompanySettingsBranding } from "@/lib/services/company-settings-service";
@@ -64,6 +65,9 @@ export type PosTileOrder = {
   status: OrderWorkflowStatus;
   openedAt: string;
   totalAmount: number;
+  isPaid?: boolean;
+  serviceChargeAmount?: number | null;
+  tableRentalAmount?: number | null;
   waiterName?: string | null;
   guestCount?: number | null;
   note?: string | null;
@@ -151,7 +155,7 @@ export function PosTableTile({
             <span className="text-[11px] text-white/80">{formatElapsed(order.openedAt, nowMs)}</span>
           )}
           {branding?.tableShowAmount !== false && (
-            <span className="text-xs font-semibold text-white">{order.totalAmount.toFixed(2)} ₼</span>
+            <span className="text-xs font-semibold text-white">{orderGrandTotal(order).toFixed(2)} ₼</span>
           )}
           {order.note && branding?.tableShowNote !== false && (
             <span className="max-w-full truncate text-[10px] italic text-white/70">{order.note}</span>

@@ -136,6 +136,8 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
 
             if (order.TotalAmount < 0)
                 order.TotalAmount = 0;
+
+            OrderTotals.RefreshServiceCharge(order, order.TotalAmount);
         }
 
         var childLines = order.Lines.Where(x => x.ParentLineId == line.Id).ToList();
@@ -243,6 +245,8 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
             TotalAmount = updatedOrder.TotalAmount,
             DiscountCode = updatedOrder.DiscountCode,
             DiscountAmount = updatedOrder.DiscountAmount,
+            ServiceChargeAmount = updatedOrder.ServiceChargeAmount,
+            ServiceChargePercent = updatedOrder.ServiceChargePercent,
             TableHourlyRate = updatedOrder.Table?.HourlyRate,
             TableRentalStartedAt = updatedOrder.TableRentalStartedAt,
             TableRentalStoppedAt = updatedOrder.TableRentalStoppedAt,

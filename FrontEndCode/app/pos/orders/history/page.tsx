@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Printer, Search, Trash2 } from "lucide-react";
 import { BarcodeSvg } from "@/components/barcode-svg";
+import { serviceChargeLabel } from "@/lib/order-totals";
 import { receiptBarcodeValue } from "@/lib/receipt-barcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -193,6 +194,30 @@ export default function PosOrderHistoryPage() {
                   <span>Cəm</span>
                   <span>{receipt?.totalAmount.toFixed(2)} ₼</span>
                 </div>
+                {receipt && receipt.discountAmount > 0 && (
+                  <div className="flex justify-between font-normal">
+                    <span>Endirim</span>
+                    <span>−{receipt.discountAmount.toFixed(2)} ₼</span>
+                  </div>
+                )}
+                {receipt && receipt.serviceChargeAmount > 0 && (
+                  <div className="flex justify-between font-normal">
+                    <span>{serviceChargeLabel(receipt.serviceChargePercent)}</span>
+                    <span>{receipt.serviceChargeAmount.toFixed(2)} ₼</span>
+                  </div>
+                )}
+                {receipt && receipt.tableRentalAmount > 0 && (
+                  <div className="flex justify-between font-normal">
+                    <span>Masa icarəsi</span>
+                    <span>{receipt.tableRentalAmount.toFixed(2)} ₼</span>
+                  </div>
+                )}
+                {receipt && receipt.grandTotal !== receipt.totalAmount && (
+                  <div className="flex justify-between">
+                    <span>Yekun</span>
+                    <span>{receipt.grandTotal.toFixed(2)} ₼</span>
+                  </div>
+                )}
               </div>
               {receiptOrderId != null && (
                 <div className="mt-3 flex justify-center">

@@ -56,13 +56,8 @@ public class GetOrderByIdQueryHandler : IRequestHandler<GetOrderByIdQuery, Order
             .DistinctBy(x => x.Id)
             .Where(x => x.Status != OrderLineStatus.Cancelled)
             .Sum(x => x.LineTotal);
-        var expectedOrderTotal = order.IsPaid ? order.TotalAmount : Math.Max(0, subtotal - order.DiscountAmount);
-
-        if (!order.IsPaid && order.TotalAmount != expectedOrderTotal)
-        {
-            order.TotalAmount = expectedOrderTotal;
+        if (!order.IsPaid && OrderTotals.Apply(order, subtotal))
             hasLegacyLineTotals = true;
-        }
 
         if (hasLegacyLineTotals)
         {
@@ -95,6 +90,8 @@ public class GetOrderByIdQueryHandler : IRequestHandler<GetOrderByIdQuery, Order
             TotalAmount = order.TotalAmount,
             DiscountCode = order.DiscountCode,
             DiscountAmount = order.DiscountAmount,
+            ServiceChargeAmount = order.ServiceChargeAmount,
+            ServiceChargePercent = order.ServiceChargePercent,
             IsPaid = order.IsPaid,
             PaidAt = order.PaidAt,
             PaymentMethod = order.PaymentMethod?.ToString(),

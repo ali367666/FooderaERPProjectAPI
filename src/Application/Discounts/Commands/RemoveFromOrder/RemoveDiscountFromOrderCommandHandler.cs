@@ -49,9 +49,9 @@ public class RemoveDiscountFromOrderCommandHandler : IRequestHandler<RemoveDisco
         order.DiscountId = null;
         order.DiscountCode = null;
         order.DiscountAmount = 0;
-        order.TotalAmount = order.Lines
+        OrderTotals.Apply(order, order.Lines
             .Where(x => x.Status != OrderLineStatus.Cancelled)
-            .Sum(x => x.LineTotal);
+            .Sum(x => x.LineTotal));
 
         _orderRepository.Update(order);
         await _discountRepository.SaveChangesAsync(cancellationToken);
@@ -81,6 +81,8 @@ public class RemoveDiscountFromOrderCommandHandler : IRequestHandler<RemoveDisco
             TotalAmount = order.TotalAmount,
             DiscountCode = order.DiscountCode,
             DiscountAmount = order.DiscountAmount,
+            ServiceChargeAmount = order.ServiceChargeAmount,
+            ServiceChargePercent = order.ServiceChargePercent,
             IsPaid = order.IsPaid,
             PaidAt = order.PaidAt,
             PaymentMethod = order.PaymentMethod?.ToString(),

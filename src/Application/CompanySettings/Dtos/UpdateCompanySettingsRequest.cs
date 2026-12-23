@@ -123,4 +123,5 @@ public class UpdateCompanySettingsRequest
     public bool SingleWaiterMode { get; set; }
 
     public decimal? DefaultVatPercent { get; set; }
+    public decimal? ServiceChargePercent { get; set; }
 }

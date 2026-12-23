@@ -6,6 +6,7 @@ import { Eye, Pencil, Plus, Printer, RefreshCw } from "lucide-react";
 import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { orderGrandTotal } from "@/lib/order-totals";
 import { toApiFormError } from "@/lib/api-error";
 import {
   cancelOrder,
@@ -142,7 +143,7 @@ export function OrderListPage() {
           toast.success("Sifariş ləğv edildi.");
         } else {
           const selected = orders.find((x) => x.id === orderId);
-          const total = selected?.totalAmount ?? 0;
+          const total = selected ? orderGrandTotal(selected) : 0;
           const paidAmountRaw = await promptDialog("Ödənilən məbləğ (nağd)", String(total));
           if (!paidAmountRaw) return;
           const paidAmount = Number(paidAmountRaw.replace(",", "."));
@@ -338,7 +339,7 @@ export function OrderListPage() {
                       <td className="whitespace-nowrap px-4 py-3">{order.restaurantName || "—"}</td>
                       <td className="whitespace-nowrap px-4 py-3">{order.tableName || `#${order.tableId}`}</td>
                       <td className="whitespace-nowrap px-4 py-3">{order.waiterName || "—"}</td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatCurrency(order.totalAmount)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatCurrency(orderGrandTotal(order))}</td>
                       <td className="px-4 py-3">
                         <span className={cn(pill, status.className)}>{status.label}</span>
                       </td>

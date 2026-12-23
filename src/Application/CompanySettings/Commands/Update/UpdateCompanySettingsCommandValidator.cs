@@ -23,5 +23,9 @@ public class UpdateCompanySettingsCommandValidator : AbstractValidator<UpdateCom
         RuleFor(x => x.Request.CategoryFontSize)
             .GreaterThan(0)
             .When(x => x.Request.CategoryFontSize.HasValue);
+
+        RuleFor(x => x.Request.ServiceChargePercent)
+            .InclusiveBetween(0, 100).WithMessage("Servis haqqı faizi 0–100 arasında olmalıdır.")
+            .When(x => x.Request.ServiceChargePercent.HasValue);
     }
 }

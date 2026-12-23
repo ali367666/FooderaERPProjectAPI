@@ -63,6 +63,8 @@ export type OrderReceiptDto = {
   totalAmount: number;
   discountAmount: number;
   serviceChargeAmount: number;
+  /** The percentage of the bill the charge was worked out from; null when it was typed as a sum. */
+  serviceChargePercent?: number | null;
   tableRentalAmount: number;
   /** What the customer pays. */
   grandTotal: number;
@@ -103,6 +105,8 @@ export type OrderDto = {
   discountCode: string | null;
   discountAmount: number;
   serviceChargeAmount: number | null;
+  /** The percentage the charge follows as the bill changes; null when it was typed as a sum (or there is none). */
+  serviceChargePercent?: number | null;
   processedByUserId: number | null;
   processedByUserName: string | null;
   processedAt: string | null;
@@ -325,6 +329,7 @@ function normalizeOrder(raw: unknown): OrderDto | null {
       const v = pick<number | null>(o, "serviceChargeAmount", "ServiceChargeAmount");
       return v == null ? null : Number(v);
     })(),
+    serviceChargePercent: Number(pick(o, "serviceChargePercent", "ServiceChargePercent") ?? 0) || null,
     processedByUserId: Number(pick(o, "processedByUserId", "ProcessedByUserId") ?? 0) || null,
     processedByUserName:
       (pick(o, "processedByUserName", "ProcessedByUserName") as string | null | undefined) ?? null,
@@ -405,6 +410,7 @@ function normalizeReceipt(raw: unknown): OrderReceiptDto | null {
     totalAmount: Number(pick(o, "totalAmount", "TotalAmount") ?? 0),
     discountAmount: Number(pick(o, "discountAmount", "DiscountAmount") ?? 0),
     serviceChargeAmount: Number(pick(o, "serviceChargeAmount", "ServiceChargeAmount") ?? 0),
+    serviceChargePercent: Number(pick(o, "serviceChargePercent", "ServiceChargePercent") ?? 0) || null,
     tableRentalAmount: Number(pick(o, "tableRentalAmount", "TableRentalAmount") ?? 0),
     grandTotal: Number(pick(o, "grandTotal", "GrandTotal") ?? pick(o, "totalAmount", "TotalAmount") ?? 0),
     paidAmount: Number(pick(o, "paidAmount", "PaidAmount") ?? 0),
@@ -1411,10 +1417,13 @@ export async function payOrderPart(id: number, payload: PayOrderPartPayload): Pr
   }
 }
 
-/** "Servis haqqı qeyd etmək": the table's service charge in manat (0 clears it). Added to the closing payment. */
-export async function setOrderServiceCharge(id: number, amount: number): Promise<number> {
+/** "Servis haqqı qeyd etmək": the table's service charge — in manat (0 clears it), or as a percentage that follows the
+ * bill when it changes. Added to the closing payment. Returns the charge now on the order. */
+export async function setOrderServiceCharge(id: number, amount: number, percent?: number): Promise<number> {
   try {
-    const response = await api.put<unknown>(`/Orders/${id}/service-charge`, null, { params: { amount } });
+    const response = await api.put<unknown>(`/Orders/${id}/service-charge`, null, {
+      params: percent != null ? { amount, percent } : { amount },
+    });
     const data = unwrapData<unknown>(response.data);
     const value = Number(data ?? response.data);
     return Number.isFinite(value) ? value : 0;

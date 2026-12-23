@@ -80,7 +80,7 @@ public class SetManualDiscountCommandHandler : IRequestHandler<SetManualDiscount
             ? $"{request.Value:0.##}%"
             : $"{request.Value:0.00} ₼";
         order.DiscountAmount = amount;
-        order.TotalAmount = Math.Max(0, subtotal - amount);
+        OrderTotals.Apply(order, subtotal);
 
         _orderRepository.Update(order);
         await _discountRepository.SaveChangesAsync(cancellationToken);

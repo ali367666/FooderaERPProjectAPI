@@ -376,7 +376,8 @@ export async function renderReceipt(
     if (receipt.discountAmount > 0) leftRight("Endirim", `−${money(receipt.discountAmount)}`, fs);
     if (receipt.serviceChargeAmount > 0) {
       const base = receipt.totalAmount - receipt.discountAmount;
-      const pct = base > 0 ? Math.round((receipt.serviceChargeAmount / base) * 1000) / 10 : 0;
+      // The set percentage when there is one; a sum typed by hand is shown as its share of the bill.
+      const pct = receipt.serviceChargePercent ?? (base > 0 ? Math.round((receipt.serviceChargeAmount / base) * 1000) / 10 : 0);
       leftRight(`Servis haqqı${pct > 0 ? ` (${pct}%)` : ""}`, money(receipt.serviceChargeAmount), fs);
     }
     if (receipt.tableRentalAmount > 0) leftRight("Masa icarəsi", money(receipt.tableRentalAmount), fs);

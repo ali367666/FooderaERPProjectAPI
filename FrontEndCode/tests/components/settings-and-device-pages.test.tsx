@@ -70,7 +70,7 @@ import ScaleDevicesPage from "@/app/dashboard/scale-devices/page";
 import CabinetStationsPage from "@/app/dashboard/cabinet-stations/page";
 import CompanyDepositPage from "@/app/dashboard/company-deposit/page";
 import WorkstationsPage from "@/app/dashboard/workstations/page";
-import { getCompanySettings } from "@/lib/services/company-settings-service";
+import { getCompanySettings, updateCompanySettings } from "@/lib/services/company-settings-service";
 import { getRestaurants } from "@/lib/services/restaurant-service";
 import * as kitchen from "@/lib/services/kitchen-service";
 import * as qr from "@/lib/services/qr-menu-service";
@@ -115,6 +115,18 @@ describe("settings", () => {
     await again(view, <SettingsPage />);
     await act(async () => { first.answer({ alertRingCount: 1 }); });
     expect(ringCount()).toBe("2");
+  });
+  it("saves the service charge percentage, and none when it is emptied", async () => {
+    vi.mocked(getCompanySettings).mockResolvedValue({ serviceChargePercent: 10 } as never);
+    vi.mocked(updateCompanySettings).mockImplementation(async (data) => data as never);
+    await show(<SettingsPage />);
+    const input = screen.getByLabelText("Masa sifarişlərinə servis haqqı (%)") as HTMLInputElement;
+    expect(input.value).toBe("10");
+    for (const [typed, saved] of [["12.5", 12.5], ["", null]] as const) {
+      await act(async () => { fireEvent.change(input, { target: { value: typed } }); });
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Təsdiq et" })); });
+      expect(vi.mocked(updateCompanySettings).mock.lastCall![0]).toMatchObject({ serviceChargePercent: saved });
+    }
   });
   it("offers nothing to save when the settings did not load", async () => {
     vi.mocked(getCompanySettings).mockResolvedValueOnce({ alertRingCount: 1 } as never).mockRejectedValue(new Error("Yüklənmədi"));

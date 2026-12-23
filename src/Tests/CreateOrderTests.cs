@@ -20,6 +20,7 @@ public class CreateOrderTests
         public IEmployeeRepository Employees = Substitute.For<IEmployeeRepository>();
         public ICurrentUserService User = Substitute.For<ICurrentUserService>();
         public IAuditLogService Audit = Substitute.For<IAuditLogService>();
+        public ICompanySettingsRepository Settings = Substitute.For<ICompanySettingsRepository>();
 
         public Fixture(Employee? waiter, RestaurantTable? table = null, bool tableBusy = false)
         {
@@ -30,7 +31,7 @@ public class CreateOrderTests
             Orders.ExistsByOrderNumberAsync(Arg.Any<string>(), 1, Arg.Any<CancellationToken>()).Returns(false);
         }
 
-        public CreateOrderCommandHandler Handler() => new(Orders, Tables, Employees, User, Audit, NullLogger<CreateOrderCommandHandler>.Instance);
+        public CreateOrderCommandHandler Handler() => new(Orders, Tables, Employees, User, Audit, Settings, NullLogger<CreateOrderCommandHandler>.Instance);
     }
 
     private static Employee Waiter(int companyId = 1) => new() { Id = 8, CompanyId = companyId, FirstName = "Ali", LastName = "Veli" };

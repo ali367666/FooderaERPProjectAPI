@@ -67,8 +67,9 @@ function ServiceChargeContent() {
 
   const openDialog = (order: OrderDto) => {
     setTarget(order);
-    setKind(order.serviceChargeAmount ? "Amount" : "Percent");
-    setInput(order.serviceChargeAmount ? String(order.serviceChargeAmount) : "");
+    const byPercent = !!order.serviceChargePercent || !order.serviceChargeAmount;
+    setKind(byPercent ? "Percent" : "Amount");
+    setInput(String((byPercent ? order.serviceChargePercent : order.serviceChargeAmount) ?? ""));
   };
 
   const value = Number(input.replace(",", ".")) || 0;
@@ -82,7 +83,9 @@ function ServiceChargeContent() {
     }
     setBusy(true);
     try {
-      await setOrderServiceCharge(target.id, clear ? 0 : amount);
+      // A percentage is kept on the order and follows the bill when it changes; a sum stays as typed.
+      if (!clear && kind === "Percent") await setOrderServiceCharge(target.id, amount, value);
+      else await setOrderServiceCharge(target.id, clear ? 0 : amount);
       toast.success(clear ? "Servis haqqı silindi" : `${target.tableName}: servis haqqı ${amount.toFixed(2)} ₼`);
       setTarget(null);
       await load();

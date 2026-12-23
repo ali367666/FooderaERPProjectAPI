@@ -11,6 +11,7 @@ import {
   type TableCards,
 } from "@/lib/services/restaurant-table-service";
 import { getOrders, type OrderDto } from "@/lib/services/order-service";
+import { orderGrandTotal } from "@/lib/order-totals";
 import { cn } from "@/lib/utils";
 import { LayoutGrid, Map as MapIcon, Minus, Plus, RefreshCw, RotateCcw, ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,7 @@ const statusOf = (t: TableWithOrder): TableStatus => (t.activeOrder ? toTableSta
 
 function tooltip(t: TableWithOrder): string {
   const o = t.activeOrder;
-  return o ? `${t.name} — Sifariş #${o.id} (${MAP_STATUS[toTableStatus(o.status)].label}), ${azn(o.totalAmount)}` : `${t.name} — Boş`;
+  return o ? `${t.name} — Sifariş #${o.id} (${MAP_STATUS[toTableStatus(o.status)].label}), ${azn(orderGrandTotal(o))}` : `${t.name} — Boş`;
 }
 
 function StatCard({
@@ -220,7 +221,7 @@ function PlanView({
                 capacity={table.capacity}
                 name={table.name}
                 status={statusOf(table)}
-                amountLabel={table.activeOrder ? azn(table.activeOrder.totalAmount) : null}
+                amountLabel={table.activeOrder ? azn(orderGrandTotal(table.activeOrder)) : null}
                 isActive={table.isActive}
               />
             </button>
@@ -443,7 +444,7 @@ export function TableMapPage() {
                 capacity={table.capacity}
                 name={table.name}
                 status={statusOf(table)}
-                amountLabel={table.activeOrder ? azn(table.activeOrder.totalAmount) : null}
+                amountLabel={table.activeOrder ? azn(orderGrandTotal(table.activeOrder)) : null}
                 isActive={table.isActive}
               />
             </button>

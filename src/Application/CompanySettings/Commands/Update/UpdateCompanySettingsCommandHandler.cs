@@ -159,6 +159,7 @@ public class UpdateCompanySettingsCommandHandler
         settings.AskGuestCountOnOpen = dto.AskGuestCountOnOpen;
         settings.SingleWaiterMode = dto.SingleWaiterMode;
         settings.DefaultVatPercent = dto.DefaultVatPercent;
+        settings.ServiceChargePercent = dto.ServiceChargePercent is > 0 and var service ? Math.Round(service, 2, MidpointRounding.AwayFromZero) : null;
 
         await _repository.SaveChangesAsync(cancellationToken);
 

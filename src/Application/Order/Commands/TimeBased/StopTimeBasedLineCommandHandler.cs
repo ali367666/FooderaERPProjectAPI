@@ -1,4 +1,5 @@
 using Application.Common.Exceptions;
+using Application.Common.Helpers;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.Orders.Dtos;
@@ -51,7 +52,7 @@ public class StopTimeBasedLineCommandHandler : IRequestHandler<StopTimeBasedLine
             .DistinctBy(x => x.Id)
             .Where(x => x.Status != OrderLineStatus.Cancelled)
             .Sum(x => x.Id == line.Id ? line.LineTotal : x.LineTotal);
-        order.TotalAmount = Math.Max(0, subtotal - order.DiscountAmount);
+        OrderTotals.Apply(order, subtotal);
 
         _orderLineRepository.Update(line);
         _orderRepository.Update(order);
@@ -82,6 +83,8 @@ public class StopTimeBasedLineCommandHandler : IRequestHandler<StopTimeBasedLine
             TotalAmount = updatedOrder.TotalAmount,
             DiscountCode = updatedOrder.DiscountCode,
             DiscountAmount = updatedOrder.DiscountAmount,
+            ServiceChargeAmount = updatedOrder.ServiceChargeAmount,
+            ServiceChargePercent = updatedOrder.ServiceChargePercent,
             TableHourlyRate = updatedOrder.Table?.HourlyRate,
             TableRentalStartedAt = updatedOrder.TableRentalStartedAt,
             TableRentalStoppedAt = updatedOrder.TableRentalStoppedAt,

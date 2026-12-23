@@ -28,13 +28,8 @@ public static class OrderTotalsRepair
                 .DistinctBy(x => x.Id)
                 .Where(x => x.Status != OrderLineStatus.Cancelled)
                 .Sum(x => x.LineTotal);
-            var expectedOrderTotal = order.IsPaid ? order.TotalAmount : Math.Max(0, subtotal - order.DiscountAmount);
-
-            if (!order.IsPaid && order.TotalAmount != expectedOrderTotal)
-            {
-                order.TotalAmount = expectedOrderTotal;
+            if (!order.IsPaid && OrderTotals.Apply(order, subtotal))
                 changed = true;
-            }
         }
 
         return changed;

@@ -18,6 +18,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Ord
     private readonly IEmployeeRepository _employeeRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuditLogService _auditLogService;
+    private readonly ICompanySettingsRepository _companySettingsRepository;
     private readonly ILogger<CreateOrderCommandHandler> _logger;
 
     public CreateOrderCommandHandler(
@@ -26,6 +27,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Ord
         IEmployeeRepository employeeRepository,
         ICurrentUserService currentUserService,
         IAuditLogService auditLogService,
+        ICompanySettingsRepository companySettingsRepository,
         ILogger<CreateOrderCommandHandler> logger)
     {
         _orderRepository = orderRepository;
@@ -33,6 +35,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Ord
         _employeeRepository = employeeRepository;
         _currentUserService = currentUserService;
         _auditLogService = auditLogService;
+        _companySettingsRepository = companySettingsRepository;
         _logger = logger;
     }
 
@@ -119,6 +122,13 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Ord
             table = existingTable;
         }
 
+        // The company's service charge is for being served at a table: deliveries and take-aways go without it. The order keeps
+        // the percentage it was opened with, so changing the setting never moves a bill that is already open.
+        var isServedAtTable = table.Type is not (RestaurantTableType.Delivery or RestaurantTableType.TakeAway);
+        var servicePercent = isServedAtTable
+            ? (await _companySettingsRepository.GetByCompanyIdAsync(companyId, cancellationToken))?.ServiceChargePercent
+            : null;
+
         var order = new Domain.Entities.Order
         {
             CompanyId = companyId,
@@ -133,6 +143,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Ord
             GuestCount = request.Request.GuestCount,
             OpenedAt = DateTime.UtcNow,
             TotalAmount = 0,
+            ServiceChargePercent = servicePercent is > 0 ? servicePercent : null,
             IsDelivery = request.Request.IsDelivery,
             // A banquet hall's tables always sell the banquet menu.
             IsBanquet = request.Request.IsBanquet || table.Section?.IsBanquet == true,
@@ -201,6 +212,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Ord
             OpenedAt = order.OpenedAt,
             ClosedAt = order.ClosedAt,
             TotalAmount = 0,
+            ServiceChargePercent = order.ServiceChargePercent,
             TableHourlyRate = table.HourlyRate,
             Lines = new List<OrderLineResponse>()
         };

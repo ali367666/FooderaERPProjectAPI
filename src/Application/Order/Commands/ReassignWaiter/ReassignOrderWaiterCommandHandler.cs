@@ -92,6 +92,8 @@ public class ReassignOrderWaiterCommandHandler : IRequestHandler<ReassignOrderWa
             TotalAmount = updatedOrder.TotalAmount,
             DiscountCode = updatedOrder.DiscountCode,
             DiscountAmount = updatedOrder.DiscountAmount,
+            ServiceChargeAmount = updatedOrder.ServiceChargeAmount,
+            ServiceChargePercent = updatedOrder.ServiceChargePercent,
             TableHourlyRate = updatedOrder.Table?.HourlyRate,
             TableRentalStartedAt = updatedOrder.TableRentalStartedAt,
             TableRentalStoppedAt = updatedOrder.TableRentalStoppedAt,

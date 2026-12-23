@@ -135,7 +135,7 @@ public class RestaurantTableRepository : IRestaurantTableRepository
         var open = await _context.Orders.AsNoTracking()
             .Where(o => o.CompanyId == companyId && ids.Contains(o.TableId) && !o.IsPaid
                 && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Paid && o.Status != OrderStatus.Draft)
-            .SumAsync(o => o.TotalAmount, ct);
+            .SumAsync(o => o.TotalAmount + (o.ServiceChargeAmount ?? 0) + (o.TableRentalAmount ?? 0), ct);
         // Taken = has an open bill (a banquet bill takes each of its tables).
         var taken = (await _context.Orders.AsNoTracking()
                 .Where(o => o.CompanyId == companyId && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Paid

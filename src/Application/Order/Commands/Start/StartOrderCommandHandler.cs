@@ -80,6 +80,8 @@ public class StartOrderCommandHandler : IRequestHandler<StartOrderCommand, Order
                 .Sum(x => x.UnitPrice * x.Quantity) - order.DiscountAmount),
             DiscountCode = order.DiscountCode,
             DiscountAmount = order.DiscountAmount,
+            ServiceChargeAmount = order.ServiceChargeAmount,
+            ServiceChargePercent = order.ServiceChargePercent,
             TableHourlyRate = order.Table?.HourlyRate,
             TableRentalStartedAt = order.TableRentalStartedAt,
             TableRentalStoppedAt = order.TableRentalStoppedAt,

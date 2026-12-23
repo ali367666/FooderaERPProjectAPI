@@ -169,7 +169,7 @@ describe("service charge", () => {
 
   it("turns a percentage into money", async () => {
     await write(await open(), "10");
-    expect(orders.setOrderServiceCharge).toHaveBeenCalledWith(7, 8);
+    expect(orders.setOrderServiceCharge).toHaveBeenCalledWith(7, 8, 10);
   });
   it("refuses more than a hundred percent", async () => {
     await write(await open(), "150");

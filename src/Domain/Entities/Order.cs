@@ -60,6 +60,8 @@ public class Order : CompanyEntity<int>
     public string? DiscountCode { get; set; }
     public decimal DiscountAmount { get; set; } = 0;
     public decimal? ServiceChargeAmount { get; set; }
+    /// <summary>The percentage <see cref="ServiceChargeAmount"/> follows as the bill changes; null when it was typed as a sum (or there is none).</summary>
+    public decimal? ServiceChargePercent { get; set; }
 
     public DateTime OpenedAt { get; set; }
     public DateTime? ClosedAt { get; set; }

@@ -104,6 +104,9 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(x => x.ServiceChargeAmount)
             .HasColumnType("decimal(18,2)");
 
+        builder.Property(x => x.ServiceChargePercent)
+            .HasColumnType("decimal(5,2)");
+
         builder.Property(x => x.TableRentalAmount)
             .HasColumnType("decimal(18,2)");
     }

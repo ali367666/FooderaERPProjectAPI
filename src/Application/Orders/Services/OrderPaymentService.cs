@@ -61,6 +61,7 @@ public sealed class OrderPaymentService : IOrderPaymentService
         var previous = await _paymentRepository.GetByOrderIdAsync(order.Id, cancellationToken);
         var lines = OrderPaymentMath.ActiveLines(order);
         var subtotal = OrderPaymentMath.Subtotal(lines);
+        OrderTotals.Apply(order, subtotal);
         var factor = OrderPaymentMath.DiscountFactor(subtotal, order.DiscountAmount);
         var paidQty = OrderPaymentMath.PaidQuantities(previous);
         int Remaining(OrderLine l) => l.Quantity - paidQty.GetValueOrDefault(l.Id);

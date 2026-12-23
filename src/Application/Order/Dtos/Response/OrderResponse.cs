@@ -25,7 +25,13 @@ public class OrderResponse
     public decimal TotalAmount { get; set; }
     public string? DiscountCode { get; set; }
     public decimal DiscountAmount { get; set; }
+    /// <summary>The service charge in manat. On an open order it comes on top of <c>TotalAmount</c>; a paid order's total already holds it.</summary>
     public decimal? ServiceChargeAmount { get; set; }
+    /// <summary>The percentage the charge follows; null when it was typed as a sum (or there is none).</summary>
+    public decimal? ServiceChargePercent { get; set; }
+    /// <summary>What the customer pays in all: the total with the service charge and the table rental.</summary>
+    public decimal GrandTotal => Application.Common.Helpers.OrderTotals.GrandTotal(
+        IsPaid || Status == nameof(Domain.Enums.OrderStatus.Paid), TotalAmount, ServiceChargeAmount, TableRentalAmount);
     public bool IsPaid { get; set; }
     public DateTime? PaidAt { get; set; }
     public string? PaymentMethod { get; set; }

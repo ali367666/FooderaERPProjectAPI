@@ -316,6 +316,21 @@ describe("a set", () => {
 });
 
 describe("the bill", () => {
+  it("has the service charge on its own line and in the total", async () => {
+    await open({ totalAmount: 20, discountAmount: 4, serviceChargeAmount: 2, serviceChargePercent: 10 });
+    expect(screen.getByText("Servis haqqı (10%)").nextElementSibling?.textContent).toBe("2.00 ₼");
+    expect(screen.getByText("Cəm").nextElementSibling?.textContent).toBe("24.00 ₼");
+    expect(screen.getByText("22.00 ₼")).toBeTruthy();
+  });
+
+  it("does not add the service charge again once it is paid", async () => {
+    vi.mocked(getCompanySettingsBranding).mockResolvedValue({ allowReceiptEditAfterPrint: true } as never);
+    await open({ status: "paid", isPaid: true, totalAmount: 22, serviceChargeAmount: 2, serviceChargePercent: 10, changeAmount: 0, paidAmount: 30 });
+    expect(screen.getByText("Servis haqqı (10%)")).toBeTruthy();
+    expect(screen.getByText("22.00 ₼")).toBeTruthy();
+    expect(screen.queryByText("24.00 ₼")).toBeNull();
+  });
+
   it("is not printed, and the order not locked, unless that is confirmed", async () => {
     access.permissions.add("Pos.PrintReceipt");
     vi.spyOn(window, "confirm").mockReturnValue(false);

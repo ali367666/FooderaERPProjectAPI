@@ -98,6 +98,8 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand, Ord
                 .Sum(x => x.UnitPrice * x.Quantity) - order.DiscountAmount),
             DiscountCode = order.DiscountCode,
             DiscountAmount = order.DiscountAmount,
+            ServiceChargeAmount = order.ServiceChargeAmount,
+            ServiceChargePercent = order.ServiceChargePercent,
             TableHourlyRate = order.Table?.HourlyRate,
             TableRentalStartedAt = order.TableRentalStartedAt,
             TableRentalStoppedAt = order.TableRentalStoppedAt,

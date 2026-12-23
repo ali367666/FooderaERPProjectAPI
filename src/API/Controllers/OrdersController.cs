@@ -442,12 +442,12 @@ public class OrdersController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>"Servis haqqı qeyd etmək": the table's service charge in manat (0 clears it).</summary>
+    /// <summary>"Servis haqqı qeyd etmək": the table's service charge, in manat (0 clears it) or as a percentage of the bill.</summary>
     [Authorize(Policy = AppPermissions.PosTableServiceCharge)]
     [HttpPut("{id:int}/service-charge")]
-    public async Task<ActionResult<decimal>> SetServiceCharge(int id, [FromQuery] decimal amount)
+    public async Task<ActionResult<decimal>> SetServiceCharge(int id, [FromQuery] decimal amount, [FromQuery] decimal? percent = null)
     {
-        var result = await _mediator.Send(new SetOrderServiceChargeCommand(id, amount));
+        var result = await _mediator.Send(new SetOrderServiceChargeCommand(id, amount, percent));
         return Ok(result);
     }
 

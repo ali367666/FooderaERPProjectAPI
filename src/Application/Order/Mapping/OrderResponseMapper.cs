@@ -30,6 +30,8 @@ public static class OrderResponseMapper
         TotalAmount = order.TotalAmount,
         DiscountCode = order.DiscountCode,
         DiscountAmount = order.DiscountAmount,
+        ServiceChargeAmount = order.ServiceChargeAmount,
+        ServiceChargePercent = order.ServiceChargePercent,
         IsPaid = order.IsPaid,
         PaidAt = order.PaidAt,
         PaymentMethod = order.PaymentMethod?.ToString(),

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useSelectedRestaurant } from "@/contexts/selected-restaurant-context";
+import { orderGrandTotal, serviceChargeLabel } from "@/lib/order-totals";
 import { soldInBranch } from "@/lib/sold-in-branch";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -410,7 +411,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
             <Button
               onClick={() => {
                 if (isPaid) return;
-                setPaidAmount(String(order.totalAmount));
+                setPaidAmount(String(orderGrandTotal(order)));
                 setPaymentMethod("Cash");
                 setBankId(null);
                 getPaymentBanks().then(setBanks).catch(() => setBanks([]));
@@ -506,10 +507,15 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
           </div>
           <div>
             <label className="mb-1 block text-sm">Cəmi məbləğ</label>
-            <Input value={formatCurrency(order?.totalAmount)} readOnly />
+            <Input value={formatCurrency(order ? orderGrandTotal(order) : undefined)} readOnly />
             {order && order.discountAmount > 0 && (
               <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
                 Endirim ({order.discountCode}): -{order.discountAmount.toFixed(2)} ₼
+              </p>
+            )}
+            {order && (order.serviceChargeAmount ?? 0) > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {serviceChargeLabel(order.serviceChargePercent)}: {order.serviceChargeAmount!.toFixed(2)} ₼
               </p>
             )}
           </div>
@@ -700,7 +706,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
             )}
             <div>
               <label className="mb-1 block text-sm">Cəmi məbləğ</label>
-              <Input value={formatCurrency(order?.totalAmount)} readOnly />
+              <Input value={formatCurrency(order ? orderGrandTotal(order) : undefined)} readOnly />
             </div>
             <div>
               <label className="mb-1 block text-sm">Ödənilən məbləğ</label>
@@ -709,7 +715,7 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
             <div>
               <label className="mb-1 block text-sm">Qalıq (pul qaytarılması)</label>
               <Input
-                value={formatCurrency(Math.max(0, Number(paidAmount || "0") - Number(order?.totalAmount ?? 0)))}
+                value={formatCurrency(Math.max(0, Number(paidAmount || "0") - (order ? orderGrandTotal(order) : 0)))}
                 readOnly
               />
             </div>
@@ -760,6 +766,14 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
               </table>
               <div className="text-sm">
                 <div>Cəmi: {formatCurrency(receipt.totalAmount)}</div>
+                {receipt.discountAmount > 0 && <div>Endirim: −{formatCurrency(receipt.discountAmount)}</div>}
+                {receipt.serviceChargeAmount > 0 && (
+                  <div>
+                    {serviceChargeLabel(receipt.serviceChargePercent)}: {formatCurrency(receipt.serviceChargeAmount)}
+                  </div>
+                )}
+                {receipt.tableRentalAmount > 0 && <div>Masa icarəsi: {formatCurrency(receipt.tableRentalAmount)}</div>}
+                <div className="font-semibold">Yekun: {formatCurrency(receipt.grandTotal)}</div>
                 <div>Ödəniş: {receipt.paymentMethod}</div>
                 <div>Ödənilib: {formatCurrency(receipt.paidAmount)}</div>
                 <div>Qalıq: {formatCurrency(receipt.changeAmount)}</div>

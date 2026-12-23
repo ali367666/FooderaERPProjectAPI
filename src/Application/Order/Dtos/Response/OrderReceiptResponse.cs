@@ -19,6 +19,8 @@ public class OrderReceiptResponse
     public decimal TotalAmount { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal ServiceChargeAmount { get; set; }
+    /// <summary>The percentage of the bill the charge was worked out from; null when it was typed as a sum.</summary>
+    public decimal? ServiceChargePercent { get; set; }
     public decimal TableRentalAmount { get; set; }
     /// <summary>What the customer pays: lines − discount + service charge + table rental.</summary>
     public decimal GrandTotal { get; set; }

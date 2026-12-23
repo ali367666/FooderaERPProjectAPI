@@ -116,7 +116,7 @@ public class SearchPosQueryHandler : IRequestHandler<SearchPosQuery, PosSearchRe
                 DeliveryAddress = x.Order.DeliveryAddress,
                 DeliveryPhone = x.Order.DeliveryPhone,
                 GuestCount = x.Order.GuestCount,
-                TotalAmount = x.Order.TotalAmount,
+                TotalAmount = Application.Common.Helpers.OrderTotals.GrandTotal(x.Order.IsPaid, x.Order.TotalAmount, x.Order.ServiceChargeAmount, x.Order.TableRentalAmount),
                 OpenedAt = x.Order.OpenedAt
             })
             .ToList();

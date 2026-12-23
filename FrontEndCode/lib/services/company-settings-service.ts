@@ -119,6 +119,8 @@ export type CompanySettings = {
   askGuestCountOnOpen: boolean;
   singleWaiterMode: boolean;
   defaultVatPercent: number | null;
+  /** Service charge (% of the bill after discount) put on every order opened at a table; null = none. */
+  serviceChargePercent: number | null;
   kitchenShowWaiterName: boolean;
   kitchenShowOrderNumber: boolean;
   kitchenShowTime: boolean;
@@ -267,6 +269,7 @@ function normalize(item: unknown): CompanySettings | null {
     askGuestCountOnOpen: bool("askGuestCountOnOpen", "AskGuestCountOnOpen"),
     singleWaiterMode: bool("singleWaiterMode", "SingleWaiterMode"),
     defaultVatPercent: numOrNull("defaultVatPercent", "DefaultVatPercent"),
+    serviceChargePercent: numOrNull("serviceChargePercent", "ServiceChargePercent"),
     kitchenShowWaiterName: bool("kitchenShowWaiterName", "KitchenShowWaiterName", true),
     kitchenShowOrderNumber: bool("kitchenShowOrderNumber", "KitchenShowOrderNumber", true),
     kitchenShowTime: bool("kitchenShowTime", "KitchenShowTime", true),

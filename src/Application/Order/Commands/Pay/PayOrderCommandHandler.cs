@@ -84,7 +84,8 @@ public class PayOrderCommandHandler : IRequestHandler<PayOrderCommand, OrderResp
             .Sum(x => x.LineTotal);
 
         // Discount (if any) was locked in by ApplyDiscountToOrderCommand before payment
-        // The service charge recorded on the order ("Servis haqqı qeyd etmək").
+        OrderTotals.Apply(order, subtotal);
+        // The service charge: the percentage the order was opened with, or the sum recorded by hand ("Servis haqqı qeyd etmək").
         var serviceCharge = order.ServiceChargeAmount is > 0 ? order.ServiceChargeAmount : null;
         var totalAmount = Math.Max(0, subtotal - order.DiscountAmount + (serviceCharge ?? 0) + (order.TableRentalAmount ?? 0));
 
@@ -174,6 +175,7 @@ public class PayOrderCommandHandler : IRequestHandler<PayOrderCommand, OrderResp
             TotalAmount = order.TotalAmount,
             DiscountCode = order.DiscountCode,
             DiscountAmount = order.DiscountAmount,
+            ServiceChargePercent = order.ServiceChargePercent,
             ServiceChargeAmount = order.ServiceChargeAmount,
             IsPaid = order.IsPaid,
             PaidAt = order.PaidAt,

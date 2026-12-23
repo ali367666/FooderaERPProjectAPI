@@ -815,6 +815,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<bool>("SalesEditLocked")
                         .HasColumnType("boolean");
 
+                    b.Property<decimal?>("ServiceChargePercent")
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<bool>("SingleWaiterMode")
                         .HasColumnType("boolean");
 
@@ -2211,6 +2214,9 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.Property<decimal?>("ServiceChargeAmount")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("ServiceChargePercent")
+                        .HasColumnType("decimal(5,2)");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");

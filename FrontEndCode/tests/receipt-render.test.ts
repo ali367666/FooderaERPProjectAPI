@@ -71,6 +71,9 @@ describe("receipt content", () => {
   it("lists discount and service charge before the total", async () => {
     const text = await print(receipt({ totalAmount: 100, discountAmount: 10, serviceChargeAmount: 9, grandTotal: 99 }));
     expect(text).toEqual(expect.arrayContaining(["Endirim", "−10.00 ₼", "Servis haqqı (10%)", "99.00 ₼"]));
+    // The set percentage is printed as it is, not worked back from the rounded sum (0.03 of 0.33 would read 9.1%).
+    const small = await print(receipt({ totalAmount: 0.33, serviceChargeAmount: 0.03, serviceChargePercent: 10, grandTotal: 0.36 }));
+    expect(small).toContain("Servis haqqı (10%)");
   });
   it("warns when a fiscal sale was not confirmed by the register", async () => {
     const paid = { paidAt: "2026-01-01T11:00:00", isFiscal: true, cashPaidAmount: 2, paidAmount: 5, changeAmount: 3 };

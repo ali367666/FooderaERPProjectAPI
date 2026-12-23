@@ -148,6 +148,7 @@ const DEFAULTS: CompanySettingsInput = {
   askGuestCountOnOpen: false,
   singleWaiterMode: false,
   defaultVatPercent: null,
+  serviceChargePercent: null,
 };
 
 type BoolSettingKey = {
@@ -1139,6 +1140,30 @@ export default function SettingsPage() {
             edilir, qəbzdə ayrıca sətir kimi göstərilir.
           </p>
           <div className="mt-1 max-w-[160px]">{numberField("defaultVatPercent", form.defaultVatPercent)}</div>
+        </div>
+      </section>
+
+      {/* Servis haqqı */}
+      <section className="space-y-4 rounded-xl border bg-card p-6">
+        <h2 className="text-lg font-semibold">Servis haqqı</h2>
+        <div>
+          <Label htmlFor="serviceChargePercent">Masa sifarişlərinə servis haqqı (%)</Label>
+          <p className="mb-1 mt-0.5 text-xs text-muted-foreground">
+            Yeni açılan hər masa sifarişinə endirimdən sonrakı məbləğin bu faizi əlavə olunur və qəbzdə ayrıca sətir kimi
+            göstərilir. Çatdırılma və tez satışa, eləcə də artıq açıq olan sifarişlərə tətbiq edilmir. Boş — servis haqqı
+            yoxdur.
+          </p>
+          <div className="mt-1 max-w-[160px]">
+            <Input
+              id="serviceChargePercent"
+              type="number"
+              min={0}
+              max={100}
+              step="0.01"
+              value={form.serviceChargePercent ?? ""}
+              onChange={(e) => update("serviceChargePercent", e.target.value === "" ? null : Number(e.target.value))}
+            />
+          </div>
         </div>
       </section>
 

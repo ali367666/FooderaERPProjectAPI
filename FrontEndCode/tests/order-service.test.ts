@@ -48,7 +48,7 @@ describe("reading orders", () => {
     expect(mocked.get).toHaveBeenCalledWith("/Orders/7");
     expect(o).toMatchObject({
       id: 7, orderNumber: "A-7", status: "in_preparation", statusRaw: "InPreparation", totalAmount: 25.5,
-      guestCount: 4, serviceChargeAmount: null, processedByUserId: null, isPaid: false, counterpartyId: null,
+      guestCount: 4, serviceChargeAmount: null, serviceChargePercent: null, processedByUserId: null, isPaid: false, counterpartyId: null,
     });
     expect(o.lines).toHaveLength(1);
     expect(o.lines[0]).toMatchObject({ id: 11, menuItemName: "Pizza", quantity: 2, isGift: true, parentLineId: null });
@@ -264,6 +264,8 @@ describe("numbers returned by action endpoints", () => {
     mocked.put.mockResolvedValue({ data: { success: true, data: 1.5 } });
     expect(await orders.setOrderServiceCharge(7, 1.5)).toBe(1.5);
     expect(mocked.put).toHaveBeenCalledWith("/Orders/7/service-charge", null, { params: { amount: 1.5 } });
+    await orders.setOrderServiceCharge(7, 2, 10);
+    expect(mocked.put).toHaveBeenLastCalledWith("/Orders/7/service-charge", null, { params: { amount: 2, percent: 10 } });
   });
 });
 

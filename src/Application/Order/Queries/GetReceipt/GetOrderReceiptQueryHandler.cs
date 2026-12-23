@@ -45,6 +45,9 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
             .Where(x => x.Status != OrderLineStatus.Cancelled)
             .Sum(x => x.LineTotal);
 
+        if (!order.IsPaid)
+            OrderTotals.Apply(order, totalAmount);
+
         if (request.PaymentId is { } paymentId)
         {
             var payment = await _paymentRepository.GetByIdAsync(paymentId, order.Id, cancellationToken)
@@ -70,6 +73,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
             ClosedAt = order.PaidAt ?? order.ClosedAt,
             DiscountAmount = order.DiscountAmount,
             ServiceChargeAmount = order.ServiceChargeAmount ?? 0,
+            ServiceChargePercent = order.ServiceChargePercent,
             TableRentalAmount = order.TableRentalAmount ?? 0,
             GrandTotal = order.IsPaid
                 ? order.TotalAmount
@@ -201,6 +205,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
             // The order discount is already folded into each line's amount.
             DiscountAmount = 0,
             ServiceChargeAmount = service,
+            ServiceChargePercent = order.ServiceChargePercent,
             TableRentalAmount = 0,
             GrandTotal = payment.Amount + service,
             WaiterName = order.Waiter != null ? $"{order.Waiter.FirstName} {order.Waiter.LastName}" : "-",

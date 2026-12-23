@@ -146,7 +146,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
                 .DistinctBy(x => x.Id)
                 .Where(x => x.Status != OrderLineStatus.Cancelled)
                 .Sum(x => x.LineTotal);
-            order.TotalAmount = Math.Max(0, mergedSubtotal - order.DiscountAmount);
+            OrderTotals.Apply(order, mergedSubtotal);
 
             _orderRepository.Update(order);
             await _orderRepository.SaveChangesAsync(cancellationToken);
@@ -236,7 +236,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
             .DistinctBy(x => x.Id)
             .Where(x => x.Status != OrderLineStatus.Cancelled)
             .Sum(x => x.LineTotal);
-        order.TotalAmount = Math.Max(0, subtotal - order.DiscountAmount);
+        OrderTotals.Apply(order, subtotal);
 
         _orderRepository.Update(order);
 
@@ -376,6 +376,8 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
             TotalAmount = updatedOrder.TotalAmount,
             DiscountCode = updatedOrder.DiscountCode,
             DiscountAmount = updatedOrder.DiscountAmount,
+            ServiceChargeAmount = updatedOrder.ServiceChargeAmount,
+            ServiceChargePercent = updatedOrder.ServiceChargePercent,
             TableHourlyRate = updatedOrder.Table?.HourlyRate,
             TableRentalStartedAt = updatedOrder.TableRentalStartedAt,
             TableRentalStoppedAt = updatedOrder.TableRentalStoppedAt,
