@@ -291,6 +291,43 @@ public class CompanySettingsHandlerTests
         Assert.Equal(stored, Stored().ThemeRadius);
     }
 
+    [Fact]
+    public async Task The_pos_sign_in_panel_keeps_its_name_colours_and_picture_and_answers_them()
+    {
+        var result = await Writer().Handle(new UpdateCompanySettingsCommand(new UpdateCompanySettingsRequest
+        {
+            LoginDisplayName = "  Dadlı Ev  ",
+            LoginNameColor = "#FF0000",
+            LoginPanelColor = " #112233 ",
+            LoginPanelImageUrl = " /files/fon.jpg ",
+        }, null), default);
+
+        var row = Stored();
+        Assert.Equal("Dadlı Ev", row.LoginDisplayName);
+        Assert.Equal("#ff0000", row.LoginNameColor);
+        Assert.Equal("#112233", row.LoginPanelColor);
+        Assert.Equal("/files/fon.jpg", row.LoginPanelImageUrl);
+        Assert.Equal("Dadlı Ev", result.Data!.LoginDisplayName);
+        Assert.Equal("#112233", result.Data.LoginPanelColor);
+    }
+
+    [Theory]
+    [InlineData("red")]
+    [InlineData("#12345")]
+    [InlineData("#zzzzzz")]
+    [InlineData("#112233;background:url(x)")]
+    [InlineData("   ")]
+    public async Task A_pos_sign_in_colour_that_is_not_rrggbb_is_not_kept(string sent)
+    {
+        await Writer().Handle(new UpdateCompanySettingsCommand(
+            new UpdateCompanySettingsRequest { LoginNameColor = sent, LoginPanelColor = sent, LoginDisplayName = "   " }, null), default);
+
+        var row = Stored();
+        Assert.Null(row.LoginNameColor);
+        Assert.Null(row.LoginPanelColor);
+        Assert.Null(row.LoginDisplayName);
+    }
+
     [Theory]
     [InlineData("name", "name")]
     [InlineData("category", "category")]
@@ -372,8 +409,34 @@ public class CompanySettingsHandlerTests
 
     // ---- the public branding ----
 
-    private GetCompanySettingsBrandingQueryHandler Branding(ILicenseRepository? license = null) =>
-        new(_settings, Substitute.For<IRestaurantSettingsRepository>(), license ?? Substitute.For<ILicenseRepository>());
+    private GetCompanySettingsBrandingQueryHandler Branding(ILicenseRepository? license = null, IPlatformContactRepository? contacts = null) =>
+        new(_settings, Substitute.For<IRestaurantSettingsRepository>(), license ?? Substitute.For<ILicenseRepository>(), contacts ?? Substitute.For<IPlatformContactRepository>());
+
+    [Fact]
+    public async Task The_sign_in_screen_gets_our_phone_and_hours_from_the_admin_panels_contacts()
+    {
+        var contacts = Substitute.For<IPlatformContactRepository>();
+        contacts.GetAsync(Arg.Any<CancellationToken>()).Returns(new PlatformContact { Name = "Integra", Phone = " +994 50 123 45 67 ", WorkHours = " 7/24 " });
+
+        var response = (await Branding(contacts: contacts).Handle(new GetCompanySettingsBrandingQuery(1), default)).Data!;
+
+        Assert.Equal("+994 50 123 45 67", response.ServicePhone);
+        Assert.Equal("7/24", response.ServiceWorkHours);
+    }
+
+    [Fact]
+    public async Task Without_contacts_or_with_blank_ones_the_sign_in_screen_gets_no_phone_or_hours()
+    {
+        var none = (await Branding().Handle(new GetCompanySettingsBrandingQuery(1), default)).Data!;
+        var contacts = Substitute.For<IPlatformContactRepository>();
+        contacts.GetAsync(Arg.Any<CancellationToken>()).Returns(new PlatformContact { Name = "Integra", Phone = "  ", WorkHours = " " });
+        var blank = (await Branding(contacts: contacts).Handle(new GetCompanySettingsBrandingQuery(1), default)).Data!;
+
+        Assert.Null(none.ServicePhone);
+        Assert.Null(blank.ServicePhone);
+        Assert.Null(none.ServiceWorkHours);
+        Assert.Null(blank.ServiceWorkHours);
+    }
 
     [Fact]
     public async Task A_company_with_no_settings_yet_shows_the_main_modules_so_nothing_disappears()
@@ -413,7 +476,7 @@ public class CompanySettingsHandlerTests
         _db.SaveChanges();
         var branches = Substitute.For<IRestaurantSettingsRepository>();
         branches.GetByRestaurantIdAsync(5, Arg.Any<CancellationToken>()).Returns(new RestaurantSettings { RestaurantId = 5, ModulePaket = true, ModuleOtel = true, ModuleAnbar = false });
-        var handler = new GetCompanySettingsBrandingQueryHandler(_settings, branches, Substitute.For<ILicenseRepository>());
+        var handler = new GetCompanySettingsBrandingQueryHandler(_settings, branches, Substitute.For<ILicenseRepository>(), Substitute.For<IPlatformContactRepository>());
 
         var branch = (await handler.Handle(new GetCompanySettingsBrandingQuery(1, 5), default)).Data!;
         var company = (await handler.Handle(new GetCompanySettingsBrandingQuery(1), default)).Data!;
@@ -431,7 +494,7 @@ public class CompanySettingsHandlerTests
         _db.SaveChanges();
         var branches = Substitute.For<IRestaurantSettingsRepository>();
         branches.GetByRestaurantIdAsync(5, Arg.Any<CancellationToken>()).Returns(new RestaurantSettings { RestaurantId = 5, ModulePaket = true });
-        var handler = new GetCompanySettingsBrandingQueryHandler(_settings, branches, Substitute.For<ILicenseRepository>());
+        var handler = new GetCompanySettingsBrandingQueryHandler(_settings, branches, Substitute.For<ILicenseRepository>(), Substitute.For<IPlatformContactRepository>());
 
         var response = (await handler.Handle(new GetCompanySettingsBrandingQuery(1, 5), default)).Data!;
 

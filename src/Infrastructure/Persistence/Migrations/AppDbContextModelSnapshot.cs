@@ -592,6 +592,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<bool>("LockOrderAfterBill")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("LoginDisplayName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("LoginLocation")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -600,11 +604,23 @@ namespace Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("LoginNameColor")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<int?>("LoginNameFontSize")
                         .HasColumnType("integer");
 
                     b.Property<int?>("LoginNameOpacity")
                         .HasColumnType("integer");
+
+                    b.Property<string>("LoginPanelColor")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("LoginPanelImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<int?>("LogoSize")
                         .HasColumnType("integer");

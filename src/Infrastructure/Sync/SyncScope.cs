@@ -18,7 +18,7 @@ public static class SyncScope
         {
             "Companies" => $"\"Id\" = {companyId}",
             // The permission list and the template roles are the same for every company.
-            "Permissions" => "TRUE",
+            "Permissions" or "PlatformContacts" => "TRUE",
             "AspNetRoles" => $"\"CompanyId\" = {companyId} OR \"CompanyId\" IS NULL",
             "AspNetRoleClaims" or "RolePermissions" => $"\"RoleId\" IN ({roles})",
             "AspNetUserClaims" or "AspNetUserLogins" or "AspNetUserRoles" or "UserPermissions" => $"\"UserId\" IN ({users})",

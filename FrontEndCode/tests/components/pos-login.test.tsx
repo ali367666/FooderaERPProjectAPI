@@ -178,3 +178,35 @@ describe("changing the terminal", () => {
     expect(getPosTerminalContext()).toBeNull();
   });
 });
+
+describe("the service tile", () => {
+  const branding = async (value: object) => {
+    const { getCompanySettingsBranding } = await import("@/lib/services/company-settings-service");
+    vi.mocked(getCompanySettingsBranding).mockResolvedValueOnce(value as never);
+  };
+
+  it("shows the phone and the working hours saved in the admin panel's contacts", async () => {
+    await branding({ servicePhone: "+994 50 123 45 67", serviceWorkHours: "7/24" });
+    savePosTerminalContext(terminal);
+    await show();
+    expect(screen.getByText("+994 50 123 45 67")).toBeTruthy();
+    expect(screen.getByText("7/24")).toBeTruthy();
+  });
+
+  it("shows only what is saved there", async () => {
+    await branding({ servicePhone: null, serviceWorkHours: "7/24" });
+    savePosTerminalContext(terminal);
+    await show();
+    expect(screen.getByText("7/24")).toBeTruthy();
+    expect(screen.getByTestId("pos-login-service").textContent).toBe("Servis xidməti7/24");
+  });
+
+  it("is not there at all when nothing is saved, with no number of its own", async () => {
+    await branding({ servicePhone: null, serviceWorkHours: null });
+    savePosTerminalContext(terminal);
+    await show();
+    expect(screen.queryByTestId("pos-login-service")).toBeNull();
+    expect(screen.queryByText("Servis xidməti")).toBeNull();
+    expect(screen.queryByText("+994 55 200 08 97")).toBeNull();
+  });
+});

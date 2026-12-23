@@ -80,6 +80,10 @@ public class UpdateCompanySettingsCommandHandler
         settings.LogoSize = dto.LogoSize is { } logo ? Math.Clamp(logo, 40, 600) : null;
         settings.LoginNameFontSize = dto.LoginNameFontSize is { } font ? Math.Clamp(font, 10, 72) : null;
         settings.LoginNameOpacity = dto.LoginNameOpacity is { } opacity ? Math.Clamp(opacity, 10, 100) : null;
+        settings.LoginDisplayName = string.IsNullOrWhiteSpace(dto.LoginDisplayName) ? null : dto.LoginDisplayName.Trim();
+        settings.LoginNameColor = HexColorOrNull(dto.LoginNameColor);
+        settings.LoginPanelColor = HexColorOrNull(dto.LoginPanelColor);
+        settings.LoginPanelImageUrl = string.IsNullOrWhiteSpace(dto.LoginPanelImageUrl) ? null : dto.LoginPanelImageUrl.Trim();
         settings.Slogan = dto.Slogan?.Trim();
         settings.SocialLinks = dto.SocialLinks?.Trim();
         settings.ContactPhoneNumber = dto.ContactPhoneNumber?.Trim();
@@ -161,4 +165,8 @@ public class UpdateCompanySettingsCommandHandler
         var response = _mapper.Map<CompanySettingsResponse>(settings);
         return BaseResponse<CompanySettingsResponse>.Ok(response, "Tənzimləmələr saxlanıldı.");
     }
+
+    /// <summary>The colour goes into a page's style, so only a plain "#rrggbb" is kept.</summary>
+    private static string? HexColorOrNull(string? value) =>
+        value?.Trim() is { Length: 7 } hex && hex[0] == '#' && hex.Skip(1).All(Uri.IsHexDigit) ? hex.ToLowerInvariant() : null;
 }

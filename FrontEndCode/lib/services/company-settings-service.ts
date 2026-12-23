@@ -39,6 +39,11 @@ export type CompanySettings = {
   logoSize: number | null;
   loginNameFontSize: number | null;
   loginNameOpacity: number | null;
+  /** The left side of the POS sign-in screen: the name shown in place of the company's, its colour, and the panel's colour and picture. */
+  loginDisplayName: string | null;
+  loginNameColor: string | null;
+  loginPanelColor: string | null;
+  loginPanelImageUrl: string | null;
   slogan: string | null;
   socialLinks: string | null;
   contactPhoneNumber: string | null;
@@ -188,6 +193,10 @@ function normalize(item: unknown): CompanySettings | null {
     logoSize: numOrNull("logoSize", "LogoSize"),
     loginNameFontSize: numOrNull("loginNameFontSize", "LoginNameFontSize"),
     loginNameOpacity: numOrNull("loginNameOpacity", "LoginNameOpacity"),
+    loginDisplayName: strOrNull("loginDisplayName", "LoginDisplayName"),
+    loginNameColor: strOrNull("loginNameColor", "LoginNameColor"),
+    loginPanelColor: strOrNull("loginPanelColor", "LoginPanelColor"),
+    loginPanelImageUrl: strOrNull("loginPanelImageUrl", "LoginPanelImageUrl"),
     slogan: strOrNull("slogan", "Slogan"),
     socialLinks: strOrNull("socialLinks", "SocialLinks"),
     contactPhoneNumber: strOrNull("contactPhoneNumber", "ContactPhoneNumber"),
@@ -319,6 +328,11 @@ export type CompanySettingsBranding = {
   logoSize: number | null;
   loginNameFontSize: number | null;
   loginNameOpacity: number | null;
+  /** The left side of the POS sign-in screen: the name shown in place of the company's, its colour, and the panel's colour and picture. */
+  loginDisplayName: string | null;
+  loginNameColor: string | null;
+  loginPanelColor: string | null;
+  loginPanelImageUrl: string | null;
   socialLinks: string | null;
   slogan: string | null;
   productColor: string | null;
@@ -419,6 +433,10 @@ export type CompanySettingsBranding = {
   singleWaiterMode: boolean;
   defaultVatPercent: number | null;
   licenseDaysLeft: number | null;
+  /** Our phone from the admin panel's contacts: the "Servis xidməti" number of the POS sign-in screen. */
+  servicePhone: string | null;
+  /** Our working hours from the same contacts (for example "7/24"). */
+  serviceWorkHours: string | null;
 };
 
 function normalizeBranding(item: unknown): CompanySettingsBranding {
@@ -449,6 +467,10 @@ function normalizeBranding(item: unknown): CompanySettingsBranding {
     logoSize: numOrNull("logoSize", "LogoSize"),
     loginNameFontSize: numOrNull("loginNameFontSize", "LoginNameFontSize"),
     loginNameOpacity: numOrNull("loginNameOpacity", "LoginNameOpacity"),
+    loginDisplayName: strOrNull("loginDisplayName", "LoginDisplayName"),
+    loginNameColor: strOrNull("loginNameColor", "LoginNameColor"),
+    loginPanelColor: strOrNull("loginPanelColor", "LoginPanelColor"),
+    loginPanelImageUrl: strOrNull("loginPanelImageUrl", "LoginPanelImageUrl"),
     socialLinks: strOrNull("socialLinks", "SocialLinks"),
     slogan: strOrNull("slogan", "Slogan"),
     productColor: strOrNull("productColor", "ProductColor"),
@@ -541,6 +563,8 @@ function normalizeBranding(item: unknown): CompanySettingsBranding {
     singleWaiterMode: bool("singleWaiterMode", "SingleWaiterMode"),
     defaultVatPercent: numOrNull("defaultVatPercent", "DefaultVatPercent"),
     licenseDaysLeft: numOrNull("licenseDaysLeft", "LicenseDaysLeft"),
+    servicePhone: strOrNull("servicePhone", "ServicePhone"),
+    serviceWorkHours: strOrNull("serviceWorkHours", "ServiceWorkHours"),
   };
 }
 

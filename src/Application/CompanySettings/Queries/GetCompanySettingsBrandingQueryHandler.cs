@@ -12,15 +12,18 @@ public class GetCompanySettingsBrandingQueryHandler
     private readonly ICompanySettingsRepository _repository;
     private readonly IRestaurantSettingsRepository _restaurantSettingsRepository;
     private readonly ILicenseRepository _licenseRepository;
+    private readonly IPlatformContactRepository _platformContactRepository;
 
     public GetCompanySettingsBrandingQueryHandler(
         ICompanySettingsRepository repository,
         IRestaurantSettingsRepository restaurantSettingsRepository,
-        ILicenseRepository licenseRepository)
+        ILicenseRepository licenseRepository,
+        IPlatformContactRepository platformContactRepository)
     {
         _repository = repository;
         _restaurantSettingsRepository = restaurantSettingsRepository;
         _licenseRepository = licenseRepository;
+        _platformContactRepository = platformContactRepository;
     }
 
     public async Task<BaseResponse<CompanySettingsBrandingResponse>> Handle(
@@ -52,6 +55,10 @@ public class GetCompanySettingsBrandingQueryHandler
                 LogoSize = settings.LogoSize,
                 LoginNameFontSize = settings.LoginNameFontSize,
                 LoginNameOpacity = settings.LoginNameOpacity,
+                LoginDisplayName = settings.LoginDisplayName,
+                LoginNameColor = settings.LoginNameColor,
+                LoginPanelColor = settings.LoginPanelColor,
+                LoginPanelImageUrl = settings.LoginPanelImageUrl,
                 SocialLinks = settings.SocialLinks,
                 Slogan = settings.Slogan,
                 ProductColor = settings.ProductColor,
@@ -168,6 +175,11 @@ public class GetCompanySettingsBrandingQueryHandler
         var licenseStatus = new LicenseStatusResponse();
         LicenseMapping.Fill(licenseStatus, license, request.CompanyId, DateTime.UtcNow);
         response.LicenseDaysLeft = licenseStatus.DaysLeft;
+
+        // ...and our phone and working hours, the ones the admin panel's "contact us" window shows.
+        var contact = await _platformContactRepository.GetAsync(cancellationToken);
+        response.ServicePhone = string.IsNullOrWhiteSpace(contact?.Phone) ? null : contact.Phone.Trim();
+        response.ServiceWorkHours = string.IsNullOrWhiteSpace(contact?.WorkHours) ? null : contact.WorkHours.Trim();
 
         return BaseResponse<CompanySettingsBrandingResponse>.Ok(response);
     }

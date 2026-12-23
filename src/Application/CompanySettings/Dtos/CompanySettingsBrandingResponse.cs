@@ -19,6 +19,11 @@ public class CompanySettingsBrandingResponse
     /// <summary>The company name under the logo on the POS sign-in screen: font size (px) and how solid it is (%).</summary>
     public int? LoginNameFontSize { get; set; }
     public int? LoginNameOpacity { get; set; }
+    /// <summary>The left side of the POS sign-in screen: the name shown in place of the company's, its colour, and the panel's colour and picture.</summary>
+    public string? LoginDisplayName { get; set; }
+    public string? LoginNameColor { get; set; }
+    public string? LoginPanelColor { get; set; }
+    public string? LoginPanelImageUrl { get; set; }
     public string? SocialLinks { get; set; }
     public string? Slogan { get; set; }
     public string? ProductColor { get; set; }
@@ -126,4 +131,10 @@ public class CompanySettingsBrandingResponse
 
     /// <summary>Days left of the licence (same count as the POS header badge).</summary>
     public int? LicenseDaysLeft { get; set; }
+
+    /// <summary>Our phone from the admin panel's contacts (PlatformContacts), shown as "Servis xidməti" on the POS sign-in screen.</summary>
+    public string? ServicePhone { get; set; }
+
+    /// <summary>Our working hours from the same contacts (for example "7/24"), shown under the phone.</summary>
+    public string? ServiceWorkHours { get; set; }
 }

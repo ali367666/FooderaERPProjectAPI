@@ -10,6 +10,12 @@ public class UpdateCompanySettingsCommandValidator : AbstractValidator<UpdateCom
             .InclusiveBetween(0, 100)
             .When(x => x.Request.TransparencyLevel.HasValue);
 
+        RuleFor(x => x.Request.LoginDisplayName)
+            .MaximumLength(100).WithMessage("POS giriş adı 100 simvoldan uzun ola bilməz.");
+
+        RuleFor(x => x.Request.LoginPanelImageUrl)
+            .MaximumLength(500);
+
         RuleFor(x => x.Request.ReceiptFontSize)
             .GreaterThan(0)
             .When(x => x.Request.ReceiptFontSize.HasValue);

@@ -14,6 +14,10 @@ public class CompanySettingsConfiguration : IEntityTypeConfiguration<CompanySett
         builder.Property(x => x.ReportLogoUrl).HasMaxLength(500);
         builder.Property(x => x.WallpaperUrl).HasMaxLength(500);
         builder.Property(x => x.LoginLocation).HasMaxLength(100);
+        builder.Property(x => x.LoginDisplayName).HasMaxLength(100);
+        builder.Property(x => x.LoginNameColor).HasMaxLength(20);
+        builder.Property(x => x.LoginPanelColor).HasMaxLength(20);
+        builder.Property(x => x.LoginPanelImageUrl).HasMaxLength(500);
         builder.Property(x => x.ProductColor).HasMaxLength(20);
         builder.Property(x => x.FloorLabel).HasMaxLength(100);
         builder.Property(x => x.Slogan).HasMaxLength(300);

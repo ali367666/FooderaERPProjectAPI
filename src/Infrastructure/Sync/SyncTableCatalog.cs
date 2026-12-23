@@ -16,6 +16,8 @@ public static class SyncTableCatalog
         "MenuCategories", "MenuItemTypes", "MenuItems", "MenuItemBranches", "MenuItemVariants", "MenuItemRecipeLines",
         "MenuItemSetComponents", "Discounts", "Categories", "StockItems", "Warehouses",
         "CashExpenseCategories", "CounterpartyCategories", "PrinterStationTypes",
+        // Our own contacts (one row, the same for every company): the POS sign-in screen of a restaurant's server shows the phone.
+        "PlatformContacts",
     };
 
     /// <summary>Written by the restaurant, sent up to the cloud.</summary>
@@ -46,7 +48,7 @@ public static class SyncTableCatalog
     /// <summary>Stays in the cloud.</summary>
     public static readonly IReadOnlySet<string> CloudOnly = new HashSet<string>
     {
-        "PlatformContacts", "BarcodeCatalog", "CompanyDeposits", "CompanyLicenses", "CompanyEmailSettings",
+        "BarcodeCatalog", "CompanyDeposits", "CompanyLicenses", "CompanyEmailSettings",
         "LicensePayments", "TrustedDevices", "DeviceRegistrationCodes", "DeliveryIntegrations",
         "PublicMenuSnapshots", "QrMenuScans", "BranchServers", "BranchPairingCodes", "SyncIdBlocks",
     };
@@ -64,6 +66,7 @@ public static class SyncTableCatalog
         "RestaurantSections", "RestaurantTables", "CounterpartyCategories", "Counterparties", "Categories",
         "StockItems", "CashExpenseCategories", "PrinterStationTypes", "Discounts", "MenuCategories",
         "MenuItemTypes", "MenuItems", "MenuItemBranches", "MenuItemVariants", "MenuItemRecipeLines", "MenuItemSetComponents",
+        "PlatformContacts",
     };
 
     /// <summary>Columns of the cloud's rows that the restaurant works out and reports up (the cost of goods).</summary>

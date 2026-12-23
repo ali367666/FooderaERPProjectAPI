@@ -19,14 +19,13 @@ import {
 } from "@/components/ui/card";
 import {
   ArrowLeftRight,
-  CalendarDays,
+  CalendarDays,
   Clock3,
   CreditCard,
   Delete,
   Keyboard,
   Headset,
   LogIn,
-  MapPin,
   Maximize,
   Minimize,
   Monitor,
@@ -70,10 +69,9 @@ import {
   getCompanySettingsBranding,
   type CompanySettingsBranding,
 } from "@/lib/services/company-settings-service";
+import { PosLoginBrandPanel, posLoginDesignFrom, type PosLoginBrandDesign } from "@/components/pos-login-brand-panel";
 
 const MAX_CODE_LENGTH = 24;
-// Shown on the login screen's "Servis xidməti" tile.
-const SERVICE_PHONE = "+994 55 200 08 97";
 // The PIN field shows one dot per digit up to this many, then a "+n" counter.
 const MAX_VISIBLE_DOTS = 12;
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? null;
@@ -190,12 +188,11 @@ export default function PosLoginPage() {
       {terminal ? (
         <PosLoginView
           terminal={terminal}
-          logoUrl={branding?.loginLogoUrl ?? null}
-          location={branding?.loginLocation ?? null}
-          logoSize={branding?.logoSize ?? null}
-          nameFontSize={branding?.loginNameFontSize ?? null}
-          nameOpacity={branding?.loginNameOpacity ?? null}
+          design={posLoginDesignFrom(branding)}
           licenseDaysLeft={branding?.licenseDaysLeft ?? null}
+          // The "Servis xidməti" tile: the phone and hours of the admin panel's contacts (the navbar's "contact us").
+          servicePhone={branding?.servicePhone?.trim() || null}
+          serviceWorkHours={branding?.serviceWorkHours?.trim() || null}
           onChangeTerminal={() => {
             clearPosTerminalContext();
             setTerminal(null);
@@ -473,22 +470,18 @@ function TerminalSetupView({
 
 function PosLoginView({
   terminal,
-  logoUrl,
-  location,
-  logoSize,
-  nameFontSize,
-  nameOpacity,
+  design,
   licenseDaysLeft,
+  servicePhone,
+  serviceWorkHours,
   onChangeTerminal,
   onSuccess,
 }: {
   terminal: PosTerminalContext;
-  logoUrl: string | null;
-  location: string | null;
-  logoSize: number | null;
-  nameFontSize: number | null;
-  nameOpacity: number | null;
+  design: PosLoginBrandDesign;
   licenseDaysLeft: number | null;
+  servicePhone: string | null;
+  serviceWorkHours: string | null;
   onChangeTerminal: () => void;
   onSuccess: () => void;
 }) {
@@ -711,62 +704,48 @@ function PosLoginView({
       <main className="grid flex-1 gap-4 p-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] lg:gap-6 lg:p-6">
         {/* Left: logo display + licence / service */}
         <section className="order-2 flex min-h-0 flex-col gap-4 rounded-3xl bg-card/95 p-4 shadow-2xl ring-1 ring-black/5 backdrop-blur lg:order-1 lg:p-6">
-          <div className="relative flex min-h-48 flex-1 flex-col items-center justify-center gap-4 overflow-hidden rounded-2xl border border-dashed border-border bg-muted/40 p-6">
-            {/* Without a saved logo the area holds only the company name: our own mark is by the keypad. */}
-            {logoUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={logoUrl}
-                alt={terminal.companyName}
-                className={
-                  logoSize
-                    ? "max-h-full w-auto max-w-full shrink object-contain"
-                    : "max-h-full w-full max-w-xl flex-1 object-contain lg:max-h-[52vh]"
-                }
-                style={logoSize ? { height: logoSize } : undefined}
-              />
-            )}
-            <div className="text-center" style={nameOpacity ? { opacity: nameOpacity / 100 } : undefined}>
-              <p
-                className="text-base font-semibold text-foreground lg:text-lg"
-                style={nameFontSize ? { fontSize: nameFontSize, lineHeight: 1.2 } : undefined}
-              >
-                {terminal.companyName}
-              </p>
-              {location && (
-                <p className="mt-0.5 inline-flex items-center gap-1 text-sm text-muted-foreground">
-                  <MapPin className="h-3.5 w-3.5" />
-                  {location}
-                </p>
-              )}
-            </div>
-          </div>
+          <PosLoginBrandPanel companyName={terminal.companyName} design={design} />
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch sm:justify-between">
             <LicenseTile daysLeft={licenseDaysLeft} />
-            <div className="inline-flex items-center gap-3 rounded-xl border bg-background px-4 py-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Headset className="h-5 w-5" />
-              </span>
-              <span className="text-sm leading-tight">
-                <span className="block font-semibold text-foreground">Servis xidməti</span>
-                <span className="block select-all font-bold tabular-nums tracking-wide text-primary">{SERVICE_PHONE}</span>
-              </span>
-            </div>
+            {/* Nothing saved in the admin panel's contacts: no tile at all. */}
+            {(servicePhone || serviceWorkHours) && (
+              <div className="inline-flex items-center gap-3 rounded-xl border bg-background px-4 py-3" data-testid="pos-login-service">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Headset className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 text-sm leading-tight">
+                  {/* The hours sit as a small badge beside the title, so the tile keeps its two lines and its height. */}
+                  <span className="flex items-center gap-2">
+                    <span className="font-semibold text-foreground">Servis xidməti</span>
+                    {serviceWorkHours && (
+                      <span
+                        className="inline-flex max-w-[10rem] items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-px text-[11px] font-semibold leading-4 text-emerald-700 ring-1 ring-emerald-500/20 dark:text-emerald-400"
+                        title={serviceWorkHours}
+                      >
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
+                        <span className="truncate">{serviceWorkHours}</span>
+                      </span>
+                    )}
+                  </span>
+                  {servicePhone && (
+                    <span className="block select-all font-bold tabular-nums tracking-wide text-primary">{servicePhone}</span>
+                  )}
+                </span>
+              </div>
+            )}
           </div>
         </section>
 
         {/* Right: PIN login */}
         <section className="order-1 flex min-h-0 flex-col rounded-3xl lg:justify-center bg-card/95 p-5 shadow-2xl ring-1 ring-black/5 backdrop-blur lg:order-2 lg:p-6">
           <header className="mb-4 text-center">
-            <div className="flex items-center justify-center gap-3">
-              {/* Our own mark, whatever company is signed in: the large area beside is the company's. */}
-              <img src="/logo-mark.png" alt="Integra ERP" className="h-10 w-10 lg:h-12 lg:w-12" />
-              <h1 className="text-3xl font-black tracking-tight text-foreground lg:text-4xl">
-                POS<span className="mx-1 font-light text-primary/50">/</span>
-                <span className="text-primary">PRO</span>
-              </h1>
+            {/* Our own mark and name, as on the admin panel's sign-in, whatever company is signed in: the large area beside is the company's. */}
+            <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-white shadow-sm">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo-mark.png" alt="" className="h-12 w-12" />
             </div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground lg:text-3xl">Integra ERP</h1>
             <p className="mt-0.5 text-sm font-medium uppercase tracking-[0.2em] text-muted-foreground">
               {terminal.mode === "store" ? "System" : "Restoran System"}
             </p>

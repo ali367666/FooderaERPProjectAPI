@@ -19,6 +19,7 @@ import { applyTheme } from "@/lib/theme";
 import { designFromBranding } from "@/lib/receipt-render";
 import { ReceiptPreview } from "@/components/receipt-preview";
 import { KitchenTicketPreview } from "@/components/kitchen-ticket-preview";
+import { PosLoginBrandPanel, posLoginDesignFrom } from "@/components/pos-login-brand-panel";
 import { CompanyEmailSettings } from "@/components/settings/company-email-settings";
 import type { CompanySettingsBranding } from "@/lib/services/company-settings-service";
 import type { OrderReceiptDto } from "@/lib/services/order-service";
@@ -69,6 +70,10 @@ const DEFAULTS: CompanySettingsInput = {
   logoSize: null,
   loginNameFontSize: null,
   loginNameOpacity: null,
+  loginDisplayName: null,
+  loginNameColor: null,
+  loginPanelColor: null,
+  loginPanelImageUrl: null,
   slogan: null,
   socialLinks: null,
   contactPhoneNumber: null,
@@ -280,7 +285,8 @@ const PREVIEW_RECEIPT: OrderReceiptDto = {
 };
 
 export default function SettingsPage() {
-  const { selectedCompanyId } = useSelectedCompany();
+  const { selectedCompanyId, companies } = useSelectedCompany();
+  const previewCompanyName = companies.find((c) => c.id === selectedCompanyId)?.name ?? "Şirkətin adı";
   const [form, setForm] = useState<CompanySettingsInput>(DEFAULTS);
   const [savedForm, setSavedForm] = useState<CompanySettingsInput>(DEFAULTS);
   const [loading, setLoading] = useState(true);
@@ -376,6 +382,34 @@ export default function SettingsPage() {
         onChange={(e) => void handleImageUpload(key, e.target.files?.[0])}
       />
       {uploadingField === key && <p className="text-xs text-muted-foreground">Yüklənir...</p>}
+      {value && uploadingField !== key && (
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => update(key, null as never)}>
+          Şəkli sil
+        </Button>
+      )}
+    </div>
+  );
+
+  const colorField = (key: keyof CompanySettingsInput, value: string | null, fallback: string) => (
+    <div className="flex items-center gap-2">
+      <input
+        type="color"
+        aria-label="Rəng seç"
+        className="h-9 w-12 cursor-pointer rounded border bg-background p-1"
+        value={value && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback}
+        onChange={(e) => update(key, e.target.value as never)}
+      />
+      <Input
+        className="w-32 font-mono"
+        placeholder="#rrggbb"
+        value={value ?? ""}
+        onChange={(e) => update(key, (e.target.value === "" ? null : e.target.value) as never)}
+      />
+      {value && (
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => update(key, null as never)}>
+          Standart
+        </Button>
+      )}
     </div>
   );
 
@@ -542,6 +576,111 @@ export default function SettingsPage() {
         </div>
       </section>
 
+      {/* POS giriş ekranı — the company's own (left) side of /pos-login; the right side always carries Integra ERP. */}
+      <section className="space-y-4 rounded-xl border bg-card p-6">
+        <div>
+          <h2 className="text-lg font-semibold">POS giriş ekranı</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            POS giriş səhifəsinin sol tərəfi: loqo, ad, rənglər və şəkillər. Sağ tərəf (Integra ERP) dəyişmir. Hər sahə öz
+            &quot;Təsdiq et&quot; / &quot;İmtina et&quot; düymələri ilə saxlanılır; önizləmə dəyişikliyi dərhal göstərir.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 content-start gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Label>Göstəriləcək ad (boş qalsa şirkətin adı)</Label>
+              {confirmableField(
+                "loginDisplayName",
+                <div className="mt-1">
+                  <Input
+                    maxLength={100}
+                    placeholder={previewCompanyName}
+                    value={form.loginDisplayName ?? ""}
+                    onChange={(e) => update("loginDisplayName", e.target.value === "" ? null : e.target.value)}
+                  />
+                </div>,
+              )}
+            </div>
+            <div>
+              <Label>Loqo</Label>
+              {confirmableField("loginLogoUrl", <div className="mt-1">{imageField("loginLogoUrl", form.loginLogoUrl)}</div>)}
+            </div>
+            <div>
+              <Label>Panelin fon şəkli</Label>
+              {confirmableField(
+                "loginPanelImageUrl",
+                <div className="mt-1">{imageField("loginPanelImageUrl", form.loginPanelImageUrl)}</div>,
+              )}
+            </div>
+            <div>
+              <Label>Panelin fon rəngi</Label>
+              {confirmableField("loginPanelColor", <div className="mt-1">{colorField("loginPanelColor", form.loginPanelColor, "#f1f5f9")}</div>)}
+            </div>
+            <div>
+              <Label>Adın rəngi</Label>
+              {confirmableField("loginNameColor", <div className="mt-1">{colorField("loginNameColor", form.loginNameColor, "#0f172a")}</div>)}
+            </div>
+            <div>
+              <Label>Loqonun hündürlüyü (px, 40-600)</Label>
+              {confirmableField("logoSize", <div className="mt-1">{numberField("logoSize", form.logoSize)}</div>)}
+            </div>
+            <div>
+              <Label>Adın ölçüsü (px, 10-72)</Label>
+              {confirmableField(
+                "loginNameFontSize",
+                <div className="mt-1">{numberField("loginNameFontSize", form.loginNameFontSize)}</div>,
+              )}
+            </div>
+            <div>
+              <Label>Adın tündlüyü (%, 10-100)</Label>
+              {confirmableField(
+                "loginNameOpacity",
+                <div className="mt-1">{numberField("loginNameOpacity", form.loginNameOpacity)}</div>,
+              )}
+            </div>
+            <div>
+              <Label>Ünvan (adın altında)</Label>
+              {confirmableField("loginLocation", <div className="mt-1">{textField("loginLocation", form.loginLocation)}</div>)}
+            </div>
+            <div>
+              <Label>Bütün ekranın divar kağızı</Label>
+              {confirmableField("wallpaperUrl", <div className="mt-1">{imageField("wallpaperUrl", form.wallpaperUrl)}</div>)}
+            </div>
+            <div>
+              <Label>Divar kağızının görünməsi (0-100)</Label>
+              {confirmableField(
+                "transparencyLevel",
+                <div className="mt-1">{numberField("transparencyLevel", form.transparencyLevel)}</div>,
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2 xl:sticky xl:top-4 xl:self-start">
+            <Label>Önizləmə</Label>
+            <div className="relative overflow-hidden rounded-2xl bg-[#0b3d2e] bg-[radial-gradient(ellipse_at_top_left,#16573f_0%,#0b3d2e_45%,#06261c_100%)] p-4">
+              {form.wallpaperUrl && (
+                <div
+                  className="pointer-events-none absolute inset-0 bg-cover bg-center"
+                  style={{
+                    backgroundImage: `url(${form.wallpaperUrl})`,
+                    opacity:
+                      form.transparencyLevel != null ? Math.min(Math.max(form.transparencyLevel, 0), 100) / 100 : 1,
+                  }}
+                  aria-hidden
+                />
+              )}
+              <div className="relative flex min-h-[420px] flex-col rounded-3xl bg-card/95 p-4 shadow-2xl ring-1 ring-black/5 backdrop-blur">
+                <PosLoginBrandPanel companyName={previewCompanyName} design={posLoginDesignFrom(form)} />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              POS giriş ekranının sol tərəfi belə görünəcək (ölçülər ekranın böyüklüyünə görə bir az fərqlənə bilər).
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Qəbz */}
       <section className="space-y-4 rounded-xl border bg-card p-6">
         <h2 className="text-lg font-semibold">Qəbz tənzimləmələri</h2>
@@ -553,27 +692,8 @@ export default function SettingsPage() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <Label>Login loqo</Label>
-            {confirmableField("loginLogoUrl", <div className="mt-1">{imageField("loginLogoUrl", form.loginLogoUrl)}</div>)}
-          </div>
-          <div>
             <Label>Rapor loqo</Label>
             {confirmableField("reportLogoUrl", <div className="mt-1">{imageField("reportLogoUrl", form.reportLogoUrl)}</div>)}
-          </div>
-          <div>
-            <Label>Divar kağızı</Label>
-            {confirmableField("wallpaperUrl", <div className="mt-1">{imageField("wallpaperUrl", form.wallpaperUrl)}</div>)}
-          </div>
-          <div>
-            <Label>Login mövqeyi</Label>
-            {confirmableField("loginLocation", <div className="mt-1">{textField("loginLocation", form.loginLocation)}</div>)}
-          </div>
-          <div>
-            <Label>Şəffaflıq səviyyəsi (0-100)</Label>
-            {confirmableField(
-              "transparencyLevel",
-              <div className="mt-1">{numberField("transparencyLevel", form.transparencyLevel)}</div>,
-            )}
           </div>
           <div>
             <Label>Məhsul rəngi (hex)</Label>
@@ -582,24 +702,6 @@ export default function SettingsPage() {
           <div>
             <Label>Mərtəbə</Label>
             {confirmableField("floorLabel", <div className="mt-1">{textField("floorLabel", form.floorLabel)}</div>)}
-          </div>
-          <div>
-            <Label>POS giriş: loqonun hündürlüyü (px, 40-600)</Label>
-            {confirmableField("logoSize", <div className="mt-1">{numberField("logoSize", form.logoSize)}</div>)}
-          </div>
-          <div>
-            <Label>POS giriş: şirkət adının ölçüsü (px, 10-72)</Label>
-            {confirmableField(
-              "loginNameFontSize",
-              <div className="mt-1">{numberField("loginNameFontSize", form.loginNameFontSize)}</div>,
-            )}
-          </div>
-          <div>
-            <Label>POS giriş: adın tündlüyü (%, 10-100)</Label>
-            {confirmableField(
-              "loginNameOpacity",
-              <div className="mt-1">{numberField("loginNameOpacity", form.loginNameOpacity)}</div>,
-            )}
           </div>
           <div className="sm:col-span-2">
             <Label>Slogan</Label>
