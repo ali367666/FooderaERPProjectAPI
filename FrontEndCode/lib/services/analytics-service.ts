@@ -92,7 +92,7 @@ export async function getFoodCost(restaurantId?: number): Promise<FoodCostItem[]
     const res = await api.get<FoodCostItem[]>("/Analytics/food-cost", { params: { restaurantId } });
     return Array.isArray(res.data) ? res.data : [];
   } catch (e) {
-    throw toApiFormError(e, "Food cost yüklənmədi");
+    throw toApiFormError(e, "Qida dəyəri yüklənmədi");
   }
 }
 
@@ -111,7 +111,7 @@ export async function getFoodCostSummary(restaurantId?: number): Promise<FoodCos
     const res = await api.get<FoodCostSummary>("/Analytics/food-cost/summary", { params: { restaurantId } });
     return res.data;
   } catch (e) {
-    throw toApiFormError(e, "Food cost xülasəsi yüklənmədi");
+    throw toApiFormError(e, "Qida dəyəri xülasəsi yüklənmədi");
   }
 }
 

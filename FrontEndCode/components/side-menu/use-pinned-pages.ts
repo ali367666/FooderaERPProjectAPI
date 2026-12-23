@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 
 const KEY_PREFIX = "sideMenu:pinned:";
 
+/** A whole section (heading) is pinned in the same list as the pages, under this key; a page's key is its address. */
+export const sectionPinKey = (sectionId: string) => `section:${sectionId}`;
+
 function read(key: string): string[] {
   try {
     const raw = localStorage.getItem(key);
@@ -15,7 +18,8 @@ function read(key: string): string[] {
 }
 
 /**
- * The pages a user pinned to the top of the side menu, by address, in the order they were pinned. There is no
+ * The pages and whole sections a user pinned to the top of the side menu (pages by address, sections by
+ * `sectionPinKey`), in the order they were pinned. There is no
  * server-side place for menu preferences, so they are kept in this browser, one list per user: another user signing
  * in on the same computer sees their own. While the user is not yet known (`userId` null) nothing is pinned.
  * Addresses the user may no longer open are filtered out by the menu, not deleted, so a permission given back

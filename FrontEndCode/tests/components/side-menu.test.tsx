@@ -35,7 +35,7 @@ const show = async () => {
 };
 const section = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
 const links = (href: string) => document.querySelectorAll(`a[href="${href}"]`);
-const pinned = () => screen.queryByRole("region", { name: "Pinlənmiş səhifələr" });
+const pinned = () => screen.queryByRole("region", { name: "Pinlənmişlər" });
 const click = async (el: Element) => act(async () => { fireEvent.click(el); });
 
 beforeEach(() => {
@@ -125,5 +125,50 @@ describe("pinned pages", () => {
     state.denied = new Set(["Kitchen.View"]);
     await show();
     expect(within(pinned()!).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/dashboard/orders"]);
+  });
+});
+
+describe("pinned sections", () => {
+  const floorPages = sideMenuCategories.find((c) => c.id === "floor")!.hrefs;
+
+  it("pins a whole heading on top, open, with all its pages, and takes it away again", async () => {
+    await show();
+    await click(screen.getByRole("button", { name: "Zal və masalar: başlığı pinlə" }));
+
+    const top = pinned()!;
+    const heading = within(top).getByRole("button", { name: "Zal və masalar" });
+    expect(heading.getAttribute("aria-expanded")).toBe("true");
+    expect(within(top).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(floorPages);
+    // Still in its own place below as well.
+    expect(links("/dashboard/restaurant-tables")).toHaveLength(2);
+    expect(JSON.parse(localStorage.getItem("sideMenu:pinned:5")!)).toEqual(["section:floor"]);
+
+    await click(heading);
+    expect(heading.getAttribute("aria-expanded")).toBe("false");
+
+    await click(within(top).getByRole("button", { name: "Zal və masalar: başlığı pindən çıxar" }));
+    expect(pinned()).toBeNull();
+    expect(links("/dashboard/restaurant-tables")).toHaveLength(1);
+  });
+
+  it("keeps pinned headings and pinned pages together, and remembers them", async () => {
+    let view = await show();
+    await click(screen.getByRole("button", { name: "Endirimlər: pinlə" }));
+    await click(screen.getByRole("button", { name: "Zal və masalar: başlığı pinlə" }));
+    view.unmount();
+
+    view = await show();
+    const top = pinned()!;
+    expect(within(top).getByRole("button", { name: "Zal və masalar" })).toBeTruthy();
+    expect(within(top).getByRole("link", { name: "Endirimlər" })).toBeTruthy();
+    view.unmount();
+  });
+
+  it("does not show a pinned heading the user has no page of", async () => {
+    localStorage.setItem("sideMenu:pinned:5", JSON.stringify(["section:floor", "section:gone"]));
+    const floor = navGroups.flatMap((g) => g.items).filter((i) => floorPages.includes(i.href));
+    state.denied = new Set(floor.map((i) => i.permission).filter((p): p is string => Boolean(p)));
+    await show();
+    expect(pinned()).toBeNull();
   });
 });

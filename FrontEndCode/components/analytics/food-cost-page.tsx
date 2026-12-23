@@ -17,7 +17,7 @@ import { hasPermission, usePermissionSet } from "@/hooks/use-auth-permissions";
 import { cn } from "@/lib/utils";
 import { AlertTriangle, ChevronDown, ChevronUp, Info, Plus, RefreshCw, Search } from "lucide-react";
 
-/** Above this the food cost is high: the same line the backend draws for "Yüksək Food Cost". */
+/** Above this the food cost is high: the same line the backend draws for "Yüksək qida dəyəri". */
 const HIGH = 40;
 /** Below this the food cost is good. */
 const GOOD = 28;
@@ -40,7 +40,7 @@ function FoodCostBadge({ pct }: { pct: number }) {
             ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
             : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
       )}
-      title={high ? "Yüksək food cost — qiyməti nəzərdən keçirin" : watch ? "Diqqət: food cost 28%-dən yuxarıdır" : "Yaxşı"}
+      title={high ? "Yüksək qida dəyəri — qiyməti nəzərdən keçirin" : watch ? "Diqqət: qida dəyəri 28%-dən yuxarıdır" : "Yaxşı"}
     >
       {pct.toFixed(1)}%
       {high && <AlertTriangle className="h-3.5 w-3.5" />}
@@ -165,7 +165,7 @@ function FoodCostBoard({ restaurantId }: { restaurantId?: number }) {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Food Cost</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Qida dəyəri</h1>
           <p className="mt-1 text-muted-foreground">Resept dəyəri və satış qiyməti — mənfəət analizi</p>
           <BranchNote />
         </div>
@@ -195,14 +195,14 @@ function FoodCostBoard({ restaurantId }: { restaurantId?: number }) {
       {/* Summary cards — computed on the server */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Orta Food Cost"
+          label="Orta qida dəyəri"
           value={`${avg.toFixed(1)}%`}
           valueClass={
             avg > HIGH ? "text-red-600 dark:text-red-400" : avg >= GOOD ? "text-amber-600 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"
           }
         />
         <StatCard
-          label={`Yüksək Food Cost (>${HIGH}%)`}
+          label={`Yüksək qida dəyəri (>${HIGH}%)`}
           value={String(summary?.highCostCount ?? 0)}
           valueClass={(summary?.highCostCount ?? 0) > 0 ? "text-red-700 dark:text-red-400" : "text-foreground"}
         />
@@ -245,7 +245,7 @@ function FoodCostBoard({ restaurantId }: { restaurantId?: number }) {
               <th className="px-4 py-3.5 text-left font-semibold">Kateqoriya</th>
               <SortHeader label="Satış qiyməti" k="sellingPrice" sortKey={sortKey} sortDesc={sortDesc} onSort={toggleSort} className="text-right" />
               <SortHeader label="Resept dəyəri" k="foodCost" sortKey={sortKey} sortDesc={sortDesc} onSort={toggleSort} className="text-right" />
-              <SortHeader label="Food Cost %" k="foodCostPercentage" sortKey={sortKey} sortDesc={sortDesc} onSort={toggleSort} className="text-center" />
+              <SortHeader label="Qida dəyəri %" k="foodCostPercentage" sortKey={sortKey} sortDesc={sortDesc} onSort={toggleSort} className="text-center" />
               <SortHeader label="Mənfəət (AZN)" k="grossProfit" sortKey={sortKey} sortDesc={sortDesc} onSort={toggleSort} className="text-right" />
               <SortHeader label="Marja %" k="grossProfitMargin" sortKey={sortKey} sortDesc={sortDesc} onSort={toggleSort} className="text-right" />
               <th className="w-10" />
@@ -265,7 +265,7 @@ function FoodCostBoard({ restaurantId }: { restaurantId?: number }) {
                       <div className="flex items-center gap-2">
                         {item.menuItemName}
                         {high && (
-                          <span title="Yüksək food cost">
+                          <span title="Yüksək qida dəyəri">
                             <AlertTriangle className="h-4 w-4 text-amber-500" />
                           </span>
                         )}
@@ -343,7 +343,7 @@ function FoodCostBoard({ restaurantId }: { restaurantId?: number }) {
 
       <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
         <Info className="mt-0.5 h-4 w-4 shrink-0" />
-        Resept dəyəri inqrediyentlərin orta alış qiymətinə əsasən hesablanır. Food cost % {GOOD}%-dən aşağı yaxşı, {HIGH}%-dən
+        Resept dəyəri inqrediyentlərin orta alış qiymətinə əsasən hesablanır. Qida dəyəri % {GOOD}%-dən aşağı yaxşı, {HIGH}%-dən
         yuxarı isə qiymət siyasətini nəzərdən keçirməyi tövsiyə edir.
       </p>
     </div>

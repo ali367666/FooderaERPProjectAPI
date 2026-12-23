@@ -164,7 +164,7 @@ export const navGroups: NavGroup[] = [
         permission: "CompanyDeposit.View",
       },
       {
-        title: "Qida Dəyəri",
+        title: "Qida dəyəri",
         href: "/dashboard/food-cost",
         hiddenForStoreMode: true,
         icon: Calculator,

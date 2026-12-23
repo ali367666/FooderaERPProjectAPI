@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
+import {
   ChevronDown,
   Menu,
   PanelLeftClose,
@@ -23,7 +23,7 @@ import { useKeepScroll } from "@/hooks/use-keep-scroll";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { useMyProfile } from "@/contexts/my-profile-context";
 import { findActiveHref, useSideMenuNav, type SideMenuPage, type SideMenuSection } from "./use-side-menu-nav";
-import { usePinnedPages } from "./use-pinned-pages";
+import { sectionPinKey, usePinnedPages } from "./use-pinned-pages";
 
 type NewSideMenuProps = {
   /** Desktop only: the panel is folded to a narrow strip of icons. The mobile drawer is always full. */
@@ -88,6 +88,20 @@ export function NewSideMenu({ collapsed: foldedSetting, onCollapsedChange }: New
     () => pinned.flatMap((href) => allowedPages.get(href) ?? []),
     [pinned, allowedPages],
   );
+  // Whole sections pinned by their heading: shown on top with every page of theirs the user may open now.
+  const pinnedSections = useMemo(
+    () => pinned.flatMap((key) => sections.filter((s) => sectionPinKey(s.id) === key)),
+    [pinned, sections],
+  );
+  // A pinned section on top starts open (that is what it is pinned for); the user may still close it.
+  const [closedPinnedIds, setClosedPinnedIds] = useState<Set<string>>(() => new Set());
+  const togglePinnedSection = (id: string) =>
+    setClosedPinnedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   // The search looks at the page names AND at the words written inside every page.
   const [query, setQuery] = useState("");
@@ -293,8 +307,8 @@ export function NewSideMenu({ collapsed: foldedSetting, onCollapsedChange }: New
             </div>
           ) : (
             <>
-              {pinnedPages.length > 0 && (
-                <section aria-label="Pinlənmiş səhifələr" className="mb-3 border-b border-sidebar-border pb-3">
+              {(pinnedPages.length > 0 || pinnedSections.length > 0) && (
+                <section aria-label="Pinlənmişlər" className="mb-3 border-b border-sidebar-border pb-3">
                   <h3
                     className={cn(
                       "flex items-center gap-1.5 px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/55",
@@ -302,22 +316,66 @@ export function NewSideMenu({ collapsed: foldedSetting, onCollapsedChange }: New
                     )}
                   >
                     <Pin size={12} className="text-sidebar-primary" />
-                    Pinlənmiş səhifələr
+                    Pinlənmişlər
                   </h3>
-                  <ul className="space-y-0.5">
-                    {pinnedPages.map((page) => (
-                      <MenuLink
-                        key={page.href}
-                        page={page}
-                        active={page.href === activeHref}
-                        collapsed={collapsed}
-                        pinned
-                        canPin={canPin}
-                        onPin={togglePin}
-                        onNavigate={closeDrawer}
-                      />
-                    ))}
-                  </ul>
+                  {pinnedSections.length > 0 && (
+                    <div className={cn("space-y-1", pinnedPages.length > 0 && "mb-1.5")}>
+                      {pinnedSections.map((section) => (
+                        <AccordionSection
+                          key={section.id}
+                          section={section}
+                          panelId={`side-menu-pinned-${section.id}`}
+                          open={!closedPinnedIds.has(section.id)}
+                          holdsActive={section.id === activeSectionId}
+                          collapsed={collapsed}
+                          pinned
+                          canPin={canPin}
+                          onPin={() => togglePin(sectionPinKey(section.id))}
+                          onToggle={() => {
+                            if (collapsed) {
+                              onCollapsedChange(false);
+                              setClosedPinnedIds((prev) => {
+                                const next = new Set(prev);
+                                next.delete(section.id);
+                                return next;
+                              });
+                              return;
+                            }
+                            togglePinnedSection(section.id);
+                          }}
+                        >
+                          {section.items.map((page) => (
+                            <MenuLink
+                              key={page.href}
+                              page={page}
+                              active={page.href === activeHref}
+                              collapsed={false}
+                              pinned={pinnedSet.has(page.href)}
+                              canPin={canPin}
+                              onPin={togglePin}
+                              onNavigate={closeDrawer}
+                            />
+                          ))}
+                        </AccordionSection>
+                      ))}
+                    </div>
+                  )}
+                  {pinnedPages.length > 0 && (
+                    <ul className="space-y-0.5">
+                      {pinnedPages.map((page) => (
+                        <MenuLink
+                          key={page.href}
+                          page={page}
+                          active={page.href === activeHref}
+                          collapsed={collapsed}
+                          pinned
+                          canPin={canPin}
+                          onPin={togglePin}
+                          onNavigate={closeDrawer}
+                        />
+                      ))}
+                    </ul>
+                  )}
                 </section>
               )}
 
@@ -329,6 +387,9 @@ export function NewSideMenu({ collapsed: foldedSetting, onCollapsedChange }: New
                     open={openIds.has(section.id)}
                     holdsActive={section.id === activeSectionId}
                     collapsed={collapsed}
+                    pinned={pinnedSet.has(sectionPinKey(section.id))}
+                    canPin={canPin}
+                    onPin={() => togglePin(sectionPinKey(section.id))}
                     onToggle={() => {
                       if (collapsed) {
                         // The folded strip shows only the sections' icons: opening one unfolds the panel at it.
@@ -375,60 +436,97 @@ export function NewSideMenu({ collapsed: foldedSetting, onCollapsedChange }: New
 
 function AccordionSection({
   section,
+  panelId = `side-menu-section-${section.id}`,
   open,
   holdsActive,
   collapsed,
+  pinned,
+  canPin,
+  onPin,
   onToggle,
   children,
 }: {
   section: SideMenuSection;
+  /** The pinned copy on top needs an id of its own. */
+  panelId?: string;
   open: boolean;
   holdsActive: boolean;
   collapsed: boolean;
+  pinned: boolean;
+  canPin: boolean;
+  onPin: () => void;
   onToggle: () => void;
   children: React.ReactNode;
 }) {
   const Icon = section.icon;
-  const panelId = `side-menu-section-${section.id}`;
   // On the folded strip only the icon is shown, and the section's pages stay closed.
   const expanded = open && !collapsed;
+  const pinLabel = pinned ? `${section.title}: başlığı pindən çıxar` : `${section.title}: başlığı pinlə`;
   return (
     <div>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={expanded}
-        aria-controls={panelId}
-        title={collapsed ? section.title : undefined}
-        className={cn(
-          "group flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm font-semibold transition-colors",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-          holdsActive ? "text-sidebar-foreground" : "text-sidebar-foreground/80 hover:text-sidebar-foreground",
-          "hover:bg-sidebar-accent/10",
-          collapsed && "lg:justify-center lg:px-0",
-        )}
-      >
-        <span
+      <div className="group/section relative">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          title={collapsed ? section.title : undefined}
           className={cn(
-            "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors",
-            holdsActive
-              ? "bg-sidebar-primary/20 text-sidebar-primary"
-              : "bg-sidebar-foreground/[0.06] text-sidebar-foreground/75 group-hover:text-sidebar-foreground",
+            "group flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm font-semibold transition-colors",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+            holdsActive ? "text-sidebar-foreground" : "text-sidebar-foreground/80 hover:text-sidebar-foreground",
+            "hover:bg-sidebar-accent/10",
+            collapsed && "lg:justify-center lg:px-0",
           )}
         >
-          <Icon size={17} />
-        </span>
-        <span className={cn("min-w-0 flex-1 truncate", collapsed && "lg:sr-only")}>{section.title}</span>
-        <ChevronDown
-          size={16}
-          aria-hidden
-          className={cn(
-            "shrink-0 text-sidebar-foreground/45 transition-transform duration-200",
-            expanded && "rotate-180",
-            collapsed && "lg:hidden",
-          )}
-        />
-      </button>
+          <span
+            className={cn(
+              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors",
+              holdsActive
+                ? "bg-sidebar-primary/20 text-sidebar-primary"
+                : "bg-sidebar-foreground/[0.06] text-sidebar-foreground/75 group-hover:text-sidebar-foreground",
+            )}
+          >
+            <Icon size={17} />
+          </span>
+          <span className={cn("min-w-0 flex-1 truncate", canPin && "pr-7", collapsed && "lg:sr-only")}>{section.title}</span>
+          <ChevronDown
+            size={16}
+            aria-hidden
+            className={cn(
+              "shrink-0 text-sidebar-foreground/45 transition-transform duration-200",
+              expanded && "rotate-180",
+              collapsed && "lg:hidden",
+            )}
+          />
+        </button>
+        {/* The whole section can be pinned by its heading, like a page; the button sits just left of the arrow. */}
+        {canPin && (
+          <button
+            type="button"
+            onClick={onPin}
+            aria-label={pinLabel}
+            aria-pressed={pinned}
+            title={pinned ? "Başlığı pindən çıxar" : "Başlığı pinlə"}
+            className={cn(
+              "absolute right-7 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md transition-opacity",
+              "text-sidebar-foreground/70 hover:bg-sidebar-accent/20 hover:text-sidebar-foreground",
+              "focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+              pinned ? "opacity-60 group-hover/section:opacity-100" : "opacity-0 group-hover/section:opacity-100",
+              collapsed && "lg:hidden",
+            )}
+          >
+            {pinned ? (
+              <>
+                <Pin size={13} className="fill-current group-hover/section:hidden" />
+                <PinOff size={13} className="hidden group-hover/section:block" />
+              </>
+            ) : (
+              <Pin size={13} />
+            )}
+          </button>
+        )}
+      </div>
       {/* Height animates through the grid row (0fr ↔ 1fr), so no height has to be measured. */}
       <div
         id={panelId}
