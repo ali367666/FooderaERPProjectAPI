@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { ShowUserCode } from "@/components/users/show-user-code";
 import type { AccessMode, EmployeeAccess } from "@/lib/employee-access";
 import type { Warehouse } from "@/lib/services/warehouse-service";
 
@@ -12,11 +13,14 @@ export function EmployeeAccessFields({
   onChange,
   storeMode,
   warehouses,
+  userId,
 }: {
   value: EmployeeAccess;
   onChange: (next: EmployeeAccess) => void;
   storeMode: boolean;
   warehouses: Warehouse[];
+  /** The linked account, when the code may be shown. */
+  userId?: number;
 }) {
   const set = (patch: Partial<EmployeeAccess>) => onChange({ ...value, ...patch });
 
@@ -47,6 +51,7 @@ export function EmployeeAccessFields({
               placeholder={value.hasCode ? "Dəyişmək üçün yeni kod yazın" : undefined}
               onChange={(e) => set({ code: e.target.value })}
             />
+            {userId != null && value.hasCode && <ShowUserCode key={userId} userId={userId} />}
           </div>
           <div>
             <label htmlFor="emp-rfid" className={labelClass}>RFID kart (istəyə bağlı)</label>

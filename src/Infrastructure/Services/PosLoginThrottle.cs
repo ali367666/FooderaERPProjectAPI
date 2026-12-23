@@ -4,7 +4,7 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Infrastructure.Services;
 
 /// <summary>
-/// Five wrong attempts with no right one between them close the sign-in of that terminal for an hour. A terminal names itself, so unknown names
+/// Five wrong attempts with no right one between them close the sign-in of that terminal for ten minutes. A terminal names itself, so unknown names
 /// also share a much higher limit for the address they come from. A terminal that has signed in before is known and left out of that shared
 /// limit: a stranger's guesses never close a working terminal, even when a proxy makes everyone appear to come from one address.
 /// </summary>
@@ -12,7 +12,7 @@ public sealed class PosLoginThrottle : IPosLoginThrottle
 {
     public const int MaxPerTerminal = 5;
     public const int MaxPerAddress = 15;
-    public static readonly TimeSpan Window = TimeSpan.FromHours(1);
+    public static readonly TimeSpan Window = AttemptLimit.SignInLock;
 
     private const int MaxTerminalLength = 64;
 

@@ -21,6 +21,9 @@ public class User : IdentityUser<int>
     public bool IsActive { get; set; } = true;
     public string? Code { get; set; }
 
+    /// <summary>The code again, encrypted with a key that is not in the database, so that an administrator can read it back.</summary>
+    public string? ProtectedCode { get; set; }
+
     /// <summary>Like <see cref="Code"/>, holds only a keyed hash — never the card number itself.</summary>
     public string? RfidCardId { get; set; }
 

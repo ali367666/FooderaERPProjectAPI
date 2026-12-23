@@ -6658,6 +6658,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("ProtectedCode")
+                        .HasColumnType("text");
+
                     b.Property<int?>("RestaurantId")
                         .HasColumnType("integer");
 

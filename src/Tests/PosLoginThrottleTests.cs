@@ -73,16 +73,16 @@ public class PosLoginThrottleTests
     }
 
     [Fact]
-    public void An_hour_after_the_fifth_the_sign_in_opens_again()
+    public void Ten_minutes_after_the_fifth_the_sign_in_opens_again()
     {
         Fail(4);
-        _clock.Now = _clock.Now.AddMinutes(50);
+        _clock.Now = _clock.Now.AddMinutes(8);
         Fail(1);
 
-        _clock.Now = _clock.Now.AddMinutes(50);
+        _clock.Now = _clock.Now.AddMinutes(8);
         Assert.False(Try());
-        Assert.Equal(TimeSpan.FromMinutes(10), _throttle.LockedFor(1, "1.1.1.1", "kassa-1", false));
-        _clock.Now = _clock.Now.AddMinutes(10);
+        Assert.Equal(TimeSpan.FromMinutes(2), _throttle.LockedFor(1, "1.1.1.1", "kassa-1", false));
+        _clock.Now = _clock.Now.AddMinutes(2);
         Assert.True(Try());
     }
 

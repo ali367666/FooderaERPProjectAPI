@@ -1,6 +1,7 @@
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Abstracts.Repositories;
 using Application.IdentityAdmin;
+using Application.UserCodes.Dtos.Response;
 using Domain.Constants;
 using Domain.Entities;
 using Domain.Enums;
@@ -210,6 +211,16 @@ public class IdentityAdminService : IIdentityAdminService
         };
     }
 
+    public async Task<UserCodeResponse?> GetUserCodeAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var user = await _userManager.FindByIdAsync(id.ToString());
+        if (user is null || !await CanManageUserAsync(user, cancellationToken)) return null;
+
+        return new UserCodeResponse(user.ProtectedCode is null
+            ? null
+            : await _staff.RevealAsync(user.CompanyId, user.ProtectedCode, cancellationToken));
+    }
+
     public async Task<(bool Ok, int? UserId, string? Error, Dictionary<string, string[]>? FieldErrors)> CreateUserAsync(
         CreateUserAdminRequest request,
         CancellationToken cancellationToken = default)
@@ -309,6 +320,7 @@ public class IdentityAdminService : IIdentityAdminService
             WarehouseId = request.WarehouseId is > 0 ? request.WarehouseId : null,
             EmailConfirmed = true,
             Code = code is null ? null : await _staff.HashAsync(request.CompanyId, code, cancellationToken),
+            ProtectedCode = code is null ? null : await _staff.ProtectAsync(request.CompanyId, code, cancellationToken),
             RfidCardId = string.IsNullOrWhiteSpace(request.RfidCardId)
                 ? null
                 : await _staff.HashAsync(request.CompanyId, request.RfidCardId, cancellationToken),
@@ -443,11 +455,14 @@ public class IdentityAdminService : IIdentityAdminService
         user.IsActive = request.IsActive;
         // Hashes are made with the company's key, so they mean nothing in another company.
         if (user.CompanyId != request.CompanyId)
-            (user.Code, user.RfidCardId) = (null, null);
+            (user.Code, user.ProtectedCode, user.RfidCardId) = (null, null, null);
         user.CompanyId = request.CompanyId;
         // The form cannot show the stored code or card: left blank, they stay as they are.
         if (code is not null)
+        {
             user.Code = await _staff.HashAsync(request.CompanyId, code, cancellationToken);
+            user.ProtectedCode = await _staff.ProtectAsync(request.CompanyId, code, cancellationToken);
+        }
         if (!string.IsNullOrWhiteSpace(request.RfidCardId))
             user.RfidCardId = await _staff.HashAsync(request.CompanyId, request.RfidCardId, cancellationToken);
         else if (request.RemoveRfidCard)
@@ -1218,6 +1233,7 @@ public class IdentityAdminService : IIdentityAdminService
             CompanyId = companyId,
             WorkplaceType = EmployeeWorkplaceType.HeadOffice,
             Code = await _staff.HashAsync(companyId, password, cancellationToken),
+            ProtectedCode = await _staff.ProtectAsync(companyId, password, cancellationToken),
             CanAccessAdminPanel = true,
             CanAccessFrontOffice = true
         };

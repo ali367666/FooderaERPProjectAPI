@@ -250,7 +250,7 @@ public class PosLoginTests
         await Assert.ThrowsAsync<TooManyAttemptsException>(() => handler.Handle(Cmd("0000"), default));
         var locked = await Assert.ThrowsAsync<TooManyAttemptsException>(() => handler.Handle(Cmd(), default));
 
-        Assert.True(locked.RetryAfter > TimeSpan.FromMinutes(59));
+        Assert.True(locked.RetryAfter > TimeSpan.FromMinutes(9));
         await f.Issuer.DidNotReceive().IssueForUserAsync(Arg.Any<User>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 

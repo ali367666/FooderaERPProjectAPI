@@ -9,15 +9,19 @@ namespace Infrastructure.Services;
 /// </summary>
 public abstract class AttemptLimit : IAttemptLimit
 {
-    public static readonly TimeSpan Lock = TimeSpan.FromHours(1);
+    /// <summary>How long a sign-in stays locked.</summary>
+    public static readonly TimeSpan SignInLock = TimeSpan.FromMinutes(10);
+
+    private readonly TimeSpan _lock;
 
     private readonly IMemoryCache _cache;
     private readonly TimeProvider _clock;
     private readonly int _max;
     private readonly object _gate = new();
 
-    protected AttemptLimit(IMemoryCache cache, int max, TimeProvider? clock)
+    protected AttemptLimit(IMemoryCache cache, int max, TimeSpan lockFor, TimeProvider? clock)
     {
+        _lock = lockFor;
         _cache = cache;
         _max = max;
         _clock = clock ?? TimeProvider.System;
@@ -32,8 +36,8 @@ public abstract class AttemptLimit : IAttemptLimit
 
             var attempts = Current(ipAddress) ?? new Attempts();
             attempts.Count++;
-            attempts.Until = _clock.GetUtcNow() + Lock;
-            _cache.Set(Key(ipAddress), attempts, Lock);
+            attempts.Until = _clock.GetUtcNow() + _lock;
+            _cache.Set(Key(ipAddress), attempts, _lock);
             return null;
         }
     }

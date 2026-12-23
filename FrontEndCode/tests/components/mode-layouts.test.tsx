@@ -62,10 +62,10 @@ afterEach(cleanup);
 describe("the till's frame", () => {
   const till = <PosLayout modal={null}>page</PosLayout>;
 
-  it("shows the tabs the cashier is allowed, returns included", async () => {
+  it("shows the tabs the cashier is allowed, leaving returns to shop mode", async () => {
     access.permissions = new Set(["Pos.ReturnSale", "Kitchen.View"]);
     await show(till);
-    expect(links()).toEqual(["Masalar", "Mətbəx", "Geri qaytarma"]);
+    expect(links()).toEqual(["Masalar", "Mətbəx"]);
   });
 
   it("keeps returns from someone without that permission", async () => {

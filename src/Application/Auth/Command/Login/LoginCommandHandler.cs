@@ -55,7 +55,7 @@ public sealed class LoginCommandHandler
         }
         else if (_throttle.LockedFor(request.IpAddress) is { } now)
         {
-            await _alert.ReportAsync("Admin panel girişi: çox sayda səhv cəhd, kompüter 1 saatlıq kilidləndi", request.IpAddress, cancellationToken);
+            await _alert.ReportAsync("Admin panel girişi: çox sayda səhv cəhd, kompüter 10 dəqiqəlik kilidləndi", request.IpAddress, cancellationToken);
             throw new TooManyAttemptsException(now);
         }
 

@@ -1,12 +1,14 @@
 using System.Text.Json;
 using Application.Common.Interfaces;
+using Domain.Constants;
 
 namespace API.Middlewares;
 
 /// <summary>
 /// Licence gate. A restaurant's own server, and a cloud company without an active Online licence, serve only
 /// registered devices (X-Device-Key header); any other device gets 403 DEVICE_NOT_REGISTERED.
-/// The SuperAdmin, anonymous endpoints and the licence/registration endpoints are never blocked.
+/// The SuperAdmin, anonymous endpoints and the licence/registration endpoints are never blocked. A company's
+/// SuperAdmin account, which the platform team signs in with to help, needs no registration or licence key.
 /// </summary>
 public class DeviceAccessMiddleware
 {
@@ -43,7 +45,10 @@ public class DeviceAccessMiddleware
         {
             var deviceKey = context.Request.Headers[DeviceKeyHeader].ToString();
             var decision = await access.CheckAsync(currentUser.CompanyId, deviceKey, context.RequestAborted);
-            if (decision != AccessDecision.Allowed)
+            var support = context.User.IsInRole(AppRoles.CompanySuperAdmin)
+                && decision is AccessDecision.DeviceNotRegistered or AccessDecision.LicenseRequired
+                    or AccessDecision.SubscriptionExpired;
+            if (decision != AccessDecision.Allowed && !support)
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 context.Response.ContentType = "application/json";

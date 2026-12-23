@@ -41,6 +41,7 @@ import { useCompanyStoreMode } from "@/hooks/use-company-store-mode";
 import { toast } from "sonner";
 import { SuperAdminOnly } from "@/components/super-admin-only";
 import { confirmDialog } from "@/lib/app-dialog";
+import { ShowUserCode } from "@/components/users/show-user-code";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background";
@@ -760,6 +761,7 @@ export default function UsersPage() {
                 maxLength={storeMode ? 450 : 20}
                 autoComplete="off"
               />
+              {editingId != null && hasCode && <ShowUserCode key={editingId} userId={editingId} />}
               {storeMode && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   Kartı oxuyucu ilə oxudun: barkodun rəqəmləri avtomatik kod kimi yazılır (uzunluq məhdud deyil). Satış ekranında kod əvəzinə kartı oxutmaq olar.

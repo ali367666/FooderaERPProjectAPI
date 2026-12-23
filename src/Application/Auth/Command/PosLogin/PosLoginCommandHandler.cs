@@ -69,7 +69,7 @@ public sealed class PosLoginCommandHandler
         {
             _logger.LogWarning("POS login refused. Too many wrong attempts. CompanyId: {CompanyId}, Ip: {Ip}", dto.CompanyId, request.IpAddress);
             throw new TooManyAttemptsException(
-                _throttle.LockedFor(dto.CompanyId, request.IpAddress, terminal, known) ?? TimeSpan.FromHours(1));
+                _throttle.LockedFor(dto.CompanyId, request.IpAddress, terminal, known) ?? TimeSpan.FromMinutes(10));
         }
 
         var user = !string.IsNullOrWhiteSpace(dto.Code)
@@ -121,7 +121,7 @@ public sealed class PosLoginCommandHandler
         if (_throttle.LockedFor(companyId, ipAddress, terminal, known) is not { } locked)
             return BaseResponse<LoginResponse>.Fail("Kod və ya kart yanlışdır.");
 
-        await _alert.ReportAsync("POS girişi: çox sayda səhv cəhd, kompüter 1 saatlıq kilidləndi", ipAddress, cancellationToken);
+        await _alert.ReportAsync("POS girişi: çox sayda səhv cəhd, kompüter 10 dəqiqəlik kilidləndi", ipAddress, cancellationToken);
         throw new TooManyAttemptsException(locked);
     }
 

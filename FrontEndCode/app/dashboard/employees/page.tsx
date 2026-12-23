@@ -1065,6 +1065,7 @@ export default function EmployeesPage() {
               <EmployeeAccessFields
                 value={access}
                 onChange={setAccess}
+                userId={canUpdateUser ? linkedUser?.id : undefined}
                 storeMode={storeMode}
                 warehouses={warehouses.filter((w) => {
                   const companyId = restaurants.find((r) => r.id === Number(form.restaurantId))?.companyId ?? ownCompanyId;

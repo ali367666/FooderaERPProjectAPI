@@ -8,6 +8,9 @@ public interface IIdentityAdminService
 
     Task<UserDetailDto?> GetUserByIdAsync(int id, CancellationToken cancellationToken = default);
 
+    /// <summary>The account's staff code, for whoever may manage the account; null for everyone else.</summary>
+    Task<Application.UserCodes.Dtos.Response.UserCodeResponse?> GetUserCodeAsync(int id, CancellationToken cancellationToken = default);
+
     Task<(bool Ok, int? UserId, string? Error, Dictionary<string, string[]>? FieldErrors)> CreateUserAsync(
         CreateUserAdminRequest request,
         CancellationToken cancellationToken = default);

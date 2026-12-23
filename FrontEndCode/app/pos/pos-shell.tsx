@@ -59,7 +59,7 @@ const TABS = [
   { href: "/pos/reservations", label: "Rezervasiyalar", storeLabel: "Rezervasiyalar", icon: CalendarCheck, permission: "Reservation.View", module: "moduleRezervasyon" as keyof CompanySettingsBranding | null, hideInStoreMode: true },
   { href: "/pos/take-away", label: "Tez satışlar", storeLabel: "Tez satışlar", icon: ShoppingBag, permission: "Orders.View", module: null as keyof CompanySettingsBranding | null, hideInStoreMode: false },
   { href: "/pos/kitchen", label: "Mətbəx", storeLabel: "Mətbəx", icon: KitchenIcon, permission: "Kitchen.View", module: null as keyof CompanySettingsBranding | null, hideInStoreMode: true },
-  { href: "/pos/returns", label: "Geri qaytarma", storeLabel: "Geri qaytarma", icon: Undo2, permission: "Pos.ReturnSale", module: null as keyof CompanySettingsBranding | null, hideInStoreMode: false },
+  { href: "/pos/returns", label: "Geri qaytarma", storeLabel: "Geri qaytarma", icon: Undo2, permission: "Pos.ReturnSale", module: null as keyof CompanySettingsBranding | null, hideInStoreMode: false, storeOnly: true },
   { href: "/pos/orders/history", label: "Qəbzlər", storeLabel: "Köhnə çeklər", icon: History, permission: "Pos.PrintOldReceipt", module: null as keyof CompanySettingsBranding | null, hideInStoreMode: false },
   { href: "/pos/warehouse-adjust", label: "Anbar düzəlişi", storeLabel: "Anbar düzəlişi", icon: Boxes, permission: "Pos.WarehouseAmountChange", module: null as keyof CompanySettingsBranding | null, hideInStoreMode: false },
 ];
@@ -138,6 +138,10 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
     () =>
       TABS.filter((tab) => {
         if (isStoreMode && tab.hideInStoreMode) return false;
+        // Returning goods belongs to shop mode.
+        if (!isStoreMode && "storeOnly" in tab) return false;
+        // Without kitchen confirmation an order is only sent to the kitchen's printer: there is no screen to work at.
+        if (tab.href === "/pos/kitchen" && branding?.kitchenApprovalRequired === false) return false;
         if (tab.module && branding && branding[tab.module] === false) return false;
         return !tab.permission || permissionMap[tab.permission];
       }).map((tab) => ({ href: tab.href, label: isStoreMode ? tab.storeLabel : tab.label, icon: tab.icon })),

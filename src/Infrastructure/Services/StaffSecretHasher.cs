@@ -33,6 +33,40 @@ public class StaffSecretHasher : IStaffSecretHasher
         return StoredSecret.Prefix + Convert.ToHexString(HMACSHA256.HashData(key, normalized));
     }
 
+    // Encrypted with a key worked out from the company's one, which a paired server has too.
+    public async Task<string> ProtectAsync(int companyId, string value, CancellationToken cancellationToken)
+    {
+        var plain = Encoding.UTF8.GetBytes(value.Trim());
+        var nonce = RandomNumberGenerator.GetBytes(AesGcm.NonceByteSizes.MaxSize);
+        var tag = new byte[AesGcm.TagByteSizes.MaxSize];
+        var cipher = new byte[plain.Length];
+        using var aes = new AesGcm(await ViewKeyAsync(companyId, cancellationToken), tag.Length);
+        aes.Encrypt(nonce, plain, cipher, tag);
+        return Convert.ToBase64String(nonce.Concat(tag).Concat(cipher).ToArray());
+    }
+
+    public async Task<string?> RevealAsync(int companyId, string stored, CancellationToken cancellationToken)
+    {
+        const int nonceSize = 12, tagSize = 16;
+        try
+        {
+            var bytes = Convert.FromBase64String(stored);
+            if (bytes.Length <= nonceSize + tagSize)
+                return null;
+            var plain = new byte[bytes.Length - nonceSize - tagSize];
+            using var aes = new AesGcm(await ViewKeyAsync(companyId, cancellationToken), tagSize);
+            aes.Decrypt(bytes.AsSpan(0, nonceSize), bytes.AsSpan(nonceSize + tagSize), bytes.AsSpan(nonceSize, tagSize), plain);
+            return Encoding.UTF8.GetString(plain);
+        }
+        catch (Exception e) when (e is FormatException or CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    private async Task<byte[]> ViewKeyAsync(int companyId, CancellationToken cancellationToken) =>
+        HMACSHA256.HashData(await CompanyKeyAsync(companyId, cancellationToken), "staff-code-view"u8.ToArray());
+
     public async Task<string> ExportCompanyKeyAsync(int companyId, CancellationToken cancellationToken) =>
         Convert.ToBase64String(await CompanyKeyAsync(companyId, cancellationToken));
 
