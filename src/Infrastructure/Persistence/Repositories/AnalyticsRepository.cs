@@ -699,7 +699,7 @@ public class AnalyticsRepository : IAnalyticsRepository
         }
 
         var menuItems = await _context.MenuItems
-            .Where(m => m.CompanyId == companyId
+            .Where(m => m.CompanyId == companyId && !m.IsDeleted
                 && (restaurantId == null || !m.Branches.Any() || m.Branches.Any(b => b.RestaurantId == restaurantId)))
             .Select(m => new
             {
