@@ -209,14 +209,17 @@ export default function PosTablesPage() {
     alertedTableIds.current = stillOverdueIds;
   }, [tables, now, warningMinutes, branding]);
 
-  const load = useCallback(async () => {
+  // silent: the minute's own refresh, which must not blank the screen or replace it with an error.
+  const load = useCallback(async (silent = false) => {
     if (terminal === undefined) return;
     if (!terminal) {
       router.replace("/pos-login");
       return;
     }
-    setLoading(true);
-    setError(null);
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [allTables, allOrders] = await Promise.all([getRestaurantTables(),
         getOrders({ activeOnly: true, restaurantId: terminal.restaurantId }),
@@ -232,7 +235,7 @@ export default function PosTablesPage() {
       });
       setTables(merged);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Masalar yüklənə bilmədi");
+      if (!silent) setError(err instanceof Error ? err.message : "Masalar yüklənə bilmədi");
     } finally {
       setLoading(false);
     }
@@ -258,6 +261,15 @@ export default function PosTablesPage() {
   useEffect(() => {
     loadSections();
   }, [loadSections]);
+
+  // What the admin panel or another monitor changed (a removed table, a new order) shows here by itself.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void load(true);
+      loadSections();
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [load, loadSections]);
 
   // Reloaded every minute so a reservation the server cancelled automatically frees its table here too.
   const restaurantIdForReservations = terminal?.restaurantId;

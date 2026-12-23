@@ -36,7 +36,7 @@ public class CompanyRepository : ICompanyRepository
             .GroupBy(x => x.CompanyId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, cancellationToken);
         var employees = await _context.Employees.AsNoTracking().Where(x => ids.Contains(x.CompanyId))
             .GroupBy(x => x.CompanyId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, cancellationToken);
-        var warehouses = await _context.Warehouses.AsNoTracking().Where(x => ids.Contains(x.CompanyId))
+        var warehouses = await _context.Warehouses.AsNoTracking().Where(x => ids.Contains(x.CompanyId) && !x.IsDeleted)
             .GroupBy(x => x.CompanyId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, cancellationToken);
 
         var orders = await _context.Orders.AsNoTracking().Where(x => ids.Contains(x.CompanyId) && x.IsPaid && x.PaidAt >= since)
