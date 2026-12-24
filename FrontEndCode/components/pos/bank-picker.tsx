@@ -84,11 +84,15 @@ export function BankTiles({
   onPick: (bankId: number) => void;
   disabled?: boolean;
 }) {
+  // Many banks: three smaller tiles in a row, so the amount and "Ödə" still fit on a till's screen without scrolling.
+  const compact = banks.length > 4;
+
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className={cn("grid gap-2", compact ? "grid-cols-3" : "grid-cols-2")}>
       {banks.map((bank) => {
         const logo = bankLogo(bank.name);
         const selected = value === bank.id;
+        const Icon = isQr(bank.name) ? QrCode : CreditCard;
         return (
           <button
             key={bank.id}
@@ -99,18 +103,24 @@ export function BankTiles({
             aria-label={bank.name}
             className={cn(
               // Logos are drawn for a white background, so the tile stays white in dark mode too.
-              "flex h-16 items-center justify-center rounded-lg border-2 bg-white px-3 transition-all",
+              "flex min-w-0 items-center justify-center rounded-lg border-2 bg-white transition-all",
+              compact ? "h-12 px-1.5" : "h-16 px-3",
               "active:scale-95 disabled:opacity-50",
               selected ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/50",
             )}
           >
             {logo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logo} alt={bank.name} className="max-h-10 max-w-full object-contain" />
+              <img src={logo} alt={bank.name} className={cn("max-w-full object-contain", compact ? "max-h-8" : "max-h-10")} />
             ) : (
-              <span className="flex items-center gap-2 text-base font-semibold text-neutral-900">
-                {isQr(bank.name) ? <QrCode className="h-6 w-6" /> : <CreditCard className="h-6 w-6" />}
-                {bank.name}
+              <span
+                className={cn(
+                  "flex min-w-0 items-center font-semibold text-neutral-900",
+                  compact ? "gap-1.5 text-sm" : "gap-2 text-base",
+                )}
+              >
+                <Icon className={cn("shrink-0", compact ? "h-5 w-5" : "h-6 w-6")} />
+                <span className="truncate">{bank.name}</span>
               </span>
             )}
           </button>

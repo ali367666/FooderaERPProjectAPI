@@ -19,6 +19,7 @@ import {
   type OrderPaymentsDto,
   type PartPaymentResultDto,
 } from "@/lib/services/order-service";
+import { cn } from "@/lib/utils";
 import { useFiscalMode } from "@/lib/pos-fiscal-mode";
 import { paymentMethodLabel } from "@/lib/payment-labels";
 
@@ -81,6 +82,8 @@ export function PayDialog({
   const [error, setError] = useState<string | null>(null);
   const { banks, error: banksError } = usePaymentBanks(open && cardEnabled);
   const [bankId, setBankId] = useState<number | null>(null);
+  // Banks and the on-screen keys do not fit under each other on a till's screen: they stand side by side.
+  const sideBySide = view === "Card" && touchScreen && payments !== null;
   const needsBank = view === "Card" && bankId == null;
 
   const remaining = payments?.remainingAmount ?? 0;
@@ -165,7 +168,7 @@ export function PayDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[95vh] overflow-y-auto sm:max-w-md"
+        className={cn("max-h-[95vh] overflow-y-auto sm:max-w-md", sideBySide && "md:max-w-3xl")}
         onOpenAutoFocus={(e) => {
           // Straight into the amount: the calculator takes the focus itself, not the first button.
           if (view !== "choose" || initialMethod) e.preventDefault();
@@ -243,59 +246,68 @@ export function PayDialog({
                 )}
               </div>
             ) : (
-              <div className="space-y-3">
+              <div
+                className={cn(
+                  "space-y-3",
+                  sideBySide && "md:grid md:grid-cols-[380px_minmax(0,1fr)] md:grid-rows-[1fr_auto] md:gap-x-4 md:space-y-0",
+                )}
+              >
                 {view === "Card" && (
                   <BankPicker banks={banks} error={banksError} value={bankId} onChange={setBankId} disabled={busy} />
                 )}
 
-                <AmountCalculator
-                  key={view}
-                  due={dueAll}
-                  value={amountInput}
-                  fresh={amountFresh}
-                  onChange={(v, fresh) => {
-                    setAmountInput(v);
-                    setAmountFresh(fresh);
-                  }}
-                  label={
-                    view === "Cash"
-                      ? showChangePanel ? "Alınan məbləğ" : "Nağd ödənilən məbləğ"
-                      : view === "Card" ? "Kartla ödənilən məbləğ" : "Borca yazılan məbləğ"
-                  }
-                  keypad={touchScreen}
-                  quickNotes={view === "Cash" && showChangePanel}
-                  status={
-                    view === "Cash" && isFinal && showChangePanel
-                      ? cashStatus(amount, due)
-                      : !isFinal && amount > 0
-                        ? {
-                            tone: "partial",
-                            label: `Qalıq — ${view === "Cash" ? "kartla" : "nağdla"} ödəyə bilərsiniz`,
-                            amount: leftAfter,
-                          }
-                        : null
-                  }
-                  onEnter={() => {
-                    if (!busy) void handlePay();
-                  }}
-                  disabled={busy}
-                />
+                <div className={cn(sideBySide && "md:col-start-2 md:row-span-2 md:row-start-1")}>
+                  <AmountCalculator
+                    key={view}
+                    due={dueAll}
+                    value={amountInput}
+                    fresh={amountFresh}
+                    onChange={(v, fresh) => {
+                      setAmountInput(v);
+                      setAmountFresh(fresh);
+                    }}
+                    label={
+                      view === "Cash"
+                        ? showChangePanel ? "Alınan məbləğ" : "Nağd ödənilən məbləğ"
+                        : view === "Card" ? "Kartla ödənilən məbləğ" : "Borca yazılan məbləğ"
+                    }
+                    keypad={touchScreen}
+                    quickNotes={view === "Cash" && showChangePanel}
+                    status={
+                      view === "Cash" && isFinal && showChangePanel
+                        ? cashStatus(amount, due)
+                        : !isFinal && amount > 0
+                          ? {
+                              tone: "partial",
+                              label: `Qalıq — ${view === "Cash" ? "kartla" : "nağdla"} ödəyə bilərsiniz`,
+                              amount: leftAfter,
+                            }
+                          : null
+                    }
+                    onEnter={() => {
+                      if (!busy) void handlePay();
+                    }}
+                    disabled={busy}
+                  />
+                </div>
 
-                {isFinal && service > 0 && (
-                  <p className="text-xs text-muted-foreground">Servis haqqı daxildir: {service.toFixed(2)} ₼</p>
-                )}
+                <div className="space-y-3">
+                  {isFinal && service > 0 && (
+                    <p className="text-xs text-muted-foreground">Servis haqqı daxildir: {service.toFixed(2)} ₼</p>
+                  )}
 
-                <div className="flex gap-2">
-                  <Button variant="outline" className="h-12 flex-1" onClick={() => setView("choose")} disabled={busy}>
-                    Geri
-                  </Button>
-                  <Button
-                    className="h-12 flex-[2] text-base"
-                    onClick={() => void handlePay()}
-                    disabled={busy || amount <= 0 || needsBank || (view === "Cash" && isFinal && amount < due)}
-                  >
-                    {busy ? "Gözləyin…" : "Ödə"}
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button variant="outline" className="h-12 flex-1" onClick={() => setView("choose")} disabled={busy}>
+                      Geri
+                    </Button>
+                    <Button
+                      className="h-12 flex-[2] text-base"
+                      onClick={() => void handlePay()}
+                      disabled={busy || amount <= 0 || needsBank || (view === "Cash" && isFinal && amount < due)}
+                    >
+                      {busy ? "Gözləyin…" : "Ödə"}
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}
