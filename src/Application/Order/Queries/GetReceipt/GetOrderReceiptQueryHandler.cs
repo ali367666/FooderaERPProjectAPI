@@ -86,6 +86,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
             CashPaidAmount = cash,
             CardPaidAmount = card,
             CreditPaidAmount = credit,
+            CardPayments = CardPaymentsByBank(order, orderPayments),
             PaidAmount = order.PaidAmount,
             ChangeAmount = order.ChangeAmount,
             VatAmount = lines.Sum(x => x.VatAmount),
@@ -123,6 +124,21 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
             PaymentMethod.Credit => (0, 0, order.TotalAmount, "Credit"),
             _ => (0, 0, 0, order.PaymentMethod.ToString()!)
         };
+    }
+
+    private static List<OrderReceiptCardPayment> CardPaymentsByBank(
+        Domain.Entities.Order order, List<Domain.Entities.OrderPayment> payments)
+    {
+        if (payments.Count > 0)
+            return payments
+                .Where(p => p.Method == PaymentMethod.Card)
+                .GroupBy(p => p.BankCounterparty?.Name)
+                .Select(g => new OrderReceiptCardPayment(g.Key, g.Sum(p => p.Amount + (p.ServiceChargeAmount ?? 0))))
+                .ToList();
+
+        return order.IsPaid && order.PaymentMethod == PaymentMethod.Card
+            ? new() { new(order.BankCounterparty?.Name, order.TotalAmount) }
+            : new();
     }
 
     /// <summary>One guest's share: their items at the amounts they paid, then their service charge and payment.</summary>
@@ -215,6 +231,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
             CashPaidAmount = payment.Method == PaymentMethod.Cash ? payment.Amount + service : 0,
             CardPaidAmount = payment.Method == PaymentMethod.Card ? payment.Amount + service : 0,
             CreditPaidAmount = payment.Method == PaymentMethod.Credit ? payment.Amount + service : 0,
+            CardPayments = CardPaymentsByBank(order, new List<Domain.Entities.OrderPayment> { payment }),
             TotalAmount = payment.Amount,
             PaidAmount = payment.ReceivedAmount,
             ChangeAmount = payment.ChangeAmount,

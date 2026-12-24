@@ -34,6 +34,7 @@ public class OrderPaymentRepository : IOrderPaymentRepository
     public async Task<OrderPayment?> GetByIdAsync(int paymentId, int orderId, CancellationToken cancellationToken)
     {
         return await _context.OrderPayments
+            .Include(x => x.BankCounterparty)
             .Include(x => x.Lines)
                 .ThenInclude(l => l.OrderLine)
                     .ThenInclude(l => l.MenuItem)

@@ -42,7 +42,7 @@ import {
   printOrderCancellations,
   submitOrder,
   sendMars,
-  markBillPrinted,
+  // markBillPrinted,
   unlockBill,
   startTimeBasedLine,
   stopTimeBasedLine,
@@ -77,13 +77,14 @@ import {
   type RestaurantTable,
 } from "@/lib/services/restaurant-table-service";
 import { getEmployees, type Employee } from "@/lib/services/employee-service";
-import { getPrinters, printImageToPrinter, type Printer as PrinterProfile } from "@/lib/services/printer-service";
+import { getPrinters, type Printer as PrinterProfile } from "@/lib/services/printer-service";
 import { buttonPrintersFor, monitorReceiptPrinters, receiptPrintersFor } from "@/lib/pos-monitor-printers";
 import { usePrinterChoice } from "@/hooks/use-printer-choice";
-import { canvasToRaster, designFromBranding, renderReceipt } from "@/lib/receipt-render";
+import { designFromBranding } from "@/lib/receipt-render";
+import { printReceiptToPrinter } from "@/lib/print-receipt-to-printer";
 import { ReceiptPreview } from "@/components/receipt-preview";
 import { getPosTerminalContext } from "@/lib/pos-terminal-client";
-import { escPosBarcode, receiptBarcodeValue } from "@/lib/receipt-barcode";
+import { receiptBarcodeValue } from "@/lib/receipt-barcode";
 import { BarcodeSvg } from "@/components/barcode-svg";
 import { getFiscalDevices } from "@/lib/services/fiscal-device-service";
 import { setFiscalMode, useFiscalMode } from "@/lib/pos-fiscal-mode";
@@ -109,7 +110,7 @@ import {
   getCompanySettingsBranding,
   type CompanySettingsBranding,
 } from "@/lib/services/company-settings-service";
-import { confirmDialog } from "@/lib/app-dialog";
+// import { confirmDialog } from "@/lib/app-dialog";
 
 function isWaiterRole(): boolean {
   const roles = getStoredAuthUser()?.roles ?? [];
@@ -609,10 +610,7 @@ export default function PosOrderPage() {
     if (!target) return false;
     setPrintingId(printer.id);
     try {
-      const canvas = await renderReceipt(target, receiptDesign, receiptCategoryName, opts);
-      const trailer = order ? `
-${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
-      await printImageToPrinter(printer.id, canvasToRaster(canvas), trailer);
+      await printReceiptToPrinter(printer.id, order?.id, target, receiptDesign, receiptCategoryName, opts);
       if (!opts?.silent) toast.success(`${printer.name}-ə göndərildi`);
       return true;
     } catch (err) {
@@ -1394,23 +1392,23 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
     router.push("/pos");
   };
 
-  // "Qəbz çap et" is the final print: afterwards the order cannot be edited (only unlocked by a manager).
-  const handlePrintBill = async () => {
-    if (!order || order.lines.length === 0) return;
-    if (!await confirmDialog("Qəbz çap edildikdən sonra sifarişə düzəliş etmək olmaz. Davam edək?")) return;
-    setBusy(true);
-    try {
-      const locked = await markBillPrinted(order.id, true);
-      const r = await getOrderReceipt(order.id, fiscalOn);
-      setReceipt(r);
-      maybeAutoPrint(false);
-      if (locked) await load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Qəbz alına bilmədi");
-    } finally {
-      setBusy(false);
-    }
-  };
+  // Switched off with its button in the action bar: "Qəbz çap et", the final print that locked the order.
+  // const handlePrintBill = async () => {
+  //   if (!order || order.lines.length === 0) return;
+  //   if (!await confirmDialog("Qəbz çap edildikdən sonra sifarişə düzəliş etmək olmaz. Davam edək?")) return;
+  //   setBusy(true);
+  //   try {
+  //     const locked = await markBillPrinted(order.id, true);
+  //     const r = await getOrderReceipt(order.id, fiscalOn);
+  //     setReceipt(r);
+  //     maybeAutoPrint(false);
+  //     if (locked) await load();
+  //   } catch (err) {
+  //     toast.error(err instanceof Error ? err.message : "Qəbz alına bilmədi");
+  //   } finally {
+  //     setBusy(false);
+  //   }
+  // };
 
   // The last payment closed the order: show its receipt and run the "on payment" prints.
   const finishAfterClose = async (paymentId?: number) => {
@@ -2887,6 +2885,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
         {!isPaid && !quickSale && !isStoreMode && canMoveTable && (
           <BarButton icon={ArrowLeftRight} label="Masa dəyiş" disabled={busy} onClick={() => void openMoveTableDialog()} />
         )}
+        {/* Switched off, not needed: the final print that locked the order.
         {!isPaid && !quickSale && canPrintBill && (
           <BarButton
             icon={Printer}
@@ -2895,7 +2894,7 @@ ${escPosBarcode(receiptBarcodeValue(order.id))}` : undefined;
             disabled={order.lines.length === 0 || busy}
             onClick={() => void handlePrintBill()}
           />
-        )}
+        )} */}
         <BarButton icon={LogOut} label="Çıxış" tone="danger" onClick={() => void handleBack()} />
       </footer>
 

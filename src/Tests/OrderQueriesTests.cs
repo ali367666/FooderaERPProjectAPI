@@ -6,6 +6,7 @@ using Application.Order.Dtos.Request;
 using Application.Order.Models;
 using Application.Order.Queries.ExportSalesDocuments;
 using Application.Order.Queries.GetAllOrders;
+using Application.Orders.Dtos;
 using Application.Orders.Queries.GetAll;
 using Application.Orders.Queries.GetReceipt;
 using Application.Order.Queries.GetSalesDocuments;
@@ -409,6 +410,32 @@ public class OrderQueriesTests
         Assert.Equal(("R-9", "Card", 0m, 40m), (single.ReceiptNumber, single.PaymentMethod, single.CashPaidAmount, single.CardPaidAmount));
         Assert.Equal(("Mixed", 8m, 13m), (mixed.PaymentMethod, mixed.CashPaidAmount, mixed.CardPaidAmount));
         Assert.Equal(20m, mixed.GrandTotal);
+    }
+
+    [Fact]
+    public async Task The_receipt_names_the_bank_of_each_card_payment()
+    {
+        _db.Counterparties.AddRange(
+            new Counterparty { Id = 71, CompanyId = 1, Name = "ABB", IsBank = true, CategoryId = 1 },
+            new Counterparty { Id = 72, CompanyId = 1, Name = "Kapital Bank", IsBank = true, CategoryId = 1 });
+        _db.SaveChanges();
+        AddOrder(1, 1, OrderStatus.Paid, paid: true, total: 40m, paidAt: NoonUtc, method: PaymentMethod.Card, lines: new[] { L(1, 4, 10m) });
+        _db.Orders.Single(o => o.Id == 1).BankCounterpartyId = 71;
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+        AddOrder(2, 1, OrderStatus.Paid, paid: true, total: 30m, paidAt: NoonUtc, lines: new[] { L(1, 3, 10m) });
+        Pay(1, 2, PaymentMethod.Cash, 5m, 0m);
+        Pay(2, 2, PaymentMethod.Card, 10m, 1m, bank: 71);
+        Pay(3, 2, PaymentMethod.Card, 14m, 0m, bank: 72);
+
+        var single = await Receipt().Handle(new GetOrderReceiptQuery(1), default);
+        var mixed = await Receipt().Handle(new GetOrderReceiptQuery(2), default);
+        _db.ChangeTracker.Clear();
+        var share = await Receipt().Handle(new GetOrderReceiptQuery(2, PaymentId: 3), default);
+
+        Assert.Equal(new OrderReceiptCardPayment[] { new("ABB", 40m) }, single.CardPayments);
+        Assert.Equal(new OrderReceiptCardPayment[] { new("ABB", 11m), new("Kapital Bank", 14m) }, mixed.CardPayments);
+        Assert.Equal(new OrderReceiptCardPayment[] { new("Kapital Bank", 14m) }, share.CardPayments);
     }
 
     [Fact]

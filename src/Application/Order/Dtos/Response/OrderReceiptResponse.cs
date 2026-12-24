@@ -41,5 +41,8 @@ public class OrderReceiptResponse
     public decimal CardPaidAmount { get; set; }
     public decimal CreditPaidAmount { get; set; }
 
+    /// <summary>The card part split by the bank it went through; the name is null when none was recorded.</summary>
+    public List<OrderReceiptCardPayment> CardPayments { get; set; } = new();
+
     public List<OrderReceiptLineResponse> Lines { get; set; } = new();
 }

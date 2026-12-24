@@ -80,6 +80,8 @@ export type OrderReceiptDto = {
   cashPaidAmount: number;
   cardPaidAmount: number;
   creditPaidAmount: number;
+  /** The card part by the bank it went through; no name when none was recorded. */
+  cardPayments?: { bankName: string | null; amount: number }[];
 };
 
 export type OrderDto = {
@@ -422,6 +424,10 @@ function normalizeReceipt(raw: unknown): OrderReceiptDto | null {
     cashPaidAmount: Number(pick(o, "cashPaidAmount", "CashPaidAmount") ?? 0),
     cardPaidAmount: Number(pick(o, "cardPaidAmount", "CardPaidAmount") ?? 0),
     creditPaidAmount: Number(pick(o, "creditPaidAmount", "CreditPaidAmount") ?? 0),
+    cardPayments: (pick<Record<string, unknown>[]>(o, "cardPayments", "CardPayments") ?? []).map((c) => ({
+      bankName: (pick(c, "bankName", "BankName") as string | null | undefined) || null,
+      amount: Number(pick(c, "amount", "Amount") ?? 0),
+    })),
   };
 }
 

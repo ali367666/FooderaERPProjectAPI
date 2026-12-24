@@ -331,12 +331,11 @@ describe("the bill", () => {
     expect(screen.queryByText("24.00 ₼")).toBeNull();
   });
 
-  it("is not printed, and the order not locked, unless that is confirmed", async () => {
+  it("has the guest's pre-check but not the final print that locked the order", async () => {
     access.permissions.add("Pos.PrintReceipt");
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     await open();
-    await press("Qəbz çap et");
-    expect(orders.markBillPrinted).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Müştəri qəbzi" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Qəbz çap et" })).toBeNull();
   });
 
   it("says what is left after part of it is paid", async () => {

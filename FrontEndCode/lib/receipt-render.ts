@@ -387,7 +387,10 @@ export async function renderReceipt(
   if (design.showPaymentMethod && receipt.paidAt) {
     // Under the grand total: how much was paid in cash and how much by card.
     if (receipt.cashPaidAmount > 0) leftRight("Nağd ödəniş", money(receipt.cashPaidAmount), fs);
-    if (receipt.cardPaidAmount > 0) leftRight("Kart ödəniş", money(receipt.cardPaidAmount), fs);
+    if (receipt.cardPaidAmount > 0) {
+      const cards = receipt.cardPayments?.length ? receipt.cardPayments : [{ bankName: null, amount: receipt.cardPaidAmount }];
+      for (const card of cards) leftRight(`Kart ödəniş${card.bankName ? ` (${card.bankName})` : ""}`, money(card.amount), fs);
+    }
     if (receipt.creditPaidAmount > 0) leftRight("Borc (nisyə)", money(receipt.creditPaidAmount), fs);
     leftRight("Kassa", receipt.isFiscal ? "Fiskal (vergi kassası)" : "Adi kassa", small);
     // Paid through the fiscal lamp but the register did not confirm it: the guest must not take this for a fiscal receipt.

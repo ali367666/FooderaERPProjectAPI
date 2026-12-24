@@ -4,7 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Printer, Search, Trash2 } from "lucide-react";
 import { BarcodeSvg } from "@/components/barcode-svg";
-import { serviceChargeLabel } from "@/lib/order-totals";
+import { ReceiptPreview } from "@/components/receipt-preview";
+import { usePrinterChoice } from "@/hooks/use-printer-choice";
+import { receiptPrintersFor } from "@/lib/pos-monitor-printers";
+import { printReceiptToPrinter } from "@/lib/print-receipt-to-printer";
+import { designFromBranding, type ReceiptDesign } from "@/lib/receipt-render";
+import { getCompanySettingsBranding } from "@/lib/services/company-settings-service";
+import { getMenuCategories } from "@/lib/services/menu-category-service";
+import { getPrinters } from "@/lib/services/printer-service";
 import { receiptBarcodeValue } from "@/lib/receipt-barcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +36,13 @@ import { PosEmpty, PosPage, PosPageLoading, PosTileGrid, posTileClass } from "@/
 import { PosDateRangeFilter, formatRange, todayRange, type PosDateRange } from "@/components/pos/pos-date-range-filter";
 import { confirmDialog } from "@/lib/app-dialog";
 
+type ViewedReceipt = {
+  orderId: number;
+  receipt: OrderReceiptDto;
+  design: ReceiptDesign;
+  categoryName: (id: number | null | undefined) => string;
+};
+
 export default function PosOrderHistoryPage() {
   const [terminal, setTerminal] = useState<PosTerminalContext | null | undefined>(undefined);
   const [orders, setOrders] = useState<ReceiptListItemDto[]>([]);
@@ -36,8 +50,9 @@ export default function PosOrderHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [range, setRange] = useState<PosDateRange>(todayRange);
-  const [receipt, setReceipt] = useState<OrderReceiptDto | null>(null);
-  const [receiptOrderId, setReceiptOrderId] = useState<number | null>(null);
+  const [viewed, setViewed] = useState<ViewedReceipt | null>(null);
+  const [printing, setPrinting] = useState(false);
+  const { choosePrinter, printerChoiceDialog } = usePrinterChoice();
   const [busyId, setBusyId] = useState<number | null>(null);
   const loadSeq = useRef(0);
 
@@ -94,12 +109,42 @@ export default function PosOrderHistoryPage() {
   }, [orders, search]);
 
   const handleView = async (order: ReceiptListItemDto) => {
+    if (!terminal) return;
     try {
-      const r = await getOrderReceipt(order.id);
-      setReceiptOrderId(order.id);
-      setReceipt(r);
+      const [receipt, branding, categories] = await Promise.all([
+        getOrderReceipt(order.id),
+        getCompanySettingsBranding(terminal.companyId).catch(() => null),
+        getMenuCategories().catch(() => []),
+      ]);
+      setViewed({
+        orderId: order.id,
+        receipt,
+        design: designFromBranding(branding),
+        categoryName: (id) => (id == null ? "" : categories.find((c) => c.id === id)?.name ?? ""),
+      });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Qəbz yüklənmədi");
+    }
+  };
+
+  // Straight out of the till's receipt printer, the same receipt as at payment; the browser's print window never opens.
+  const handlePrint = async () => {
+    if (!viewed || !terminal?.restaurantId || printing) return;
+    setPrinting(true);
+    try {
+      const choices = receiptPrintersFor(await getPrinters(terminal.restaurantId), terminal.restaurantId);
+      if (choices.length === 0) {
+        toast.error("Çek çıxarmaq üçün aktiv printer tapılmadı.");
+        return;
+      }
+      const printer = await choosePrinter(choices);
+      if (!printer) return;
+      await printReceiptToPrinter(printer.id, viewed.orderId, viewed.receipt, viewed.design, viewed.categoryName);
+      toast.success(`${printer.name}-ə göndərildi`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Printerə qoşulmaq mümkün olmadı");
+    } finally {
+      setPrinting(false);
     }
   };
 
@@ -173,76 +218,33 @@ export default function PosOrderHistoryPage() {
         ))}
       </PosTileGrid>}
 
-      <Dialog open={receipt !== null} onOpenChange={(o) => !o && setReceipt(null)}>
-        <DialogContent className="sm:max-w-sm">
-          <div id="history-receipt-print-area">
-            <DialogHeader>
-              <DialogTitle>Qəbz #{receipt?.receiptNumber}</DialogTitle>
-              <DialogDescription>
-                {receipt?.restaurantName} — {receipt?.tableName}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-1 text-sm">
-              {receipt?.lines.map((line, i) => (
-                <div key={i} className="flex justify-between">
-                  <span>{line.quantity} × {line.menuItemName}</span>
-                  <span>{line.lineTotal.toFixed(2)} ₼</span>
-                </div>
-              ))}
-              <div className="mt-2 border-t pt-2 font-semibold">
-                <div className="flex justify-between">
-                  <span>Cəm</span>
-                  <span>{receipt?.totalAmount.toFixed(2)} ₼</span>
-                </div>
-                {receipt && receipt.discountAmount > 0 && (
-                  <div className="flex justify-between font-normal">
-                    <span>Endirim</span>
-                    <span>−{receipt.discountAmount.toFixed(2)} ₼</span>
-                  </div>
-                )}
-                {receipt && receipt.serviceChargeAmount > 0 && (
-                  <div className="flex justify-between font-normal">
-                    <span>{serviceChargeLabel(receipt.serviceChargePercent)}</span>
-                    <span>{receipt.serviceChargeAmount.toFixed(2)} ₼</span>
-                  </div>
-                )}
-                {receipt && receipt.tableRentalAmount > 0 && (
-                  <div className="flex justify-between font-normal">
-                    <span>Masa icarəsi</span>
-                    <span>{receipt.tableRentalAmount.toFixed(2)} ₼</span>
-                  </div>
-                )}
-                {receipt && receipt.grandTotal !== receipt.totalAmount && (
-                  <div className="flex justify-between">
-                    <span>Yekun</span>
-                    <span>{receipt.grandTotal.toFixed(2)} ₼</span>
-                  </div>
-                )}
+      <Dialog open={viewed !== null} onOpenChange={(o) => !o && setViewed(null)}>
+        <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Qəbz #{viewed?.receipt.receiptNumber}</DialogTitle>
+            <DialogDescription>
+              {viewed?.receipt.restaurantName} — {viewed?.receipt.tableName}
+            </DialogDescription>
+          </DialogHeader>
+          {viewed && (
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <ReceiptPreview receipt={viewed.receipt} design={viewed.design} categoryName={viewed.categoryName} />
+              <div className="mt-3 flex justify-center">
+                <BarcodeSvg value={receiptBarcodeValue(viewed.orderId)} height={40} />
               </div>
-              {receiptOrderId != null && (
-                <div className="mt-3 flex justify-center">
-                  <BarcodeSvg value={receiptBarcodeValue(receiptOrderId)} height={40} />
-                </div>
-              )}
             </div>
-          </div>
+          )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => window.print()}>
+            <Button variant="outline" disabled={printing} onClick={() => void handlePrint()}>
               <Printer className="mr-2 h-4 w-4" />
               Çap et
             </Button>
-            <Button onClick={() => setReceipt(null)}>Bağla</Button>
+            <Button onClick={() => setViewed(null)}>Bağla</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <style>{`
-        @media print {
-          body * { visibility: hidden; }
-          #history-receipt-print-area, #history-receipt-print-area * { visibility: visible; }
-          #history-receipt-print-area { position: fixed; top: 0; left: 0; width: 100%; padding: 16px; }
-        }
-      `}</style>
+      {printerChoiceDialog}
     </PosPage>
   );
 }

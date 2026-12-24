@@ -84,6 +84,18 @@ describe("receipt content", () => {
   });
 });
 
+describe("card payments", () => {
+  const paid = { paidAt: "2026-01-01T11:00:00", paymentMethod: "Card", cardPaidAmount: 25 };
+  const branding = { receiptShowPaymentMethod: true };
+  it("names the bank of each card with its amount", async () => {
+    const text = await print(receipt({ ...paid, cardPayments: [{ bankName: "ABB", amount: 11 }, { bankName: "Kapital Bank", amount: 14 }] }), branding);
+    expect(text).toEqual(expect.arrayContaining(["Kart ödəniş (ABB)", "11.00 ₼", "Kart ödəniş (Kapital Bank)", "14.00 ₼"]));
+  });
+  it("still shows the card sum when no bank is known", async () => {
+    expect(await print(receipt(paid), branding)).toEqual(expect.arrayContaining(["Kart ödəniş", "25.00 ₼"]));
+  });
+});
+
 describe("canvasToRaster", () => {
   it("packs dark pixels as ones, most significant bit first", () => {
     pixels = new Uint8ClampedArray(8 * 4).fill(255);

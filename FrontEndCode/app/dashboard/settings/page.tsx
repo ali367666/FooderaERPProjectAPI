@@ -282,6 +282,7 @@ const PREVIEW_RECEIPT: OrderReceiptDto = {
   fiscalReceiptNo: null,
   cashPaidAmount: 20,
   cardPaidAmount: 18.25,
+  cardPayments: [{ bankName: "Kapital Bank", amount: 18.25 }],
   creditPaidAmount: 0,
 };
 
