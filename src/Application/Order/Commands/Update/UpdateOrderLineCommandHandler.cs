@@ -209,10 +209,24 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
         var previousQuantity = line.Quantity;
         var newQuantity = request.Request.Quantity;
 
+        // Without Pos.EditProductInSale a confirmed line can only get more of itself; anything else about it stays.
+        var onlyMore = !_currentUserService.HasPermission(Domain.Constants.AppPermissions.PosEditProductInSale)
+            && OrderLineConfirmation.IsConfirmed(order, line);
+        if (onlyMore && (newQuantity <= previousQuantity
+                || line.ParentLineId is not null || line.MenuItem.IsTimeBased || OrderLinePricing.IsWeightBased(line.MenuItem.UnitId)
+                || (request.Request.Note is { } typed && typed.Trim() != (line.Note ?? ""))
+                || !string.IsNullOrWhiteSpace(request.Request.Status)
+                || request.Request.PriceType.HasValue
+                || (request.Request.IsGift.HasValue && request.Request.IsGift.Value != line.IsGift)
+                || (request.Request.DiscountAmount.HasValue && request.Request.DiscountAmount.Value != line.DiscountAmount)))
+            throw new BadRequestException("Təsdiqlənmiş məhsulu dəyişmək üçün icazəniz yoxdur, yalnız miqdarını artıra bilərsiniz.");
+
         // Once the kitchen started on a line the quantity can only go up: lowering it would leave food made but not billed
         // (removing the line is blocked for the same reason).
         if (newQuantity < previousQuantity
-            && line.Status is OrderLineStatus.InPreparation or OrderLineStatus.Ready or OrderLineStatus.Served)
+            && (line.Status is OrderLineStatus.InPreparation or OrderLineStatus.Served
+                || (line.Status == OrderLineStatus.Ready && line.PreparationType != PreparationType.None))
+            && ((await _companySettingsRepository.GetByCompanyIdAsync(companyId, cancellationToken))?.KitchenApprovalRequired ?? true))
             throw new BadRequestException("Bu məhsul artıq hazırlanmağa başlayıb, miqdarı azaltmaq olmaz.");
 
         // Taking some of what the kitchen already has is a cancellation: it needs a reason, goes to the cancellations report,
@@ -250,7 +264,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
         var extraQuantity = 0;
         if (parentLine is null && newQuantity > previousQuantity
             && !line.MenuItem.IsTimeBased && !OrderLinePricing.IsWeightBased(line.MenuItem.UnitId)
-            && (IsAtKitchen(line) || order.Lines.Any(x => x.ParentLineId == line.Id && IsAtKitchen(x))))
+            && (onlyMore || IsAtKitchen(line) || order.Lines.Any(x => x.ParentLineId == line.Id && IsAtKitchen(x))))
         {
             extraQuantity = newQuantity - previousQuantity;
             newQuantity = previousQuantity;
@@ -518,6 +532,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
                 LineTotal = x.LineTotal,
                 HoldUntilUtc = x.HoldUntilUtc,
                 KitchenPrintedAt = x.KitchenPrintedAt,
+                ConfirmedAt = x.ConfirmedAt,
                 TimeBasedStartedAt = x.TimeBasedStartedAt,
                 TimeBasedStoppedAt = x.TimeBasedStoppedAt,
                 IsTimeBased = x.MenuItem.IsTimeBased,

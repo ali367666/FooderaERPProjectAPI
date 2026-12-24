@@ -53,7 +53,7 @@ public class OrderPolicyBehavior<TRequest, TResponse> : IPipelineBehavior<TReque
         if (settings is null)
             return await next();
 
-        if (isCancel && !settings.WaiterCanCancel && _currentUserService.IsInRole(AppRoles.Waiter))
+        if (isCancel && !settings.WaiterCanCancel && (_currentUserService.IsInRole(AppRoles.Waiter) || _currentUserService.IsInRole(AppRoles.Ofisiant)))
             throw new BadRequestException("Ofisiant məhsulu silə və ya sifarişi ləğv edə bilməz — menecerə müraciət edin.");
 
         if (request is PayOrderCommand pay

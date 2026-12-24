@@ -110,6 +110,7 @@ public class SetOrderCounterpartyCommandHandler : IRequestHandler<SetOrderCounte
                 LineTotal = x.LineTotal,
                 HoldUntilUtc = x.HoldUntilUtc,
                 KitchenPrintedAt = x.KitchenPrintedAt,
+                ConfirmedAt = x.ConfirmedAt,
                 TimeBasedStartedAt = x.TimeBasedStartedAt,
                 TimeBasedStoppedAt = x.TimeBasedStoppedAt,
                 IsTimeBased = x.MenuItem.IsTimeBased,

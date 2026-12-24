@@ -6,6 +6,7 @@ using Domain.Constants;
 using Domain.Entities;
 using Domain.Enums;
 using Infrastructure.Persistence.Context;
+using Infrastructure.Persistence.Seeds;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
@@ -1099,9 +1100,8 @@ public class IdentityAdminService : IIdentityAdminService
         if (alreadyProvisioned)
             return;
 
-        // Only the Admin template is auto-cloned for a new company — the tenant's own Admin
-        // creates whatever additional roles (Waiter, Kitchen, ...) their business actually needs
-        // from the Roles screen, instead of the platform pre-creating a fixed set for everyone.
+        // The Admin template is cloned for every new company; a restaurant also gets its waiter and cashier.
+        // Any further role the tenant creates itself on the Roles screen.
         var templates = await _roleManager.Roles
             .Where(r => r.CompanyId == null && r.NormalizedName == AppRoles.Admin.ToUpperInvariant())
             .ToListAsync(cancellationToken);
@@ -1125,6 +1125,31 @@ public class IdentityAdminService : IIdentityAdminService
 
             await SyncRolePermissionClaimsAsync(clone, cancellationToken);
             await RolePositionSync.EnsureForRoleAsync(_db, companyId, clone, cancellationToken);
+        }
+
+        // A company with no settings yet is a restaurant.
+        var isStore = await _db.CompanySettings.AsNoTracking()
+            .AnyAsync(x => x.CompanyId == companyId && x.ModuleDataSecimi, cancellationToken);
+        if (!isStore)
+            await CreateRestaurantStaffRolesAsync(companyId, cancellationToken);
+    }
+
+    private async Task CreateRestaurantStaffRolesAsync(int companyId, CancellationToken cancellationToken)
+    {
+        foreach (var (name, permissions) in RestaurantStaffRoles.Permissions)
+        {
+            var role = new AppRole { Name = name, NormalizedName = name.ToUpperInvariant(), CompanyId = companyId };
+            await CreateRoleDirectAsync(role, cancellationToken);
+
+            var permissionIds = await _db.Permissions
+                .Where(x => permissions.Contains(x.Name))
+                .Select(x => x.Id)
+                .ToListAsync(cancellationToken);
+            _db.RolePermissions.AddRange(permissionIds.Select(id => new RolePermission { RoleId = role.Id, PermissionId = id }));
+            await _db.SaveChangesAsync(cancellationToken);
+
+            await SyncRolePermissionClaimsAsync(role, cancellationToken);
+            await RolePositionSync.EnsureForRoleAsync(_db, companyId, role, cancellationToken);
         }
     }
 

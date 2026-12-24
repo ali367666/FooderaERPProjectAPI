@@ -25,6 +25,7 @@ public class DeleteOrderTests
     {
         _user.CompanyId.Returns(1);
         _user.UserId.Returns(5);
+        _user.HasPermission(Domain.Constants.AppPermissions.PosDeleteProductInSale).Returns(true);
     }
 
     private static OrderLine Line(int id, decimal total, OrderLineStatus status = OrderLineStatus.Pending, DateTime? kitchenAt = null, int? parent = null)
@@ -42,7 +43,8 @@ public class DeleteOrderTests
         => new(_orders, _user, _audit, _cancellations, _stock, NullLogger<DeleteOrderCommandHandler>.Instance);
 
     private DeleteOrderLineCommandHandler LineDeleter()
-        => new(_lines, _orders, _stock, _user, _audit, _cancellations, NullLogger<DeleteOrderLineCommandHandler>.Instance);
+        => new(_lines, _orders, _stock, _user, _audit, _cancellations, NullLogger<DeleteOrderLineCommandHandler>.Instance,
+            Substitute.For<ICompanySettingsRepository>());
 
     // ---- whole order ----
 

@@ -485,8 +485,10 @@ public class IdentityAdminServiceTests
         await _service.CloneDefaultRolesForCompanyAsync(Other);
         await _service.CloneDefaultRolesForCompanyAsync(Other);
 
-        var clone = Assert.Single(_db.Roles.Where(r => r.CompanyId == Other));
-        Assert.Equal(AppRoles.Admin, clone.Name);
+        // A restaurant also gets its waiter and cashier, once.
+        Assert.Equal(new[] { AppRoles.Admin, AppRoles.Kassir, AppRoles.Ofisiant },
+            _db.Roles.Where(r => r.CompanyId == Other).Select(r => r.Name).OrderBy(n => n).ToList());
+        var clone = Assert.Single(_db.Roles.Where(r => r.CompanyId == Other && r.Name == AppRoles.Admin));
         Assert.Equal(new[] { permission.Id }, _db.RolePermissions.Where(x => x.RoleId == clone.Id).Select(x => x.PermissionId).ToList());
         Assert.Equal(new[] { permission.Name }, _db.RoleClaims.Where(c => c.RoleId == clone.Id).Select(c => c.ClaimValue).ToList());
     }

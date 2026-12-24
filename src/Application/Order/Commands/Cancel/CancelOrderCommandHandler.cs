@@ -15,13 +15,16 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand, Ord
     private readonly ICurrentUserService _currentUserService;
     private readonly IOrderCancellationRepository _cancellationRepository;
     private readonly IRecipeStockDeductionService _recipeStockDeductionService;
+    private readonly ICompanySettingsRepository _settingsRepository;
 
     public CancelOrderCommandHandler(
         IOrderRepository orderRepository,
         ICurrentUserService currentUserService,
         IOrderCancellationRepository cancellationRepository,
-        IRecipeStockDeductionService recipeStockDeductionService)
+        IRecipeStockDeductionService recipeStockDeductionService,
+        ICompanySettingsRepository settingsRepository)
     {
+        _settingsRepository = settingsRepository;
         _orderRepository = orderRepository;
         _currentUserService = currentUserService;
         _cancellationRepository = cancellationRepository;
@@ -39,8 +42,12 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand, Ord
 
         OrderGuards.EnsureNotBillLocked(order);
 
-        if (order.Status is OrderStatus.InPreparation or OrderStatus.Ready or OrderStatus.Served
-            or OrderStatus.Paid or OrderStatus.Cancelled)
+        if (order.Status is OrderStatus.Paid or OrderStatus.Cancelled)
+            throw new BadRequestException("Ödənilmiş və ya ləğv edilmiş sifarişi ləğv etmək olmaz.");
+
+        // Where the kitchen screen is not used, nobody there "starts" an order, so its state holds nothing back.
+        var kitchenRequired = (await _settingsRepository.GetByCompanyIdAsync(companyId, cancellationToken))?.KitchenApprovalRequired ?? true;
+        if (kitchenRequired && order.Status is OrderStatus.InPreparation or OrderStatus.Ready or OrderStatus.Served)
             throw new BadRequestException("Yalnız hələ hazırlanmağa başlamayan sifarişlər ləğv edilə bilər.");
 
         if (order.ProcessedByUserId.HasValue && order.ProcessedByUserId != userId)
@@ -124,6 +131,7 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand, Ord
                 LineTotal = x.LineTotal,
                 HoldUntilUtc = x.HoldUntilUtc,
                 KitchenPrintedAt = x.KitchenPrintedAt,
+                ConfirmedAt = x.ConfirmedAt,
                 TimeBasedStartedAt = x.TimeBasedStartedAt,
                 TimeBasedStoppedAt = x.TimeBasedStoppedAt,
                 IsTimeBased = x.MenuItem.IsTimeBased,

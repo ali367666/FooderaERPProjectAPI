@@ -33,6 +33,7 @@ public class UpdateOrderLineTests
     {
         _user.CompanyId.Returns(1);
         _user.UserId.Returns(5);
+        Allow(Domain.Constants.AppPermissions.PosEditProductInSale);
         _line = new OrderLine { Id = 1, OrderId = 10, MenuItemId = 100, MenuItem = _menu, Quantity = 2, UnitPrice = 10, LineTotal = 20, Status = OrderLineStatus.Pending };
         _other = new OrderLine { Id = 2, OrderId = 10, MenuItemId = 101, MenuItem = new MenuItem { Id = 101, Name = "Tea" }, Quantity = 1, UnitPrice = 5, LineTotal = 5, Status = OrderLineStatus.Pending };
         _order = new Order { Id = 10, CompanyId = 1, Status = OrderStatus.Open, TotalAmount = 25 };

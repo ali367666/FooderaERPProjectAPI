@@ -21,6 +21,7 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
     private readonly IAuditLogService _auditLogService;
     private readonly IOrderCancellationRepository _cancellationRepository;
     private readonly ILogger<DeleteOrderLineCommandHandler> _logger;
+    private readonly ICompanySettingsRepository _settingsRepository;
 
     public DeleteOrderLineCommandHandler(
         IOrderLineRepository orderLineRepository,
@@ -29,8 +30,10 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
         ICurrentUserService currentUserService,
         IAuditLogService auditLogService,
         IOrderCancellationRepository cancellationRepository,
-        ILogger<DeleteOrderLineCommandHandler> logger)
+        ILogger<DeleteOrderLineCommandHandler> logger,
+        ICompanySettingsRepository settingsRepository)
     {
+        _settingsRepository = settingsRepository;
         _orderLineRepository = orderLineRepository;
         _orderRepository = orderRepository;
         _recipeStockDeductionService = recipeStockDeductionService;
@@ -89,7 +92,15 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
 
         OrderGuards.EnsureNotBillLocked(order);
 
-        if (line.Status is OrderLineStatus.InPreparation or OrderLineStatus.Ready or OrderLineStatus.Served)
+        if (!_currentUserService.HasPermission(Domain.Constants.AppPermissions.PosDeleteProductInSale)
+            && OrderLineConfirmation.IsConfirmed(order, line))
+            throw new BadRequestException("Təsdiqlənmiş məhsulu silmək üçün icazəniz yoxdur.");
+
+        // A ready-made product (a cola) is "ready" from the start: that is no work the kitchen did.
+        var kitchenRequired = (await _settingsRepository.GetByCompanyIdAsync(companyId, cancellationToken))?.KitchenApprovalRequired ?? true;
+        if (kitchenRequired
+            && (line.Status is OrderLineStatus.InPreparation or OrderLineStatus.Served
+                || (line.Status == OrderLineStatus.Ready && line.PreparationType != PreparationType.None)))
         {
             _logger.LogWarning(
                 "OrderLine silinmədi. Məhsul artıq hazırlanmağa başlayıb. OrderLineId: {OrderLineId}, Status: {Status}",
@@ -101,7 +112,10 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
 
         // Every removal lands in the cancellations report. A product already sent to the kitchen
         // needs a reason; one removed before that (a mis-tap) is logged without asking.
-        var beforeKitchen = line.KitchenPrintedAt is null;
+        // A set reached the kitchen when any part of it did: its stations are told part by part.
+        var sentParts = order.Lines.DistinctBy(x => x.Id)
+            .Where(x => x.ParentLineId == line.Id && x.KitchenPrintedAt is not null).ToList();
+        var beforeKitchen = line.KitchenPrintedAt is null && sentParts.Count == 0;
         var reason = OrderCancellations.Clean(request.Reason);
         if (reason is null && !beforeKitchen)
             throw new BadRequestException("Mətbəxə göndərilmiş məhsulu silmək üçün ləğv səbəbi seçin.");
@@ -109,6 +123,10 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
             OrderCancellations.ForLine(order, line, reason ?? OrderCancellations.RemovedBeforeKitchenReason,
                 request.Note, beforeKitchen, _currentUserService.UserId),
             cancellationToken);
+        foreach (var part in sentParts)
+            await _cancellationRepository.AddAsync(
+                OrderCancellations.ForSetPart(order, line, part, reason!, request.Note, _currentUserService.UserId),
+                cancellationToken);
 
         var oldOrderLineValues = JsonSerializer.Serialize(new
         {
@@ -271,6 +289,7 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
                 LineTotal = x.LineTotal,
                 HoldUntilUtc = x.HoldUntilUtc,
                 KitchenPrintedAt = x.KitchenPrintedAt,
+                ConfirmedAt = x.ConfirmedAt,
                 TimeBasedStartedAt = x.TimeBasedStartedAt,
                 TimeBasedStoppedAt = x.TimeBasedStoppedAt,
                 IsTimeBased = x.MenuItem.IsTimeBased,

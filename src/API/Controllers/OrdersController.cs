@@ -159,7 +159,7 @@ public class OrdersController : ControllerBase
         var result = await _mediator.Send(new AddOrderLineCommand(request));
         return Ok(result);
     }
-    [Authorize(Policy = AppPermissions.PosEditProductInSale)]
+    [Authorize(Policy = API.Extensions.AuthorizationExtensions.LineEditPolicy)]
     [HttpPut("lines")]
     public async Task<ActionResult<OrderResponse>> UpdateLine([FromBody] UpdateOrderLineRequest request)
     {
@@ -201,7 +201,7 @@ public class OrdersController : ControllerBase
         var result = await _mediator.Send(new StopTimeBasedLineCommand(id));
         return Ok(result);
     }
-    [Authorize(Policy = AppPermissions.PosDeleteProductInSale)]
+    [Authorize(Policy = API.Extensions.AuthorizationExtensions.LineRemovePolicy)]
     [HttpDelete("lines/{id}")]
     public async Task<ActionResult<OrderResponse>> DeleteLine(int id, [FromQuery] string? reason, [FromQuery] string? note)
     {

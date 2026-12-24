@@ -35,7 +35,7 @@ public class OrderCancellationRepository : IOrderCancellationRepository
     public Task<List<OrderCancellation>> GetUnprintedAfterKitchenAsync(int orderId, int companyId, CancellationToken cancellationToken) =>
         _context.OrderCancellations
             .Where(x => x.OrderId == orderId && x.CompanyId == companyId
-                && !x.IsWholeOrder && !x.BeforeKitchen && x.PrintedAtUtc == null)
+                && !x.BeforeKitchen && x.PrintedAtUtc == null)
             .OrderBy(x => x.Id)
             .ToListAsync(cancellationToken);
 

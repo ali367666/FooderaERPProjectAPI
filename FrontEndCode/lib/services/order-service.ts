@@ -19,6 +19,8 @@ export type OrderLineDto = {
   parentLineId: number | null;
   holdUntilUtc: string | null;
   kitchenPrintedAt: string | null;
+  /** Set once the order was confirmed with this line on it. */
+  confirmedAt: string | null;
   timeBasedStartedAt: string | null;
   timeBasedStoppedAt: string | null;
   isTimeBased: boolean;
@@ -282,6 +284,7 @@ function normalizeOrder(raw: unknown): OrderDto | null {
           })(),
           holdUntilUtc: (pick(l, "holdUntilUtc", "HoldUntilUtc") as string | null | undefined) ?? null,
           kitchenPrintedAt: (pick(l, "kitchenPrintedAt", "KitchenPrintedAt") as string | null | undefined) ?? null,
+          confirmedAt: (pick(l, "confirmedAt", "ConfirmedAt") as string | null | undefined) ?? null,
           timeBasedStartedAt:
             (pick(l, "timeBasedStartedAt", "TimeBasedStartedAt") as string | null | undefined) ?? null,
           timeBasedStoppedAt:

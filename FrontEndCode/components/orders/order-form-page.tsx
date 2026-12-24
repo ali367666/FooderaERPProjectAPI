@@ -166,7 +166,9 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
       return;
     }
 
-    const data = await getEmployeesByPosition("Waiter", effectiveSelectedCompanyId);
+    const data = (
+      await Promise.all(["Waiter", "Ofisiant"].map((name) => getEmployeesByPosition(name, effectiveSelectedCompanyId)))
+    ).flat();
     setWaiters(data);
   }, [effectiveSelectedCompanyId]);
 

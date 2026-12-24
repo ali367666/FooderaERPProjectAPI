@@ -864,7 +864,13 @@ export default function UsersPage() {
                 id="u-role"
                 className={selectClass + " mt-1"}
                 value={String(selectedRoleIds.find((id) => roles.some((r) => r.id === id)) ?? "")}
-                onChange={(e) => setSelectedRoleIds(e.target.value ? [Number(e.target.value)] : [])}
+                onChange={(e) => {
+                  const id = Number(e.target.value);
+                  setSelectedRoleIds(e.target.value ? [id] : []);
+                  // A new waiter or cashier signs in to the POS, not the admin panel; still changeable above.
+                  const name = roles.find((r) => r.id === id)?.name;
+                  if (editingId === null && (name === "Ofisiant" || name === "Kassir")) setCanAccessAdminPanel(false);
+                }}
                 disabled={rolesLoading}
               >
                 <option value="">{rolesLoading ? "Yüklənir…" : roles.length === 0 ? "Rol tapılmadı" : "Rol seçin"}</option>

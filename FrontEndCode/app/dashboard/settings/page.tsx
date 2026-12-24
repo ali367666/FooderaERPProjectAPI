@@ -377,7 +377,13 @@ export default function SettingsPage() {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={value} alt="" className="h-16 w-auto rounded border bg-muted object-contain" />
       )}
+      {value && (
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs text-destructive" onClick={() => update(key, null)}>
+          Şəkli sil
+        </Button>
+      )}
       <Input
+        key={value ?? "empty"}
         type="file"
         accept="image/png,image/jpeg,image/webp,image/svg+xml"
         disabled={uploadingField === key}

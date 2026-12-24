@@ -59,11 +59,33 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
         if (cashier is not null && !cashier.IsActive)
             cashier = null;
 
-        var targets = new Dictionary<int, (Domain.Entities.Printer Printer, List<Domain.Entities.OrderCancellation> Items)>();
-        var routes = new Dictionary<int, List<int>>();
-        foreach (var item in pending)
+        // A whole cancelled order is one record: its slip names every product the kitchen was given.
+        var source = new Dictionary<Domain.Entities.OrderCancellation, Domain.Entities.OrderCancellation>();
+        foreach (var record in pending)
         {
-            routes[item.Id] = new List<int>();
+            if (!record.IsWholeOrder)
+            {
+                source[record] = record;
+                continue;
+            }
+
+            var all = order.Lines.DistinctBy(x => x.Id).ToList();
+            foreach (var line in all.Where(x => x.KitchenPrintedAt != null).OrderBy(x => x.Id))
+            {
+                var set = line.ParentLineId is int parentId ? all.FirstOrDefault(x => x.Id == parentId) : null;
+                var product = set is null
+                    ? OrderCancellations.ForLine(order, line, record.Reason, record.Note, beforeKitchen: false, userId: null)
+                    : OrderCancellations.ForSetPart(order, set, line, record.Reason, record.Note, userId: null);
+                product.CancelledByName = record.CancelledByName;
+                source[product] = record;
+            }
+        }
+
+        var targets = new Dictionary<int, (Domain.Entities.Printer Printer, List<Domain.Entities.OrderCancellation> Items)>();
+        var routes = new Dictionary<Domain.Entities.OrderCancellation, List<int>>();
+        foreach (var item in source.Keys)
+        {
+            routes[item] = new List<int>();
 
             if (item.MenuItemId is int menuItemId)
             {
@@ -84,7 +106,7 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
         }
 
         var now = DateTime.UtcNow;
-        var delivered = new HashSet<int>();
+        var delivered = new HashSet<Domain.Entities.OrderCancellation>();
         Exception? failure = null;
 
         foreach (var (printer, items) in targets.Values)
@@ -94,7 +116,7 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
                 await _networkPrinterService.PrintAsync(
                     printer.PrintAddress, printer.Port, BuildSlip(order, items, now), cancellationToken, printer.Language, widthDots);
                 foreach (var item in items)
-                    delivered.Add(item.Id);
+                    delivered.Add(source[item]);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -106,28 +128,29 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
         }
 
         // Nothing to print for a product (no printer set anywhere) is not worth asking again.
-        foreach (var item in pending.Where(x => routes[x.Id].Count == 0))
-            delivered.Add(item.Id);
+        foreach (var record in pending.Where(x => !source.Any(s => s.Value == x && routes[s.Key].Count > 0)))
+            delivered.Add(record);
 
-        foreach (var item in pending.Where(x => delivered.Contains(x.Id)))
-            item.PrintedAtUtc = now;
+        foreach (var record in delivered)
+            record.PrintedAtUtc = now;
         await _cancellationRepository.SaveChangesAsync(cancellationToken);
 
         // A slip that did not reach its printer is no error for the till: it stays waiting (PrintedAtUtc empty) and goes out
         // with the next call for this order.
         _ = failure;
 
-        return pending.Count;
+        return source.Count;
     }
 
     private static void AddTarget(
         Dictionary<int, (Domain.Entities.Printer Printer, List<Domain.Entities.OrderCancellation> Items)> targets,
-        Dictionary<int, List<int>> routes, Domain.Entities.Printer printer, Domain.Entities.OrderCancellation item)
+        Dictionary<Domain.Entities.OrderCancellation, List<int>> routes, Domain.Entities.Printer printer,
+        Domain.Entities.OrderCancellation item)
     {
         // The same printer named twice (the dish's printer is the cashier's) gets one slip.
-        if (routes[item.Id].Contains(printer.Id))
+        if (routes[item].Contains(printer.Id))
             return;
-        routes[item.Id].Add(printer.Id);
+        routes[item].Add(printer.Id);
 
         if (!targets.TryGetValue(printer.Id, out var entry))
             targets[printer.Id] = entry = (printer, new List<Domain.Entities.OrderCancellation>());

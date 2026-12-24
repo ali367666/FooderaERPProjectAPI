@@ -24,7 +24,7 @@ afterEach(cleanup);
 
 const line = (over: Partial<OrderLineDto>): OrderLineDto => ({
   id: 1, menuItemId: 1, menuItemName: "Pizza", menuItemType: "", quantity: 2, unitPrice: 10, lineTotal: 20, preparationType: "", status: "Served",
-  note: null, parentLineId: null, holdUntilUtc: null, kitchenPrintedAt: null, timeBasedStartedAt: null, timeBasedStoppedAt: null,
+  note: null, parentLineId: null, holdUntilUtc: null, kitchenPrintedAt: null, confirmedAt: null, timeBasedStartedAt: null, timeBasedStoppedAt: null,
   isTimeBased: false, isWeightBased: false, isGift: false, discountAmount: 0, createdAtUtc: "2026-01-01T10:00:00Z", ...over,
 });
 const cancelled = (over: Partial<ReceiptCancelledLine> = {}): ReceiptCancelledLine => ({

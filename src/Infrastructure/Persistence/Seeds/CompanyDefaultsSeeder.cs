@@ -17,6 +17,9 @@ public class CompanyDefaultsSeeder : ICompanyDefaultsSeeder
         "Kababçı"
     ];
 
+    // "Məhsul" is what a new product starts with in the menu form.
+    private static readonly string[] MenuItemTypes = ["Məhsul", "Xammal"];
+
     private readonly AppDbContext _context;
 
     public CompanyDefaultsSeeder(AppDbContext context)
@@ -30,6 +33,7 @@ public class CompanyDefaultsSeeder : ICompanyDefaultsSeeder
 
         await EnsureCounterpartyCategoriesAsync(companyId, now, cancellationToken);
         await EnsurePaymentBanksAsync(companyId, now, cancellationToken);
+        await EnsureMenuItemTypesAsync(companyId, now, cancellationToken);
 
         if (!await _context.PrinterStationTypes.AnyAsync(x => x.CompanyId == companyId, cancellationToken))
         {
@@ -45,6 +49,19 @@ public class CompanyDefaultsSeeder : ICompanyDefaultsSeeder
         }
 
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The standard item types are there for every company; its own types are left as they are.</summary>
+    private async Task EnsureMenuItemTypesAsync(int companyId, DateTime now, CancellationToken cancellationToken)
+    {
+        var existing = await _context.MenuItemTypes
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted)
+            .Select(x => x.Name)
+            .ToListAsync(cancellationToken);
+
+        _context.MenuItemTypes.AddRange(MenuItemTypes
+            .Where(name => !existing.Contains(name, StringComparer.OrdinalIgnoreCase))
+            .Select(name => new MenuItemType { CompanyId = companyId, Name = name, IsActive = true, CreatedAtUtc = now }));
     }
 
     /// <summary>

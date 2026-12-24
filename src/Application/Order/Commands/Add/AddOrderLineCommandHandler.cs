@@ -346,6 +346,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
             && string.IsNullOrWhiteSpace(x.Note)
             && x.HoldUntilUtc is null
             && x.KitchenPrintedAt is null
+            && x.ConfirmedAt is null
             && (x.Status == OrderLineStatus.Pending
                 || (x.Status == OrderLineStatus.Ready && x.PreparationType == PreparationType.None)));
     }
@@ -403,6 +404,7 @@ public class AddOrderLineCommandHandler : IRequestHandler<AddOrderLineCommand, O
                 LineTotal = x.LineTotal,
                 HoldUntilUtc = x.HoldUntilUtc,
                 KitchenPrintedAt = x.KitchenPrintedAt,
+                ConfirmedAt = x.ConfirmedAt,
                 TimeBasedStartedAt = x.TimeBasedStartedAt,
                 TimeBasedStoppedAt = x.TimeBasedStoppedAt,
                 IsTimeBased = x.MenuItem.IsTimeBased,

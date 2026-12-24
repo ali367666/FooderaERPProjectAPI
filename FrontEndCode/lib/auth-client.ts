@@ -23,6 +23,7 @@ export function clearStoredAuth(): void {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   localStorage.removeItem(AUTH_USER_KEY);
+  localStorage.removeItem(POS_SIGN_IN_KEY);
   // The "Company filter" scope belongs to whoever was signed in — carrying it over to the next
   // login (e.g. a different tenant's Admin) can silently point their pages at a company they
   // don't own.
@@ -38,7 +39,11 @@ export function clearStoredAuth(): void {
 /** Set when someone signs in at a POS terminal (PIN login): the store screens then show only the sale screen, without the management tabs. */
 export const POS_SESSION_KEY = "posTerminalSession";
 
+// Outlives the window, unlike the session mark: tells that the stored sign-in was made at a terminal.
+const POS_SIGN_IN_KEY = "posSignIn";
+
 export function markPosSession(): void {
+  localStorage.setItem(POS_SIGN_IN_KEY, "1");
   try {
     sessionStorage.setItem(POS_SESSION_KEY, "1");
   } catch {
@@ -53,6 +58,18 @@ export function isPosSession(): boolean {
     return false;
   }
 }
+
+/** A till closed without "Çıxış" must not open again as the same person: a terminal sign-in ends with its window. */
+export function endClosedPosSession(): void {
+  try {
+    if (localStorage.getItem(POS_SIGN_IN_KEY) === "1" && sessionStorage.getItem(POS_SESSION_KEY) !== "1") clearStoredAuth();
+  } catch {
+    // storage blocked: the window cannot tell, so nothing is ended
+  }
+}
+
+// Before any screen reads the token.
+if (typeof window !== "undefined") endClosedPosSession();
 
 export function persistAuth(accessToken: string, refreshToken?: string): void {
   localStorage.setItem(TOKEN_KEY, accessToken);

@@ -189,19 +189,37 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
             sb.AppendLine($"Ofisiant: {order.Waiter.FirstName} {order.Waiter.LastName}");
         sb.AppendLine(new string('-', 32));
 
-        foreach (var line in BuildPrintLines(lines, now, groupQuantities))
+        var all = order.Lines.DistinctBy(x => x.Id).ToList();
+        var setIds = all.Where(x => x.ParentLineId is not null).Select(x => x.ParentLineId!.Value).ToHashSet();
+
+        AppendLines(sb, BuildPrintLines(lines.Where(x => x.ParentLineId is null && !setIds.Contains(x.Id)).ToList(), now, groupQuantities));
+
+        // A set: its name first (also on a station that only makes a part of it), then what this station makes for it.
+        foreach (var set in lines.Where(x => x.ParentLineId is not null || setIds.Contains(x.Id))
+                     .GroupBy(x => x.ParentLineId ?? x.Id).OrderBy(g => g.Key))
         {
-            sb.AppendLine($"{line.Prefix}{line.Quantity} x {line.Name}");
-            if (!string.IsNullOrWhiteSpace(line.Note))
-                sb.AppendLine($"   Qeyd: {line.Note}");
-            if (line.HoldRemainingMinutes is { } minutes)
-                sb.AppendLine($"   GÖZLƏDƏ: {minutes} dəq sonra");
+            var parent = all.FirstOrDefault(x => x.Id == set.Key);
+            if (parent is not null)
+                AppendLines(sb, BuildPrintLines([parent], now, groupQuantities: false), "SET: ");
+            AppendLines(sb, BuildPrintLines(set.Where(x => x.Id != set.Key).ToList(), now, groupQuantities: false));
         }
 
         sb.AppendLine(new string('-', 32));
         if (!string.IsNullOrWhiteSpace(settings?.KitchenFooterText))
             sb.AppendLine(settings.KitchenFooterText);
         return sb.ToString();
+    }
+
+    private static void AppendLines(StringBuilder sb, List<PrintLine> lines, string title = "")
+    {
+        foreach (var line in lines)
+        {
+            sb.AppendLine($"{title}{line.Prefix}{line.Quantity} x {line.Name}");
+            if (!string.IsNullOrWhiteSpace(line.Note))
+                sb.AppendLine($"   Qeyd: {line.Note}");
+            if (line.HoldRemainingMinutes is { } minutes)
+                sb.AppendLine($"   GÖZLƏDƏ: {minutes} dəq sonra");
+        }
     }
 
     private record PrintLine(string Prefix, int Quantity, string Name, string? Note, double? HoldRemainingMinutes);

@@ -44,11 +44,11 @@ public class OrderLifecycleTests
     }
 
     [Fact]
-    public async Task An_empty_draft_a_non_draft_or_a_missing_order_cannot_be_submitted()
+    public async Task An_empty_draft_a_paid_or_a_missing_order_cannot_be_submitted()
     {
         await Assert.ThrowsAnyAsync<Exception>(() => Submit(99));
 
-        _order.Status = OrderStatus.Open;
+        _order.Status = OrderStatus.Paid;
         await Assert.ThrowsAnyAsync<Exception>(() => Submit());
 
         _order.Status = OrderStatus.Draft;

@@ -37,6 +37,8 @@ public class OrderLine : CompanyEntity<int>
     public bool IsStockDeducted { get; set; }
     public DateTime? HoldUntilUtc { get; set; }
     public DateTime? KitchenPrintedAt { get; set; }
+    /// <summary>When the order was confirmed with this line on it; from then on changing or removing it needs its own permission.</summary>
+    public DateTime? ConfirmedAt { get; set; }
     public DateTime? TimeBasedStartedAt { get; set; }
     public DateTime? TimeBasedStoppedAt { get; set; }
 

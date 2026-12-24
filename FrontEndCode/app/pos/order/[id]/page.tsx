@@ -114,7 +114,7 @@ import {
 
 function isWaiterRole(): boolean {
   const roles = getStoredAuthUser()?.roles ?? [];
-  return roles.some((r) => r.trim().toLowerCase() === "waiter");
+  return roles.some((r) => ["waiter", "ofisiant"].includes(r.trim().toLowerCase()));
 }
 
 /** Wait this long after the last keystroke before asking the server, so typing a word sends one request. */
@@ -522,7 +522,7 @@ export default function PosOrderPage() {
     setOkBusy(true);
     let failed = false;
     try {
-      if (order.status === "draft") await submitOrder(order.id);
+      if (order.status !== "paid" && order.status !== "cancelled") await submitOrder(order.id);
       let sent = 0;
       if (sendsToKitchen) {
         for (const group of printerGroups) {
@@ -946,7 +946,7 @@ export default function PosOrderPage() {
       toast.error("Hesab bağlıdır — məhsul əlavə etmək olmaz.");
       return;
     }
-    if (picks.some((p) => !isSetPickAllowed(p, canEditProduct, canDeleteProduct))) {
+    if (picks.some((p) => !isSetPickAllowed(p, canEditProduct || canAddProduct, canDeleteProduct || canAddProduct))) {
       toast.error("Setin tərkibini dəyişmək üçün icazəniz yoxdur.");
       return;
     }
@@ -1081,7 +1081,8 @@ export default function PosOrderPage() {
     if (!order) return false;
     const line = order.lines.find((l) => l.id === lineId);
     let cancel;
-    if (line?.kitchenPrintedAt) {
+    // A set reached the kitchen when any part of it did.
+    if (line && (line.kitchenPrintedAt || order.lines.some((l) => l.parentLineId === line.id && l.kitchenPrintedAt))) {
       cancel = await askCancelReason(`"${line.menuItemName}" ləğv et`);
       if (!cancel) return false;
     }
@@ -1176,7 +1177,10 @@ export default function PosOrderPage() {
     if ((e.target as HTMLElement).closest("button, input, a")) return;
     // Minute-billed items (PlayStation...) take no note: a tap on them asks "Dayandır" / "Davam et".
     if (line.isTimeBased) return;
-    if (!canEditProduct) return;
+    const confirmed = order.lines.some(
+      (x) => (x.id === line.id || x.parentLineId === line.id) && (x.confirmedAt || x.kitchenPrintedAt),
+    );
+    if (!canEditProduct && (!canAddProduct || confirmed)) return;
     setLineNoteLine(line);
     setLineNoteInput(line.note ?? "");
   };
@@ -1480,6 +1484,7 @@ export default function PosOrderPage() {
     try {
       await cancelOrder(order.id, cancel);
       toast.success("Sifariş ləğv edildi");
+      if (order.lines.some((l) => l.kitchenPrintedAt)) await printCancellationSlip(order.id);
       router.replace("/pos");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Sifariş ləğv edilmədi");
@@ -1755,7 +1760,10 @@ export default function PosOrderPage() {
   }
 
   const isPaid = order.status === "paid";
-  const canCancelOrderStatus = order.status === "draft" || order.status === "open";
+  // Without a kitchen screen an order is never held by the kitchen: any unpaid one can be cancelled.
+  const canCancelOrderStatus =
+    order.status === "draft" || order.status === "open"
+    || (branding?.kitchenApprovalRequired === false && !isPaid && order.status !== "cancelled");
   const editingLocked = isPaid && branding?.allowReceiptEditAfterPrint !== true;
 
   if (editingLocked) {
@@ -1783,7 +1791,16 @@ export default function PosOrderPage() {
 
   const selectedLine = selectedLineId != null ? order.lines.find((l) => l.id === selectedLineId) ?? null : null;
   const linesLocked = isPaid || order.isBillLocked;
-  const inKitchenStage = (l: OrderLineDto) => l.status === "InPreparation" || l.status === "Ready" || l.status === "Served";
+  // A ready-made product is "Ready" from the start, and without a kitchen screen no state holds a line back.
+  const inKitchenStage = (l: OrderLineDto) =>
+    branding?.kitchenApprovalRequired !== false
+    && (l.status === "InPreparation" || l.status === "Served" || (l.status === "Ready" && l.preparationType !== "None"));
+  // Without the edit / delete permission only what is not confirmed yet can be corrected or removed; more can always be added.
+  const isConfirmed = (l: OrderLineDto) =>
+    [l, ...order.lines.filter((part) => part.parentLineId === l.id)].some((x) => x.confirmedAt || x.kitchenPrintedAt);
+  const canCorrect = (l: OrderLineDto) => canEditProduct || (canAddProduct && !isConfirmed(l));
+  const canRemove = (l: OrderLineDto) => canDeleteProduct || (canAddProduct && !isConfirmed(l));
+  const canRaise = (l: OrderLineDto) => canCorrect(l) || (canAddProduct && !l.parentLineId && !l.isWeightBased && !l.isTimeBased);
   const formatLineTime = (iso: string | null) =>
     iso
       ? new Date(iso.endsWith("Z") ? iso : `${iso}Z`).toLocaleTimeString("az-AZ", { hour: "2-digit", minute: "2-digit" })
@@ -2014,7 +2031,7 @@ export default function PosOrderPage() {
             </Button>
           )
         ) : line.isWeightBased ? (
-          canEditProduct && (
+          canCorrect(line) && (
             <Button size="sm" variant="outline" className="h-8 gap-1 px-2" disabled={busy} onClick={() => openReweighDialog(line)}>
               <Scale className="h-3.5 w-3.5" />
               Çəkini dəyiş
@@ -2024,7 +2041,7 @@ export default function PosOrderPage() {
           <>
             <button
               type="button"
-              disabled={busy || !canEditProduct || inKitchenStage(line)}
+              disabled={busy || !canCorrect(line) || inKitchenStage(line)}
               onClick={() => void handleQuantityChange(line.id, line.quantity, -1)}
               className="flex h-8 w-8 items-center justify-center rounded-md border disabled:opacity-50"
               aria-label="Azalt"
@@ -2034,7 +2051,7 @@ export default function PosOrderPage() {
             <span className="w-7 text-center text-sm font-semibold">{line.quantity}</span>
             <button
               type="button"
-              disabled={busy || !canEditProduct}
+              disabled={busy || !canRaise(line)}
               onClick={() => void handleQuantityChange(line.id, line.quantity, 1)}
               className="flex h-8 w-8 items-center justify-center rounded-md border disabled:opacity-50"
               aria-label="Artır"
@@ -2077,7 +2094,7 @@ export default function PosOrderPage() {
         </div>
       ) : (
         <div className="flex items-center gap-2.5">
-          {canEditProduct && !line.isTimeBased && (
+          {canCorrect(line) && !line.isTimeBased && (
             <button
               type="button"
               onClick={() => {
@@ -2159,7 +2176,7 @@ export default function PosOrderPage() {
                 </button>
               );
             })}
-          {canDeleteProduct && !inKitchenStage(line) && (
+          {canRemove(line) && !inKitchenStage(line) && (
             <button
               type="button"
               onClick={() => void handleRemoveLine(line.id)}
@@ -2403,7 +2420,7 @@ export default function PosOrderPage() {
                 <ToolButton
                   icon={Hash}
                   label="Miqdar"
-                  disabled={busy || !selectedLine || linesLocked || !canEditProduct || selectedLine.isTimeBased}
+                  disabled={busy || !selectedLine || linesLocked || !canRaise(selectedLine) || selectedLine.isTimeBased}
                   onClick={() => {
                     if (!selectedLine) return;
                     if (selectedLine.isWeightBased) {
@@ -2418,7 +2435,7 @@ export default function PosOrderPage() {
                   icon={Plus}
                   label="+1"
                   disabled={
-                    busy || !selectedLine || linesLocked || !canEditProduct || selectedLine.isTimeBased || selectedLine.isWeightBased
+                    busy || !selectedLine || linesLocked || !canRaise(selectedLine) || selectedLine.isTimeBased || selectedLine.isWeightBased
                   }
                   onClick={() => selectedLine && void handleQuantityChange(selectedLine.id, selectedLine.quantity, 1)}
                 />
@@ -2426,7 +2443,7 @@ export default function PosOrderPage() {
                   icon={Trash2}
                   label="Silmə"
                   tone="danger"
-                  disabled={busy || !selectedLine || linesLocked || !canDeleteProduct || inKitchenStage(selectedLine)}
+                  disabled={busy || !selectedLine || linesLocked || !canRemove(selectedLine) || inKitchenStage(selectedLine)}
                   onClick={() => selectedLine && void handleRemoveLine(selectedLine.id)}
                 />
               </div>
@@ -3528,8 +3545,8 @@ export default function PosOrderPage() {
         categories={categories}
         branchId={order.restaurantId}
         busy={busy}
-        canChangeCount={canEditProduct}
-        canLeaveOut={canDeleteProduct}
+        canChangeCount={canEditProduct || canAddProduct}
+        canLeaveOut={canDeleteProduct || canAddProduct}
         onClose={() => setSetDialogItem(null)}
         onConfirm={(picks) => void handleConfirmSet(picks)}
       />

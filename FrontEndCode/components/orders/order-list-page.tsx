@@ -10,6 +10,7 @@ import { orderGrandTotal } from "@/lib/order-totals";
 import { toApiFormError } from "@/lib/api-error";
 import {
   cancelOrder,
+  printOrderCancellations,
   getOrderCards,
   getOrderPage,
   getOrderStatusValue,
@@ -141,6 +142,11 @@ export function OrderListPage() {
           const updated = await cancelOrder(orderId, cancel);
           setOrders((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
           toast.success("Sifariş ləğv edildi.");
+          if (updated.lines.some((line) => line.kitchenPrintedAt)) {
+            await printOrderCancellations(orderId).catch((err) =>
+              toast.error(err instanceof Error ? err.message : "Ləğv çeki çıxmadı"),
+            );
+          }
         } else {
           const selected = orders.find((x) => x.id === orderId);
           const total = selected ? orderGrandTotal(selected) : 0;

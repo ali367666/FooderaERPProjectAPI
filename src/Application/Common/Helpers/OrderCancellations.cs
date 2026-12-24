@@ -38,6 +38,16 @@ public static class OrderCancellations
         return record;
     }
 
+    /// <summary>A part of a set the kitchen already had. It carries no money: that is on the set's own record.</summary>
+    public static OrderCancellation ForSetPart(Domain.Entities.Order order, OrderLine set, OrderLine part,
+        string reason, string? note, int? userId)
+    {
+        var record = ForLine(order, part, reason, note, beforeKitchen: false, userId);
+        record.MenuItemName = $"SET {(set.MenuItem is not null ? set.DisplayName : "")}: {record.MenuItemName}";
+        record.Amount = 0;
+        return record;
+    }
+
     public static OrderCancellation ForLine(Domain.Entities.Order order, OrderLine line, string reason, string? note, bool beforeKitchen, int? userId) => new()
     {
         CompanyId = order.CompanyId,

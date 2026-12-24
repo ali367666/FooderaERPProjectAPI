@@ -32,8 +32,9 @@ public class SubmitOrderCommandHandler : IRequestHandler<SubmitOrderCommand, Ord
         if (order is null)
             throw new NotFoundException("Sifariş tapılmadı.");
 
-        if (order.Status != OrderStatus.Draft)
-            throw new BadRequestException("Yalnız qaralama sifariş göndərilə bilər.");
+        // OK on a table that is already open confirms what was added since.
+        if (order.Status is OrderStatus.Paid or OrderStatus.Cancelled)
+            throw new BadRequestException("Ödənilmiş və ya ləğv edilmiş sifarişi təsdiqləmək olmaz.");
 
         if (order.Lines.Count == 0)
             throw new BadRequestException("Göndərməzdən əvvəl sifarişə ən azı bir məhsul əlavə edin.");
@@ -47,7 +48,11 @@ public class SubmitOrderCommandHandler : IRequestHandler<SubmitOrderCommand, Ord
                 throw new BadRequestException(violation);
         }
 
-        order.Status = OrderStatus.Open;
+        if (order.Status == OrderStatus.Draft)
+            order.Status = OrderStatus.Open;
+        var now = DateTime.UtcNow;
+        foreach (var line in order.Lines.Where(x => x.ConfirmedAt is null && x.Status != OrderLineStatus.Cancelled))
+            line.ConfirmedAt = now;
         _orderRepository.Update(order);
         await _orderRepository.SaveChangesAsync(cancellationToken);
 
@@ -109,6 +114,7 @@ public class SubmitOrderCommandHandler : IRequestHandler<SubmitOrderCommand, Ord
                 LineTotal = x.LineTotal,
                 HoldUntilUtc = x.HoldUntilUtc,
                 KitchenPrintedAt = x.KitchenPrintedAt,
+                ConfirmedAt = x.ConfirmedAt,
                 TimeBasedStartedAt = x.TimeBasedStartedAt,
                 TimeBasedStoppedAt = x.TimeBasedStoppedAt,
                 IsTimeBased = x.MenuItem.IsTimeBased,

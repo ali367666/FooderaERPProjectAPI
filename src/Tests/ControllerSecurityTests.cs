@@ -103,6 +103,8 @@ public class ControllerSecurityTests
         .Where(f => f.IsLiteral && !f.IsInitOnly && f.FieldType == typeof(string))
         .Select(f => (string)f.GetRawConstantValue()!)
         .Append(API.Extensions.AuthorizationExtensions.FileUploadPolicy)
+        .Append(API.Extensions.AuthorizationExtensions.LineEditPolicy)
+        .Append(API.Extensions.AuthorizationExtensions.LineRemovePolicy)
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     [Fact]

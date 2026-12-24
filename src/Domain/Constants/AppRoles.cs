@@ -19,5 +19,9 @@ public static class AppRoles
     public const string Waiter = "Waiter";
     public const string Kitchen = "Kitchen";
     public const string Cashier = "Cashier";
+
+    /// <summary>The waiter and cashier roles every new restaurant company starts with.</summary>
+    public const string Ofisiant = "Ofisiant";
+    public const string Kassir = "Kassir";
     public const string User = "User";
 }
