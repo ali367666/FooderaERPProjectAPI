@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { selectable } from "@/lib/selectable";
@@ -43,6 +44,18 @@ type Props = {
   onCancel: () => void;
 };
 
+/** Why a list is empty and where to fill it. A new tab, so what is already typed in the form stays. */
+function EmptyListHint({ text, href, linkText }: { text: string; href: string; linkText: string }) {
+  return (
+    <p className="text-xs text-amber-700 dark:text-amber-400">
+      {text}{" "}
+      <Link href={href} target="_blank" className="font-medium underline underline-offset-2">
+        {linkText}
+      </Link>
+    </p>
+  );
+}
+
 export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, onCancel }: Props) {
   const { companies } = useSelectedCompany();
   const [counterpartyId, setCounterpartyId] = useState<number | "">(initial?.counterpartyId ?? "");
@@ -68,11 +81,12 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
   const [warehouses, setWarehouses] = useState<{ id: number; name: string; isActive?: boolean }[]>([]);
   const [counterparties, setCounterparties] = useState<{ id: number; name: string }[]>([]);
   const [stockItems, setStockItems] = useState<{ id: number; name: string; isActive?: boolean }[]>([]);
+  const [listsLoaded, setListsLoaded] = useState(false);
   const [fetchingRate, setFetchingRate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
 
-  useEffect(() => {
+  const loadLists = useCallback(() => {
     if (companies.length === 0 && !companyId) return;
     void (async () => {
       try {
@@ -88,11 +102,27 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
         setStockItems(si);
         // A passive supplier is not offered, except when this document already uses it.
         setCounterparties(cp.filter((c) => c.isActive || c.id === Number(initial?.counterpartyId)));
+        setListsLoaded(true);
       } catch {
         toast.error("Anbar / məhsul siyahısı yüklənmədi.");
       }
     })();
-  }, [companies, companyId]);
+  }, [companies, companyId, initial?.counterpartyId]);
+
+  useEffect(() => loadLists(), [loadLists]);
+
+  // Said only once the lists have really come back empty, not while they load or after a failed request.
+  const noWarehouse = listsLoaded && !readOnly && selectable(warehouses, warehouseId).length === 0;
+  const noStockItem = listsLoaded && !readOnly && selectable(stockItems).length === 0;
+  const noCounterparty = listsLoaded && !readOnly && counterparties.length === 0;
+
+  // What was missing is created in another tab: coming back to this one shows it.
+  const somethingMissing = noWarehouse || noStockItem || noCounterparty;
+  useEffect(() => {
+    if (!somethingMissing) return;
+    window.addEventListener("focus", loadLists);
+    return () => window.removeEventListener("focus", loadLists);
+  }, [somethingMissing, loadLists]);
 
   // Valyuta dəyişdikdə AZN üçün rate=1 et
   useEffect(() => {
@@ -221,7 +251,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-1.5">
           <Label>Konturagent *</Label>
-          <Select value={String(counterpartyId)} onValueChange={(v) => setCounterpartyId(Number(v))} disabled={readOnly}>
+          <Select value={String(counterpartyId)} onValueChange={(v) => setCounterpartyId(Number(v))} disabled={readOnly || noCounterparty}>
             <SelectTrigger><SelectValue placeholder="Konturagent seçin" /></SelectTrigger>
             <SelectContent>
               {counterparties.map((c) => (
@@ -229,6 +259,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
               ))}
             </SelectContent>
           </Select>
+          {noCounterparty && <EmptyListHint text="Konturagent yoxdur, əvvəlcə yaradın." href="/dashboard/counterparties" linkText="Konturagentlərə keç" />}
         </div>
 
         <div className="space-y-1.5">
@@ -249,7 +280,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
 
         <div className="space-y-1.5">
           <Label>Anbar *</Label>
-          <Select value={String(warehouseId)} onValueChange={(v) => setWarehouseId(Number(v))} disabled={readOnly}>
+          <Select value={String(warehouseId)} onValueChange={(v) => setWarehouseId(Number(v))} disabled={readOnly || noWarehouse}>
             <SelectTrigger><SelectValue placeholder="Anbar seçin" /></SelectTrigger>
             <SelectContent>
               {selectable(warehouses, warehouseId).map((w) => (
@@ -257,6 +288,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
               ))}
             </SelectContent>
           </Select>
+          {noWarehouse && <EmptyListHint text="Aktiv anbar yoxdur, əvvəlcə yaradın." href="/dashboard/warehouses" linkText="Anbarlara keç" />}
         </div>
 
         <div className="space-y-1.5">
@@ -322,6 +354,14 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
           )}
         </div>
 
+        {noStockItem && (
+          <EmptyListHint
+            text="Stok məhsulu yoxdur, əvvəlcə yaradın (menyu məhsulları burada görünmür)."
+            href="/dashboard/stock-items"
+            linkText="Stok məhsullarına keç"
+          />
+        )}
+
         <div className="rounded-lg border border-border overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -356,6 +396,7 @@ export function StockPurchaseMasterForm({ companyId, initial, readOnly, onSave, 
                         ) : (
                           <Select
                             value={String(l.stockItemId)}
+                            disabled={noStockItem}
                             onValueChange={(v) => updateLine(l.key, "stockItemId", Number(v))}
                           >
                             <SelectTrigger className="h-8 min-w-[160px]"><SelectValue placeholder="Seçin" /></SelectTrigger>
