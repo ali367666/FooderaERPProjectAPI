@@ -1,6 +1,7 @@
 "use client";
 import { EntryLockScreen } from "@/components/license/entry-lock-screen";
 import { useEntryLock } from "@/hooks/use-entry-lock";
+import { useFullscreen } from "@/hooks/use-fullscreen";
 import { KeyEntryLockedError } from "@/lib/key-entry-locked-error";
 
 import { useEffect, useRef, useState } from "react";
@@ -49,6 +50,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { closeAppWindow } from "@/lib/close-app-window";
 import { markPosSession, persistAuthUser } from "@/lib/auth-client";
 import {
   clearPosTerminalContext,
@@ -83,28 +85,6 @@ function useNow(intervalMs = 1000) {
     return () => window.clearInterval(id);
   }, [intervalMs]);
   return now;
-}
-
-function useFullscreen() {
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  useEffect(() => {
-    const sync = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    sync();
-    document.addEventListener("fullscreenchange", sync);
-    return () => document.removeEventListener("fullscreenchange", sync);
-  }, []);
-  const toggle = () => {
-    // Some browsers (iPad Safari) have no Fullscreen API at all — report it instead of throwing.
-    const action = document.fullscreenElement
-      ? document.exitFullscreen?.()
-      : document.documentElement.requestFullscreen?.();
-    if (!action) {
-      toast.error("Bu brauzer tam ekran rejimini dəstəkləmir");
-      return;
-    }
-    action.catch(() => toast.error("Tam ekran rejimi dəyişdirilə bilmədi"));
-  };
-  return { isFullscreen, toggle };
 }
 
 // Hard restart for a frozen terminal: drop service-worker/HTTP caches, then reload the page.
@@ -679,16 +659,8 @@ function PosLoginView({
 
   const exitProgram = async () => {
     setExitOpen(false);
-    if (document.fullscreenElement) {
-      await document.exitFullscreen().catch(() => undefined);
-    }
-    window.close();
-    // Browsers only let scripts close windows they opened themselves; a kiosk/desktop shell can.
-    window.setTimeout(() => {
-      if (!window.closed) {
-        toast.info("Brauzer bu pəncərəni bağlamağa icazə vermir. Pəncərəni əl ilə bağlayın.");
-      }
-    }, 300);
+    await closeAppWindow();
+    toast.info("Pəncərə bağlanmadı. Bağlamaq üçün Alt+F4 basın.");
   };
 
   const restaurantLabel = terminal.companyName;

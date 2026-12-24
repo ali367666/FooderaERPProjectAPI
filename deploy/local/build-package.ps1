@@ -79,7 +79,7 @@ foreach ($dll in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
 Copy-Item $LicensePublicKeyFile (Join-Path $Output "license-public-key.pem")
 if ($UpdatePublicKeyFile) { Copy-Item $UpdatePublicKeyFile (Join-Path $Output "update-public-key.xml") }
 Set-Content (Join-Path $Output "version.txt") -Encoding Ascii -Value $Version
-foreach ($script in "common.ps1", "setup.ps1", "update.ps1", "apply-update.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1", "connect-cloud.ps1", "https.ps1", "https-proxy.js", "uninstall.ps1", "README.md") {
+foreach ($script in "common.ps1", "setup.ps1", "update.ps1", "apply-update.ps1", "backup.ps1", "decrypt-backup.ps1", "new-backup-key.ps1", "connect-cloud.ps1", "https.ps1", "https-proxy.js", "uninstall.ps1", "pos-exit.ps1", "README.md") {
     Copy-Item (Join-Path $PSScriptRoot $script) $Output
 }
 
@@ -110,6 +110,13 @@ Set-Content (Join-Path $Output "https-yenile.cmd") -Encoding Ascii -Value @(
     "@echo off",
     "net session >nul 2>&1 || (powershell -NoProfile -Command `"Start-Process -FilePath '%~f0' -Verb RunAs`" & exit /b)",
     "powershell -NoProfile -ExecutionPolicy Bypass -Command `". '%~dp0common.ps1'; Remove-Item 'C:\Foodera\https\server.pfx' -ErrorAction SilentlyContinue; Stop-ScheduledTask -TaskName `$HttpsTask; Enable-Https 'C:\Foodera' '%~dp0.'; Start-ScheduledTask -TaskName `$HttpsTask`"",
+    "pause"
+)
+
+# Run on every till, by the user who works there: no administrator, or it would be set up for the wrong user.
+Set-Content (Join-Path $Output "kassa-cixis.cmd") -Encoding Ascii -Value @(
+    "@echo off",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0pos-exit.ps1`"",
     "pause"
 )
 

@@ -171,3 +171,11 @@ Hər kompüterdə lazım olan ekranı Chrome və ya Edge-də açın, sonra menyu
 
 `localhost` və HTTPS ünvanlarında brauzer quraşdırma düyməsini özü də göstərir; digər kompüterlərdə (IP ünvanı ilə)
 menyudan edilir.
+
+### "Çıxış" düyməsi pəncərəni bağlasın
+
+Brauzer səhifəyə öz pəncərəsini bağlamağa çox vaxt icazə vermir. Hər **kassada bir dəfə**, kassada işləyən Windows
+istifadəçisi ilə (administrator kimi yox): `pos-exit.ps1` və `kassa-cixis.cmd` fayllarını eyni qovluğa köçürün və
+`kassa-cixis.cmd` faylını iki dəfə klikləyin. İlk dəfə **Çıxış** basanda brauzer icazə soruşur: "həmişə icazə ver"
+işarələyin (bu seçim yalnız `https` və `localhost` ünvanlarında görünür). Yalnız tətbiq kimi açılmış pəncərə bağlanır.
+Silmək: `powershell -ExecutionPolicy Bypass -File .\pos-exit.ps1 -Remove`.
