@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { printCancellationSlip } from "@/lib/print-cancellation-slip";
 import { AlertCircle, Loader2, ArrowLeft, ArrowLeftRight, Banknote, CalendarCheck, CalendarPlus, ChevronDown, ChevronLeft, ChevronUp, Clock, CreditCard, Hash, Keyboard, LayoutGrid, LogOut, MoreHorizontal, Scale, Gift, Minus, Package, Pencil, Play, Plus, Printer, Receipt, Search, Square, StickyNote, Tag, Lightbulb, Percent, Trash2, User, UserCog, Users, UtensilsCrossed, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -39,7 +40,6 @@ import {
   setOrderDeliveryDriver,
   setOrderCounterparty,
   printKitchenTicket,
-  printOrderCancellations,
   submitOrder,
   sendMars,
   // markBillPrinted,
@@ -1067,16 +1067,6 @@ export default function PosOrderPage() {
    * Removing a product that was already sent to the kitchen needs a reason (ləğvlər hesabatı);
    * one still only on the screen is removed straight away. Returns false if the user backed out.
    */
-  // What was cancelled after it reached the kitchen is printed for the station's printer and the cashier's. A slip that does
-  // not come out is not lost: the next cancellation of this order sends it again.
-  const printCancellationSlip = async (orderId: number) => {
-    try {
-      await printOrderCancellations(orderId);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Ləğv çeki çıxmadı");
-    }
-  };
-
   const removeLineWithReason = async (lineId: number): Promise<boolean> => {
     if (!order) return false;
     const line = order.lines.find((l) => l.id === lineId);

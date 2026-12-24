@@ -30,6 +30,7 @@ vi.mock("@/lib/services/order-service", async (original) => ({
   getOrderReceipt: vi.fn(),
   getPaymentBanks: vi.fn(),
   payOrder: vi.fn(),
+  printOrderCancellations: vi.fn(),
   retryOrderFiscal: vi.fn(),
   updateOrder: vi.fn(),
   updateOrderLine: vi.fn(),
@@ -87,6 +88,17 @@ describe("order form", () => {
     await press("Sətir əlavə et");
   };
 
+  it("tells the kitchen on paper when a product it already has is removed", async () => {
+    vi.mocked(orders.deleteOrderLine).mockResolvedValue({ id: 9 } as never);
+    vi.mocked(orders.printOrderCancellations).mockResolvedValue([]);
+    await open({ status: "open", statusRaw: "Open", lines: [{ ...line, kitchenPrintedAt: "2026-12-25T10:00:00Z" }] });
+    await press("Sil");
+    expect(orders.deleteOrderLine).not.toHaveBeenCalled();
+    await press("Müştəri imtina etdi");
+    await press("Ləğv et");
+    expect(orders.deleteOrderLine).toHaveBeenCalled();
+    expect(orders.printOrderCancellations).toHaveBeenCalledWith(9);
+  });
   it("offers only what the order's branch sells", async () => {
     vi.mocked(getMenuItems).mockResolvedValue([
       { id: 41, name: "Plov", price: 10, isActive: true, restaurantIds: [] },

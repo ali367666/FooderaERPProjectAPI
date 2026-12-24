@@ -10,10 +10,10 @@ namespace Application.Orders.Commands.PrintCancellations;
 
 /// <summary>
 /// "Ləğv çeki": when products the kitchen already has are cancelled, the station that got them is told to stop (or to
-/// ignore them), and the cashier gets the same slip. Each cancellation is printed once; a slip that could not be sent
-/// stays waiting and goes out on the next call.
+/// ignore them), and the cashier gets the same slip. Each cancellation is printed once; one that a station did not get
+/// stays waiting, whatever the cashier's printer did, and goes out on the next call.
 /// </summary>
-public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderCancellationsCommand, int>
+public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderCancellationsCommand, CancellationSlipResult>
 {
     private readonly IOrderCancellationRepository _cancellationRepository;
     private readonly IOrderRepository _orderRepository;
@@ -41,7 +41,7 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
         _currentUserService = currentUserService;
     }
 
-    public async Task<int> Handle(PrintOrderCancellationsCommand request, CancellationToken cancellationToken)
+    public async Task<CancellationSlipResult> Handle(PrintOrderCancellationsCommand request, CancellationToken cancellationToken)
     {
         var companyId = _currentUserService.CompanyId;
 
@@ -50,7 +50,7 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
 
         var pending = await _cancellationRepository.GetUnprintedAfterKitchenAsync(order.Id, companyId, cancellationToken);
         if (pending.Count == 0)
-            return 0;
+            return new CancellationSlipResult(0, new List<string>());
 
         // Where each cancelled product goes: the printer its dish is sent to, and the branch's cashier printer.
         var settings = await _companySettingsRepository.GetByCompanyIdAsync(companyId, cancellationToken);
@@ -83,6 +83,8 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
 
         var targets = new Dictionary<int, (Domain.Entities.Printer Printer, List<Domain.Entities.OrderCancellation> Items)>();
         var routes = new Dictionary<Domain.Entities.OrderCancellation, List<int>>();
+        // The printer that must get the slip: the station's, or the cashier's for a product without one.
+        var required = new Dictionary<Domain.Entities.OrderCancellation, int>();
         foreach (var item in source.Keys)
         {
             routes[item] = new List<int>();
@@ -97,17 +99,22 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
                 {
                     var printer = await _printerRepository.GetByIdAsync(printerId, companyId, cancellationToken);
                     if (printer is { IsActive: true })
+                    {
                         AddTarget(targets, routes, printer, item);
+                        required[item] = printer.Id;
+                    }
                 }
             }
 
             if (cashier is not null)
+            {
                 AddTarget(targets, routes, cashier, item);
+                required.TryAdd(item, cashier.Id);
+            }
         }
 
         var now = DateTime.UtcNow;
-        var delivered = new HashSet<Domain.Entities.OrderCancellation>();
-        Exception? failure = null;
+        var failedPrinters = new HashSet<int>();
 
         foreach (var (printer, items) in targets.Values)
         {
@@ -115,31 +122,27 @@ public class PrintOrderCancellationsCommandHandler : IRequestHandler<PrintOrderC
             {
                 await _networkPrinterService.PrintAsync(
                     printer.PrintAddress, printer.Port, BuildSlip(order, items, now), cancellationToken, printer.Language, widthDots);
-                foreach (var item in items)
-                    delivered.Add(source[item]);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // One printer being off must not stop the other one from getting its slip.
-                failure = ex;
+                failedPrinters.Add(printer.Id);
                 Serilog.Log.Warning(ex, "Ləğv çeki printerə çatmadı: printer {PrinterId} ({PrinterName}), sifariş {OrderId}",
                     printer.Id, printer.Name, order.Id);
             }
         }
 
-        // Nothing to print for a product (no printer set anywhere) is not worth asking again.
-        foreach (var record in pending.Where(x => !source.Any(s => s.Value == x && routes[s.Key].Count > 0)))
-            delivered.Add(record);
-
-        foreach (var record in delivered)
+        // Printed once every station of the record has it. Nothing to print (no printer set anywhere) is not worth asking again.
+        var missed = required.Where(x => failedPrinters.Contains(x.Value)).ToList();
+        var waiting = missed.Select(x => source[x.Key]).ToHashSet();
+        foreach (var record in pending.Where(x => !waiting.Contains(x)))
             record.PrintedAtUtc = now;
         await _cancellationRepository.SaveChangesAsync(cancellationToken);
 
-        // A slip that did not reach its printer is no error for the till: it stays waiting (PrintedAtUtc empty) and goes out
-        // with the next call for this order.
-        _ = failure;
-
-        return source.Count;
+        // A slip that did not reach its printer never stops the till, but the cashier is told which one, so that somebody
+        // tells the kitchen.
+        return new CancellationSlipResult(source.Count,
+            missed.Select(x => targets[x.Value].Printer.Name).Distinct().ToList());
     }
 
     private static void AddTarget(

@@ -922,13 +922,12 @@ export async function printKitchenTicket(id: number, printerId: number, pin?: st
   }
 }
 
-/** Prints the cancellation slips (kitchen station and cashier) of products cancelled after they were sent. Returns how many products were on them. */
-export async function printOrderCancellations(id: number): Promise<number> {
+/** Prints the cancellation slips (kitchen station and cashier) of products cancelled after they were sent. Returns the names of the printers that did not get theirs. */
+export async function printOrderCancellations(id: number): Promise<string[]> {
   try {
     const response = await api.post<unknown>(`/Orders/${id}/print-cancellations`);
-    const data = unwrapData<unknown>(response.data);
-    const count = Number(data ?? response.data);
-    return Number.isFinite(count) ? count : 0;
+    const data = unwrapData<{ notReached?: string[]; NotReached?: string[] }>(response.data);
+    return data?.notReached ?? data?.NotReached ?? [];
   } catch (error) {
     throw toApiFormError(error, "Failed to print cancellation slip");
   }

@@ -10,7 +10,6 @@ import { orderGrandTotal } from "@/lib/order-totals";
 import { toApiFormError } from "@/lib/api-error";
 import {
   cancelOrder,
-  printOrderCancellations,
   getOrderCards,
   getOrderPage,
   getOrderStatusValue,
@@ -21,6 +20,7 @@ import {
   type OrderDto,
 } from "@/lib/services/order-service";
 import { toast } from "sonner";
+import { printCancellationSlip } from "@/lib/print-cancellation-slip";
 import { useCancelReason } from "@/components/cancel-reason-dialog";
 import { hasPermission, usePermissionSet } from "@/hooks/use-auth-permissions";
 import { formatCurrency } from "@/lib/format-currency";
@@ -143,9 +143,7 @@ export function OrderListPage() {
           setOrders((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
           toast.success("Sifariş ləğv edildi.");
           if (updated.lines.some((line) => line.kitchenPrintedAt)) {
-            await printOrderCancellations(orderId).catch((err) =>
-              toast.error(err instanceof Error ? err.message : "Ləğv çeki çıxmadı"),
-            );
+            await printCancellationSlip(orderId);
           }
         } else {
           const selected = orders.find((x) => x.id === orderId);

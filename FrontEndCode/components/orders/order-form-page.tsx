@@ -17,6 +17,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { printCancellationSlip } from "@/lib/print-cancellation-slip";
 import { useCancelReason } from "@/components/cancel-reason-dialog";
 import { getRestaurants } from "@/lib/services/restaurant-service";
 import { getRestaurantTables } from "@/lib/services/restaurant-table-service";
@@ -298,13 +299,15 @@ export function OrderFormPage({ variant }: { variant: Variant }) {
       // Products already sent to the kitchen need a reason for the cancellations report.
       const line = order?.lines.find((l) => l.id === lineId);
       let cancel;
-      if (line?.kitchenPrintedAt) {
+      // A set reached the kitchen when any part of it did.
+      if (line && (line.kitchenPrintedAt || order?.lines.some((l) => l.parentLineId === line.id && l.kitchenPrintedAt))) {
         cancel = await askCancelReason(`"${line.menuItemName}" ləğv et`);
         if (!cancel) return;
       }
       try {
         await deleteOrderLine(lineId, cancel ?? undefined);
         toast.success("Sifariş sətri silindi");
+        if (cancel && order) void printCancellationSlip(order.id);
         await refresh();
       } catch (e) {
         toast.error(toApiFormError(e, "Sifariş sətri silinmədi").message);

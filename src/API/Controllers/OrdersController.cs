@@ -93,7 +93,7 @@ public class OrdersController : ControllerBase
     /// <summary>Prints the cancellation slips (kitchen station and cashier) of products cancelled after they were sent.</summary>
     [Authorize(Policy = AppPermissions.PrinterPrint)]
     [HttpPost("{id:int}/print-cancellations")]
-    public async Task<ActionResult<int>> PrintCancellations(int id)
+    public async Task<ActionResult<CancellationSlipResult>> PrintCancellations(int id)
     {
         var result = await _mediator.Send(new PrintOrderCancellationsCommand(id));
         return Ok(result);
