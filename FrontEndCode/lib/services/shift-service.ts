@@ -21,6 +21,13 @@ export type ZReportPaymentBreakdown = {
   totalAmount: number;
 };
 
+/** Card income of the shift by the bank it went through. */
+export type ZReportBankBreakdown = {
+  bankName: string;
+  paymentCount: number;
+  totalAmount: number;
+};
+
 export type ZReport = {
   shiftId: number;
   restaurantId: number;
@@ -33,6 +40,7 @@ export type ZReport = {
   totalDiscount: number;
   totalServiceCharge: number;
   paymentBreakdown: ZReportPaymentBreakdown[];
+  bankBreakdown: ZReportBankBreakdown[];
   returnCount: number;
   totalReturns: number;
   netTotal: number;
@@ -81,6 +89,7 @@ function normalizeZReport(item: unknown): ZReport | null {
   const raw = item as Record<string, unknown>;
   const breakdownRaw = pick<unknown[]>(raw, "paymentBreakdown", "PaymentBreakdown") ?? [];
   const returnBreakdownRaw = pick<unknown[]>(raw, "returnBreakdown", "ReturnBreakdown") ?? [];
+  const bankBreakdownRaw = pick<unknown[]>(raw, "bankBreakdown", "BankBreakdown") ?? [];
   const mapBreakdown = (b: unknown): ZReportPaymentBreakdown => {
     const r = b as Record<string, unknown>;
     return {
@@ -104,6 +113,14 @@ function normalizeZReport(item: unknown): ZReport | null {
     totalDiscount: Number(pick(raw, "totalDiscount", "TotalDiscount") ?? 0),
     totalServiceCharge: Number(pick(raw, "totalServiceCharge", "TotalServiceCharge") ?? 0),
     paymentBreakdown: breakdownRaw.map(mapBreakdown),
+    bankBreakdown: bankBreakdownRaw.map((b) => {
+      const r = b as Record<string, unknown>;
+      return {
+        bankName: String(pick(r, "bankName", "BankName") ?? ""),
+        paymentCount: Number(pick(r, "paymentCount", "PaymentCount") ?? 0),
+        totalAmount: Number(pick(r, "totalAmount", "TotalAmount") ?? 0),
+      };
+    }),
     returnCount: Number(pick(raw, "returnCount", "ReturnCount") ?? 0),
     totalReturns: Number(pick(raw, "totalReturns", "TotalReturns") ?? 0),
     netTotal: Number(pick(raw, "netTotal", "NetTotal") ?? pick(raw, "grossTotal", "GrossTotal") ?? 0),
@@ -142,6 +159,7 @@ export async function closeShift(shiftId: number, closingCashAmount: number): Pr
   }
 }
 
+/** The shift's figures. On an open shift they run up to now and nothing is closed: that is the X-report. */
 export async function getZReport(shiftId: number): Promise<ZReport> {
   try {
     const response = await api.get<unknown>(`/Shifts/${shiftId}/z-report`);

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Eye, EyeOff, LockKeyhole, Printer } from "lucide-react";
+import { Eye, EyeOff, FileText, LockKeyhole, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,7 +34,8 @@ import {
   type BusinessReportSections,
 } from "@/lib/services/report-service";
 import { getCompanySettingsBranding } from "@/lib/services/company-settings-service";
-import { closeShift, getCurrentShift, type Shift } from "@/lib/services/shift-service";
+import { paymentMethodLabel } from "@/lib/payment-labels";
+import { closeShift, getCurrentShift, getZReport, type Shift, type ZReport } from "@/lib/services/shift-service";
 import { POS_SHIFT_CLOSED_EVENT } from "@/lib/pos-shift-events";
 
 /** The /Reports/business endpoint requires this permission. */
@@ -166,6 +167,29 @@ export function PosDayReportModal({ onClose }: { onClose: () => void }) {
     }
   };
 
+  // X-report: the open shift's figures up to this moment. Reads only — the shift stays open.
+  const [xReport, setXReport] = useState<ReportSlip | null>(null);
+  const [xLoading, setXLoading] = useState(false);
+  const handleXReport = async () => {
+    const restaurantId = getPosTerminalContext()?.restaurantId;
+    if (!restaurantId || xLoading) return;
+    setXLoading(true);
+    try {
+      // Asked again: the shift may have been opened or closed on another till since this window opened.
+      const current = await getCurrentShift(restaurantId);
+      setShift(current);
+      if (!current?.isOpen) {
+        toast.error("Açıq növbə yoxdur. X-hesabat üçün əvvəlcə növbəni açın.");
+        return;
+      }
+      setXReport(xReportSlip(await getZReport(current.id), new Date()));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "X-hesabat yüklənmədi.");
+    } finally {
+      setXLoading(false);
+    }
+  };
+
   const [period, setPeriod] = useState<PeriodKey>("today");
   const [customFrom, setCustomFrom] = useState(toDateInputValue(new Date()));
   const [customTo, setCustomTo] = useState(toDateInputValue(new Date()));
@@ -234,9 +258,9 @@ export function PosDayReportModal({ onClose }: { onClose: () => void }) {
   // Straight out of the till's receipt printer; the browser's print window never opens.
   const [printing, setPrinting] = useState(false);
   const { choosePrinter, printerChoiceDialog } = usePrinterChoice();
-  const handlePrint = async () => {
+  const printSlip = async (slip: ReportSlip) => {
     const terminal = getPosTerminalContext();
-    if (!report || !terminal?.restaurantId || printing) return;
+    if (!terminal?.restaurantId || printing) return;
     setPrinting(true);
     try {
       const [printers, branding] = await Promise.all([
@@ -251,7 +275,7 @@ export function PosDayReportModal({ onClose }: { onClose: () => void }) {
       const printer = await choosePrinter(choices);
       if (!printer) return;
       const design = designFromBranding(branding);
-      for (const page of renderReportSlip(reportSlip(rangeLabel, report, options), design.paperWidth, design.fontSize)) {
+      for (const page of renderReportSlip(slip, design.paperWidth, design.fontSize)) {
         await printImageToPrinter(printer.id, canvasToRaster(page));
       }
       toast.success(`${printer.name}-ə göndərildi`);
@@ -365,6 +389,12 @@ export function PosDayReportModal({ onClose }: { onClose: () => void }) {
           </Button>
           {canReport && (
             <div className="flex flex-1 flex-wrap justify-end gap-2">
+              {worksWithShifts && canCloseShift && (
+                <Button variant="outline" size="lg" disabled={xLoading} onClick={() => void handleXReport()}>
+                  <FileText className="h-4 w-4" />
+                  X-hesabat
+                </Button>
+              )}
               {showCloseShift && (
                 <Button
                   size="lg"
@@ -382,7 +412,7 @@ export function PosDayReportModal({ onClose }: { onClose: () => void }) {
                 {preview ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 {preview ? "Xülasəyə qayıt" : "Çap etmədən izlə"}
               </Button>
-              <Button size="lg" disabled={!report || loading || printing} onClick={() => void handlePrint()}>
+              <Button size="lg" disabled={!report || loading || printing} onClick={() => report && void printSlip(reportSlip(rangeLabel, report, options))}>
                 <Printer className="h-4 w-4" />
                 Çap et
               </Button>
@@ -392,6 +422,25 @@ export function PosDayReportModal({ onClose }: { onClose: () => void }) {
       </DialogContent>
 
       {printerChoiceDialog}
+
+      <Dialog open={xReport !== null} onOpenChange={(o) => !o && setXReport(null)}>
+        <DialogContent className="flex max-h-[calc(100dvh-1rem)] flex-col sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>X-hesabat</DialogTitle>
+            <DialogDescription>Növbənin indiyə qədərki rəqəmləri. Növbə bağlanmır.</DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto">{xReport && <ReportDocument slip={xReport} />}</div>
+          <DialogFooter>
+            <Button variant="outline" size="lg" onClick={() => setXReport(null)}>
+              Geri
+            </Button>
+            <Button size="lg" disabled={printing} onClick={() => xReport && void printSlip(xReport)}>
+              <Printer className="h-4 w-4" />
+              X-hesabatı çap et
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Closing the shift: the counted cash goes on the Z report; the next shift is opened from the header. */}
       <Dialog open={closeShiftOpen} onOpenChange={(o) => !closingShift && setCloseShiftOpen(o)}>
@@ -659,6 +708,50 @@ function reportSlip(rangeLabel: string, report: BusinessReport, options: Busines
   }
 
   return { title: `Hesabat${terminal?.restaurantName ? ` — ${terminal.restaurantName}` : ""}`, subtitle: rangeLabel, sections };
+}
+
+/** The X-report of an open shift, for the screen and the printer alike. */
+function xReportSlip(report: ZReport, takenAt: Date): ReportSlip {
+  const terminal = getPosTerminalContext();
+  const sections: ReportSection[] = [
+    {
+      title: "Növbə",
+      head: ["", "Məbləğ"],
+      rows: [
+        ["Sifariş sayı", String(report.orderCount)],
+        ["Ümumi satış", formatCurrency(report.grossTotal)],
+        ["Endirim", formatCurrency(report.totalDiscount)],
+        ["Servis haqqı", formatCurrency(report.totalServiceCharge)],
+        ["Qaytarma", formatCurrency(report.totalReturns)],
+        ["Xalis satış", formatCurrency(report.netTotal)],
+        ["Açılış nağd", formatCurrency(report.openingCashAmount)],
+      ],
+    },
+    {
+      title: "Ödəniş növünə görə",
+      head: ["Növ", "Say", "Məbləğ"],
+      rows: report.paymentBreakdown.map((b) => [paymentMethodLabel(b.paymentMethod), String(b.orderCount), formatCurrency(b.totalAmount)]),
+    },
+  ];
+  if (report.bankBreakdown.length > 0) {
+    sections.push({
+      title: "Banklar üzrə",
+      head: ["Bank", "Say", "Məbləğ"],
+      rows: report.bankBreakdown.map((b) => [b.bankName, String(b.paymentCount), formatCurrency(b.totalAmount)]),
+    });
+  }
+  if (report.returnBreakdown.length > 0) {
+    sections.push({
+      title: "Geri qaytarmalar",
+      head: ["Növ", "Say", "Məbləğ"],
+      rows: report.returnBreakdown.map((b) => [paymentMethodLabel(b.paymentMethod), String(b.orderCount), formatCurrency(b.totalAmount)]),
+    });
+  }
+  return {
+    title: `X-hesabat${terminal?.restaurantName ? ` — ${terminal.restaurantName}` : ""}`,
+    subtitle: `${formatDateTime(report.openedAt)} – ${format(takenAt, "dd.MM.yyyy HH:mm")}`,
+    sections,
+  };
 }
 
 function ReportDocument({ slip }: { slip: ReportSlip }) {

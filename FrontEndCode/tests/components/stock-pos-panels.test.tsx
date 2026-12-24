@@ -37,7 +37,7 @@ vi.mock("@/lib/receipt-render", () => ({
   canvasToRaster: (page: string) => ({ page }),
 }));
 vi.mock("@/lib/report-slip", () => ({ renderReportSlip: vi.fn(() => ["səhifə 1", "səhifə 2"]) }));
-vi.mock("@/lib/services/shift-service", () => ({ closeShift: vi.fn(), getCurrentShift: vi.fn() }));
+vi.mock("@/lib/services/shift-service", () => ({ closeShift: vi.fn(), getCurrentShift: vi.fn(), getZReport: vi.fn() }));
 vi.mock("@/lib/pos-terminal-client", () => ({
   getPosTerminalContext: () => ({ companyId: 2, restaurantId: 3, restaurantName: "Mərkəz" }),
 }));
@@ -55,7 +55,7 @@ import { getBusinessReport } from "@/lib/services/report-service";
 import { getCompanySettingsBranding } from "@/lib/services/company-settings-service";
 import { getPrinters, printImageToPrinter } from "@/lib/services/printer-service";
 import { renderReportSlip } from "@/lib/report-slip";
-import { closeShift, getCurrentShift } from "@/lib/services/shift-service";
+import { closeShift, getCurrentShift, getZReport } from "@/lib/services/shift-service";
 import { POS_SHIFT_CLOSED_EVENT } from "@/lib/pos-shift-events";
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
@@ -371,6 +371,41 @@ describe("day report at the till", () => {
     vi.mocked(getCompanySettingsBranding).mockResolvedValue({ worksWithShifts: false } as never);
     await open();
     expect(screen.queryByRole("button", { name: "Hesabatı bağla" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "X-hesabat" })).toBeNull();
+  });
+  it("shows and prints the X-report of the open shift without closing it", async () => {
+    vi.mocked(getPrinters).mockResolvedValue([{ id: 5, name: "Kassa", isActive: true, isPrimary: true }] as never);
+    vi.mocked(getZReport).mockResolvedValue({
+      shiftId: 8, openedAt: "2026-01-01T06:00:00", closedAt: null, openingCashAmount: 50, orderCount: 4, grossTotal: 90,
+      totalDiscount: 0, totalServiceCharge: 0, totalReturns: 10, netTotal: 80, returnCount: 1,
+      paymentBreakdown: [{ paymentMethod: "Cash", orderCount: 4, totalAmount: 90 }],
+      bankBreakdown: [],
+      returnBreakdown: [{ paymentMethod: "Cash", orderCount: 1, totalAmount: 10 }],
+    } as never);
+    const onClose = await open();
+    await press("X-hesabat");
+    expect(getZReport).toHaveBeenCalledWith(8);
+    expect(screen.getByText("Xalis satış")).toBeTruthy();
+
+    await press("X-hesabatı çap et");
+    const slip = vi.mocked(renderReportSlip).mock.calls[0][0];
+    expect(slip.title).toBe("X-hesabat — Mərkəz");
+    expect(slip.sections.map((s) => s.title)).toEqual(["Növbə", "Ödəniş növünə görə", "Geri qaytarmalar"]);
+    expect(slip.sections[0].rows[0]).toEqual(["Sifariş sayı", "4"]);
+    expect(printImageToPrinter).toHaveBeenCalledTimes(2);
+
+    await press("Geri");
+    expect(closeShift).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(button("Hesabatı bağla")).toBeTruthy();
+  });
+  it("says that no shift is open instead of hiding the X-report", async () => {
+    vi.mocked(getCurrentShift).mockResolvedValue(null);
+    await open();
+    expect(screen.queryByRole("button", { name: "Hesabatı bağla" })).toBeNull();
+    await press("X-hesabat");
+    expect(getZReport).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Açıq növbə yoxdur. X-hesabat üçün əvvəlcə növbəni açın.");
   });
   it("closes the shift once with the counted cash and announces it", async () => {
     let finish: (v: unknown) => void = () => undefined;
