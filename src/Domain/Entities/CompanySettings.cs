@@ -125,6 +125,8 @@ public class CompanySettings : CompanyEntity<int>
     public bool KitchenShowWaiterName { get; set; } = true;
     public bool KitchenShowOrderNumber { get; set; } = true;
     public bool KitchenShowTime { get; set; } = true;
+    /// <summary>How many guests sit at the table, when it was entered. Off until the company asks for it.</summary>
+    public bool KitchenShowGuestCount { get; set; }
     public string? KitchenHeaderText { get; set; }
     public string? KitchenFooterText { get; set; }
 

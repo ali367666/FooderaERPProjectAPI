@@ -574,6 +574,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<string>("KitchenHeaderText")
                         .HasColumnType("text");
 
+                    b.Property<bool>("KitchenShowGuestCount")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("KitchenShowOrderNumber")
                         .HasColumnType("boolean");
 

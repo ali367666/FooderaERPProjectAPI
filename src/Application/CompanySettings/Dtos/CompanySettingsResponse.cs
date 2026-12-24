@@ -74,6 +74,7 @@ public class CompanySettingsResponse
     public bool KitchenShowWaiterName { get; set; } = true;
     public bool KitchenShowOrderNumber { get; set; } = true;
     public bool KitchenShowTime { get; set; } = true;
+    public bool KitchenShowGuestCount { get; set; }
     public string? KitchenHeaderText { get; set; }
     public string? KitchenFooterText { get; set; }
     public bool ReceiptShowBusinessName { get; set; } = true;

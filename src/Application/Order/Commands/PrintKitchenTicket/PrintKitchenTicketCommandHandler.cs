@@ -181,6 +181,8 @@ public class PrintKitchenTicketCommandHandler : IRequestHandler<PrintKitchenTick
             sb.AppendLine("*** GÖZLƏMƏDƏ — HAZIRLAMAYIN ***");
         sb.AppendLine(new string('-', 32));
         sb.AppendLine($"Masa: {order.Table?.Name ?? "-"}");
+        if (settings?.KitchenShowGuestCount == true && order.GuestCount is > 0)
+            sb.AppendLine($"Adam sayı: {order.GuestCount}");
         if (settings?.KitchenShowOrderNumber ?? true)
             sb.AppendLine($"Sifariş: {order.OrderNumber}");
         if (settings?.KitchenShowTime ?? true)

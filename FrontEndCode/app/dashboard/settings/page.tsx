@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { Trash2 } from "lucide-react";
 import { useLatestRequest } from "@/hooks/use-latest-request";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +15,7 @@ import {
 } from "@/lib/services/company-settings-service";
 import { uploadFile } from "@/lib/services/file-service";
 import { ApiFormError } from "@/lib/api-error";
+import { confirmDialog } from "@/lib/app-dialog";
 import { useSelectedCompany } from "@/contexts/selected-company-context";
 import { applyTheme } from "@/lib/theme";
 import { designFromBranding } from "@/lib/receipt-render";
@@ -136,6 +138,7 @@ const DEFAULTS: CompanySettingsInput = {
   kitchenShowWaiterName: true,
   kitchenShowOrderNumber: true,
   kitchenShowTime: true,
+  kitchenShowGuestCount: false,
   kitchenHeaderText: null,
   kitchenFooterText: null,
   receiptSortMode: "order",
@@ -246,6 +249,7 @@ const KITCHEN_TICKET_FIELDS: Array<{ key: BoolSettingKey; label: string }> = [
   { key: "kitchenShowOrderNumber", label: "Sifariş nömrəsi" },
   { key: "kitchenShowTime", label: "Tarix və vaxt" },
   { key: "kitchenShowWaiterName", label: "Ofisiantın adı" },
+  { key: "kitchenShowGuestCount", label: "Adam sayı (masa açılanda yazılıbsa)" },
   { key: "printKitchenGroupQuantities", label: "Eyni məhsulların sayını birləşdir" },
   { key: "printKitchenSeparateTickets", label: "Hər məhsul ayrı çekdə çıxsın" },
 ];
@@ -297,6 +301,8 @@ export default function SettingsPage() {
   // An answer that comes back after the company was switched belongs to the other company's form.
   const companyRef = useRef(selectedCompanyId);
   companyRef.current = selectedCompanyId;
+  // What is being typed in "Qeydin şrifti": it may be empty for a moment, the setting itself may not.
+  const [noteFontText, setNoteFontText] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmingField, setConfirmingField] = useState<keyof CompanySettingsInput | null>(null);
   const [uploadingField, setUploadingField] = useState<keyof CompanySettingsInput | null>(null);
@@ -371,16 +377,35 @@ export default function SettingsPage() {
     }
   };
 
+  /** Removes the picture at once. Only this field is saved: other unsaved changes on the page stay unsaved. */
+  const removeImage = async (key: keyof CompanySettingsInput) => {
+    // Uploaded but never saved: there is nothing to remove on the server.
+    if (!savedForm[key]) {
+      update(key, null as never);
+      return;
+    }
+    if (!(await confirmDialog("Şəkil silinsin?"))) return;
+    const company = selectedCompanyId;
+    if (companyRef.current !== company) return;
+    setSaving(true);
+    try {
+      const updated = await updateCompanySettings({ ...savedForm, [key]: null }, company ?? undefined);
+      if (companyRef.current !== company) return;
+      setSavedForm(updated);
+      update(key, null as never);
+      toast.success("Şəkil silindi.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Şəkil silinmədi");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const imageField = (key: keyof CompanySettingsInput, value: string | null) => (
     <div className="space-y-2">
       {value && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={value} alt="" className="h-16 w-auto rounded border bg-muted object-contain" />
-      )}
-      {value && (
-        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs text-destructive" onClick={() => update(key, null)}>
-          Şəkli sil
-        </Button>
       )}
       <Input
         key={value ?? "empty"}
@@ -391,7 +416,15 @@ export default function SettingsPage() {
       />
       {uploadingField === key && <p className="text-xs text-muted-foreground">Yüklənir...</p>}
       {value && uploadingField !== key && (
-        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => update(key, null as never)}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="text-destructive"
+          disabled={saving || confirmingField !== null}
+          onClick={() => void removeImage(key)}
+        >
+          <Trash2 className="h-4 w-4" aria-hidden />
           Şəkli sil
         </Button>
       )}
@@ -1070,14 +1103,22 @@ export default function SettingsPage() {
                 />
               </div>
               <div>
-                <Label>Qeydin şrifti</Label>
+                <Label htmlFor="receiptGiftNoteFontSize">Qeydin şrifti (12-40)</Label>
                 <Input
+                  id="receiptGiftNoteFontSize"
                   className="mt-1"
                   type="number"
                   min={12}
                   max={40}
-                  value={form.receiptGiftNoteFontSize}
-                  onChange={(e) => update("receiptGiftNoteFontSize", Number(e.target.value) || 18)}
+                  value={noteFontText ?? form.receiptGiftNoteFontSize}
+                  onChange={(e) => {
+                    setNoteFontText(e.target.value);
+                    update("receiptGiftNoteFontSize", Number(e.target.value) || 18);
+                  }}
+                  onBlur={() => {
+                    setNoteFontText(null);
+                    update("receiptGiftNoteFontSize", Math.min(40, Math.max(12, Math.round(form.receiptGiftNoteFontSize))));
+                  }}
                 />
               </div>
             </div>

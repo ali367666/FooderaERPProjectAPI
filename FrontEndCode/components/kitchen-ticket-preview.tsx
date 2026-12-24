@@ -7,6 +7,7 @@ export type KitchenTicketDesign = {
   kitchenFooterText: string | null;
   kitchenShowOrderNumber: boolean;
   kitchenShowTime: boolean;
+  kitchenShowGuestCount: boolean;
   kitchenShowWaiterName: boolean;
   printKitchenGroupQuantities: boolean;
   printKitchenSeparateTickets: boolean;
@@ -44,6 +45,7 @@ export function kitchenTickets(design: KitchenTicketDesign, businessName: string
       "MƏTBƏX",
       LINE,
       "Masa: Masa 5",
+      design.kitchenShowGuestCount ? "Adam sayı: 4" : null,
       design.kitchenShowOrderNumber ? "Sifariş: ORD-0042" : null,
       design.kitchenShowTime ? "Vaxt: 12.12.2026 19:45" : null,
       design.kitchenShowWaiterName ? "Ofisiant: Aysel Məmmədova" : null,

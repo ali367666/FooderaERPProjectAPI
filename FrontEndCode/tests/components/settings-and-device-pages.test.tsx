@@ -128,6 +128,54 @@ describe("settings", () => {
       expect(vi.mocked(updateCompanySettings).mock.lastCall![0]).toMatchObject({ serviceChargePercent: saved });
     }
   });
+  it("lets the note's font size be emptied and typed again, within its limits", async () => {
+    vi.mocked(getCompanySettings).mockResolvedValue({ receiptGiftNoteFontSize: 18 } as never);
+    await show(<SettingsPage />);
+    const input = screen.getByLabelText("Qeydin şrifti (12-40)") as HTMLInputElement;
+    const type = async (value: string) => act(async () => { fireEvent.change(input, { target: { value } }); });
+    const leave = async () => act(async () => { fireEvent.blur(input); });
+    await type("");
+    expect(input.value).toBe("");
+    await type("2");
+    expect(input.value).toBe("2");
+    await type("24");
+    await leave();
+    expect(input.value).toBe("24");
+    await type("90");
+    await leave();
+    expect(input.value).toBe("40");
+    await type("");
+    await leave();
+    expect(input.value).toBe("18");
+  });
+  it("removes the receipt logo in one step, and saves nothing else with it", async () => {
+    vi.mocked(getCompanySettings).mockResolvedValue({ reportLogoUrl: "/files/logo.png", alertRingCount: 1 } as never);
+    vi.mocked(updateCompanySettings).mockImplementation(async (data) => data as never);
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await show(<SettingsPage />);
+    const ring = screen.getByText("Xəbərdarlıq zəng sayı").parentElement!.querySelector("input")!;
+    await act(async () => { fireEvent.change(ring, { target: { value: "5" } }); });
+
+    const remove = async () => act(async () => { fireEvent.click(screen.getByRole("button", { name: "Şəkli sil" })); });
+    await remove();
+    expect(updateCompanySettings).not.toHaveBeenCalled();
+    ask.mockReturnValue(true);
+    await remove();
+    expect(vi.mocked(updateCompanySettings).mock.lastCall![0]).toMatchObject({ reportLogoUrl: null, alertRingCount: 1 });
+    expect(screen.queryByRole("button", { name: "Şəkli sil" })).toBeNull();
+    expect(ringCount()).toBe("5");
+    ask.mockRestore();
+  });
+  it("keeps the logo when the server did not remove it", async () => {
+    vi.mocked(getCompanySettings).mockResolvedValue({ reportLogoUrl: "/files/logo.png" } as never);
+    vi.mocked(updateCompanySettings).mockRejectedValueOnce(new Error("Saxlanmadı"));
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(true);
+    await show(<SettingsPage />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Şəkli sil" })); });
+    expect(toast.error).toHaveBeenCalledWith("Saxlanmadı");
+    expect(screen.getByRole("button", { name: "Şəkli sil" })).toBeTruthy();
+    ask.mockRestore();
+  });
   it("offers nothing to save when the settings did not load", async () => {
     vi.mocked(getCompanySettings).mockResolvedValueOnce({ alertRingCount: 1 } as never).mockRejectedValue(new Error("Yüklənmədi"));
     const view = await show(<SettingsPage />);

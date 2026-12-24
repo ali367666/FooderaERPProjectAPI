@@ -437,6 +437,22 @@ public class OrderReceiptEditMarsEmailKitchenTicketTests
         _db.SaveChanges();
     }
 
+    [Theory]
+    [InlineData(true, 4, true)]
+    [InlineData(true, null, false)]
+    [InlineData(false, 4, false)]
+    public async Task The_ticket_names_the_number_of_guests_only_when_that_is_switched_on_and_known(bool shown, int? guests, bool printed)
+    {
+        Settings(s => s.KitchenShowGuestCount = shown);
+        AddOrder(lines: new[] { (10, 1, 2, 10m, OrderLineStatus.Pending) });
+        _db.Orders.Single().GuestCount = guests;
+        _db.SaveChanges();
+
+        await Ticket().Handle(new PrintKitchenTicketCommand(1, 1), default);
+
+        await _network.Received(1).PrintAsync("10.0.0.1", 9100, Arg.Is<string>(c => c.Contains("Adam sayı: 4") == printed && c.Contains("Adam sayı") == printed), Arg.Any<CancellationToken>(), Arg.Any<PrinterLanguage>());
+    }
+
     [Fact]
     public async Task The_ticket_of_a_printer_has_only_its_unprinted_lines_and_the_other_stations_lines_stay_for_their_printer()
     {

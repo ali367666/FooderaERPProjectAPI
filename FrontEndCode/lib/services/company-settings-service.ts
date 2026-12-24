@@ -124,6 +124,8 @@ export type CompanySettings = {
   kitchenShowWaiterName: boolean;
   kitchenShowOrderNumber: boolean;
   kitchenShowTime: boolean;
+  /** How many guests sit at the table, when it was entered. */
+  kitchenShowGuestCount: boolean;
   kitchenHeaderText: string | null;
   kitchenFooterText: string | null;
 };
@@ -273,6 +275,7 @@ function normalize(item: unknown): CompanySettings | null {
     kitchenShowWaiterName: bool("kitchenShowWaiterName", "KitchenShowWaiterName", true),
     kitchenShowOrderNumber: bool("kitchenShowOrderNumber", "KitchenShowOrderNumber", true),
     kitchenShowTime: bool("kitchenShowTime", "KitchenShowTime", true),
+    kitchenShowGuestCount: bool("kitchenShowGuestCount", "KitchenShowGuestCount"),
     kitchenHeaderText: strOrNull("kitchenHeaderText", "KitchenHeaderText"),
     kitchenFooterText: strOrNull("kitchenFooterText", "KitchenFooterText"),
   };

@@ -115,6 +115,7 @@ public class UpdateCompanySettingsCommandHandler
         settings.KitchenShowWaiterName = dto.KitchenShowWaiterName;
         settings.KitchenShowOrderNumber = dto.KitchenShowOrderNumber;
         settings.KitchenShowTime = dto.KitchenShowTime;
+        settings.KitchenShowGuestCount = dto.KitchenShowGuestCount;
         settings.KitchenHeaderText = string.IsNullOrWhiteSpace(dto.KitchenHeaderText) ? null : dto.KitchenHeaderText.Trim();
         settings.KitchenFooterText = string.IsNullOrWhiteSpace(dto.KitchenFooterText) ? null : dto.KitchenFooterText.Trim();
         settings.ReceiptShowBusinessName = dto.ReceiptShowBusinessName;
