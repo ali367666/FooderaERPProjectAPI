@@ -19,6 +19,7 @@ vi.mock("@/lib/api", () => ({ api: {} }));
 
 import PosLoginPage from "@/app/pos-login/page";
 import { getPosTerminalContext, savePosTerminalContext, type PosTerminalContext } from "@/lib/pos-terminal-client";
+import { ConnectionError } from "@/lib/connection-error";
 import * as auth from "@/lib/services/pos-auth-service";
 
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
@@ -110,6 +111,16 @@ describe("signing in with a code", () => {
     expect(screen.getByText("Kod yanlışdır")).toBeTruthy();
     expect(screen.getByLabelText("Daxil edilmiş rəqəm sayı: 0")).toBeTruthy();
     expect(localStorage.getItem("token")).toBeNull();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("notifies that the main computer cannot be reached", async () => {
+    savePosTerminalContext(terminal);
+    vi.mocked(auth.posLogin).mockRejectedValue(new ConnectionError());
+    await show();
+    await typed("12");
+    await press("OK");
+    expect(toast.error).toHaveBeenCalledWith("Bağlantı qurulmadı. Zəhmət olmasa Servis ilə əlaqə saxlayın.", expect.anything());
     expect(router.replace).not.toHaveBeenCalled();
   });
 

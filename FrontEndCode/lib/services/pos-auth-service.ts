@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import { toApiFormError } from "@/lib/api-error";
+import { ConnectionError, isConnectionError, SIGN_IN_TIMEOUT_MS } from "@/lib/connection-error";
 import { KeyEntryLockedError } from "@/lib/key-entry-locked-error";
 
 export type RestaurantLookupItem = {
@@ -80,6 +81,7 @@ export async function lookupCompanyByCode(companyCode: string): Promise<CompanyL
   try {
     const response = await api.get<ApiResponse<unknown>>(
       `/companies/lookup/${encodeURIComponent(companyCode)}`,
+      { timeout: SIGN_IN_TIMEOUT_MS },
     );
     const payload = response.data;
     if (payload?.success === false || !payload?.data) {
@@ -91,6 +93,7 @@ export async function lookupCompanyByCode(companyCode: string): Promise<CompanyL
     }
     return normalized;
   } catch (error) {
+    if (isConnectionError(error)) throw new ConnectionError();
     throw toApiFormError(error, "Company was not found");
   }
 }
@@ -151,7 +154,11 @@ function posTerminalId(): string | undefined {
 
 export async function posLogin(payload: PosLoginPayload): Promise<PosLoginResult> {
   try {
-    const response = await api.post<ApiResponse<unknown>>("/Auth/pos-login", { ...payload, terminalId: posTerminalId() });
+    const response = await api.post<ApiResponse<unknown>>(
+      "/Auth/pos-login",
+      { ...payload, terminalId: posTerminalId() },
+      { timeout: SIGN_IN_TIMEOUT_MS },
+    );
     const data = response.data;
     if (data?.success === false || !data?.data) {
       throw new Error(data?.message || "Invalid code or card");
@@ -166,6 +173,7 @@ export async function posLogin(payload: PosLoginPayload): Promise<PosLoginResult
     if (res?.status === 429 && res.data?.retryAfterSeconds) {
       throw new KeyEntryLockedError(res.data.message ?? "Ekran kilidlənib", res.data.retryAfterSeconds);
     }
+    if (isConnectionError(error)) throw new ConnectionError();
     throw toApiFormError(error, "Invalid code or card");
   }
 }

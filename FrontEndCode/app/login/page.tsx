@@ -23,6 +23,9 @@ import { getPermissionClaimsFromToken, getRoleClaimsFromToken } from "@/lib/jwt-
 import { persistAuthUser } from "@/lib/auth-client";
 import { EntryLockScreen } from "@/components/license/entry-lock-screen";
 import { useEntryLock } from "@/hooks/use-entry-lock";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
+import { CONNECTION_ERROR_MESSAGE, isGatewayError, SIGN_IN_TIMEOUT_MS } from "@/lib/connection-error";
 
 // Same API address as every other request (works from the server PC and from LAN terminals).
 const loginUrl = () => process.env.NEXT_PUBLIC_AUTH_LOGIN_URL ?? `${resolveApiBaseUrl()}/Auth/login`;
@@ -233,9 +236,14 @@ function LoginForm() {
       localStorage.removeItem(LS_EMAIL);
     }
 
+    const notifyNoConnection = () => toast.error(CONNECTION_ERROR_MESSAGE, { id: "no-connection", duration: 10000 });
+    const abort = new AbortController();
+    const timer = window.setTimeout(() => abort.abort(), SIGN_IN_TIMEOUT_MS);
+
     try {
       const res = await fetch(loginUrl(), {
         method: "POST",
+        signal: abort.signal,
         headers: {
           "Content-Type": "application/json",
         },
@@ -250,6 +258,10 @@ function LoginForm() {
       if (!res.ok) {
         if (res.status === 429 && isObject(json) && typeof json.retryAfterSeconds === "number") {
           lockFor(json.retryAfterSeconds);
+        }
+        if (isGatewayError(res.status) && !isObject(json)) {
+          notifyNoConnection();
+          return;
         }
         setLoginError(true);
         return;
@@ -299,8 +311,10 @@ function LoginForm() {
 
       router.replace("/dashboard");
     } catch {
-      setLoginError(true);
+      // No answer at all: the password was never checked, so it must not be called wrong.
+      notifyNoConnection();
     } finally {
+      window.clearTimeout(timer);
       setIsLoading(false);
     }
   };
@@ -311,6 +325,7 @@ function LoginForm() {
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden">
+      <Toaster richColors closeButton position="top-center" />
       <div
         className="pointer-events-none absolute inset-0 z-0"
         style={{ backgroundColor: BASE_BG }}

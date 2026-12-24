@@ -79,7 +79,7 @@ describe("POS sign in", () => {
       workstations: [{ id: 4, name: "Kassa 1", restaurantId: null }, { id: 5 }],
     } });
     const result = await lookupCompanyByCode("A 1");
-    expect(mocked.get).toHaveBeenCalledWith("/companies/lookup/A%201");
+    expect(mocked.get).toHaveBeenCalledWith("/companies/lookup/A%201", { timeout: 15000 });
     expect(result.restaurants).toEqual([{ id: 1, name: "Mərkəz" }]);
     expect(result.workstations).toEqual([{ id: 4, name: "Kassa 1", restaurantId: null }]);
   });

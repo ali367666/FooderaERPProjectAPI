@@ -23,6 +23,8 @@ import PublicMenuPage from "@/app/menu/[restaurantId]/page";
 import { canImportLicenseKey, importLicenseKey, registerDevice } from "@/lib/services/license-service";
 import { getPublicMenu } from "@/lib/services/public-menu-service";
 
+// The notices ask for the colour scheme; jsdom has no matchMedia.
+window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as never;
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 
 const show = async (node: React.ReactElement) => act(async () => { render(node); });
@@ -81,6 +83,15 @@ describe("login", () => {
     await signIn();
     expect(localStorage.getItem("token")).toBeNull();
     expect(nav.replace).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["does not answer", async () => { throw new TypeError("Failed to fetch"); }],
+    ["has its program stopped behind the proxy", async () => ({ ok: false, status: 502, text: async () => "Integra ERP hələ açılmayıb" })],
+  ])("says there is no connection, not that the password is wrong, when the main computer %s", async (_, reply) => {
+    vi.stubGlobal("fetch", vi.fn(reply));
+    await signIn();
+    expect(await screen.findByText("Bağlantı qurulmadı. Zəhmət olmasa Servis ilə əlaqə saxlayın.")).toBeTruthy();
+    expect(screen.queryByText("İstifadəçi adı və ya şifrə yanlışdır.")).toBeNull();
   });
   it("never keeps a password, and removes one an older version saved", async () => {
     localStorage.setItem("foodera_login_password", "test-parol");

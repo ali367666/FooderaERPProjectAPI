@@ -3,6 +3,7 @@ import { EntryLockScreen } from "@/components/license/entry-lock-screen";
 import { useEntryLock } from "@/hooks/use-entry-lock";
 import { useFullscreen } from "@/hooks/use-fullscreen";
 import { KeyEntryLockedError } from "@/lib/key-entry-locked-error";
+import { CONNECTION_ERROR_MESSAGE, ConnectionError } from "@/lib/connection-error";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -78,6 +79,9 @@ const MAX_CODE_LENGTH = 24;
 const MAX_VISIBLE_DOTS = 12;
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? null;
 
+/** One notice however many times the code is tried. */
+const notifyNoConnection = () => toast.error(CONNECTION_ERROR_MESSAGE, { id: "no-connection", duration: 10000 });
+
 function useNow(intervalMs = 1000) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -97,7 +101,8 @@ async function restartTerminal() {
     }
     if ("serviceWorker" in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map((r) => r.unregister()));
+      // Our own /sw.js keeps nothing and shows the "no connection" page, so it stays.
+      await Promise.all(regs.filter((r) => !r.active?.scriptURL.endsWith("/sw.js")).map((r) => r.unregister()));
     }
   } catch {
     // Reload regardless — a failed cache cleanup must not block the restart.
@@ -232,7 +237,8 @@ function TerminalSetupView({
       setMode(null);
       setLookup(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Company was not found");
+      if (err instanceof ConnectionError) notifyNoConnection();
+      else setError(err instanceof Error ? err.message : "Company was not found");
     } finally {
       setIsLoading(false);
     }
@@ -557,7 +563,8 @@ function PosLoginView({
       finishLogin(result);
     } catch (err) {
       if (err instanceof KeyEntryLockedError) lockFor(err.retryAfterSeconds);
-      setError(err instanceof Error ? err.message : "Kod yanlışdır");
+      if (err instanceof ConnectionError) notifyNoConnection();
+      else setError(err instanceof Error ? err.message : "Kod yanlışdır");
       setCode("");
     } finally {
       setIsLoading(false);
@@ -577,7 +584,8 @@ function PosLoginView({
       finishLogin(result);
     } catch (err) {
       if (err instanceof KeyEntryLockedError) lockFor(err.retryAfterSeconds);
-      setError(err instanceof Error ? err.message : "Kart tanınmadı");
+      if (err instanceof ConnectionError) notifyNoConnection();
+      else setError(err instanceof Error ? err.message : "Kart tanınmadı");
     } finally {
       setIsLoading(false);
     }
