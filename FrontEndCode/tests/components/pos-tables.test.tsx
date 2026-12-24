@@ -92,15 +92,16 @@ describe("tables", () => {
     expect(screen.queryByText("Sahil masası")).toBeNull();
   });
 
-  it("opens a free table with the number of guests", async () => {
+  it.each([true, false])("opens a free table with the number of guests from the numpad (touch screen mode: %s)", async (touchScreenMode) => {
     vi.mocked(orders.createOrder).mockResolvedValue({ id: 91 } as never);
-    vi.mocked(getCompanySettingsBranding).mockResolvedValueOnce({ askGuestCountOnOpen: true, touchScreenMode: true } as never);
+    vi.mocked(getCompanySettingsBranding).mockResolvedValueOnce({ askGuestCountOnOpen: true, touchScreenMode } as never);
     await show();
     await tapTable("Masa 2");
     expect(button("Masanı aç").disabled).toBe(true);
-    await press("4");
+    await press("1");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "0" }); // a physical keyboard works beside it
     await press("Masanı aç");
-    expect(orders.createOrder).toHaveBeenCalledWith({ restaurantId: 3, tableId: 2, waiterId: 5, guestCount: 4 });
+    expect(orders.createOrder).toHaveBeenCalledWith({ restaurantId: 3, tableId: 2, waiterId: 5, guestCount: 10 });
     expect(router.push).toHaveBeenCalledWith("/pos/order/91");
   });
 

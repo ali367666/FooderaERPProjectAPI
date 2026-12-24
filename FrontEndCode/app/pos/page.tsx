@@ -958,16 +958,14 @@ export default function PosTablesPage() {
           className="outline-none sm:max-w-sm"
           // No input to focus (it would show a blinking caret): focus the dialog itself so a physical keyboard still works.
           onOpenAutoFocus={(e) => {
-            if (branding?.touchScreenMode !== true) return; // the text box takes the focus
             e.preventDefault();
             (e.currentTarget as HTMLElement | null)?.focus();
           }}
           onKeyDown={(e) => {
-            const typingInBox = e.target instanceof HTMLInputElement;
-            if (!typingInBox && /^\d$/.test(e.key)) {
+            if (/^\d$/.test(e.key)) {
               e.preventDefault();
               setGuestCountInput((v) => (v === "0" ? e.key : v + e.key).slice(0, 3));
-            } else if (!typingInBox && e.key === "Backspace") {
+            } else if (e.key === "Backspace") {
               e.preventDefault();
               setGuestCountInput((v) => v.slice(0, -1));
             } else if (e.key === "Enter" && !(e.target as HTMLElement).closest('[data-slot="dialog-footer"]')) {
@@ -982,21 +980,9 @@ export default function PosTablesPage() {
             <DialogDescription>{guestCountTable?.name} — masanı açmaq üçün adam sayını seçin.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            {/* A touch screen gets the on-screen numpad; otherwise the count is typed. */}
+            {/* Always the on-screen numpad, whatever the touch screen setting; a physical keyboard works too (onKeyDown above). */}
             <div className="space-y-1.5">
-              <Label htmlFor="guestCount">Adam sayı</Label>
-              {branding?.touchScreenMode !== true ? (
-                <Input
-                  id="guestCount"
-                  inputMode="numeric"
-                  autoFocus
-                  autoComplete="off"
-                  value={guestCountInput}
-                  onChange={(e) => setGuestCountInput(e.target.value.replace(/\D/g, "").slice(0, 3))}
-                  className="h-12 text-center text-2xl font-bold"
-                />
-              ) : (
-              <>
+              <Label>Adam sayı</Label>
               <div
                 aria-live="polite"
                 className={cn(
@@ -1010,8 +996,6 @@ export default function PosTablesPage() {
                 value={guestCountInput}
                 onChange={(v) => setGuestCountInput(v.replace(/\D/g, "").slice(0, 3))}
               />
-              </>
-              )}
             </div>
           </div>
           <DialogFooter className="gap-2 sm:gap-2">
