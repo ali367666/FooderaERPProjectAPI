@@ -17,6 +17,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { usePermissionSet } from "@/hooks/use-auth-permissions";
+import { usePrinterChoice } from "@/hooks/use-printer-choice";
+import { receiptPrintersFor } from "@/lib/pos-monitor-printers";
+import { canvasToRaster, designFromBranding } from "@/lib/receipt-render";
+import { renderReportSlip, type ReportSection, type ReportSlip } from "@/lib/report-slip";
+import { getPrinters, printImageToPrinter } from "@/lib/services/printer-service";
 import { PERIODS, toDateInputValue, type PeriodKey } from "@/lib/report-period";
 import { formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
@@ -216,12 +221,6 @@ export function PosDayReportModal({ onClose }: { onClose: () => void }) {
     void load();
   }, [load]);
 
-  const documentRef = useRef<HTMLDivElement>(null);
-  const handlePrint = () => {
-    if (!documentRef.current) return;
-    printHtml(documentRef.current.innerHTML);
-  };
-
   // While the shift is open (the "close the report" case) and the report has no end time of its own yet — its window
   // still runs past now — the end shown is the live clock, not the end of the business day.
   const now = useNow(showCloseShift);
@@ -231,6 +230,37 @@ export function PosDayReportModal({ onClose }: { onClose: () => void }) {
     : periodRequest
       ? "—"
       : "Tarix aralığı seçin";
+
+  // Straight out of the till's receipt printer; the browser's print window never opens.
+  const [printing, setPrinting] = useState(false);
+  const { choosePrinter, printerChoiceDialog } = usePrinterChoice();
+  const handlePrint = async () => {
+    const terminal = getPosTerminalContext();
+    if (!report || !terminal?.restaurantId || printing) return;
+    setPrinting(true);
+    try {
+      const [printers, branding] = await Promise.all([
+        getPrinters(terminal.restaurantId),
+        getCompanySettingsBranding(terminal.companyId).catch(() => null),
+      ]);
+      const choices = receiptPrintersFor(printers, terminal.restaurantId);
+      if (choices.length === 0) {
+        toast.error("Hesabatı çıxarmaq üçün aktiv printer tapılmadı.");
+        return;
+      }
+      const printer = await choosePrinter(choices);
+      if (!printer) return;
+      const design = designFromBranding(branding);
+      for (const page of renderReportSlip(reportSlip(rangeLabel, report, options), design.paperWidth, design.fontSize)) {
+        await printImageToPrinter(printer.id, canvasToRaster(page));
+      }
+      toast.success(`${printer.name}-ə göndərildi`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Printerə qoşulmaq mümkün olmadı");
+    } finally {
+      setPrinting(false);
+    }
+  };
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -279,7 +309,7 @@ export function PosDayReportModal({ onClose }: { onClose: () => void }) {
             <p className="py-12 text-center text-sm text-muted-foreground">Hesabat yüklənmədi.</p>
           ) : preview ? (
             <div className={cn("mx-auto max-w-3xl rounded-lg border bg-background p-6 shadow-sm", loading && "opacity-60")}>
-              <ReportDocument rangeLabel={rangeLabel} report={report} options={options} />
+              <ReportDocument slip={reportSlip(rangeLabel, report, options)} />
             </div>
           ) : (
             <div className={cn("space-y-4", loading && "opacity-60")}>
@@ -327,13 +357,6 @@ export function PosDayReportModal({ onClose }: { onClose: () => void }) {
               </div>
             </div>
           )}
-
-          {/* Printed through an iframe (see printHtml); kept in the DOM so printing works without the preview open. */}
-          {report && (
-            <div ref={documentRef} className="hidden">
-              <ReportDocument rangeLabel={rangeLabel} report={report} options={options} />
-            </div>
-          )}
         </div>
 
         <DialogFooter className="shrink-0 flex-row flex-wrap gap-2 border-t px-4 py-3 sm:justify-between sm:px-6">
@@ -359,7 +382,7 @@ export function PosDayReportModal({ onClose }: { onClose: () => void }) {
                 {preview ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 {preview ? "Xülasəyə qayıt" : "Çap etmədən izlə"}
               </Button>
-              <Button size="lg" disabled={!report || loading} onClick={handlePrint}>
+              <Button size="lg" disabled={!report || loading || printing} onClick={() => void handlePrint()}>
                 <Printer className="h-4 w-4" />
                 Çap et
               </Button>
@@ -367,6 +390,8 @@ export function PosDayReportModal({ onClose }: { onClose: () => void }) {
           )}
         </DialogFooter>
       </DialogContent>
+
+      {printerChoiceDialog}
 
       {/* Closing the shift: the counted cash goes on the Z report; the next shift is opened from the header. */}
       <Dialog open={closeShiftOpen} onOpenChange={(o) => !closingShift && setCloseShiftOpen(o)}>
@@ -496,161 +521,161 @@ function Row({
   );
 }
 
-/** The preview / printout: the summary figures plus the detail sections switched on. Plain markup so it prints styled by printHtml. */
-function ReportDocument({
-  rangeLabel,
-  report,
-  options,
-}: {
-  rangeLabel: string;
-  report: BusinessReport;
-  options: BusinessReportSections;
-}) {
+/** What the preview shows and the printer gets: the summary figures plus the detail sections switched on. */
+function reportSlip(rangeLabel: string, report: BusinessReport, options: BusinessReportSections): ReportSlip {
   const terminal = getPosTerminalContext();
   const money = (n: number | null) => (n == null ? "—" : formatCurrency(n));
   const qty = (n: number) => String(Number(n.toFixed(3)));
   const s = report.summary;
+  const sections: ReportSection[] = [];
+
+  sections.push({
+    title: "Xülasə",
+    head: ["", "Məbləğ"],
+    rows: [
+      ["Hesab sayı", String(s.checkCount)],
+      [`Ləğv (${s.cancelledCount})`, money(s.cancelledAmount)],
+      [`Açıq hesab (${s.openCheckCount})`, money(s.openCheckAmount)],
+      ["Borca yazılan", money(s.counterpartyCharges)],
+      ["Kontragent borcu", money(counterpartyDebt(report))],
+      [`Hədiyyə (${s.giftCount})`, money(s.giftAmount)],
+      ["Xərclər", money(s.expenses)],
+      ["Cari gəlir — nağd", money(s.currentIncomeCash)],
+      ["Cari gəlir — bank", money(s.currentIncomeBank)],
+    ],
+  });
+  sections.push({
+    title: "Satış",
+    head: ["", "Məbləğ"],
+    rows: [
+      ["Dəzgah", money(report.sales.counter)],
+      ["Masa", money(report.sales.table)],
+      ["Paket", money(report.sales.package)],
+      ["Endirim", money(-report.sales.discount)],
+      ["Hədiyyə", money(-report.sales.gift)],
+      ["Toplam", money(report.sales.total)],
+    ],
+  });
+  sections.push({
+    title: "Gəlir",
+    head: ["", "Məbləğ"],
+    rows: [
+      ["Nağd", money(report.income.cash)],
+      ["Bank gəliri", money(report.income.bank)],
+      ...report.income.bankBreakdown.map((b) => [`  ${b.bankName}`, money(b.amount)]),
+      ["Toplam", money(report.income.total)],
+      ["Nağd gəlir", money(report.income.cashIn)],
+      ["Nağd xərc", money(-report.income.cashOut)],
+      ...(report.income.cashReturns > 0 ? [["Nağd qaytarma", money(-report.income.cashReturns)]] : []),
+      ["Nağd qalıq", money(report.income.cashRemaining)],
+    ],
+  });
+  if (options.productSales && report.productSales) {
+    sections.push({
+      title: "Məhsul satışları",
+      head: ["Məhsul", "Miqdar", "Məbləğ"],
+      rows: report.productSales.map((p) => [p.name, String(p.quantity), money(p.revenue)]),
+    });
+  }
+  if (options.productSalesByCategory && report.productSalesByCategory) {
+    sections.push({
+      title: "Kateqoriya üzrə satış",
+      head: ["Kateqoriya / məhsul", "Miqdar", "Məbləğ"],
+      rows: report.productSalesByCategory.flatMap((c) => [
+        [c.categoryName, String(c.quantity), money(c.revenue)],
+        ...c.products.map((p) => [`  ${p.name}`, String(p.quantity), money(p.revenue)]),
+      ]),
+    });
+  }
+  if (options.counterpartyDetails && report.counterpartyDetails) {
+    sections.push({
+      title: "Kontragent detalları",
+      head: ["Kontragent", "Borca satış", "Ödənilib", "Cari borc"],
+      rows: report.counterpartyDetails.map((c) => [c.name, money(c.creditSales), money(c.paid), money(c.currentDebt)]),
+    });
+  }
+  if (options.expenses && report.expenses) {
+    sections.push({
+      title: "Xərclər",
+      head: ["Vaxt", "Səbəb", "Kim", "Məbləğ"],
+      rows: report.expenses.map((m) => [formatTime(m.createdAt), m.reason ?? "—", m.createdBy ?? "—", money(m.amount)]),
+    });
+  }
+  if (options.openChecks && report.openChecks) {
+    sections.push({
+      title: "Açıq hesablar",
+      head: ["Masa", "Ofisiant", "Açılıb", "Məbləğ"],
+      rows: report.openChecks.map((o) => [o.tableName, o.waiterName || "—", formatTime(o.openedAt), money(o.amount)]),
+    });
+  }
+  if (options.gifts && report.gifts) {
+    sections.push({
+      title: "Hədiyyələr",
+      head: ["Masa", "Məhsul", "Miqdar", "Kim", "Dəyər"],
+      rows: report.gifts.map((g) => [g.tableName, g.menuItemName, String(g.quantity), g.giftedBy, money(g.value)]),
+    });
+  }
+  if (options.cancellations && report.cancellations) {
+    sections.push({
+      title: "Ləğv olunanlar",
+      head: ["Vaxt", "Masa", "Məhsul", "Səbəb", "Kim", "Məbləğ"],
+      rows: report.cancellations.map((c) => [
+        formatTime(c.cancelledAt),
+        c.tableName,
+        c.isWholeOrder ? "Bütün sifariş" : `${c.quantity} × ${c.menuItemName ?? ""}`,
+        c.reason,
+        c.cancelledBy,
+        money(c.amount),
+      ]),
+    });
+  }
+  if (options.tableSales && report.tableSales) {
+    sections.push({
+      title: "Masalar üzrə satış",
+      head: ["Masa", "Çek sayı", "Məbləğ"],
+      rows: report.tableSales.map((t) => [t.tableName, String(t.orderCount), money(t.revenue)]),
+    });
+  }
+  if (options.stockOperations && report.stockOperations) {
+    sections.push({
+      title: "Anbar əməliyyatları",
+      head: ["Məhsul", "Daxil olan", "Transfer +", "Transfer −", "Sərf", "Qaytarma"],
+      rows: report.stockOperations.map((o) => [
+        `${o.stockItemName} (${o.unit})`,
+        qty(o.received),
+        qty(o.transferIn),
+        qty(o.transferOut),
+        qty(o.consumed),
+        qty(o.returned),
+      ]),
+    });
+  }
+  if (options.stockBalance && report.stockBalance) {
+    sections.push({
+      title: "Anbar qalığı",
+      head: ["Anbar", "Məhsul", "Qalıq"],
+      rows: report.stockBalance.map((b) => [b.warehouseName, b.stockItemName, `${qty(b.quantity)} ${b.unit}`]),
+    });
+  }
+
+  return { title: `Hesabat${terminal?.restaurantName ? ` — ${terminal.restaurantName}` : ""}`, subtitle: rangeLabel, sections };
+}
+
+function ReportDocument({ slip }: { slip: ReportSlip }) {
   return (
-    <div className="report-doc space-y-5 text-sm">
+    <div className="space-y-5 text-sm">
       <div>
-        <h1 className="text-lg font-bold">Hesabat{terminal?.restaurantName ? ` — ${terminal.restaurantName}` : ""}</h1>
-        <p className="text-muted-foreground">{rangeLabel}</p>
+        <h1 className="text-lg font-bold">{slip.title}</h1>
+        <p className="text-muted-foreground">{slip.subtitle}</p>
       </div>
-
-      <DocTable
-        title="Xülasə"
-        head={["", "Məbləğ"]}
-        rows={[
-          ["Hesab sayı", String(s.checkCount)],
-          [`Ləğv (${s.cancelledCount})`, money(s.cancelledAmount)],
-          [`Açıq hesab (${s.openCheckCount})`, money(s.openCheckAmount)],
-          ["Borca yazılan", money(s.counterpartyCharges)],
-          ["Kontragent borcu", money(counterpartyDebt(report))],
-          [`Hədiyyə (${s.giftCount})`, money(s.giftAmount)],
-          ["Xərclər", money(s.expenses)],
-          ["Cari gəlir — nağd", money(s.currentIncomeCash)],
-          ["Cari gəlir — bank", money(s.currentIncomeBank)],
-        ]}
-      />
-      <DocTable
-        title="Satış"
-        head={["", "Məbləğ"]}
-        rows={[
-          ["Dəzgah", money(report.sales.counter)],
-          ["Masa", money(report.sales.table)],
-          ["Paket", money(report.sales.package)],
-          ["Endirim", money(-report.sales.discount)],
-          ["Hədiyyə", money(-report.sales.gift)],
-          ["Toplam", money(report.sales.total)],
-        ]}
-      />
-      <DocTable
-        title="Gəlir"
-        head={["", "Məbləğ"]}
-        rows={[
-          ["Nağd", money(report.income.cash)],
-          ["Bank gəliri", money(report.income.bank)],
-          ...report.income.bankBreakdown.map((b) => [`  ${b.bankName}`, money(b.amount)]),
-          ["Toplam", money(report.income.total)],
-          ["Nağd gəlir", money(report.income.cashIn)],
-          ["Nağd xərc", money(-report.income.cashOut)],
-          ...(report.income.cashReturns > 0 ? [["Nağd qaytarma", money(-report.income.cashReturns)]] : []),
-          ["Nağd qalıq", money(report.income.cashRemaining)],
-        ]}
-      />
-
-      {options.productSales && report.productSales && (
-        <DocTable
-          title="Məhsul satışları"
-          head={["Məhsul", "Miqdar", "Məbləğ"]}
-          rows={report.productSales.map((p) => [p.name, String(p.quantity), money(p.revenue)])}
-        />
-      )}
-      {options.productSalesByCategory && report.productSalesByCategory && (
-        <DocTable
-          title="Kateqoriya üzrə satış"
-          head={["Kateqoriya / məhsul", "Miqdar", "Məbləğ"]}
-          rows={report.productSalesByCategory.flatMap((c) => [
-            [c.categoryName, String(c.quantity), money(c.revenue)],
-            ...c.products.map((p) => [`  ${p.name}`, String(p.quantity), money(p.revenue)]),
-          ])}
-        />
-      )}
-      {options.counterpartyDetails && report.counterpartyDetails && (
-        <DocTable
-          title="Kontragent detalları"
-          head={["Kontragent", "Borca satış", "Ödənilib", "Cari borc"]}
-          rows={report.counterpartyDetails.map((c) => [c.name, money(c.creditSales), money(c.paid), money(c.currentDebt)])}
-        />
-      )}
-      {options.expenses && report.expenses && (
-        <DocTable
-          title="Xərclər"
-          head={["Vaxt", "Səbəb", "Kim", "Məbləğ"]}
-          rows={report.expenses.map((m) => [formatTime(m.createdAt), m.reason ?? "—", m.createdBy ?? "—", money(m.amount)])}
-        />
-      )}
-      {options.openChecks && report.openChecks && (
-        <DocTable
-          title="Açıq hesablar"
-          head={["Masa", "Ofisiant", "Açılıb", "Məbləğ"]}
-          rows={report.openChecks.map((o) => [o.tableName, o.waiterName || "—", formatTime(o.openedAt), money(o.amount)])}
-        />
-      )}
-      {options.gifts && report.gifts && (
-        <DocTable
-          title="Hədiyyələr"
-          head={["Masa", "Məhsul", "Miqdar", "Kim", "Dəyər"]}
-          rows={report.gifts.map((g) => [g.tableName, g.menuItemName, String(g.quantity), g.giftedBy, money(g.value)])}
-        />
-      )}
-      {options.cancellations && report.cancellations && (
-        <DocTable
-          title="Ləğv olunanlar"
-          head={["Vaxt", "Masa", "Məhsul", "Səbəb", "Kim", "Məbləğ"]}
-          rows={report.cancellations.map((c) => [
-            formatTime(c.cancelledAt),
-            c.tableName,
-            c.isWholeOrder ? "Bütün sifariş" : `${c.quantity} × ${c.menuItemName ?? ""}`,
-            c.reason,
-            c.cancelledBy,
-            money(c.amount),
-          ])}
-        />
-      )}
-      {options.tableSales && report.tableSales && (
-        <DocTable
-          title="Masalar üzrə satış"
-          head={["Masa", "Çek sayı", "Məbləğ"]}
-          rows={report.tableSales.map((t) => [t.tableName, String(t.orderCount), money(t.revenue)])}
-        />
-      )}
-      {options.stockOperations && report.stockOperations && (
-        <DocTable
-          title="Anbar əməliyyatları"
-          head={["Məhsul", "Daxil olan", "Transfer +", "Transfer −", "Sərf", "Qaytarma"]}
-          rows={report.stockOperations.map((o) => [
-            `${o.stockItemName} (${o.unit})`,
-            qty(o.received),
-            qty(o.transferIn),
-            qty(o.transferOut),
-            qty(o.consumed),
-            qty(o.returned),
-          ])}
-        />
-      )}
-      {options.stockBalance && report.stockBalance && (
-        <DocTable
-          title="Anbar qalığı"
-          head={["Anbar", "Məhsul", "Qalıq"]}
-          rows={report.stockBalance.map((b) => [b.warehouseName, b.stockItemName, `${qty(b.quantity)} ${b.unit}`])}
-        />
-      )}
+      {slip.sections.map((section) => (
+        <DocTable key={section.title} {...section} />
+      ))}
     </div>
   );
 }
 
-function DocTable({ title, head, rows }: { title: string; head: string[]; rows: string[][] }) {
+function DocTable({ title, head, rows }: ReportSection) {
   return (
     <section>
       <h2 className="mb-1.5 font-semibold">{title}</h2>
@@ -661,7 +686,7 @@ function DocTable({ title, head, rows }: { title: string; head: string[]; rows: 
           <thead>
             <tr className="border-b text-muted-foreground">
               {head.map((h, i) => (
-                <th key={i} className={cn("py-1 font-medium", i === head.length - 1 ? "num text-right" : "text-left")}>
+                <th key={i} className={cn("py-1 font-medium", i === head.length - 1 ? "text-right" : "text-left")}>
                   {h}
                 </th>
               ))}
@@ -671,7 +696,7 @@ function DocTable({ title, head, rows }: { title: string; head: string[]; rows: 
             {rows.map((r, ri) => (
               <tr key={ri} className="border-b last:border-0">
                 {r.map((cell, ci) => (
-                  <td key={ci} className={cn("py-1 pr-2", ci === r.length - 1 && "num whitespace-nowrap pr-0 text-right tabular-nums")}>
+                  <td key={ci} className={cn("py-1 pr-2", ci === r.length - 1 && "whitespace-nowrap pr-0 text-right tabular-nums")}>
                     {cell}
                   </td>
                 ))}
@@ -704,35 +729,4 @@ function formatDateTime(iso: string): string {
 function formatTime(iso: string): string {
   const d = new Date(iso);
   return Number.isFinite(d.getTime()) ? format(d, "dd.MM HH:mm") : "—";
-}
-
-/** Prints the report markup from a hidden iframe so the POS screen behind the modal stays off the paper. */
-function printHtml(body: string) {
-  const iframe = document.createElement("iframe");
-  iframe.style.position = "fixed";
-  iframe.style.width = "0";
-  iframe.style.height = "0";
-  iframe.style.border = "0";
-  document.body.appendChild(iframe);
-  const doc = iframe.contentDocument;
-  const win = iframe.contentWindow;
-  if (!doc || !win) {
-    iframe.remove();
-    return;
-  }
-  doc.open();
-  doc.write(`<!doctype html><html lang="az"><head><meta charset="utf-8"><title>Hesabat</title><style>
-    body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:12px;color:#111;margin:16px}
-    h1{font-size:16px;margin:0 0 2px} h2{font-size:13px;margin:14px 0 4px} p{margin:0;color:#555}
-    table{width:100%;border-collapse:collapse} th,td{padding:3px 6px 3px 0;text-align:left;border-bottom:1px solid #ddd}
-    th{color:#555;font-weight:600} .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-right:0}
-    section{break-inside:avoid}
-  </style></head><body>${body}</body></html>`);
-  doc.close();
-  const cleanup = () => window.setTimeout(() => iframe.remove(), 500);
-  win.onafterprint = cleanup;
-  win.focus();
-  win.print();
-  // Browsers without afterprint in iframes still get the frame removed eventually.
-  window.setTimeout(() => iframe.isConnected && iframe.remove(), 60_000);
 }

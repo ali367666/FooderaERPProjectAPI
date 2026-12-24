@@ -31,6 +31,12 @@ vi.mock("@/lib/services/report-service", () => ({
   ReportPeriod: { Today: 1, ThisWeek: 2, ThisMonth: 3, Custom: 4 },
 }));
 vi.mock("@/lib/services/company-settings-service", () => ({ getCompanySettingsBranding: vi.fn() }));
+vi.mock("@/lib/services/printer-service", () => ({ getPrinters: vi.fn(), printImageToPrinter: vi.fn() }));
+vi.mock("@/lib/receipt-render", () => ({
+  designFromBranding: () => ({ paperWidth: 80, fontSize: 22 }),
+  canvasToRaster: (page: string) => ({ page }),
+}));
+vi.mock("@/lib/report-slip", () => ({ renderReportSlip: vi.fn(() => ["səhifə 1", "səhifə 2"]) }));
 vi.mock("@/lib/services/shift-service", () => ({ closeShift: vi.fn(), getCurrentShift: vi.fn() }));
 vi.mock("@/lib/pos-terminal-client", () => ({
   getPosTerminalContext: () => ({ companyId: 2, restaurantId: 3, restaurantName: "Mərkəz" }),
@@ -47,6 +53,8 @@ import * as categoryService from "@/lib/services/stock-category-service";
 import * as contacts from "@/lib/services/platform-contact-service";
 import { getBusinessReport } from "@/lib/services/report-service";
 import { getCompanySettingsBranding } from "@/lib/services/company-settings-service";
+import { getPrinters, printImageToPrinter } from "@/lib/services/printer-service";
+import { renderReportSlip } from "@/lib/report-slip";
 import { closeShift, getCurrentShift } from "@/lib/services/shift-service";
 import { POS_SHIFT_CLOSED_EVENT } from "@/lib/pos-shift-events";
 
@@ -337,6 +345,27 @@ describe("day report at the till", () => {
     await open();
     expect(getBusinessReport).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Çap et" })).toBeNull();
+  });
+  it("prints on the branch's receipt printer, not in the browser", async () => {
+    window.print = vi.fn();
+    vi.mocked(getPrinters).mockResolvedValue([{ id: 6, name: "Mətbəx", isActive: true }, { id: 5, name: "Kassa", isActive: true, isPrimary: true }] as never);
+    await open();
+    await press("Çap et");
+    const slip = vi.mocked(renderReportSlip).mock.calls[0][0];
+    expect(slip.title).toBe("Hesabat — Mərkəz");
+    expect(slip.sections.map((s) => s.title)).toEqual(["Xülasə", "Satış", "Gəlir"]);
+    expect(slip.sections[0].rows[0]).toEqual(["Hesab sayı", "3"]);
+    expect(vi.mocked(printImageToPrinter).mock.calls).toEqual([[5, { page: "səhifə 1" }], [5, { page: "səhifə 2" }]]);
+    expect(window.print).not.toHaveBeenCalled();
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+  it("says so when there is no printer for the report", async () => {
+    vi.mocked(printImageToPrinter).mockClear();
+    vi.mocked(getPrinters).mockResolvedValue([]);
+    await open();
+    await press("Çap et");
+    expect(printImageToPrinter).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Hesabatı çıxarmaq üçün aktiv printer tapılmadı.");
   });
   it("has nothing to close when the company works by the day", async () => {
     vi.mocked(getCompanySettingsBranding).mockResolvedValue({ worksWithShifts: false } as never);
