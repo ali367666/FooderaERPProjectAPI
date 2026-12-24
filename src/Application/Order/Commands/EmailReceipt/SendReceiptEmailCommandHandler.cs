@@ -59,6 +59,9 @@ public class SendReceiptEmailCommandHandler : IRequestHandler<SendReceiptEmailCo
         return Unit.Value;
     }
 
+    private static string Used(int? seconds) =>
+        seconds is { } s ? $"<br><small>Müddət: {s / 3600} saat {s % 3600 / 60} dəq {s % 60} san</small>" : string.Empty;
+
     private static string Html(OrderReceiptResponse r)
     {
         static string E(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
@@ -71,7 +74,7 @@ public class SendReceiptEmailCommandHandler : IRequestHandler<SendReceiptEmailCo
         html.Append($"<p>Qəbz: <b>{E(r.ReceiptNumber)}</b><br>Tarix: {paidAt}<br>Masa: {E(r.TableName)}<br>Ofisiant: {E(r.WaiterName)}</p>");
         html.Append("<table style=\"width:100%;border-collapse:collapse\">");
         foreach (var line in r.Lines)
-            html.Append($"<tr><td style=\"padding:4px 0;border-bottom:1px solid #eee\">{E(line.MenuItemName)}</td><td style=\"text-align:right;border-bottom:1px solid #eee\">{Money(line.LineTotal)}</td></tr>");
+            html.Append($"<tr><td style=\"padding:4px 0;border-bottom:1px solid #eee\">{E(line.MenuItemName)}{Used(line.DurationSeconds)}</td><td style=\"text-align:right;border-bottom:1px solid #eee\">{Money(line.LineTotal)}</td></tr>");
 
         void Row(string label, decimal value) => html.Append($"<tr><td>{label}</td><td style=\"text-align:right\">{Money(value)}</td></tr>");
         Row("Cəmi", r.TotalAmount);

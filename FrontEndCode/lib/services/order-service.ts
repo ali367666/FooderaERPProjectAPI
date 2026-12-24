@@ -44,6 +44,8 @@ export type OrderReceiptLineDto = {
   isGift: boolean;
   /** Part-payment receipt: an earlier guest already paid this item — listed, but not in the total. */
   paidEarlier: boolean;
+  /** How long a product billed by the hour was used. */
+  durationSeconds?: number;
 };
 
 export type OrderReceiptDto = {
@@ -408,6 +410,9 @@ function normalizeReceipt(raw: unknown): OrderReceiptDto | null {
             vatAmount: Number(pick(l, "vatAmount", "VatAmount") ?? 0),
             isGift: Boolean(pick(l, "isGift", "IsGift") ?? false),
             paidEarlier: Boolean(pick(l, "paidEarlier", "PaidEarlier") ?? false),
+            ...(pick(l, "durationSeconds", "DurationSeconds") != null
+              ? { durationSeconds: Number(pick(l, "durationSeconds", "DurationSeconds")) }
+              : {}),
           } satisfies OrderReceiptLineDto;
         })
         .filter((x): x is OrderReceiptLineDto => x !== null)

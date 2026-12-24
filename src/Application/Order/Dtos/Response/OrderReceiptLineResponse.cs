@@ -16,4 +16,7 @@ public class OrderReceiptLineResponse
     /// receipt tells the whole story) but its amount is not part of this receipt's total.
     /// </summary>
     public bool PaidEarlier { get; set; }
+
+    /// <summary>How long a product billed by the hour was used; null for anything else.</summary>
+    public int? DurationSeconds { get; set; }
 }

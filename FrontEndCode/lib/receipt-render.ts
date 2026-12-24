@@ -121,7 +121,7 @@ function groupLines(lines: OrderReceiptLineDto[], group: boolean): OrderReceiptL
   const out: OrderReceiptLineDto[] = [];
   const index = new Map<string, number>();
   for (const line of lines) {
-    const key = `${line.menuItemName}__${line.unitPrice}__${line.isGift}__${line.paidEarlier}`;
+    const key = `${line.menuItemName}__${line.unitPrice}__${line.isGift}__${line.paidEarlier}__${line.durationSeconds ?? ""}`;
     const i = index.get(key);
     if (i === undefined) {
       index.set(key, out.length);
@@ -355,6 +355,13 @@ export async function renderReceipt(
       }
       y += Math.round(fs * 1.25);
     });
+    // A product billed by the hour says exactly how long it was used.
+    if (line.durationSeconds != null) {
+      const s = line.durationSeconds;
+      ctx.font = font(Math.round(fs * 0.9));
+      ctx.fillText(`Müddət: ${Math.floor(s / 3600)} saat ${Math.floor((s % 3600) / 60)} dəq ${s % 60} san`, MARGIN + 16, y);
+      y += Math.round(fs * 1.2);
+    }
     if (line.isGift && design.giftNote) {
       ctx.font = font(design.giftNoteFontSize, "normal", "italic");
       for (const l of wrap(design.giftNote, inner - 16)) {

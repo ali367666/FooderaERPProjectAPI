@@ -160,6 +160,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
                 IsGift = l.OrderLine.IsGift,
                 MenuCategoryId = l.OrderLine.MenuItem.MenuCategoryId,
                 Quantity = l.Quantity,
+                DurationSeconds = UsedSeconds(l.OrderLine),
                 UnitPrice = l.OrderLine.UnitPrice,
                 LineTotal = l.Amount,
                 VatAmount = 0,
@@ -173,6 +174,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
                 IsGift = l.OrderLine.IsGift,
                 MenuCategoryId = l.OrderLine.MenuItem.MenuCategoryId,
                 Quantity = l.Quantity,
+                DurationSeconds = UsedSeconds(l.OrderLine),
                 UnitPrice = l.OrderLine.UnitPrice,
                 LineTotal = l.Amount,
                 VatAmount = isFiscal ? ComputeVatAmount(l.Amount, l.OrderLine.MenuItem.VatPercent ?? defaultVatPercent) : 0
@@ -194,7 +196,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
         var lines = earlier.Concat(own).ToList();
         if (groupQuantities)
             lines = lines
-                .GroupBy(l => (l.MenuItemName, l.MenuCategoryId, l.UnitPrice, l.IsGift, l.PaidEarlier))
+                .GroupBy(l => (l.MenuItemName, l.MenuCategoryId, l.UnitPrice, l.IsGift, l.PaidEarlier, l.DurationSeconds))
                 .Select(g => new OrderReceiptLineResponse
                 {
                     MenuItemName = g.Key.MenuItemName,
@@ -202,6 +204,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
                     UnitPrice = g.Key.UnitPrice,
                     IsGift = g.Key.IsGift,
                     PaidEarlier = g.Key.PaidEarlier,
+                    DurationSeconds = g.Key.DurationSeconds,
                     Quantity = g.Sum(l => l.Quantity),
                     LineTotal = g.Sum(l => l.LineTotal),
                     VatAmount = g.Sum(l => l.VatAmount)
@@ -244,6 +247,12 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
         };
     }
 
+    /// <summary>The time a product billed by the hour ran; up to now while its timer is still going.</summary>
+    private static int? UsedSeconds(Domain.Entities.OrderLine line) =>
+        line.MenuItem.IsTimeBased && line.TimeBasedStartedAt is { } started
+            ? (int)((line.TimeBasedStoppedAt ?? DateTime.UtcNow) - started).TotalSeconds
+            : null;
+
     /// <summary>The customer receipt says plainly that a gifted item was on the house.</summary>
     private static string ReceiptName(string name, bool isGift) => isGift ? $"{name} (Hədiyyə)" : name;
 
@@ -273,6 +282,7 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
                     IsGift = x.IsGift,
                     MenuCategoryId = x.MenuItem.MenuCategoryId,
                     Quantity = x.Quantity,
+                    DurationSeconds = UsedSeconds(x),
                     UnitPrice = x.UnitPrice,
                     LineTotal = x.LineTotal,
                     VatAmount = isFiscal ? ComputeVatAmount(x.LineTotal, x.MenuItem.VatPercent ?? defaultVatPercent) : 0
@@ -281,13 +291,14 @@ public class GetOrderReceiptQueryHandler : IRequestHandler<GetOrderReceiptQuery,
         }
 
         return activeLines
-            .GroupBy(x => new { Name = x.DisplayName, x.MenuItem.MenuCategoryId, x.UnitPrice, VatPercent = x.MenuItem.VatPercent, x.IsGift })
+            .GroupBy(x => new { Name = x.DisplayName, x.MenuItem.MenuCategoryId, x.UnitPrice, VatPercent = x.MenuItem.VatPercent, x.IsGift, Used = UsedSeconds(x) })
             .Select(g => new OrderReceiptLineResponse
             {
                 MenuItemName = ReceiptName(g.Key.Name, g.Key.IsGift),
                 IsGift = g.Key.IsGift,
                 MenuCategoryId = g.Key.MenuCategoryId,
                 Quantity = g.Sum(x => x.Quantity),
+                DurationSeconds = g.Key.Used,
                 UnitPrice = g.Key.UnitPrice,
                 LineTotal = g.Sum(x => x.LineTotal),
                 VatAmount = isFiscal ? ComputeVatAmount(g.Sum(x => x.LineTotal), g.Key.VatPercent ?? defaultVatPercent) : 0
