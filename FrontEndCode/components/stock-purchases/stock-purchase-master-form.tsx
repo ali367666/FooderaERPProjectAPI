@@ -49,7 +49,8 @@ function EmptyListHint({ text, href, linkText }: { text: string; href: string; l
   return (
     <p className="text-xs text-amber-700 dark:text-amber-400">
       {text}{" "}
-      <Link href={href} target="_blank" className="font-medium underline underline-offset-2">
+      {/* rel="opener": the new tab gets the session mark too; without it a terminal sign-in counts as closed and is ended. */}
+      <Link href={href} target="_blank" rel="opener" className="font-medium underline underline-offset-2">
         {linkText}
       </Link>
     </p>

@@ -51,6 +51,16 @@ export function markPosSession(): void {
   }
 }
 
+/** Someone signed in with a name and password in the window of a till: from now on it is not a terminal sign-in. */
+export function unmarkPosSession(): void {
+  localStorage.removeItem(POS_SIGN_IN_KEY);
+  try {
+    sessionStorage.removeItem(POS_SESSION_KEY);
+  } catch {
+    // storage unavailable
+  }
+}
+
 export function isPosSession(): boolean {
   try {
     return sessionStorage.getItem(POS_SESSION_KEY) === "1";

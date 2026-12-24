@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPermissionClaimsFromToken, getRoleClaimsFromToken } from "@/lib/jwt-permissions";
-import { persistAuthUser } from "@/lib/auth-client";
+import { persistAuthUser, unmarkPosSession } from "@/lib/auth-client";
 import { EntryLockScreen } from "@/components/license/entry-lock-screen";
 import { useEntryLock } from "@/hooks/use-entry-lock";
 import { toast } from "sonner";
@@ -294,11 +294,7 @@ function LoginForm() {
       const roles = auth.roles ?? getRoleClaimsFromToken(auth.token);
       const user = { roles, permissions };
       persistAuthUser(user);
-      try {
-        sessionStorage.removeItem("posTerminalSession");
-      } catch {
-        // ignore
-      }
+      unmarkPosSession();
       console.log("AUTH USER:", user);
       console.log("AUTH PERMISSIONS:", user?.permissions);
       console.log("User permissions:", permissions);
