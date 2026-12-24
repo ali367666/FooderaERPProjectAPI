@@ -56,7 +56,7 @@ export function ERPQuickActionsWidget() {
               <Button
                 key={action.id}
                 variant="ghost"
-                className={`h-auto p-3 justify-start transition-all ${
+                className={`h-auto w-full min-w-0 justify-start whitespace-normal p-3 transition-all ${
                   isSuccess 
                     ? 'bg-green-50 text-green-700' 
                     : action.color
@@ -64,7 +64,7 @@ export function ERPQuickActionsWidget() {
                 onClick={() => handleAction(action.id)}
               >
                 <Icon className="w-4 h-4 mr-3 flex-shrink-0" />
-                <div className="text-left">
+                <div className="min-w-0 flex-1 break-words text-left">
                   <p className="font-medium text-sm">
                     {isSuccess ? '✓ Əməliyyat növbəyə alındı' : action.label}
                   </p>
