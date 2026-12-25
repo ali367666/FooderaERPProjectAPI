@@ -23,7 +23,7 @@ export function clearStoredAuth(): void {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   localStorage.removeItem(AUTH_USER_KEY);
-  localStorage.removeItem(POS_SIGN_IN_KEY);
+  localStorage.removeItem(ALIVE_KEY);
   // The "Company filter" scope belongs to whoever was signed in — carrying it over to the next
   // login (e.g. a different tenant's Admin) can silently point their pages at a company they
   // don't own.
@@ -31,6 +31,7 @@ export function clearStoredAuth(): void {
   localStorage.removeItem("dashboardSelectedRestaurantId");
   try {
     sessionStorage.removeItem(POS_SESSION_KEY);
+    sessionStorage.removeItem(WINDOW_SESSION_KEY);
   } catch {
     // storage blocked: nothing to clear
   }
@@ -39,26 +40,42 @@ export function clearStoredAuth(): void {
 /** Set when someone signs in at a POS terminal (PIN login): the store screens then show only the sale screen, without the management tabs. */
 export const POS_SESSION_KEY = "posTerminalSession";
 
-// Outlives the window, unlike the session mark: tells that the stored sign-in was made at a terminal.
-const POS_SIGN_IN_KEY = "posSignIn";
+// The mark of the window someone signed in from, by password or PIN. It goes away with the window.
+const WINDOW_SESSION_KEY = "signedInWindow";
 
-export function markPosSession(): void {
-  localStorage.setItem(POS_SIGN_IN_KEY, "1");
+// When a signed-in window was last open. The browser gives the session mark back to a window it restores
+// (after the computer was switched off), so the mark alone does not prove the window was never closed.
+const ALIVE_KEY = "signInAliveAt";
+// Longer than the once-a-minute pace a browser allows the timer of a hidden window.
+const ALIVE_LIMIT_MS = 90_000;
+
+function keepSignInAlive(): void {
   try {
-    sessionStorage.setItem(POS_SESSION_KEY, "1");
+    if (sessionStorage.getItem(WINDOW_SESSION_KEY) === "1") localStorage.setItem(ALIVE_KEY, String(Date.now()));
   } catch {
-    // storage blocked: the full tabs stay visible
+    // storage blocked
   }
 }
 
-/** Someone signed in with a name and password in the window of a till: from now on it is not a terminal sign-in. */
-export function unmarkPosSession(): void {
-  localStorage.removeItem(POS_SIGN_IN_KEY);
+export function markPosSession(): void {
+  try {
+    sessionStorage.setItem(POS_SESSION_KEY, "1");
+    sessionStorage.setItem(WINDOW_SESSION_KEY, "1");
+  } catch {
+    // storage blocked: the full tabs stay visible
+  }
+  keepSignInAlive();
+}
+
+/** Someone signed in with a name and password: not a terminal sign-in, even in the window of a till. */
+export function markPasswordSession(): void {
   try {
     sessionStorage.removeItem(POS_SESSION_KEY);
+    sessionStorage.setItem(WINDOW_SESSION_KEY, "1");
   } catch {
     // storage unavailable
   }
+  keepSignInAlive();
 }
 
 export function isPosSession(): boolean {
@@ -69,17 +86,24 @@ export function isPosSession(): boolean {
   }
 }
 
-/** A till closed without "Çıxış" must not open again as the same person: a terminal sign-in ends with its window. */
-export function endClosedPosSession(): void {
+/** An app closed without "Çıxış" must not open again as the same person: a sign-in ends with its window. */
+export function endClosedSession(): void {
   try {
-    if (localStorage.getItem(POS_SIGN_IN_KEY) === "1" && sessionStorage.getItem(POS_SESSION_KEY) !== "1") clearStoredAuth();
+    if (!localStorage.getItem(TOKEN_KEY)) return;
+    const openedAgain = sessionStorage.getItem(WINDOW_SESSION_KEY) !== "1";
+    const leftLongAgo = Date.now() - Number(localStorage.getItem(ALIVE_KEY)) > ALIVE_LIMIT_MS;
+    if (openedAgain || leftLongAgo) clearStoredAuth();
   } catch {
     // storage blocked: the window cannot tell, so nothing is ended
   }
 }
 
 // Before any screen reads the token.
-if (typeof window !== "undefined") endClosedPosSession();
+if (typeof window !== "undefined") {
+  endClosedSession();
+  window.setInterval(keepSignInAlive, 5_000);
+  window.addEventListener("pagehide", keepSignInAlive);
+}
 
 export function persistAuth(accessToken: string, refreshToken?: string): void {
   localStorage.setItem(TOKEN_KEY, accessToken);

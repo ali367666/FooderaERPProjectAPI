@@ -15,7 +15,7 @@ vi.mock("@/lib/services/license-service", () => ({
 }));
 vi.mock("@/lib/services/public-menu-service", () => ({ getPublicMenu: vi.fn() }));
 
-import { endClosedPosSession, markPosSession } from "@/lib/auth-client";
+import { endClosedSession, markPosSession } from "@/lib/auth-client";
 import LoginPage from "@/app/login/page";
 import LicensePage from "@/app/license/page";
 import DeviceRegisterPage from "@/app/device-register/page";
@@ -98,7 +98,7 @@ describe("login", () => {
     markPosSession();
     answer({ success: true, data: { accessToken: "test-token", permissions: [], roles: [] } });
     await signIn();
-    endClosedPosSession(); // what every page load does
+    endClosedSession(); // what every page load does
     expect(localStorage.getItem("token")).toBe("test-token");
   });
   it("never keeps a password, and removes one an older version saved", async () => {

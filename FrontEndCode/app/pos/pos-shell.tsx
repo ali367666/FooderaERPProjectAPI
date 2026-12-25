@@ -240,7 +240,7 @@ export default function PosLayout({ children, modal }: { children: React.ReactNo
     branding?.transparencyLevel != null ? Math.min(Math.max(branding.transparencyLevel, 0), 100) / 100 : 1;
 
   return (
-    <PosAuthGuard>
+    <PosAuthGuard tillOnly>
       {/* The dashboard mounts its own Toaster; without this one every POS message (errors included) was invisible. */}
       <Toaster richColors closeButton position="top-center" />
       <PosSearchContext.Provider value={searchContext}>
