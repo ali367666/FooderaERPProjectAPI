@@ -138,7 +138,7 @@ const DEFAULTS: CompanySettingsInput = {
   kitchenShowWaiterName: true,
   kitchenShowOrderNumber: true,
   kitchenShowTime: true,
-  kitchenShowGuestCount: false,
+  kitchenShowGuestCount: true,
   kitchenHeaderText: null,
   kitchenFooterText: null,
   receiptSortMode: "order",

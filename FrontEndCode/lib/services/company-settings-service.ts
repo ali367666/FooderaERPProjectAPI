@@ -275,7 +275,7 @@ function normalize(item: unknown): CompanySettings | null {
     kitchenShowWaiterName: bool("kitchenShowWaiterName", "KitchenShowWaiterName", true),
     kitchenShowOrderNumber: bool("kitchenShowOrderNumber", "KitchenShowOrderNumber", true),
     kitchenShowTime: bool("kitchenShowTime", "KitchenShowTime", true),
-    kitchenShowGuestCount: bool("kitchenShowGuestCount", "KitchenShowGuestCount"),
+    kitchenShowGuestCount: bool("kitchenShowGuestCount", "KitchenShowGuestCount", true),
     kitchenHeaderText: strOrNull("kitchenHeaderText", "KitchenHeaderText"),
     kitchenFooterText: strOrNull("kitchenFooterText", "KitchenFooterText"),
   };
