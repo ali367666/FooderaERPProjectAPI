@@ -222,13 +222,10 @@ export default function WarehousesPage() {
     [warehouses, companyNameById, branchId],
   );
 
-  const scopedRows = useMemo(() => {
-    const filtered = filterBySelectedCompany(rows, scopeCompanyId, (r) => r.companyId);
-    if (!hasSelectedId) return filtered;
-    return [...filtered].sort((a, b) =>
-      a.warehouseId === selectedId ? -1 : b.warehouseId === selectedId ? 1 : 0,
-    );
-  }, [rows, scopeCompanyId, hasSelectedId, selectedId]);
+  const scopedRows = useMemo(
+    () => filterBySelectedCompany(rows, scopeCompanyId, (r) => r.companyId),
+    [rows, scopeCompanyId],
+  );
 
   const companiesForForm = useMemo(() => {
     if (scopeCompanyId == null) return companies;
@@ -464,6 +461,7 @@ export default function WarehousesPage() {
               columns={columns}
               data={filtered}
               idSortKey="warehouseId"
+              pinnedId={hasSelectedId ? String(selectedId) : null}
               searchableFields={["name", "location", "companyName", "id"]}
               searchPlaceholder="Axtar..."
               onAdd={handleAdd}

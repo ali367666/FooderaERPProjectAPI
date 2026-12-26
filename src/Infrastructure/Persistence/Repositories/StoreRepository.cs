@@ -59,7 +59,7 @@ public class StoreRepository : IStoreRepository
     }
 
     public async Task<(List<StoreProduct> Items, int Total)> SearchProductsAsync(
-        int companyId, string? term, int? categoryId, bool? isActive, int skip, int take, CancellationToken ct)
+        int companyId, string? term, int? categoryId, bool? isActive, int skip, int take, CancellationToken ct, bool newestFirst = false)
     {
         var query = _context.StoreProducts.AsNoTracking()
             .Include(x => x.Barcodes)
@@ -81,7 +81,8 @@ public class StoreRepository : IStoreRepository
         }
 
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.Name).Skip(skip).Take(take).ToListAsync(ct);
+        var ordered = newestFirst ? query.OrderByDescending(x => x.Id) : query.OrderBy(x => x.Name);
+        var items = await ordered.Skip(skip).Take(take).ToListAsync(ct);
         return (items, total);
     }
 

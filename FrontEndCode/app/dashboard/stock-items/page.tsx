@@ -219,13 +219,10 @@ export default function StockItemsPage() {
     [items, branchId],
   );
 
-  const scopedRows = useMemo(() => {
-    const filtered = filterBySelectedCompany(rows, scopeCompanyId, (r) => r.companyId);
-    if (!hasSelectedId) return filtered;
-    return [...filtered].sort((a, b) =>
-      a.stockItemId === selectedId ? -1 : b.stockItemId === selectedId ? 1 : 0,
-    );
-  }, [rows, scopeCompanyId, hasSelectedId, selectedId]);
+  const scopedRows = useMemo(
+    () => filterBySelectedCompany(rows, scopeCompanyId, (r) => r.companyId),
+    [rows, scopeCompanyId],
+  );
 
   const filterDefs = useMemo<TableFilterDef<StockItemRow>[]>(
     () => [
@@ -448,6 +445,7 @@ export default function StockItemsPage() {
               columns={columns}
               data={filtered}
               idSortKey="stockItemId"
+              pinnedId={hasSelectedId ? String(selectedId) : null}
               searchableFields={["name", "categoryName", "unitLabel", "description", "id"]}
               searchPlaceholder="Axtar..."
               onAdd={handleAdd}

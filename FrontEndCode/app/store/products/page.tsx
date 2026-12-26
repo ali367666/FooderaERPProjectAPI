@@ -117,6 +117,7 @@ export default function StoreProductsPage() {
         categoryId: categoryFilter === "" ? null : categoryFilter,
         page,
         pageSize: PAGE_SIZE,
+        newestFirst: true,
       });
       if (!isLatest()) return;
       setItems(res.items);

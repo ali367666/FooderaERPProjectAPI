@@ -29,7 +29,7 @@ public class SearchStoreProductsQueryHandler : IRequestHandler<SearchStoreProduc
         var page = Math.Max(1, query.Page);
 
         var (items, total) = await _repository.SearchProductsAsync(
-            companyId, query.Term, query.CategoryId, query.IsActive, (page - 1) * pageSize, pageSize, ct);
+            companyId, query.Term, query.CategoryId, query.IsActive, (page - 1) * pageSize, pageSize, ct, query.NewestFirst);
 
         Dictionary<int, decimal>? stock = null;
         if (query.WarehouseId is { } warehouseId)

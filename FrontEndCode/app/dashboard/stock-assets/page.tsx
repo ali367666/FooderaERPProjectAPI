@@ -116,7 +116,7 @@ export default function StockAssetsPage() {
 
   const items = useMemo(() => {
     const q = term.trim().toLowerCase();
-    return (list?.items ?? []).filter((i) => !q || i.name.toLowerCase().includes(q) || (i.barcode ?? "").includes(q) || i.categoryName.toLowerCase().includes(q));
+    return (list?.items ?? []).filter((i) => !q || i.name.toLowerCase().includes(q) || (i.barcode ?? "").includes(q) || i.categoryName.toLowerCase().includes(q)).sort((a, b) => b.stockItemId - a.stockItemId);
   }, [list, term]);
 
   const operations = useMemo(() => [...new Set(history.map((h) => h.operation))].sort(), [history]);

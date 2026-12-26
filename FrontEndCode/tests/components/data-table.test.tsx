@@ -54,17 +54,23 @@ describe("DataTable", () => {
     expect(bodyRows().map((r) => r.querySelectorAll("td")[0].textContent)).toEqual(["2", "1"]);
     expect(screen.queryByText("2043")).toBeNull();
   });
-  it("cycles the id sort: ascending, descending, none", () => {
+  it("puts the newest first, and the header switches to the oldest first and back", () => {
     const data = [{ id: "2", name: "b", num: 2 }, { id: "10", name: "c", num: 10 }, { id: "1", name: "a", num: 1 }];
     render(<DataTable columns={columns} data={data} idSortKey="id" />);
     const ids = () => bodyRows().map((r) => r.querySelectorAll("td")[1].textContent);
-    expect(ids()).toEqual(["b", "c", "a"]);
+    expect(ids()).toEqual(["c", "b", "a"]);
     fireEvent.click(screen.getByTitle("ID üzrə sırala"));
     expect(ids()).toEqual(["a", "b", "c"]);
     fireEvent.click(screen.getByTitle("ID üzrə sırala"));
     expect(ids()).toEqual(["c", "b", "a"]);
+  });
+  it("keeps the row opened from a link on top until the user sorts", () => {
+    render(<DataTable columns={columns} data={rows(12)} idSortKey="id" pinnedId="1" />);
+    const names = () => bodyRows().map((r) => r.querySelectorAll("td")[1].textContent);
+    expect(names().slice(0, 3)).toEqual(["Ad1", "Ad12", "Ad11"]);
     fireEvent.click(screen.getByTitle("ID üzrə sırala"));
-    expect(ids()).toEqual(["b", "c", "a"]);
+    fireEvent.click(screen.getByTitle("ID üzrə sırala"));
+    expect(names()[0]).toBe("Ad12");
   });
   it("calls back for add, edit, delete and row click, without a click on the buttons selecting the row", () => {
     const onAdd = vi.fn(), onEdit = vi.fn(), onDelete = vi.fn(), onRowClick = vi.fn();

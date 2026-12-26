@@ -116,13 +116,10 @@ export default function StockCategoriesPage() {
     [categories],
   );
 
-  const scopedRows = useMemo(() => {
-    const filtered = filterBySelectedCompany(rows, scopeCompanyId, (r) => r.companyId);
-    if (!hasSelectedId) return filtered;
-    return [...filtered].sort((a, b) =>
-      a.categoryId === selectedId ? -1 : b.categoryId === selectedId ? 1 : 0,
-    );
-  }, [rows, scopeCompanyId, hasSelectedId, selectedId]);
+  const scopedRows = useMemo(
+    () => filterBySelectedCompany(rows, scopeCompanyId, (r) => r.companyId),
+    [rows, scopeCompanyId],
+  );
 
   const companiesForForm = useMemo(() => {
     if (scopeCompanyId == null) return companies;
@@ -330,6 +327,7 @@ export default function StockCategoriesPage() {
               columns={columns}
               data={filtered}
               idSortKey="categoryId"
+              pinnedId={hasSelectedId ? String(selectedId) : null}
               searchableFields={["name", "description", "statusLabel", "id"]}
               searchPlaceholder="Axtar..."
               onAdd={handleAdd}

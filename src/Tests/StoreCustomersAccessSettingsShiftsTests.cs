@@ -139,6 +139,15 @@ public class StoreCustomersAccessSettingsShiftsTests
     }
 
     [Fact]
+    public async Task The_customer_list_can_put_the_last_added_customer_first()
+    {
+        var ids = (await Search().Handle(new SearchStoreCustomersQuery(null, true, true), default)).Select(c => c.Id).ToArray();
+
+        Assert.Equal(3, ids.Length);
+        Assert.Equal(ids.OrderByDescending(x => x).ToArray(), ids);
+    }
+
+    [Fact]
     public async Task The_customer_search_matches_name_code_or_phone_in_any_case_hides_inactive_and_never_crosses_companies()
     {
         Assert.Equal(new[] { 2, 1 }, (await Search().Handle(new SearchStoreCustomersQuery("ƏLİ", false), default)).Select(c => c.Id).OrderBy(x => x == 2 ? 0 : 1).ToArray());

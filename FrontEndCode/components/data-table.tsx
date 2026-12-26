@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Search, SquarePen, Trash2, Plus, ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, SquarePen, Trash2, Plus, ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 interface Column<T> {
   key: keyof T;
@@ -12,7 +12,7 @@ interface Column<T> {
   render?: (value: any, row: T) => React.ReactNode;
 }
 
-export type IdSortDirection = "none" | "asc" | "desc";
+export type IdSortDirection = "asc" | "desc";
 
 function sortKeyNumericValue(val: unknown): number {
   if (typeof val === "number" && Number.isFinite(val)) return val;
@@ -43,8 +43,10 @@ interface DataTableProps<T> {
   title?: string;
   searchPlaceholder?: string;
   searchableFields?: (keyof T)[];
-  /** When set, the matching column header toggles ID sort: none → asc → desc → none */
+  /** The newest row (highest id) comes first; the matching column header switches between newest and oldest first. */
   idSortKey?: keyof T;
+  /** The row opened from a link (?id=…): stays on top until the user sorts the list. */
+  pinnedId?: string | null;
   /** Clicking a row selects it; the row whose id equals selectedId is highlighted. */
   onRowClick?: (item: T) => void;
   selectedId?: string | null;
@@ -66,6 +68,7 @@ export function DataTable<T extends { id: string }>({
   searchPlaceholder = "Axtar...",
   searchableFields = [],
   idSortKey,
+  pinnedId,
   onRowClick,
   selectedId,
   addLabel = "Yeni əlavə et",
@@ -74,7 +77,8 @@ export function DataTable<T extends { id: string }>({
 }: DataTableProps<T>) {
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [idSortDirection, setIdSortDirection] = useState<IdSortDirection>("none");
+  const [idSortDirection, setIdSortDirection] = useState<IdSortDirection>("desc");
+  const [sortedByUser, setSortedByUser] = useState(false);
   const itemsPerPage = 10;
 
   const filteredData = useMemo(() => {
@@ -95,15 +99,20 @@ export function DataTable<T extends { id: string }>({
   }, [data, searchTerm, searchableFields, serverPaging]);
 
   const sortedData = useMemo(() => {
-    if (serverPaging || !idSortKey || idSortDirection === "none") return filteredData;
+    if (serverPaging || !idSortKey) return filteredData;
+    const pinned = sortedByUser ? null : pinnedId;
     const copy = [...filteredData];
     copy.sort((a, b) => {
+      if (pinned != null && a.id !== b.id) {
+        if (a.id === pinned) return -1;
+        if (b.id === pinned) return 1;
+      }
       const av = sortKeyNumericValue(a[idSortKey]);
       const bv = sortKeyNumericValue(b[idSortKey]);
       return idSortDirection === "asc" ? av - bv : bv - av;
     });
     return copy;
-  }, [filteredData, idSortKey, idSortDirection, serverPaging]);
+  }, [filteredData, idSortKey, idSortDirection, pinnedId, sortedByUser, serverPaging]);
 
   // The database id ("2043") means nothing to the user: the "ID" column shows 1, 2, 3… in creation order instead.
   const ordinals = useMemo(() => {
@@ -139,12 +148,9 @@ export function DataTable<T extends { id: string }>({
   const displayTotalPages = Math.ceil(shownTotal / shownPageSize);
   const goToPage = (page: number) => (serverPaging ? serverPaging.onPageChange(page) : setCurrentPage(page));
 
-  const cycleIdSort = () => {
-    setIdSortDirection((d) => {
-      if (d === "none") return "asc";
-      if (d === "asc") return "desc";
-      return "none";
-    });
+  const toggleIdSort = () => {
+    setIdSortDirection((d) => (d === "desc" ? "asc" : "desc"));
+    setSortedByUser(true);
     setCurrentPage(1);
   };
 
@@ -196,17 +202,15 @@ export function DataTable<T extends { id: string }>({
                     {isIdSortable ? (
                       <button
                         type="button"
-                        onClick={cycleIdSort}
+                        onClick={toggleIdSort}
                         className="inline-flex items-center gap-1.5 rounded-md py-0.5 -mx-1 px-1 text-left hover:bg-muted/80 hover:text-foreground transition-colors"
                         title="ID üzrə sırala"
                       >
                         <span>{isNumberColumn(column) ? "№" : column.label}</span>
                         {idSortDirection === "asc" ? (
                           <ArrowUp className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-                        ) : idSortDirection === "desc" ? (
-                          <ArrowDown className="h-4 w-4 shrink-0 text-primary" aria-hidden />
                         ) : (
-                          <ArrowUpDown className="h-4 w-4 shrink-0 opacity-45" aria-hidden />
+                          <ArrowDown className="h-4 w-4 shrink-0 text-primary" aria-hidden />
                         )}
                       </button>
                     ) : (

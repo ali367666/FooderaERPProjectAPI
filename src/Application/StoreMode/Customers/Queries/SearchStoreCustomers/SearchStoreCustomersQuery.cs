@@ -3,4 +3,4 @@ using MediatR;
 
 namespace Application.StoreMode.Customers.Queries.SearchStoreCustomers;
 
-public record SearchStoreCustomersQuery(string? Term, bool IncludeInactive) : IRequest<List<StoreCustomerResponse>>;
+public record SearchStoreCustomersQuery(string? Term, bool IncludeInactive, bool NewestFirst = false) : IRequest<List<StoreCustomerResponse>>;

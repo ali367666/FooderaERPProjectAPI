@@ -310,6 +310,18 @@ public class StoreProductCatalogTests
     }
 
     [Fact]
+    public async Task The_product_list_can_put_the_last_added_product_first_across_pages()
+    {
+        await SeedCatalog();
+        var newest = _db.StoreProducts.Where(p => p.CompanyId == 1).OrderByDescending(p => p.Id).Select(p => p.Id).ToArray();
+
+        var first = await Search().Handle(new SearchStoreProductsQuery(null, null, null, 1, 2, null, true), default);
+        var second = await Search().Handle(new SearchStoreProductsQuery(null, null, null, 2, 2, null, true), default);
+
+        Assert.Equal(newest, first.Items.Concat(second.Items).Select(p => p.Id).ToArray());
+    }
+
+    [Fact]
     public async Task The_search_filters_by_category_and_active_flag_and_pages_with_a_clamped_size()
     {
         await SeedCatalog();

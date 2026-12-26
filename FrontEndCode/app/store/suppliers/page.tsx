@@ -93,7 +93,7 @@ export default function StoreSuppliersPage() {
     setLoading(true);
     try {
       const [list, report] = await Promise.all([getStoreSuppliers(true), getStoreSupplierDebts()]);
-      setSuppliers(list);
+      setSuppliers([...list].sort((a, b) => b.id - a.id));
       setDebts(report);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Yüklənmədi.");

@@ -69,7 +69,7 @@ export default function StoreCustomersPage() {
     const isLatest = startRequest();
     setLoading(true);
     try {
-      const found = await searchStoreCustomers(q.trim(), true);
+      const found = await searchStoreCustomers(q.trim(), true, true);
       if (isLatest()) setCustomers(found);
     } catch (e) {
       if (isLatest()) toast.error(e instanceof Error ? e.message : "Müştərilər yüklənmədi.");

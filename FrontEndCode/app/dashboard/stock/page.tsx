@@ -178,7 +178,7 @@ export default function StockPage() {
       .filter((i) => type == null || i.type === type)
       .filter((i) => !q || i.name.toLowerCase().includes(q) || (i.barcode ?? "").toLowerCase().includes(q))
       .filter((i) => !onlyEmpty || stockOf(i.id) <= 0)
-      .sort((a, b) => a.name.localeCompare(b.name, "az"));
+      .sort((a, b) => b.id - a.id);
   }, [items, categories, categoryId, type, term, onlyEmpty, stockOf]);
 
   const valueOf = (itemId: number) => {

@@ -17,7 +17,7 @@ public class SearchStoreCustomersQueryHandler : StoreCustomersHandlerBase, IRequ
     public async Task<List<StoreCustomerResponse>> Handle(SearchStoreCustomersQuery query, CancellationToken ct)
     {
         var companyId = _currentUser.CompanyId;
-        var rows = await _customers.SearchCustomersAsync(companyId, query.Term, query.IncludeInactive, 100, ct);
+        var rows = await _customers.SearchCustomersAsync(companyId, query.Term, query.IncludeInactive, 100, ct, query.NewestFirst);
         var debts = await _trade.GetLedgerBalancesAsync(companyId, StoreLedgerPartyType.Customer, ct);
         var bonuses = await _customers.GetBonusBalancesAsync(companyId, ct);
         var shown = (await _store.GetOrCreateSettingsAsync(companyId, ct)).BonusEarnPercent;

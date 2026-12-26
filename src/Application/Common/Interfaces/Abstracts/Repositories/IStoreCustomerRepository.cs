@@ -5,7 +5,7 @@ namespace Application.Common.Interfaces.Abstracts.Repositories;
 /// <summary>Data access of store customers, their bonus ledger and the debt payments taken at the till.</summary>
 public interface IStoreCustomerRepository
 {
-    Task<List<StoreCustomer>> SearchCustomersAsync(int companyId, string? term, bool includeInactive, int take, CancellationToken ct);
+    Task<List<StoreCustomer>> SearchCustomersAsync(int companyId, string? term, bool includeInactive, int take, CancellationToken ct, bool newestFirst = false);
     Task<StoreCustomer?> GetCustomerAsync(int id, int companyId, CancellationToken ct);
 
     /// <summary>The customer whose code or phone is exactly this, or the only one whose name/phone contains it.</summary>

@@ -14,7 +14,7 @@ public class StoreCustomerRepository : IStoreCustomerRepository
         _context = context;
     }
 
-    public Task<List<StoreCustomer>> SearchCustomersAsync(int companyId, string? term, bool includeInactive, int take, CancellationToken ct)
+    public Task<List<StoreCustomer>> SearchCustomersAsync(int companyId, string? term, bool includeInactive, int take, CancellationToken ct, bool newestFirst = false)
     {
         var query = _context.StoreCustomers.AsNoTracking()
             .Where(x => x.CompanyId == companyId && (includeInactive || x.IsActive));
@@ -24,7 +24,8 @@ public class StoreCustomerRepository : IStoreCustomerRepository
             query = query.Where(x => x.Name.ToLower().Contains(t) || x.Code.ToLower().Contains(t) || (x.Phone != null && x.Phone.Contains(t)));
         }
 
-        return query.OrderBy(x => x.Name).Take(take).ToListAsync(ct);
+        var ordered = newestFirst ? query.OrderByDescending(x => x.Id) : query.OrderBy(x => x.Name);
+        return ordered.Take(take).ToListAsync(ct);
     }
 
     public Task<StoreCustomer?> GetCustomerAsync(int id, int companyId, CancellationToken ct)

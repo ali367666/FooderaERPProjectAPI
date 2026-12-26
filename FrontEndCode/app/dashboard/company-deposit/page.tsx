@@ -96,7 +96,7 @@ export default function CompanyDepositPage() {
     }
   };
 
-  const shownEntries = (summary?.entries ?? []).filter((d) => period.matches(d.createdAtUtc));
+  const shownEntries = (summary?.entries ?? []).filter((d) => period.matches(d.createdAtUtc)).sort((a, b) => b.id - a.id);
 
   return (
     <div className="space-y-6">

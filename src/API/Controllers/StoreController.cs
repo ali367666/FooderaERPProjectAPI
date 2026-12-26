@@ -182,8 +182,8 @@ public class StoreController : ControllerBase
     [HttpGet("products")]
     public async Task<ActionResult<StoreProductPageResponse>> SearchProducts(
         [FromQuery] string? q, [FromQuery] int? categoryId, [FromQuery] bool? isActive,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] int? warehouseId = null, CancellationToken ct = default)
-        => Ok(await _mediator.Send(new SearchStoreProductsQuery(q, categoryId, isActive, page, pageSize, warehouseId), ct));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] int? warehouseId = null, [FromQuery] bool newestFirst = false, CancellationToken ct = default)
+        => Ok(await _mediator.Send(new SearchStoreProductsQuery(q, categoryId, isActive, page, pageSize, warehouseId, newestFirst), ct));
 
     /// <summary>The POS scan: the active product with this barcode or SKU.</summary>
     [Authorize(Policy = AppPermissions.StoreSaleCreate)]
@@ -615,8 +615,8 @@ public class StoreController : ControllerBase
     [Authorize(Policy = AppPermissions.StoreSaleCreate)]
     [HttpGet("customers")]
     public async Task<ActionResult<List<StoreCustomerResponse>>> SearchCustomers(
-        [FromQuery] string? q, [FromQuery] bool includeInactive = false, CancellationToken ct = default)
-        => Ok(await _mediator.Send(new SearchStoreCustomersQuery(q, includeInactive), ct));
+        [FromQuery] string? q, [FromQuery] bool includeInactive = false, [FromQuery] bool newestFirst = false, CancellationToken ct = default)
+        => Ok(await _mediator.Send(new SearchStoreCustomersQuery(q, includeInactive, newestFirst), ct));
 
     /// <summary>The till's lookup: by customer code or phone number.</summary>
     [Authorize(Policy = AppPermissions.StoreSaleCreate)]

@@ -440,6 +440,8 @@ export const searchStoreProducts = (params: {
   page?: number;
   pageSize?: number;
   warehouseId?: number | null;
+  /** The product list shows the last added first; pickers stay in name order. */
+  newestFirst?: boolean;
 }) =>
   call(
     () =>
@@ -1265,8 +1267,8 @@ export type SaveStoreCustomerPayload = {
   bonusPercentOverride?: number | null;
 };
 
-export const searchStoreCustomers = (q: string, includeInactive = false) =>
-  call(() => api.get<StoreCustomer[]>("/store/customers", { params: { q: q || undefined, includeInactive } }), "Müştərilər yüklənmədi");
+export const searchStoreCustomers = (q: string, includeInactive = false, newestFirst = false) =>
+  call(() => api.get<StoreCustomer[]>("/store/customers", { params: { q: q || undefined, includeInactive, newestFirst: newestFirst || undefined } }), "Müştərilər yüklənmədi");
 
 export const findStoreCustomer = (term: string) =>
   call(() => api.get<StoreCustomer>("/store/customers/find", { params: { term } }), "Müştəri tapılmadı");

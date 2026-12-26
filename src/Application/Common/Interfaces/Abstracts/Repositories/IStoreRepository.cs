@@ -19,7 +19,7 @@ public interface IStoreRepository
     Task<StoreProduct?> FindProductByCodeAsync(int companyId, string code, CancellationToken ct);
 
     Task<(List<StoreProduct> Items, int Total)> SearchProductsAsync(
-        int companyId, string? term, int? categoryId, bool? isActive, int skip, int take, CancellationToken ct);
+        int companyId, string? term, int? categoryId, bool? isActive, int skip, int take, CancellationToken ct, bool newestFirst = false);
 
     Task<bool> BarcodeTakenAsync(int companyId, string barcode, int? exceptProductId, CancellationToken ct);
     Task<bool> SkuTakenAsync(int companyId, string sku, int? exceptProductId, CancellationToken ct);
