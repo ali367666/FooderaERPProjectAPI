@@ -18,6 +18,7 @@ import SyncStatus from "@/components/store/sync-status";
 import { connectStoreRealtime } from "@/lib/store/realtime";
 import { configureReceipt } from "@/lib/store/store-receipt";
 import { getPosTerminalContext } from "@/lib/pos-terminal-client";
+import { POS_SIGN_IN_PATH, signInPath } from "@/lib/sign-in-path";
 import { toast } from "sonner";
 
 /**
@@ -113,7 +114,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
   const visible = TABS.filter((t) => permissions.has(t.permission)).filter((t) => !(isAdmin && t.href === "/store" && !getPosTerminalContext()));
 
   return (
-    <PosAuthGuard loginPath={isAdmin ? "/login" : "/pos-login"}>
+    <PosAuthGuard loginPath={isAdmin ? signInPath() : POS_SIGN_IN_PATH}>
       <div className="flex h-screen flex-col bg-background text-foreground">
         <header className="flex shrink-0 items-center gap-2 border-b bg-card px-3 py-2">
           <span className="mr-2 text-sm font-semibold">Mağaza</span>
@@ -190,7 +191,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
             variant="ghost"
             size="sm"
             onClick={() => {
-              router.replace(isAdmin ? "/login" : "/pos-login");
+              router.replace(isAdmin ? signInPath() : POS_SIGN_IN_PATH);
               clearStoredAuth();
             }}
           >

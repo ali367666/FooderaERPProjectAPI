@@ -61,6 +61,7 @@ import {
   type PosTerminalMode,
 } from "@/lib/pos-terminal-client";
 import { getDeviceMonitor } from "@/lib/device-key";
+import { ADMIN_SIGN_IN_PATH } from "@/lib/sign-in-path";
 import {
   lookupCompanyByCode,
   posLogin,
@@ -977,7 +978,7 @@ function PosLoginView({
               Terminalı dəyiş
             </Button>
             <Button asChild variant="outline" className="h-12 justify-start gap-3 text-base">
-              <a href="/login">
+              <a href={ADMIN_SIGN_IN_PATH}>
                 <LogIn className="h-4 w-4" />
                 Adi giriş
               </a>

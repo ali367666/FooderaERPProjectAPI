@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { clearStoredAuth } from "@/lib/auth-client";
+import { signInPath } from "@/lib/sign-in-path";
 
 function Content() {
   const archived = useSearchParams().get("reason") === "archived";
@@ -13,7 +14,7 @@ function Content() {
     try {
       clearStoredAuth();
     } catch {}
-    window.location.href = "/login";
+    window.location.href = signInPath();
   };
 
   return (

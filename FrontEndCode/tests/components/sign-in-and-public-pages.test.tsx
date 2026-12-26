@@ -17,6 +17,10 @@ vi.mock("@/lib/services/public-menu-service", () => ({ getPublicMenu: vi.fn() })
 
 import { endClosedSession, markPosSession } from "@/lib/auth-client";
 import LoginPage from "@/app/login/page";
+import HomePage from "@/app/page";
+import AuthGuard from "@/components/auth-guard";
+import { savePosTerminalContext } from "@/lib/pos-terminal-client";
+import { storeDevice } from "@/lib/device-key";
 import LicensePage from "@/app/license/page";
 import DeviceRegisterPage from "@/app/device-register/page";
 import SubscriptionExpiredPage from "@/app/subscription-expired/page";
@@ -105,6 +109,41 @@ describe("login", () => {
     localStorage.setItem("foodera_login_password", "test-parol");
     await show(<LoginPage />);
     expect(localStorage.getItem("foodera_login_password")).toBeNull();
+  });
+});
+
+describe("a till's computer", () => {
+  const setUp = () => savePosTerminalContext({
+    companyId: 1, companyCode: "K1", companyName: "Kafe", restaurantId: 5, restaurantName: "Mərkəz", workstationId: 2, workstationName: "Ofisiant",
+  });
+  const register = () => storeDevice("k", "Ofisiant", { companyId: 1, workstationId: 2, workstationName: "Ofisiant", restaurantId: 5, restaurantName: null });
+
+  it.each([["set up as a terminal", setUp], ["registered with a terminal's key", register]])("%s starts at the PIN screen, even with a sign-in left behind", async (_, prepare) => {
+    prepare();
+    localStorage.setItem("token", "t");
+    await show(<HomePage />);
+    expect(nav.replace.mock.calls.every(([to]) => to === "/pos-login")).toBe(true);
+    expect(nav.replace).toHaveBeenCalled();
+  });
+  it("goes to the PIN screen from an admin page or the admin login when nobody is signed in", async () => {
+    setUp();
+    await show(<AuthGuard adminOnly><p>gizli</p></AuthGuard>);
+    expect(nav.replace).toHaveBeenLastCalledWith("/pos-login");
+    cleanup();
+    nav.replace.mockClear();
+    await show(<LoginPage />);
+    expect(nav.replace).toHaveBeenCalledWith("/pos-login");
+  });
+  it("still opens the admin login when it is asked for", async () => {
+    setUp();
+    nav.query = new URLSearchParams("admin=1");
+    await show(<LoginPage />);
+    expect(nav.replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Daxil ol" })).toBeTruthy();
+  });
+  it("leaves other computers at the admin login", async () => {
+    await show(<HomePage />);
+    expect(nav.replace).toHaveBeenCalledWith("/login");
   });
 });
 

@@ -3,6 +3,7 @@ import axios, { type InternalAxiosRequestConfig } from "axios";
 import { getDeviceKey } from "@/lib/device-key";
 import { clearStoredAuth, getStoredRefreshToken, getStoredToken, persistAuth } from "@/lib/auth-client";
 import { readBaseResponseData } from "@/lib/api-base-response";
+import { signInPath } from "@/lib/sign-in-path";
 
 export function resolveApiBaseUrl(): string {
   // Installations set this at build time, e.g. "http://{host}:5167/api" — {host} becomes the
@@ -74,9 +75,11 @@ function isAuthPath(url: string): boolean {
 function forceLogout(): void {
   clearStoredAuth();
 
-  if (!redirectingToLogin && typeof window !== "undefined" && window.location.pathname !== "/login") {
+  if (redirectingToLogin || typeof window === "undefined" || window.location.pathname === "/login") return;
+  const path = signInPath();
+  if (window.location.pathname !== path) {
     redirectingToLogin = true;
-    window.location.href = "/login?expired=1";
+    window.location.href = `${path}?expired=1`;
   }
 }
 

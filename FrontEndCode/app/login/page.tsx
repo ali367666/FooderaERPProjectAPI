@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { getPermissionClaimsFromToken, getRoleClaimsFromToken } from "@/lib/jwt-permissions";
 import { persistAuthUser, markPasswordSession } from "@/lib/auth-client";
+import { isTillComputer, POS_SIGN_IN_PATH } from "@/lib/sign-in-path";
 import { EntryLockScreen } from "@/components/license/entry-lock-screen";
 import { useEntryLock } from "@/hooks/use-entry-lock";
 import { toast } from "sonner";
@@ -208,12 +209,18 @@ function LoginForm() {
     return () => cancelAnimationFrame(rafId.current);
   }, []);
 
+  const [askedForAdmin] = useState(() => searchParams.get("admin") === "1");
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) {
       router.replace("/dashboard");
+    } else if (!askedForAdmin && isTillComputer()) {
+      router.replace(POS_SIGN_IN_PATH);
+    } else if (askedForAdmin) {
+      // Asked for this once: a window the browser restores later starts at the PIN screen again.
+      window.history.replaceState(window.history.state, "", "/login");
     }
-  }, [router]);
+  }, [router, askedForAdmin]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

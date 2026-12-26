@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { canImportLicenseKey, importLicenseKey } from "@/lib/services/license-service";
 import { clearStoredAuth } from "@/lib/auth-client";
+import { ADMIN_SIGN_IN_PATH } from "@/lib/sign-in-path";
 import { EntryLockScreen } from "@/components/license/entry-lock-screen";
 import { useEntryLock } from "@/hooks/use-entry-lock";
 import { KeyEntryLockedError } from "@/lib/key-entry-locked-error";
@@ -107,7 +108,7 @@ function LicenseKeyForm() {
             onClick={() => {
               // A leftover sign-in of a blocked company keeps sending every page here; this clears it so another account (e.g. the platform SuperAdmin) can sign in.
               clearStoredAuth();
-              router.replace("/login");
+              router.replace(ADMIN_SIGN_IN_PATH);
             }}
           >
             Başqa hesabla giriş (SuperAdmin / admin)

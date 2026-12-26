@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { subscribeToToken } from "@/lib/auth-client";
+import { signInPath } from "@/lib/sign-in-path";
 import { adminPanelAllowedByToken } from "@/lib/jwt-permissions";
 
 export default function AuthGuard({
@@ -23,7 +24,7 @@ export default function AuthGuard({
   useEffect(() => {
     if (token === undefined) return;
     if (!token) {
-      router.replace("/login");
+      router.replace(signInPath());
     } else if (adminOnly && !adminPanelAllowedByToken(token)) {
       router.replace("/pos");
     }
