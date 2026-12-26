@@ -1803,6 +1803,9 @@ export default function PosOrderPage() {
   const receivedAmount = isPaid ? order.paidAmount : hasPartPayments ? payments!.paidAmount : null;
 
   const showProductSearch = searchOpen || productSearchTrimmed !== "" || isStoreMode;
+  // Opened with its button, the search takes the whole screen: beside the order and the categories a small till leaves it too
+  // little room. A store terminal keeps its search box in place, where it is always shown.
+  const fullScreenSearch = searchOpen && !isStoreMode;
   const toggleProductSearch = () => {
     if (searchOpen) {
       setSearchOpen(false);
@@ -2182,11 +2185,11 @@ export default function PosOrderPage() {
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="relative flex h-full min-h-0 flex-col">
       {reasonDialog}
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         {/* Order */}
-        <section className="flex min-h-0 w-full shrink-0 flex-col border-b bg-background md:w-[360px] md:border-b-0 md:border-r lg:w-[420px]">
+        <section inert={fullScreenSearch} className="flex min-h-0 w-full shrink-0 flex-col border-b bg-background md:w-[360px] md:border-b-0 md:border-r lg:w-[420px]">
           {quickSale ? (
             // A quick sale has no hall, table or guests: only the receipt number, on one thin line.
             <div className="flex items-center border-b">
@@ -2648,7 +2651,10 @@ export default function PosOrderPage() {
         </section>
 
         {/* Products */}
-        <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <section
+          aria-label="Məhsullar"
+          className={cn("flex min-h-0 min-w-0 flex-col", fullScreenSearch ? "absolute inset-0 z-30 bg-background" : "flex-1")}
+        >
           {showProductSearch && (
             <div className="flex items-center gap-2 border-b bg-background px-3 py-2">
               <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -2660,12 +2666,19 @@ export default function PosOrderPage() {
                 autoComplete="off"
                 inputMode={searchKeyboardOpen ? "none" : undefined}
                 placeholder="Məhsul axtar və ya barkod skan et..."
-                className="h-10 text-base"
+                className={fullScreenSearch ? "h-12 text-lg" : "h-10 text-base"}
               />
+              {fullScreenSearch && (
+                // The order itself is covered, so its total shows that a picked product was added.
+                <span className="shrink-0 whitespace-nowrap px-1 text-base font-bold tabular-nums" aria-label="Sifarişin məbləği">
+                  {grandTotal.toFixed(2)} ₼
+                </span>
+              )}
               <Button
                 type="button"
                 variant={searchKeyboardOpen ? "default" : "outline"}
                 size="icon"
+                className={cn(fullScreenSearch && "size-12")}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setSearchKeyboardOpen((v) => !v)}
                 title="Ekran klaviaturası"
@@ -2673,7 +2686,19 @@ export default function PosOrderPage() {
               >
                 <Keyboard className="h-4 w-4" />
               </Button>
-              {(productSearch || searchOpen) && (
+              {fullScreenSearch ? (
+                <>
+                  {productSearch && (
+                    <Button type="button" variant="outline" className="h-12 px-4 text-base" onMouseDown={(e) => e.preventDefault()} onClick={() => setProductSearch("")}>
+                      Təmizlə
+                    </Button>
+                  )}
+                  <Button type="button" variant="destructive" className="h-12 px-4 text-base" onClick={toggleProductSearch}>
+                    <X className="mr-1 h-5 w-5" />
+                    Axtarışı bağla
+                  </Button>
+                </>
+              ) : (productSearch || searchOpen) && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -2739,7 +2764,7 @@ export default function PosOrderPage() {
         </section>
 
         {/* Categories */}
-        <aside className="flex min-h-0 w-full shrink-0 flex-col border-t bg-background md:w-28 md:border-l md:border-t-0 lg:w-40">
+        <aside inert={fullScreenSearch} className="flex min-h-0 w-full shrink-0 flex-col border-t bg-background md:w-28 md:border-l md:border-t-0 lg:w-40">
           {categoryScroll.overflow && (
             <button
               type="button"
@@ -2847,7 +2872,7 @@ export default function PosOrderPage() {
       </div>
 
       {/* Action bar */}
-      <footer className="flex shrink-0 flex-wrap gap-1.5 border-t bg-background p-2">
+      <footer inert={fullScreenSearch} className="flex shrink-0 flex-wrap gap-1.5 border-t bg-background p-2">
         {!isPaid && (
           <BarButton
             label={okBusy ? "Göndərilir…" : "OK"}

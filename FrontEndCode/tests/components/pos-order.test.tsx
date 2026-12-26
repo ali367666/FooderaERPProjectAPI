@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 const { toast, router, access, params, cancelReason } = vi.hoisted(() => ({
   toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -151,6 +151,26 @@ describe("the menu on an order", () => {
     await open();
     await click(dishButton("Dolma"));
     expect(orders.addOrderLine).not.toHaveBeenCalled();
+  });
+});
+
+describe("the product search", () => {
+  it("covers the whole screen while open, adds a product and gives the screen back", async () => {
+    vi.mocked(searchMenuItems).mockResolvedValue([{ id: 2, name: "Dolma", categoryName: "İsti yeməklər", price: 10 }] as never);
+    await open();
+    const products = screen.getByRole("region", { name: "Məhsullar" });
+    expect(products.className).not.toContain("inset-0");
+    await press("Məhsul axtarışı");
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(products.className).toContain("absolute inset-0");
+    expect(screen.getByLabelText("Sifarişin məbləği").textContent).toMatch(/₼/);
+
+    await click(within(products).getByText("Dolma"));
+    expect(orders.addOrderLine).toHaveBeenCalledWith({ orderId: 90, menuItemId: 2, quantity: 1 });
+    expect(products.className).toContain("absolute inset-0"); // ready for the next one
+
+    await press("Axtarışı bağla");
+    expect(products.className).not.toContain("inset-0");
   });
 });
 
