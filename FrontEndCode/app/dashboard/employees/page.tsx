@@ -42,6 +42,7 @@ import { useHasPermission, useIsSuperAdmin } from "@/hooks/use-auth-permissions"
 import { EmployeeAccessFields } from "@/components/employees/employee-access-fields";
 import { EmployeePermissionsEditor, type PermissionChange } from "@/components/employees/employee-permissions-editor";
 import { updateUserPermissions } from "@/lib/services/role-permission-service";
+import { accountRoleIds, rolesWithTitle } from "@/lib/employee-roles";
 import { accessFromUser, buildUserInput, emptyAccess, validateAccess, type EmployeeAccess } from "@/lib/employee-access";
 import { createUser, getUserById, updateUser, type AppUser } from "@/lib/services/user-admin-service";
 import { getWarehouses, type Warehouse } from "@/lib/services/warehouse-service";
@@ -136,6 +137,10 @@ export default function EmployeesPage() {
   const [linkedUser, setLinkedUser] = useState<AppUser | null>(null);
   // The person's own permissions on top of the job title; null while untouched (nothing is sent then).
   const [permissionChange, setPermissionChange] = useState<PermissionChange | null>(null);
+  // The job title (role) the employee had when the form was opened; a new title takes its place on the account.
+  const [previousTitleRoleId, setPreviousTitleRoleId] = useState<number | null>(null);
+  // Ticks made for one job title mean nothing for another.
+  useEffect(() => setPermissionChange(null), [form.positionId]);
   const canManageUserPermissions = useHasPermission("UserRole.Manage");
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const canCreateUser = useHasPermission("User.Create");
@@ -561,6 +566,7 @@ export default function EmployeesPage() {
     setForm(emptyEmployeeForm());
     setAccess(emptyAccess());
     setLinkedUser(null);
+    setPreviousTitleRoleId(null);
     setPermissionChange(null);
     setFieldErrors({});
     setIsEditMode(false);
@@ -576,6 +582,7 @@ export default function EmployeesPage() {
       user = await getUserById(employee.userId).catch(() => null);
     }
     setLinkedUser(user);
+    setPreviousTitleRoleId(employee.roleId ?? null);
     setPermissionChange(null);
     setAccess(user ? accessFromUser(user) : emptyAccess());
 
@@ -707,11 +714,12 @@ export default function EmployeesPage() {
       }
 
       if (manageAccess) {
-        const roleIds = linkedUser
-          ? roles.filter((r) => r.companyId === companyId && linkedUser.roles.includes(r.name)).map((r) => r.id)
-          : [];
         // The job title's role always goes with the account.
-        if (!roleIds.includes(positionId)) roleIds.push(positionId);
+        const roleIds = rolesWithTitle(
+          linkedUser ? accountRoleIds(roles, companyId, linkedUser.roles) : [],
+          previousTitleRoleId,
+          positionId,
+        );
         const input = buildUserInput(access, { companyId, employeeId, restaurantId, existing: linkedUser, roleIds });
         try {
           const accountId = linkedUser ? linkedUser.id : await createUser(input);
@@ -802,6 +810,12 @@ export default function EmployeesPage() {
       setQuickAddSaving(false);
     }
   };
+
+  // The same roles saving gives the account, so the permissions shown are the ones the person ends up with.
+  const titleRoleId = Number(form.positionId) > 0 ? Number(form.positionId) : null;
+  const accountCompanyId = restaurants.find((r) => r.id === Number(form.restaurantId))?.companyId ?? ownCompanyId ?? scopeCompanyId ?? 0;
+  const currentRoleIds = linkedUser ? accountRoleIds(roles, accountCompanyId, linkedUser.roles) : [];
+  const nextRoleIds = rolesWithTitle(currentRoleIds, previousTitleRoleId, titleRoleId);
 
   if (companiesLoading || loading) {
     return <div className="p-6 text-sm text-muted-foreground">İşçilər yüklənir…</div>;
@@ -1082,9 +1096,11 @@ export default function EmployeesPage() {
 
             {canManageUserPermissions && access.mode !== "none" && (linkedUser ? canUpdateUser : canCreateUser) && (
               <EmployeePermissionsEditor
-                key={linkedUser ? `user-${linkedUser.id}` : `new-${form.positionId}`}
+                key={`${linkedUser?.id ?? "new"}-${form.positionId}-${nextRoleIds.join(",")}`}
                 userId={linkedUser?.id ?? null}
-                roleId={Number(form.positionId) > 0 ? Number(form.positionId) : null}
+                roleIds={nextRoleIds}
+                accountHasRoles={nextRoleIds.length === currentRoleIds.length && nextRoleIds.every((id) => currentRoleIds.includes(id))}
+                extraRoleNames={roles.filter((r) => r.id !== titleRoleId && nextRoleIds.includes(r.id)).map((r) => r.name)}
                 storeMode={storeMode}
                 showAllModes={isSuperAdmin && scopeCompanyId == null}
                 onChange={setPermissionChange}

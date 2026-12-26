@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getPermissions,
   getRolePermissionIds,
@@ -11,20 +11,32 @@ import { isPermissionForMode, translateModuleLabel, translatePermissionLabel } f
 
 export type PermissionChange = { grantedIds: number[]; revokedIds: number[] };
 
+async function permissionIdsOf(rolesKey: string): Promise<number[]> {
+  const ids = rolesKey ? rolesKey.split(",").map(Number) : [];
+  return (await Promise.all(ids.map((id) => getRolePermissionIds(id)))).flat();
+}
+
 /**
  * One person's permissions: what the job title (role) gives is ticked already, and ticking or unticking a permission
  * changes it for this person only. The roles themselves stay as they are.
  */
 export function EmployeePermissionsEditor({
   userId,
-  roleId,
+  roleIds,
+  accountHasRoles,
+  extraRoleNames = [],
   storeMode,
   showAllModes,
   onChange,
 }: {
-  /** The account already linked to the employee; null for a new one (its roles are not known yet, so the job title is used). */
+  /** The account already linked to the employee; null for a new one. */
   userId: number | null;
-  roleId: number | null;
+  /** The roles the account will have once the form is saved: the chosen job title and any role given separately. */
+  roleIds: number[];
+  /** The account has exactly these roles already, so the server's own answer about it is used. */
+  accountHasRoles: boolean;
+  /** Roles the account has besides the job title; their permissions count too. */
+  extraRoleNames?: string[];
   /** The company is a store: the same permissions are offered as on the role screen (restaurant ones or store ones). */
   storeMode: boolean;
   /** The platform SuperAdmin with no company picked sees every permission, as on the role screen. */
@@ -40,6 +52,18 @@ export function EmployeePermissionsEditor({
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [loaded, setLoaded] = useState(false);
   const [search, setSearch] = useState("");
+  const touched = useRef(false);
+  const rolesKey = roleIds.join(",");
+
+  // The role may have been changed on its own page in another tab: read it again on coming back, unless ticks were changed here.
+  useEffect(() => {
+    if (!open) return;
+    const refresh = () => {
+      if (!touched.current) setLoaded(false);
+    };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [open]);
 
   useEffect(() => {
     if (!open || loaded) return;
@@ -53,14 +77,16 @@ export function EmployeePermissionsEditor({
         let ticked = new Set<number>();
         if (userId != null) {
           const mine = await getUserPermissions(userId);
-          role = new Set(mine.rolePermissionIds);
-          ticked = new Set(mine.rolePermissionIds.filter((id) => !mine.revokedIds.includes(id)));
+          role = new Set(accountHasRoles ? mine.rolePermissionIds : await permissionIdsOf(rolesKey));
+          ticked = new Set([...role].filter((id) => !mine.revokedIds.includes(id)));
           mine.grantedIds.forEach((id) => ticked.add(id));
-        } else if (roleId != null) {
-          role = new Set(await getRolePermissionIds(roleId));
+        } else {
+          role = new Set(await permissionIdsOf(rolesKey));
           ticked = new Set(role);
         }
         if (cancelled) return;
+        // A tick changed while the role was being read again wins over the answer.
+        if (touched.current) return setLoaded(true);
         setPermissions(all.filter((p) => showAllModes || isPermissionForMode(p.module, storeMode, p.name)));
         setFromRoles(role);
         setChecked(ticked);
@@ -74,7 +100,7 @@ export function EmployeePermissionsEditor({
     return () => {
       cancelled = true;
     };
-  }, [open, loaded, userId, roleId, storeMode, showAllModes]);
+  }, [open, loaded, userId, rolesKey, accountHasRoles, storeMode, showAllModes]);
 
   const shownIds = useMemo(() => new Set(permissions.map((p) => p.id)), [permissions]);
 
@@ -89,6 +115,7 @@ export function EmployeePermissionsEditor({
     const next = new Set(checked);
     if (next.has(id)) next.delete(id);
     else next.add(id);
+    touched.current = true;
     setChecked(next);
     emit(next);
   };
@@ -99,6 +126,7 @@ export function EmployeePermissionsEditor({
     checked.forEach((id) => {
       if (!shownIds.has(id)) next.add(id);
     });
+    touched.current = true;
     setChecked(next);
     onChange({ grantedIds: [], revokedIds: [] });
   };
@@ -142,13 +170,19 @@ export function EmployeePermissionsEditor({
             Vəzifənin icazələri işarələnib. Burada işarəni dəyişsəniz, yalnız bu işçi üçün dəyişir; vəzifənin özü və digər işçilər dəyişmir.
           </p>
 
-          {loading && <p className="text-sm text-muted-foreground">Yüklənir...</p>}
+          {extraRoleNames.length > 0 && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              Bu hesabın vəzifədən əlavə rolu da var: {extraRoleNames.join(", ")}. Onun icazələri də verilir; lazım deyilsə, «İstifadəçi rolları» səhifəsindən götürün.
+            </p>
+          )}
+
+          {loading && !loaded && permissions.length === 0 && <p className="text-sm text-muted-foreground">Yüklənir...</p>}
           {loadError && <p className="text-sm text-destructive">{loadError}</p>}
-          {!loading && !loadError && userId == null && roleId == null && (
+          {!loading && !loadError && userId == null && roleIds.length === 0 && (
             <p className="text-sm text-muted-foreground">Əvvəlcə vəzifəni seçin.</p>
           )}
 
-          {loaded && (
+          {(loaded || permissions.length > 0) && !loadError && (
             <>
               <div className="flex flex-wrap items-center gap-3">
                 <input

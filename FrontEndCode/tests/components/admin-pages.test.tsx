@@ -289,6 +289,20 @@ describe("employees", () => {
     expect(users.updateUser).not.toHaveBeenCalled();
   });
 
+  it("takes the old job title's role off the account when the title changes", async () => {
+    vi.mocked(staff.getEmployeesForAllCompanies).mockResolvedValue([
+      { id: 4, fullName: "Aysel", userId: 9, roleId: 1, departmentId: 1, restaurantId: 1, hireDate: "2026-01-05", isActive: true },
+    ] as never);
+    vi.mocked(getRestaurants).mockResolvedValue([{ id: 1, name: "Bir", companyId: 1 }] as never);
+    vi.mocked(users.getUserById).mockResolvedValue({ id: 9, roles: ["Kassir"] } as never);
+    await show(<EmployeesPage />);
+    await press("aç Aysel");
+    const title = screen.getAllByRole("combobox").find((c) => c.textContent?.includes("Vəzifə (rol) seçin"))!;
+    await act(async () => { fireEvent.change(title, { target: { value: "2" } }); });
+    await press("Yadda saxla");
+    expect(users.updateUser).toHaveBeenCalledWith(9, expect.objectContaining({ roleIds: [2] }));
+  });
+
   it("closes the form once saved, even if the list cannot be refreshed", async () => {
     const aysel = { id: 4, fullName: "Aysel", roleId: 10, departmentId: 1, restaurantId: 1, hireDate: "2026-01-05", isActive: true };
     vi.mocked(staff.getEmployeesForAllCompanies).mockResolvedValueOnce([aysel] as never).mockRejectedValue(new Error("x"));
