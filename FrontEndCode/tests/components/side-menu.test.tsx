@@ -172,3 +172,53 @@ describe("pinned sections", () => {
     expect(pinned()).toBeNull();
   });
 });
+
+describe("scrolling to an opened section", () => {
+  // The menu shows 0–500; the section's place on the screen moves up as the menu scrolls.
+  const layout = (sectionTop: number, sectionHeight: number) => {
+    const nav = screen.getByRole("navigation", { name: "Əsas menyu" });
+    const root = section("Statistika").parentElement!.parentElement!;
+    const rect = (top: number, height: number) => ({ top, bottom: top + height, height }) as DOMRect;
+    nav.getBoundingClientRect = () => rect(0, 500);
+    root.getBoundingClientRect = () => rect(sectionTop - nav.scrollTop, sectionHeight);
+    return nav;
+  };
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 450)); });
+
+  it("brings the pages of a section at the bottom into view", async () => {
+    await show();
+    const nav = layout(450, 200);
+    await click(section("Statistika"));
+    await settle();
+    expect(nav.scrollTop).toBe(158); // the section's end sits 8px above the menu's end
+  });
+
+  it("keeps the heading of a section taller than the menu on top", async () => {
+    await show();
+    const nav = layout(450, 900);
+    await click(section("Statistika"));
+    await settle();
+    expect(nav.scrollTop).toBe(442);
+  });
+
+  it("does not scroll for a section already in view, for a closed one, or for one that opens with its page", async () => {
+    await show();
+    let nav = layout(100, 200);
+    await click(section("Statistika"));
+    await settle();
+    expect(nav.scrollTop).toBe(0);
+    nav = layout(450, 200);
+    await click(section("Statistika"));
+    await settle();
+    expect(nav.scrollTop).toBe(0);
+    cleanup();
+
+    const view = await show();
+    nav = layout(450, 200);
+    state.pathname = "/dashboard/reports";
+    await act(async () => { view.rerender(<SideMenu collapsed={false} onCollapsedChange={() => undefined} />); });
+    await settle();
+    expect(section("Statistika").getAttribute("aria-expanded")).toBe("true");
+    expect(nav.scrollTop).toBe(0);
+  });
+});

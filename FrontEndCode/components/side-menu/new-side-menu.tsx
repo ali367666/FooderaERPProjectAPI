@@ -434,6 +434,22 @@ export function NewSideMenu({ collapsed: foldedSetting, onCollapsedChange }: New
   );
 }
 
+/** How long the scroll follows an opening section: a little over its 200 ms height animation. */
+const FOLLOW_OPENING_MS = 350;
+
+/** Scrolls the menu just enough to show the whole section; a section taller than the menu stops with its heading on top. */
+function revealSection(el: HTMLElement) {
+  const nav = el.closest("nav");
+  if (!nav) return;
+  const gap = 8;
+  const box = el.getBoundingClientRect();
+  const view = nav.getBoundingClientRect();
+  const below = box.bottom + gap - view.bottom;
+  const roomAbove = box.top - gap - view.top;
+  const move = Math.min(below, roomAbove);
+  if (move > 0) nav.scrollTop += move;
+}
+
 function AccordionSection({
   section,
   panelId = `side-menu-section-${section.id}`,
@@ -461,13 +477,31 @@ function AccordionSection({
   const Icon = section.icon;
   // On the folded strip only the icon is shown, and the section's pages stay closed.
   const expanded = open && !collapsed;
+  // Only a section the user opened is scrolled to; one that opens with its page leaves the scroll where it was.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const openedByUser = useRef(false);
+  useEffect(() => {
+    if (!expanded || !openedByUser.current) return;
+    openedByUser.current = false;
+    const start = performance.now();
+    let frame = 0;
+    const follow = () => {
+      if (rootRef.current) revealSection(rootRef.current);
+      if (performance.now() - start < FOLLOW_OPENING_MS) frame = requestAnimationFrame(follow);
+    };
+    frame = requestAnimationFrame(follow);
+    return () => cancelAnimationFrame(frame);
+  }, [expanded]);
   const pinLabel = pinned ? `${section.title}: başlığı pindən çıxar` : `${section.title}: başlığı pinlə`;
   return (
-    <div>
+    <div ref={rootRef}>
       <div className="group/section relative">
         <button
           type="button"
-          onClick={onToggle}
+          onClick={() => {
+            openedByUser.current = !expanded;
+            onToggle();
+          }}
           aria-expanded={expanded}
           aria-controls={panelId}
           title={collapsed ? section.title : undefined}
