@@ -186,7 +186,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   "Pos.OpenShift": "Növbə aç",
   "Pos.PrintReceipt": "Qəbz çap et",
   "Pos.OverridePrice": "Qalıcı qiymətə müdaxilə et",
-  "Pos.ChangeDepartment": "Şöbəni dəyiş",
+  "Pos.ChangeDepartment": "Bütün zalları gör",
   "Pos.RedirectUser": "Ofisiantı dəyiş / başqasının masasına bax",
   "Pos.ChangeWaiter": "Masalar ekranında \"Ofisiant dəyiş\" düyməsini göstər və istifadə et",
   "Pos.EditProductInSale": "Satışda məhsulu redaktə et",
