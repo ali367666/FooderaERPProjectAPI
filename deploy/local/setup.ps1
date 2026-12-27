@@ -93,8 +93,9 @@ $passwordFile = Join-Path $pgData "..\pw.tmp"
 Invoke-Tool icacls @($passwordFile, "/grant", "${me}:R", "/Q")
 try {
     # ICU so that upper and lower case of Azerbaijani letters are understood.
+    # --locale: without it initdb takes Windows' own and refuses one with a non-ASCII name ("Turkish_Türkiye.1252").
     Invoke-Tool (Join-Path $bin "initdb.exe") @("-D", $pgData, "-U", "postgres", "--pwfile=$passwordFile",
-        "--auth=scram-sha-256", "--encoding=UTF8", "--locale-provider=icu", "--icu-locale=en-US")
+        "--auth=scram-sha-256", "--encoding=UTF8", "--locale-provider=icu", "--icu-locale=en-US", "--locale=`"English_United States.1252`"")
 }
 finally {
     Remove-Item $passwordFile -Force
