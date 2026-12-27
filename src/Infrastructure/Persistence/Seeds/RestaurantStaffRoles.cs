@@ -14,6 +14,8 @@ public static class RestaurantStaffRoles
     [
         AppPermissions.OrdersView, AppPermissions.OrdersCreate, AppPermissions.OrdersAdd,
         AppPermissions.PosPrintReceipt, AppPermissions.PosMoveTable,
+        // Without it the till shows only the tables outside every hall: a restaurant with halls would see none.
+        AppPermissions.PosChangeDepartment,
         // Needed to open the screens and to send the order to the kitchen.
         AppPermissions.PrinterView, AppPermissions.PrinterPrint,
         AppPermissions.MenuItemView, AppPermissions.MenuCategoryView,
