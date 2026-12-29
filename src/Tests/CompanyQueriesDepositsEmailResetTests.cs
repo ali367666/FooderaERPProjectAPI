@@ -294,7 +294,8 @@ public class CompanyQueriesDepositsEmailResetTests
     public async Task Resetting_company_data_needs_the_exact_company_name_and_catalogs_cannot_go_while_operations_remain()
     {
         _reset.GetCompanyNameAsync(1, Arg.Any<CancellationToken>()).Returns("Acme");
-        var h = new ResetCompanyDataCommandHandler(_reset, _user);
+        var h = new ResetCompanyDataCommandHandler(_reset, _user, Substitute.For<ICompanyPurgeRepository>(),
+            Substitute.For<IIdentityAdminService>(), Substitute.For<ICompanyDefaultsSeeder>(), Substitute.For<IRestaurantRepository>());
 
         await Assert.ThrowsAsync<BadRequestException>(() => h.Handle(Reset(1, "acme", true, false), default));    // case matters
         await Assert.ThrowsAsync<BadRequestException>(() => h.Handle(Reset(2, "Acme", true, false), default));    // another company
@@ -315,7 +316,8 @@ public class CompanyQueriesDepositsEmailResetTests
         _reset.CountOperationsAsync(1, Arg.Any<CancellationToken>()).Returns(new List<CompanyDataCountResponse> { new() { Name = "Orders", Count = 0 } });
         _reset.ResetAsync(1, false, true, 42, Arg.Any<CancellationToken>()).Returns(new List<CompanyDataCountResponse>());
 
-        var r = await new ResetCompanyDataCommandHandler(_reset, _user).Handle(Reset(1, "Acme", false, true), default);
+        var r = await new ResetCompanyDataCommandHandler(_reset, _user, Substitute.For<ICompanyPurgeRepository>(),
+            Substitute.For<IIdentityAdminService>(), Substitute.For<ICompanyDefaultsSeeder>(), Substitute.For<IRestaurantRepository>()).Handle(Reset(1, "Acme", false, true), default);
 
         Assert.Empty(r);
         await _reset.Received(1).ResetAsync(1, false, true, 42, Arg.Any<CancellationToken>());

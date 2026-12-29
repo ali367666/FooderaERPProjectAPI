@@ -36,8 +36,16 @@ public class GetSnapshotQueryHandler : IRequestHandler<GetSnapshotQuery, Snapsho
         await _servers.SaveChangesAsync(cancellationToken);
 
         // The company comes from the server's own record, never from the request.
-        return await _snapshots.ReadAsync(
+        // Read before the tables: a reset made in between is acted on next time, never skipped.
+        var marks = new SnapshotResponse { CompanyId = server.CompanyId };
+        await _snapshots.AddResetMarksAsync(marks, request.Request.AppliedResetMarkId, cancellationToken);
+
+        var snapshot = await _snapshots.ReadAsync(
             server.CompanyId, request.Request.IncludeBranchData ? server.RestaurantId : null,
             request.Request.Hashes, cancellationToken);
+        snapshot.ResetMarkId = marks.ResetMarkId;
+        snapshot.ResetCatalogs = marks.ResetCatalogs;
+        snapshot.ResetFull = marks.ResetFull;
+        return snapshot;
     }
 }

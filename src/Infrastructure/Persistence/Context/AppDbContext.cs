@@ -43,6 +43,7 @@ public class AppDbContext : IdentityDbContext<User, AppRole, int>
     public DbSet<FiscalDevice> FiscalDevices { get; set; } = null!;
     public DbSet<ScaleDevice> ScaleDevices { get; set; } = null!;
     public DbSet<Workstation> Workstations { get; set; } = null!;
+    public DbSet<Domain.Entities.Sync.DataResetMark> DataResetMarks { get; set; } = null!;
     public DbSet<DeliveryIntegration> DeliveryIntegrations { get; set; } = null!;
     public DbSet<CashMovement> CashMovements { get; set; } = null!;
     public DbSet<QrMenuScan> QrMenuScans { get; set; } = null!;

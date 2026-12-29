@@ -14,6 +14,8 @@ public static class CloudDataActions
         "Employees", "EmployeeLeaves", "Departments", "Positions", "MenuCategories", "MenuItems", "MenuItemRecipes",
         "MenuItemTypes", "Discounts", "StockCategory", "StockItem", "Warehouses", "CounterpartyCategories",
         "PrinterStationTypes",
+        // The reset is made in the cloud; the restaurant's server then clears its own records (DataResetMark).
+        "CompanyData",
     };
 
     // Writes of those controllers that are part of selling.
@@ -32,7 +34,7 @@ public static class CloudDataActions
     // Whole companies and money paid to the platform: done on the cloud's own panel only.
     private static readonly HashSet<string> CloudPanelOnly = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Company", "CompanyData", "CompanyDeposits",
+        "Company", "CompanyDeposits",
     };
 
     public static bool IsChange(HttpContext context) =>

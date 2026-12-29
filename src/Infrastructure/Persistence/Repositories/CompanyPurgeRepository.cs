@@ -32,20 +32,58 @@ public class CompanyPurgeRepository : ICompanyPurgeRepository
         public int Index { get; set; }
         public string Temp => $"\"own_{Index}\"";
         public bool HasTemp { get; set; }
+        /// <summary>SQL of the rows that stay.</summary>
+        public string? Keep { get; set; }
     }
 
     public async Task PurgeAsync(int companyId, CancellationToken ct)
     {
-        await PurgeCoreAsync(companyId, ct);
+        await PurgeCoreAsync(companyId, null, ct);
 
         // Raw SQL deleted the rows without the change tracker: drop every cached answer of the company.
         if (_cache is not null)
             await _cache.InvalidateAsync(companyId, new[] { Application.Common.Caching.CacheTag.CompanyWide }, CancellationToken.None);
     }
 
-    private async Task PurgeCoreAsync(int companyId, CancellationToken ct)
+    /// <summary>What a company keeps when it is put back to how a new one starts.</summary>
+    private static readonly string[] KeptOnReset =
+    [
+        "CompanyLicenses", "LicensePayments", "CompanyDeposits", "BranchServers", "SyncIdBlocks", "TrustedDevices",
+        "AuditLogs", "DataResetMarks",
+    ];
+
+    public async Task ResetToNewAsync(int companyId, int? keepUserId, CancellationToken ct)
+    {
+        await PurgeCoreAsync(companyId, new ResetToNew(keepUserId), ct);
+        if (_cache is not null)
+            await _cache.InvalidateAsync(companyId, new[] { Application.Common.Caching.CacheTag.CompanyWide }, CancellationToken.None);
+    }
+
+    private sealed record ResetToNew(int? KeepUserId);
+
+    private void MarkKept(List<Node> nodes, int companyId, ResetToNew reset)
+    {
+        var superAdmin = Domain.Constants.AppRoles.CompanySuperAdmin.ToUpperInvariant();
+        foreach (var node in nodes)
+        {
+            var name = node.Type.GetTableName()!;
+            if (KeptOnReset.Contains(name))
+                node.Keep = "TRUE";
+            else if (name == "AspNetUsers")
+                // The platform team's account of the company, and whoever is doing this: nobody locks themself out.
+                node.Keep = $"\"Id\" = {reset.KeepUserId ?? 0} OR \"Id\" IN (SELECT ur.\"UserId\" FROM \"AspNetUserRoles\" ur " +
+                    $"JOIN \"AspNetRoles\" r ON r.\"Id\" = ur.\"RoleId\" WHERE r.\"CompanyId\" IS NULL AND r.\"NormalizedName\" = '{superAdmin}')";
+            else if (name == "Restaurants")
+                // The main branch, and any branch whose server is connected: it stays connected.
+                node.Keep = $"\"IsHeadOffice\" OR \"Id\" IN (SELECT \"RestaurantId\" FROM \"BranchServers\" WHERE \"CompanyId\" = {companyId})";
+        }
+    }
+
+    private async Task PurgeCoreAsync(int companyId, ResetToNew? reset, CancellationToken ct)
     {
         var nodes = BuildNodes(out var companyTable);
+        if (reset is not null)
+            MarkKept(nodes, companyId, reset);
         var ordered = Sort(nodes);
 
         _db.Database.SetCommandTimeout(TimeSpan.FromMinutes(5));
@@ -53,6 +91,9 @@ public class CompanyPurgeRepository : ICompanyPurgeRepository
         {
             _db.ChangeTracker.Clear();
             await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+            // Which module the company uses is not a setting it chooses: it outlives a reset.
+            var isStore = reset is not null && await _db.CompanySettings.AsNoTracking()
+                .AnyAsync(x => x.CompanyId == companyId && x.ModuleDataSecimi, ct);
 
             // Top-down: collect the keys of the rows that belong to the company (twice, so a cycle between tables settles).
             foreach (var node in ordered)
@@ -90,18 +131,35 @@ public class CompanyPurgeRepository : ICompanyPurgeRepository
                 await _db.Database.ExecuteSqlRawAsync(sql, ct);
             }
 
-            await _db.Database.ExecuteSqlRawAsync($"DELETE FROM {companyTable} WHERE \"Id\" = {companyId}", ct);
+            if (reset is null)
+            {
+                await _db.Database.ExecuteSqlRawAsync($"DELETE FROM {companyTable} WHERE \"Id\" = {companyId}", ct);
+            }
+            else
+            {
+                if (isStore)
+                    _db.CompanySettings.Add(new Domain.Entities.CompanySettings { CompanyId = companyId, ModuleDataSecimi = true });
+                _db.DataResetMarks.Add(new Domain.Entities.Sync.DataResetMark
+                {
+                    CompanyId = companyId, Catalogs = true, Full = true, CreatedAtUtc = DateTime.UtcNow,
+                });
+                await _db.SaveChangesAsync(ct);
+            }
+
             await transaction.CommitAsync(ct);
         });
     }
 
     private static string? Condition(Node node, int companyId)
     {
+        if (node.Keep == "TRUE") return null;
         var parts = node.CompanyColumns.Select(c => $"\"{c}\" = {companyId}").ToList();
         foreach (var (column, principal, principalColumn, _) in node.Parents)
             if (principal.HasTemp && principal.KeyColumn == principalColumn)
                 parts.Add($"\"{column}\" IN (SELECT \"k\" FROM {principal.Temp})");
-        return parts.Count == 0 ? null : string.Join(" OR ", parts);
+        if (parts.Count == 0) return null;
+        var owned = string.Join(" OR ", parts);
+        return node.Keep is null ? owned : $"({owned}) AND NOT ({node.Keep})";
     }
 
     private List<Node> BuildNodes(out string companyTable)

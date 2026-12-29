@@ -1134,6 +1134,15 @@ public class IdentityAdminService : IIdentityAdminService
             await CreateRestaurantStaffRolesAsync(companyId, cancellationToken);
     }
 
+    public async Task EnsureCompanyAdminRoleAsync(int companyId, int userId, CancellationToken cancellationToken = default)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(x => x.Id == userId && x.CompanyId == companyId, cancellationToken);
+        var role = await _roleManager.Roles.FirstOrDefaultAsync(
+            r => r.CompanyId == companyId && r.NormalizedName == AppRoles.Admin.ToUpperInvariant(), cancellationToken);
+        if (user is not null && role is not null)
+            await AddUserToRoleAsync(user, role, cancellationToken);
+    }
+
     private async Task CreateRestaurantStaffRolesAsync(int companyId, CancellationToken cancellationToken)
     {
         foreach (var (name, permissions) in RestaurantStaffRoles.Permissions)

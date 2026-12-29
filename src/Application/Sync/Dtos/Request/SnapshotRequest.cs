@@ -10,4 +10,7 @@ public class SnapshotRequest
 
     /// <summary>First download: also send what the cloud already has of this branch (stock, open documents).</summary>
     public bool IncludeBranchData { get; set; }
+
+    /// <summary>The newest data reset the asking server has acted on.</summary>
+    public int AppliedResetMarkId { get; set; }
 }

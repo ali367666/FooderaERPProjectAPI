@@ -97,4 +97,7 @@ public interface IIdentityAdminService
     Task<(bool Ok, string? Error)> CreateCompanySuperAdminAsync(
         int companyId, string fullName, string userName, string email, string password,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Gives the company's Admin role to a user of that company; does nothing for anyone else.</summary>
+    Task EnsureCompanyAdminRoleAsync(int companyId, int userId, CancellationToken cancellationToken = default);
 }

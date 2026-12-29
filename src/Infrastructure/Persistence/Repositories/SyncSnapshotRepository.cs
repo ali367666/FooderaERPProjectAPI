@@ -20,6 +20,22 @@ public class SyncSnapshotRepository : ISyncSnapshotRepository
 
     public string SchemaVersion => _context.Database.GetMigrations().Last();
 
+    public async Task<int> LatestResetMarkIdAsync(int companyId, CancellationToken cancellationToken) =>
+        await _context.DataResetMarks.Where(x => x.CompanyId == companyId)
+            .MaxAsync(x => (int?)x.Id, cancellationToken) ?? 0;
+
+    public async Task AddResetMarksAsync(SnapshotResponse snapshot, int appliedMarkId, CancellationToken cancellationToken)
+    {
+        var marks = await _context.DataResetMarks.AsNoTracking()
+            .Where(x => x.CompanyId == snapshot.CompanyId && x.Id > appliedMarkId)
+            .ToListAsync(cancellationToken);
+        snapshot.ResetMarkId = marks.Count == 0
+            ? await LatestResetMarkIdAsync(snapshot.CompanyId, cancellationToken)
+            : marks.Max(x => x.Id);
+        snapshot.ResetCatalogs = marks.Any(x => x.Catalogs);
+        snapshot.ResetFull = marks.Any(x => x.Full);
+    }
+
     public async Task<SnapshotResponse> ReadAsync(
         int companyId, int? branchId, IReadOnlyDictionary<string, string> knownHashes,
         CancellationToken cancellationToken)

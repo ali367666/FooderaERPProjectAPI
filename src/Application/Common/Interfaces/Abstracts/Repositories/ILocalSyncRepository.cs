@@ -21,6 +21,9 @@ public interface ILocalSyncRepository
 
     Dictionary<string, string> ReadHashes(SyncState state);
 
+    /// <summary>Removes what this server recorded before the company's data was reset in the cloud.</summary>
+    Task ApplyResetAsync(SnapshotResponse snapshot, CancellationToken cancellationToken);
+
     /// <summary>Makes the cloud-owned tables equal to what came from the cloud, in one transaction.</summary>
     Task ApplySnapshotAsync(SnapshotResponse snapshot, CancellationToken cancellationToken);
 

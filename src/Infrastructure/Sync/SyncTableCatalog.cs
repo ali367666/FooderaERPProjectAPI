@@ -50,7 +50,7 @@ public static class SyncTableCatalog
     {
         "BarcodeCatalog", "CompanyDeposits", "CompanyLicenses", "CompanyEmailSettings",
         "LicensePayments", "TrustedDevices", "DeviceRegistrationCodes", "DeliveryIntegrations",
-        "PublicMenuSnapshots", "QrMenuScans", "BranchServers", "BranchPairingCodes", "SyncIdBlocks",
+        "PublicMenuSnapshots", "QrMenuScans", "BranchServers", "BranchPairingCodes", "SyncIdBlocks", "DataResetMarks",
     };
 
     /// <summary>Tables where a restaurant's server creates rows that reach the cloud: these need id blocks.</summary>

@@ -48,9 +48,20 @@ public class DownloadCloudDataCommandHandler : IRequestHandler<DownloadCloudData
             {
                 SchemaVersion = _snapshots.SchemaVersion,
                 Hashes = _local.ReadHashes(state),
-                IncludeBranchData = state.LastDownloadAtUtc is null
+                IncludeBranchData = state.LastDownloadAtUtc is null,
+                AppliedResetMarkId = state.AppliedResetMarkId
             };
             var snapshot = await _cloud.GetSnapshotAsync(state.CloudUrl, _local.ReadToken(state), ask, cancellationToken);
+
+            // The company's data was reset: clear what is here, then take everything afresh.
+            if (state.LastDownloadAtUtc is not null && snapshot.ResetMarkId > state.AppliedResetMarkId)
+            {
+                await _local.ApplyResetAsync(snapshot, cancellationToken);
+                _access.Invalidate(snapshot.CompanyId);
+                ask.Hashes = new();
+                ask.AppliedResetMarkId = snapshot.ResetMarkId;
+                snapshot = await _cloud.GetSnapshotAsync(state.CloudUrl, _local.ReadToken(state), ask, cancellationToken);
+            }
 
             await _local.ApplySnapshotAsync(snapshot, cancellationToken);
             if (snapshot.Tables.Count > 0)

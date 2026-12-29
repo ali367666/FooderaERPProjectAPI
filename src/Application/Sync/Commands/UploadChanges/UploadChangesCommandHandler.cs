@@ -40,7 +40,8 @@ public class UploadChangesCommandHandler : IRequestHandler<UploadChangesCommand>
                 var answer = await _cloud.UploadAsync(
                     state.CloudUrl,
                     _local.ReadToken(state),
-                    new UploadRequest { SchemaVersion = _snapshots.SchemaVersion, Changes = batch.Changes },
+                    new UploadRequest { SchemaVersion = _snapshots.SchemaVersion,
+                        AppliedResetMarkId = state.AppliedResetMarkId, Changes = batch.Changes },
                     cancellationToken);
 
                 // Only now, when the cloud has saved them, are the entries removed.

@@ -21,6 +21,9 @@ public class SyncState
     /// <summary>JSON: table → hash of the content received last.</summary>
     public string TableHashes { get; set; } = "{}";
 
+    /// <summary>The newest <see cref="DataResetMark"/> of the cloud this server has acted on.</summary>
+    public int AppliedResetMarkId { get; set; }
+
     public DateTime? LastDownloadAtUtc { get; set; }
 
     /// <summary>Why the last download failed; null after a successful one.</summary>

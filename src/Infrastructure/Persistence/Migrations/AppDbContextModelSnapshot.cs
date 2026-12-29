@@ -6432,6 +6432,42 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("BranchServers");
                 });
 
+            modelBuilder.Entity("Domain.Entities.Sync.DataResetMark", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Catalogs")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Full")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastModifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("LastModifiedByUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "Id");
+
+                    b.ToTable("DataResetMarks", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Entities.Sync.SyncIdBlock", b =>
                 {
                     b.Property<int>("Id")
@@ -6547,6 +6583,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AppliedResetMarkId")
+                        .HasColumnType("integer");
 
                     b.Property<int>("BranchServerId")
                         .HasColumnType("integer");

@@ -25,6 +25,7 @@ export async function resetCompanyData(request: {
   companyId: number;
   operations: boolean;
   catalogs: boolean;
+  full?: boolean;
   confirmName: string;
 }): Promise<CompanyDataCount[]> {
   try {

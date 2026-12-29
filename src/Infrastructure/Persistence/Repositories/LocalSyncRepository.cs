@@ -76,6 +76,52 @@ public class LocalSyncRepository : ILocalSyncRepository
     public Dictionary<string, string> ReadHashes(SyncState state) =>
         JsonSerializer.Deserialize<Dictionary<string, string>>(state.TableHashes) ?? new();
 
+    public async Task ApplyResetAsync(SnapshotResponse snapshot, CancellationToken cancellationToken)
+    {
+        _context.ChangeTracker.Clear();
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await _context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(724001)", cancellationToken);
+        var state = await _context.SyncStates.FirstAsync(cancellationToken);
+        if (snapshot.CompanyId != state.CloudCompanyId)
+            throw new InvalidOperationException("The cloud sent another company's data.");
+        var company = state.CloudCompanyId;
+
+        // What is removed here is already gone in the cloud: it must not be sent there as a change.
+        await _context.Database.ExecuteSqlRawAsync("SET LOCAL foodera.sync_apply = 'on'", cancellationToken);
+        await new global::Persistence.Repositories.CompanyDataResetRepository(_context)
+            .ClearOperationsAsync(company, cancellationToken);
+
+        var devices = new[] { "Printers", "ScaleDevices", "FiscalDevices", "Workstations" };
+        var cleared = SyncTableCatalog.BranchOwned.Except(devices).Except(new[] { "AuditLogs" }).Append("StockItems").ToList();
+        if (snapshot.ResetCatalogs || snapshot.ResetFull)
+        {
+            // Rows the restaurant added itself would otherwise survive the download.
+            await _context.Counterparties.IgnoreQueryFilters().Where(x => x.CompanyId == company)
+                .ExecuteDeleteAsync(cancellationToken);
+            cleared.Add("Counterparties");
+        }
+
+        if (snapshot.ResetFull)
+        {
+            await _context.RestaurantTables.IgnoreQueryFilters().Where(x => x.CompanyId == company)
+                .ExecuteDeleteAsync(cancellationToken);
+            await _context.Printers.IgnoreQueryFilters().Where(x => x.CompanyId == company).ExecuteDeleteAsync(cancellationToken);
+            await _context.ScaleDevices.IgnoreQueryFilters().Where(x => x.CompanyId == company).ExecuteDeleteAsync(cancellationToken);
+            await _context.FiscalDevices.IgnoreQueryFilters().Where(x => x.CompanyId == company).ExecuteDeleteAsync(cancellationToken);
+            await _context.Workstations.IgnoreQueryFilters().Where(x => x.CompanyId == company).ExecuteDeleteAsync(cancellationToken);
+            cleared.AddRange(devices);
+            cleared.Add("RestaurantTables");
+        }
+
+        await _context.SyncOutboxEntries.Where(x => cleared.Contains(x.TableName)).ExecuteDeleteAsync(cancellationToken);
+
+        state.AppliedResetMarkId = snapshot.ResetMarkId;
+        state.TableHashes = "{}";
+        await _context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        await _cache.InvalidateAsync(company, new[] { CacheTag.CompanyWide }, CancellationToken.None);
+    }
+
     public async Task ApplySnapshotAsync(SnapshotResponse snapshot, CancellationToken cancellationToken)
     {
         _context.ChangeTracker.Clear();
@@ -102,6 +148,7 @@ public class LocalSyncRepository : ILocalSyncRepository
         state.TableHashes = JsonSerializer.Serialize(hashes);
         state.LastDownloadAtUtc = DateTime.UtcNow;
         state.LastDownloadError = null;
+        state.AppliedResetMarkId = snapshot.ResetMarkId;
 
         // The setting above must not apply to our own bookkeeping.
         await _context.Database.ExecuteSqlRawAsync("SET LOCAL session_replication_role = DEFAULT", cancellationToken);

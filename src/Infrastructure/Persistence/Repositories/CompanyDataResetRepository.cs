@@ -136,6 +136,24 @@ public class CompanyDataResetRepository : ICompanyDataResetRepository
         return result;
     }
 
+    /// <summary>Deletes every document and movement of the company. The caller holds the transaction.</summary>
+    public async Task<List<CompanyDataCountResponse>> ClearOperationsAsync(int companyId, CancellationToken ct)
+    {
+        var deleted = await RunAsync(Operations(companyId), delete: true, ct);
+        // Figures kept on the catalogs that came from the deleted documents.
+        await _db.Counterparties.Where(x => x.CompanyId == companyId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.CurrentDebtAmount, 0m), ct);
+        await _db.RestaurantTables.Where(x => x.CompanyId == companyId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsOccupied, false), ct);
+        await _db.StockItems.Where(x => x.CompanyId == companyId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.AverageCostAzn, (decimal?)null), ct);
+        await _db.StoreProducts.Where(x => x.CompanyId == companyId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.AverageCost, 0m), ct);
+        await _db.Discounts.Where(x => x.CompanyId == companyId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.UsedCount, 0), ct);
+        return deleted;
+    }
+
     private async Task<List<CompanyDataCountResponse>> ResetCoreAsync(
         int companyId, bool operations, bool catalogs, int? userId, CancellationToken ct)
     {
@@ -147,20 +165,7 @@ public class CompanyDataResetRepository : ICompanyDataResetRepository
             var deleted = new List<CompanyDataCountResponse>();
 
             if (operations)
-            {
-                deleted.AddRange(await RunAsync(Operations(companyId), delete: true, ct));
-                // Figures kept on the catalogs that came from the deleted documents.
-                await _db.Counterparties.Where(x => x.CompanyId == companyId)
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.CurrentDebtAmount, 0m), ct);
-                await _db.RestaurantTables.Where(x => x.CompanyId == companyId)
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsOccupied, false), ct);
-                await _db.StockItems.Where(x => x.CompanyId == companyId)
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.AverageCostAzn, (decimal?)null), ct);
-                await _db.StoreProducts.Where(x => x.CompanyId == companyId)
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.AverageCost, 0m), ct);
-                await _db.Discounts.Where(x => x.CompanyId == companyId)
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.UsedCount, 0), ct);
-            }
+                deleted.AddRange(await ClearOperationsAsync(companyId, ct));
 
             if (catalogs)
                 deleted.AddRange(await RunAsync(Catalogs(companyId), delete: true, ct));
@@ -177,6 +182,11 @@ public class CompanyDataResetRepository : ICompanyDataResetRepository
                 UserId = userId,
                 CompanyId = companyId,
                 IsSuccess = true,
+            });
+            // So that the company's restaurant servers clear their own records too.
+            _db.DataResetMarks.Add(new Domain.Entities.Sync.DataResetMark
+            {
+                CompanyId = companyId, Catalogs = catalogs, CreatedAtUtc = DateTime.UtcNow,
             });
             await _db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);

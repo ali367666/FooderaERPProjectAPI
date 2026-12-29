@@ -41,6 +41,10 @@ public class ReceiveChangesCommandHandler : IRequestHandler<ReceiveChangesComman
         if (request.Request.Changes.Count > MaxChanges)
             throw new BadRequestException("Bir dəfəyə çox sayda dəyişiklik göndərilib.");
 
+        // Records from before a data reset must not come back; the server clears them on its next download.
+        if (request.Request.AppliedResetMarkId < await _snapshots.LatestResetMarkIdAsync(server.CompanyId, cancellationToken))
+            throw new BadRequestException("Şirkətin datası sıfırlanıb. Restoran serveri əvvəlcə yenilənəcək.");
+
         server.LastSeenAtUtc = DateTime.UtcNow;
         await _servers.SaveChangesAsync(cancellationToken);
 
