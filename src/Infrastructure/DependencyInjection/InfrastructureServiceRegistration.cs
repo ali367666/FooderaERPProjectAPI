@@ -35,15 +35,15 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>();
         services.AddScoped<Infrastructure.Persistence.Interceptors.StockLevelChangeInterceptor>();
         services.AddScoped<ICloudDataGuard, Infrastructure.Sync.CloudDataGuard>();
-        services.AddScoped<Infrastructure.Persistence.Interceptors.CloudOwnedColumnsInterceptor>();
+        services.AddScoped<Infrastructure.Persistence.Interceptors.OfflineEditConnectionInterceptor>();
         services.AddScoped<Infrastructure.Persistence.Interceptors.BranchOwnedDataInterceptor>();
         services.AddScoped<Infrastructure.Persistence.Interceptors.SoldDataDeletionInterceptor>();
         services.AddScoped<Infrastructure.Persistence.Interceptors.CacheInvalidationInterceptor>();
         services.AddDbContext<AppDbContext>((provider, options) => options
             .UseNpgsql(configuration.GetConnectionString("DefaultConnection"))
             .AddInterceptors(
+                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.OfflineEditConnectionInterceptor>(),
                 // The two checks first: a refused save must leave no trace in the others.
-                provider.GetRequiredService<Infrastructure.Persistence.Interceptors.CloudOwnedColumnsInterceptor>(),
                 provider.GetRequiredService<Infrastructure.Persistence.Interceptors.BranchOwnedDataInterceptor>(),
                 provider.GetRequiredService<Infrastructure.Persistence.Interceptors.SoldDataDeletionInterceptor>(),
                 provider.GetRequiredService<Infrastructure.Persistence.Interceptors.AdminAuditInterceptor>(),
@@ -196,6 +196,7 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<IRegistrationThrottle, RegistrationThrottle>();
         services.AddSingleton<ILoginThrottle, LoginThrottle>();
         services.AddScoped<ISecurityAlert, SecurityAlert>();
+        services.AddScoped<ICompanyChangeNotice, Infrastructure.Services.CompanyChangeNotice>();
         services.AddScoped<IKnownPosTerminalRepository, KnownPosTerminalRepository>();
         // Sync between a restaurant's own server and the cloud.
         services.Configure<Infrastructure.Sync.SyncOptions>(configuration.GetSection("Sync"));

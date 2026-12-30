@@ -14,7 +14,8 @@ namespace API.Middlewares;
 
 /// <summary>
 /// Restaurant's server connected to the cloud: a change of menu, staff, tables or settings is made in the cloud
-/// and downloaded at once, because a change made only here would be overwritten by the next download.
+/// and downloaded at once, because a change made only here would be overwritten by the next download. While the cloud
+/// cannot be reached, the menu and the halls are changed here and sent up later.
 /// </summary>
 public class CloudForwardingMiddleware
 {
@@ -64,12 +65,11 @@ public class CloudForwardingMiddleware
                 UserId = currentUser.UserId
             }, currentUser.CompanyId), context.RequestAborted);
         }
-        catch (CloudUnreachableException) when (isDish || isUpload)
+        catch (CloudUnreachableException) when (CloudDataActions.WorksOffline(action) || isUpload)
         {
-            // Without internet a dish's printer can still be chosen, and a file the restaurant needs for its own
-            // records (a purchase, the cash book) can still be kept.
-            if (isDish)
-                guard.OwnColumnsOnly = true;
+            // Without internet the menu and the halls are changed here and sent up later, and a file the restaurant
+            // needs for its own records (a purchase, the cash book) is still kept.
+            guard.OfflineEdit = CloudDataActions.WorksOffline(action);
             context.Request.Body.Position = 0;
             await _next(context);
             return;

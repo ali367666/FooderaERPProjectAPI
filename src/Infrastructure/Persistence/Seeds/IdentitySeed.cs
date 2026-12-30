@@ -239,7 +239,7 @@ public static class IdentitySeeder
     }
 
     /// <summary>Permissions reserved for the platform SuperAdmin — never assignable to a tenant's own roles.</summary>
-    private static readonly string[] PlatformOnlyPermissions =
+    internal static readonly string[] PlatformOnlyPermissions =
     [
         Domain.Constants.AppPermissions.CompanyView,
         Domain.Constants.AppPermissions.CompanyCreate,

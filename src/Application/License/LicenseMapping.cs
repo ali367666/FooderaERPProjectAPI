@@ -52,6 +52,12 @@ internal static class LicenseMapping
             CreatedAtUtc = p.CreatedAtUtc
         }).ToList();
 
+        // Payments come newest first. A licence given by setting its date has none: its record is as old as the licence.
+        response.IssuedAtUtc = response.Payments.LastOrDefault()?.CreatedAtUtc
+            ?? (license is { RemoteAccessExpiresAtUtc: not null } or { BaseExpiresAtUtc: not null } or { LicenseKeyExpiresAtUtc: not null }
+                ? license.CreatedAtUtc
+                : null);
+
         response.Devices = (await repo.GetDevicesAsync(companyId, ct)).Select(d => new TrustedDeviceResponse
         {
             Id = d.Id,

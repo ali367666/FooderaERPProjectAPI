@@ -37,6 +37,23 @@ public static class CloudDataActions
         "Company", "CompanyDeposits",
     };
 
+    // Changed on the restaurant's server while the cloud cannot be reached; see SyncTableCatalog.OfflineEditable.
+    private static readonly HashSet<string> OfflineControllers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "MenuCategories", "MenuItems", "MenuItemRecipes", "MenuItemTypes", "RestaurantSections", "RestaurantTables",
+        "Users", "Roles", "UserRoles", "Employees", "EmployeeLeaves", "Departments", "Positions", "CompanySettings",
+        "Warehouses", "StockCategory", "StockItem", "Discounts", "CounterpartyCategories", "PrinterStationTypes",
+    };
+
+    private static readonly HashSet<string> OfflineActions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CashMovements.AddCategory", "CashMovements.DeleteCategory", "Restaurant.Update", "Restaurant.SetHeadOffice",
+    };
+
+    public static bool WorksOffline(ControllerActionDescriptor action) =>
+        OfflineControllers.Contains(action.ControllerName)
+        || OfflineActions.Contains($"{action.ControllerName}.{action.ActionName}");
+
     public static bool IsChange(HttpContext context) =>
         !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method)
         && !HttpMethods.IsOptions(context.Request.Method);

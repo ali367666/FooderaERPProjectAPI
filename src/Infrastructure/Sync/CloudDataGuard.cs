@@ -4,5 +4,5 @@ namespace Infrastructure.Sync;
 
 public class CloudDataGuard : ICloudDataGuard
 {
-    public bool OwnColumnsOnly { get; set; }
+    public bool OfflineEdit { get; set; }
 }

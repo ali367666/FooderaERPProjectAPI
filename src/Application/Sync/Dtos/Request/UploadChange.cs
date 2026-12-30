@@ -8,4 +8,7 @@ public class UploadChange
 
     /// <summary>The row as JSON; null when it was deleted.</summary>
     public string? Row { get; set; }
+
+    /// <summary>A change of the menu or the halls made on the restaurant's server without the cloud.</summary>
+    public bool Edit { get; set; }
 }

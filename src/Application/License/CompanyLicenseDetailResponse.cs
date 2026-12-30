@@ -12,6 +12,8 @@ public class CompanyLicenseDetailResponse : LicenseStatusResponse
 {
     public decimal? MonthlyPrice { get; set; }
     public decimal? BaseMonthlyPrice { get; set; }
+    /// <summary>When the company was first given a licence.</summary>
+    public DateTime? IssuedAtUtc { get; set; }
     public List<LicensePaymentResponse> Payments { get; set; } = new();
     public List<TrustedDeviceResponse> Devices { get; set; } = new();
 }

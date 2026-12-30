@@ -21,18 +21,25 @@ public class LocalSyncRepository : ILocalSyncRepository
         CREATE OR REPLACE FUNCTION foodera_sync_capture() RETURNS trigger LANGUAGE plpgsql AS $$
         DECLARE
             changed integer;
+            offline boolean := current_setting('foodera.offline_edit', true) IS NOT DISTINCT FROM 'on';
         BEGIN
             -- Rows being received from the cloud must not be sent back to it.
             IF current_setting('foodera.sync_apply', true) = 'on' THEN
                 RETURN NULL;
             END IF;
+            -- A table with the argument is the cloud's: only what is changed here without the cloud goes up.
+            IF TG_NARGS > 0 AND TG_ARGV[0] = 'edits-only' AND NOT offline THEN
+                RETURN NULL;
+            END IF;
+            -- A table without a number of its own is noted by the column it hangs on.
             IF TG_OP = 'DELETE' THEN
-                changed := OLD."Id";
+                changed := (to_jsonb(OLD) ->> CASE WHEN TG_NARGS > 1 THEN TG_ARGV[1] ELSE 'Id' END)::integer;
             ELSE
-                changed := NEW."Id";
+                changed := (to_jsonb(NEW) ->> CASE WHEN TG_NARGS > 1 THEN TG_ARGV[1] ELSE 'Id' END)::integer;
             END IF;
             INSERT INTO "SyncOutboxEntries" ("TableName", "RowId", "Operation", "ChangedAtUtc")
-            VALUES (TG_TABLE_NAME, changed, left(TG_OP, 1), now());
+            -- A small letter marks an offline change.
+            VALUES (TG_TABLE_NAME, changed, CASE WHEN offline THEN lower(left(TG_OP, 1)) ELSE left(TG_OP, 1) END, now());
             RETURN NULL;
         END $$;
         """;
@@ -76,6 +83,8 @@ public class LocalSyncRepository : ILocalSyncRepository
     public Dictionary<string, string> ReadHashes(SyncState state) =>
         JsonSerializer.Deserialize<Dictionary<string, string>>(state.TableHashes) ?? new();
 
+    private static bool IsEdit(string operation) => operation is "i" or "u" or "d";
+
     public async Task ApplyResetAsync(SnapshotResponse snapshot, CancellationToken cancellationToken)
     {
         _context.ChangeTracker.Clear();
@@ -99,6 +108,8 @@ public class LocalSyncRepository : ILocalSyncRepository
             await _context.Counterparties.IgnoreQueryFilters().Where(x => x.CompanyId == company)
                 .ExecuteDeleteAsync(cancellationToken);
             cleared.Add("Counterparties");
+            // Offline changes of what is gone.
+            cleared.AddRange(SyncTableCatalog.HeldWhileEditsWait);
         }
 
         if (snapshot.ResetFull)
@@ -132,6 +143,14 @@ public class LocalSyncRepository : ILocalSyncRepository
         var state = await _context.SyncStates.FirstAsync(cancellationToken);
         if (snapshot.CompanyId != state.CloudCompanyId)
             throw new InvalidOperationException("The cloud sent another company's data.");
+
+        // Offline changes still waiting to go up are not overwritten; those tables come again next time.
+        var offlineTables = SyncTableCatalog.HeldWhileEditsWait.ToList();
+        var waiting = await _context.SyncOutboxEntries.AnyAsync(
+            x => x.Error == null && (x.Operation == "i" || x.Operation == "u" || x.Operation == "d")
+                 && offlineTables.Contains(x.TableName), cancellationToken);
+        if (waiting)
+            snapshot.Tables.RemoveAll(t => offlineTables.Contains(t.Table));
 
         if (snapshot.Tables.Count > 0 || snapshot.BranchTables.Count > 0)
         {
@@ -290,9 +309,25 @@ public class LocalSyncRepository : ILocalSyncRepository
         batch.EntryIds = entries.Select(x => x.Id).ToList();
 
         var sendable = entries.Where(x => SyncTableCatalog.NeedingIdBlocks.Contains(x.TableName)
-                                          || SyncTableCatalog.ReportedColumns.ContainsKey(x.TableName));
+                                          || SyncTableCatalog.ReportedColumns.ContainsKey(x.TableName)
+                                          || SyncTableCatalog.OfflineLinks.ContainsKey(x.TableName));
         foreach (var group in sendable.GroupBy(x => x.TableName))
         {
+            if (SyncTableCatalog.OfflineLinks.TryGetValue(group.Key, out var parent))
+            {
+                foreach (var id in group.Select(x => x.RowId).Distinct())
+                {
+#pragma warning disable EF1002 // names of our own list and a number
+                    var links = await _context.Database
+                        .SqlQueryRaw<string>(
+                            $"SELECT COALESCE(jsonb_agg(to_jsonb(t)), '[]')::text AS \"Value\" FROM \"{group.Key}\" t WHERE t.\"{parent}\" = {id}")
+                        .ToListAsync(cancellationToken);
+#pragma warning restore EF1002
+                    batch.Changes.Add(new UploadChange { Table = group.Key, Id = id, Row = links[0], Edit = true });
+                }
+                continue;
+            }
+
             var table = SyncTable.Of(_context, group.Key);
             var ids = group.Select(x => x.RowId).Distinct().ToList();
 
@@ -304,8 +339,12 @@ public class LocalSyncRepository : ILocalSyncRepository
 #pragma warning restore EF1002
 
             var byId = rows.ToDictionary(r => JsonDocument.Parse(r).RootElement.GetProperty("Id").GetInt32());
+            var edited = SyncTableCatalog.OfflineEditable.Contains(table.Name)
+                ? group.Where(x => IsEdit(x.Operation)).Select(x => x.RowId).ToHashSet()
+                : new HashSet<int>();
             batch.Changes.AddRange(ids.Select(id => new UploadChange
             {
+                Edit = edited.Contains(id),
                 Table = table.Name,
                 Id = id,
                 Row = byId.GetValueOrDefault(id)
@@ -340,6 +379,10 @@ public class LocalSyncRepository : ILocalSyncRepository
             }
         }
 
+        // The cloud refused an offline change of the menu or a hall: its own version is to come back.
+        if (batch.Changes.Any(c => c.Edit && refused.ContainsKey((c.Table, c.Id))))
+            (await _context.SyncStates.FirstAsync(cancellationToken)).TableHashes = "{}";
+
         // A row that has now gone through also settles what was refused for it before.
         var sent = batch.Changes.Where(c => !refused.ContainsKey((c.Table, c.Id))).ToList();
         foreach (var group in sent.GroupBy(c => c.Table))
@@ -365,12 +408,15 @@ public class LocalSyncRepository : ILocalSyncRepository
     public async Task InstallChangeCaptureAsync(CancellationToken cancellationToken)
     {
         await _context.Database.ExecuteSqlRawAsync(CaptureFunction, cancellationToken);
-        foreach (var table in SyncTableCatalog.NeedingIdBlocks)
+        foreach (var table in SyncTableCatalog.NeedingIdBlocks.Concat(SyncTableCatalog.OfflineLinks.Keys))
         {
-#pragma warning disable EF1002 // the table name comes from SyncTableCatalog
+            var argument = SyncTableCatalog.OfflineLinks.TryGetValue(table, out var parent) ? $"'edits-only', '{parent}'"
+                : SyncTableCatalog.BranchOwned.Contains(table) || SyncTableCatalog.Shared.Contains(table) ? ""
+                : "'edits-only'";
+#pragma warning disable EF1002 // names from SyncTableCatalog
             await _context.Database.ExecuteSqlRawAsync(
                 $"CREATE OR REPLACE TRIGGER foodera_sync AFTER INSERT OR UPDATE OR DELETE ON \"{table}\" " +
-                "FOR EACH ROW EXECUTE FUNCTION foodera_sync_capture()", cancellationToken);
+                $"FOR EACH ROW EXECUTE FUNCTION foodera_sync_capture({argument})", cancellationToken);
 #pragma warning restore EF1002
         }
 
@@ -378,7 +424,7 @@ public class LocalSyncRepository : ILocalSyncRepository
         {
 #pragma warning disable EF1002 // names from SyncTableCatalog
             await _context.Database.ExecuteSqlRawAsync(
-                $"CREATE OR REPLACE TRIGGER foodera_sync AFTER UPDATE OF {SyncTable.Quote(columns)} ON \"{table}\" " +
+                $"CREATE OR REPLACE TRIGGER foodera_sync_reported AFTER UPDATE OF {SyncTable.Quote(columns)} ON \"{table}\" " +
                 "FOR EACH ROW EXECUTE FUNCTION foodera_sync_capture()", cancellationToken);
 #pragma warning restore EF1002
         }

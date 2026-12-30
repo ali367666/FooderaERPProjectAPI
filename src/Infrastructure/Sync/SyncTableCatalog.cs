@@ -38,6 +38,43 @@ public static class SyncTableCatalog
         "RestaurantTables", "Counterparties",
     };
 
+    /// <summary>
+    /// What the company's admin changes: done in the cloud, and on the restaurant's server while it cannot reach the cloud.
+    /// Such a change is sent up whole; where both sides changed a row, the one that arrives last stays.
+    /// </summary>
+    public static readonly IReadOnlySet<string> OfflineEditable = new HashSet<string>
+    {
+        "MenuCategories", "MenuItems", "MenuItemBranches", "MenuItemVariants", "MenuItemRecipeLines",
+        "MenuItemSetComponents", "MenuItemTypes", "RestaurantSections", "RestaurantTables", "AspNetUsers", "AspNetRoles",
+        "Employees", "EmployeeLeaves", "Departments", "Positions", "CompanySettings", "Warehouses", "Categories",
+        "StockItems", "Discounts", "CounterpartyCategories", "PrinterStationTypes", "CashExpenseCategories", "Restaurants",
+    };
+
+    /// <summary>Changed offline but never opened or removed there: only the platform opens and removes branches.</summary>
+    public static readonly IReadOnlySet<string> EditOnly = new HashSet<string> { "Restaurants" };
+
+    /// <summary>
+    /// Offline-editable tables without a number of their own: a change sends up all the rows of the one they hang on
+    /// (table → that column).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> OfflineLinks = new Dictionary<string, string>
+    {
+        ["AspNetUserRoles"] = "UserId", ["UserPermissions"] = "UserId", ["RolePermissions"] = "RoleId",
+    };
+
+    /// <summary>Not overwritten by a download while offline changes wait to be sent up.</summary>
+    public static readonly IReadOnlyList<string> HeldWhileEditsWait =
+        OfflineEditable.Concat(OfflineLinks.Keys).Append("AspNetRoleClaims").ToList();
+
+    /// <summary>Columns of an offline change that the cloud keeps its own value of (a trailing * matches by beginning).</summary>
+    public static readonly IReadOnlyDictionary<string, string[]> KeptByCloud = new Dictionary<string, string[]>
+    {
+        ["AspNetUsers"] = new[] { "AccessFailedCount", "LockoutEnd" },
+        ["Discounts"] = new[] { "UsedCount" },
+        // The modules are what the company has bought: only the platform sets them.
+        ["CompanySettings"] = new[] { "Module*" },
+    };
+
     /// <summary>Stays on the restaurant's server.</summary>
     public static readonly IReadOnlySet<string> LocalOnly = new HashSet<string>
     {
@@ -55,7 +92,7 @@ public static class SyncTableCatalog
 
     /// <summary>Tables where a restaurant's server creates rows that reach the cloud: these need id blocks.</summary>
     public static readonly IReadOnlyList<string> NeedingIdBlocks =
-        BranchOwned.Concat(Shared).Order(StringComparer.Ordinal).ToList();
+        BranchOwned.Concat(Shared).Union(OfflineEditable).Order(StringComparer.Ordinal).ToList();
 
     /// <summary>What the restaurant downloads (cloud-owned and shared), a table always after the ones it points at.</summary>
     public static readonly IReadOnlyList<string> Downloaded = new[]

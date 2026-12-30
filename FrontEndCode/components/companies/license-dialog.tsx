@@ -227,6 +227,15 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
 
   const isCloud = deploymentType === "Cloud";
 
+  /** Until when the licence runs, as saved: an Online company by its Online date, a cloud one without Online by its subscription. */
+  const endsAtUtc = !detail
+    ? null
+    : detail.deploymentType === "Local"
+      ? (detail.remoteAccessExpiresAtUtc ?? detail.licenseKeyExpiresAtUtc)
+      : detail.remoteAccessEnabled
+        ? detail.remoteAccessExpiresAtUtc
+        : detail.baseExpiresAtUtc;
+
   /** Duration, amount, note and the "paid" button of one subscription. */
   const extendForm = (kind: "Base" | "Online", state: ExtendState, set: (s: ExtendState) => void, currentUtc: string | null) => (
     <div className="space-y-3">
@@ -295,6 +304,17 @@ export function LicenseDialog({ company, onOpenChange }: LicenseDialogProps) {
           <p className="py-6 text-center text-sm text-muted-foreground">Yüklənir…</p>
         ) : (
           <div className="space-y-6">
+            <div className="grid grid-cols-1 gap-3 rounded-lg border p-3 text-sm sm:grid-cols-2">
+              <p>
+                <span className="text-muted-foreground">Lisenziyanın verildiyi tarix:</span>{" "}
+                <span className="font-medium">{fmtDate(detail.issuedAtUtc)}</span>
+              </p>
+              <p>
+                <span className="text-muted-foreground">Bitmə tarixi:</span>{" "}
+                <span className="font-medium">{fmtDate(endsAtUtc)}</span>
+              </p>
+            </div>
+
             {/* Status */}
             <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
               {isCloud &&

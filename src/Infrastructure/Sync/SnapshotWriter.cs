@@ -73,7 +73,11 @@ public static class SnapshotWriter
 
         // A row the cloud no longer has is removed, unless the restaurant made it itself or its own records use it.
         var gone = new List<string>();
-        if (SyncTableCatalog.Shared.Contains(table.Name))
+        // A hall's table deleted in the cloud goes here too, whoever made it, unless it has yet to be sent up.
+        if (table.Name == "RestaurantTables")
+            gone.Add($"NOT EXISTS (SELECT 1 FROM \"SyncOutboxEntries\" o WHERE o.\"TableName\" = 'RestaurantTables' " +
+                     $"AND o.\"RowId\" = {name}.\"Id\")");
+        else if (SyncTableCatalog.Shared.Contains(table.Name))
             gone.Add($"NOT EXISTS (SELECT 1 FROM \"SyncIdRanges\" b WHERE b.\"TableName\" = '{table.Name}' " +
                      $"AND {name}.\"Id\" BETWEEN b.\"FirstId\" AND b.\"LastId\")");
         foreach (var foreignKey in table.Type.GetReferencingForeignKeys())
@@ -117,7 +121,7 @@ public static class SnapshotWriter
         }
 
         // So that a row made here by mistake does not take an id the cloud already uses.
-        if (table.Key is ["Id"] && !SyncTableCatalog.Shared.Contains(table.Name))
+        if (table.Key is ["Id"] && !SyncTableCatalog.NeedingIdBlocks.Contains(table.Name))
             await RunAsync(context,
                 $"SELECT setval(s, GREATEST((SELECT COALESCE(MAX(\"Id\"), 0) FROM {name}), 1)) " +
                 $"FROM (SELECT pg_get_serial_sequence('public.\"{table.Name}\"', 'Id')::regclass AS s) q WHERE s IS NOT NULL",

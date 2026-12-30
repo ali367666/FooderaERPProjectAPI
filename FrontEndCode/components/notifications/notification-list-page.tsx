@@ -183,7 +183,7 @@ export function NotificationListPage() {
           numericId: r.id,
           title: r.title,
           messagePreview: r.message.length > 120 ? `${r.message.slice(0, 117)}…` : r.message,
-          typeLabel: r.type === "SecurityAlert" ? "Təhlükəsizlik" : r.type || "—",
+          typeLabel: r.type === "SecurityAlert" ? "Təhlükəsizlik" : r.type === "CompanyChange" ? "Şirkət dəyişikliyi" : r.type || "—",
           relatedModule: r.referenceType?.trim() || "—",
           relatedDoc: doc,
           isRead: r.isRead,
@@ -196,11 +196,11 @@ export function NotificationListPage() {
   );
 
   const scopedRows = useMemo(
-    // Security notices are about the installation: picking a company does not hide them.
+    // Security and company change notices are for the platform: picking a company does not hide them.
     () => [
-      ...baseRows.filter((r) => r.raw.type === "SecurityAlert"),
+      ...baseRows.filter((r) => r.raw.type === "SecurityAlert" || r.raw.type === "CompanyChange"),
       ...filterBySelectedCompany(
-        baseRows.filter((r) => r.raw.type !== "SecurityAlert"),
+        baseRows.filter((r) => r.raw.type !== "SecurityAlert" && r.raw.type !== "CompanyChange"),
         selectedCompanyId,
         (r) => r.raw.companyId,
       ),

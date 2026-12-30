@@ -44,6 +44,7 @@ export type TrustedDevice = {
 export type CompanyLicenseDetail = LicenseStatus & {
   monthlyPrice: number | null;
   baseMonthlyPrice: number | null;
+  issuedAtUtc: string | null;
   payments: LicensePayment[];
   devices: TrustedDevice[];
 };
@@ -86,6 +87,7 @@ function normalizeDetail(raw: Raw): CompanyLicenseDetail {
   const price = pick(raw, "monthlyPrice", "MonthlyPrice");
   return {
     ...normalizeStatus(raw),
+    issuedAtUtc: (pick(raw, "issuedAtUtc", "IssuedAtUtc") as string | null) ?? null,
     monthlyPrice: price == null ? null : Number(price),
     baseMonthlyPrice: pick(raw, "baseMonthlyPrice", "BaseMonthlyPrice") == null ? null : Number(pick(raw, "baseMonthlyPrice", "BaseMonthlyPrice")),
     payments: payments.map((p) => ({
