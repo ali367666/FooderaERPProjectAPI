@@ -34,6 +34,9 @@ public class KitchenQueriesTests
         _db.RestaurantTables.Add(new RestaurantTable { Id = 3, CompanyId = 2, RestaurantId = 3, Name = "Masa 3", Capacity = 4 });
         _db.Employees.Add(new Employee { Id = 1, CompanyId = 1, FirstName = "Aygün", LastName = "Əliyeva" });
         _db.SaveChanges();
+        Settings(kitchenApproval: true);
+        _db.CompanySettings.Add(new CompanySettings { CompanyId = 2, KitchenApprovalRequired = true });
+        _db.SaveChanges();
     }
 
     private Order AddOrder(int id, int restaurant, OrderStatus status = OrderStatus.Open, int company = 1, int waiter = 1, DateTime? openedAt = null, DateTime? hold = null)
@@ -63,7 +66,9 @@ public class KitchenQueriesTests
 
     private void Settings(bool kitchenApproval)
     {
-        _db.CompanySettings.Add(new CompanySettings { CompanyId = 1, KitchenApprovalRequired = kitchenApproval });
+        var settings = _db.CompanySettings.Local.FirstOrDefault(x => x.CompanyId == 1)
+                       ?? _db.CompanySettings.Add(new CompanySettings { CompanyId = 1 }).Entity;
+        settings.KitchenApprovalRequired = kitchenApproval;
         _db.SaveChanges();
     }
 

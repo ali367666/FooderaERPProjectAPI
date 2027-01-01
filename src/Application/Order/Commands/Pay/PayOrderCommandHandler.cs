@@ -47,7 +47,7 @@ public class PayOrderCommandHandler : IRequestHandler<PayOrderCommand, OrderResp
         if (order.IsPaid || order.Status == OrderStatus.Paid)
             throw new BadRequestException("Bu sifariş artıq ödənilib.");
 
-        var kitchenApproval = (await _settingsRepository.GetByCompanyIdAsync(order.CompanyId, cancellationToken))?.KitchenApprovalRequired ?? true;
+        var kitchenApproval = (await _settingsRepository.GetByCompanyIdAsync(order.CompanyId, cancellationToken))?.KitchenApprovalRequired ?? false;
         if (!Application.Orders.Services.OrderPayability.CanPay(order.Status, kitchenApproval))
             throw new BadRequestException(Application.Orders.Services.OrderPayability.RefusalMessage(order.Status, kitchenApproval));
 

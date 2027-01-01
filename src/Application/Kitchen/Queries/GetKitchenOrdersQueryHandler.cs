@@ -31,7 +31,7 @@ public class GetKitchenOrdersQueryHandler : IRequestHandler<GetKitchenOrdersQuer
 
         // Without kitchen approval an order only goes to the kitchen as a printed ticket - it never appears on the kitchen screen.
         var settings = await _settingsRepository.GetByCompanyIdAsync(companyId, cancellationToken);
-        if (settings is { KitchenApprovalRequired: false })
+        if (settings is not { KitchenApprovalRequired: true })
             return new List<KitchenOrderLineResponse>();
 
         var lines = await _orderLineRepository.GetKitchenLinesByCompanyAsync(

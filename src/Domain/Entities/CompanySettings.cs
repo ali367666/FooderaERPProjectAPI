@@ -48,7 +48,7 @@ public class CompanySettings : CompanyEntity<int>
     /// and mark it ready before it can be paid. When false the order only goes to the kitchen: no acceptance or "ready" status
     /// is needed and the waiter may take the payment whenever they want.
     /// </summary>
-    public bool KitchenApprovalRequired { get; set; } = true;
+    public bool KitchenApprovalRequired { get; set; }
 
     /// <summary>
     /// Set by the platform SuperAdmin only. How the store's warehouse goods are costed: weighted average (default), FIFO or LIFO.

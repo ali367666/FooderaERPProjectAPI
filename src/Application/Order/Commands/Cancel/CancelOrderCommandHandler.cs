@@ -46,7 +46,7 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand, Ord
             throw new BadRequestException("Ödənilmiş və ya ləğv edilmiş sifarişi ləğv etmək olmaz.");
 
         // Where the kitchen screen is not used, nobody there "starts" an order, so its state holds nothing back.
-        var kitchenRequired = (await _settingsRepository.GetByCompanyIdAsync(companyId, cancellationToken))?.KitchenApprovalRequired ?? true;
+        var kitchenRequired = (await _settingsRepository.GetByCompanyIdAsync(companyId, cancellationToken))?.KitchenApprovalRequired ?? false;
         if (kitchenRequired && order.Status is OrderStatus.InPreparation or OrderStatus.Ready or OrderStatus.Served)
             throw new BadRequestException("Yalnız hələ hazırlanmağa başlamayan sifarişlər ləğv edilə bilər.");
 

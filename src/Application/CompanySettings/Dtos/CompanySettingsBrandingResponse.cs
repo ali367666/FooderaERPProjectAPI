@@ -53,7 +53,7 @@ public class CompanySettingsBrandingResponse
     public bool ModuleDepartment { get; set; } = true;
     public bool SalesEditLocked { get; set; }
     public bool StoreCorrectionsAllowed { get; set; }
-    public bool KitchenApprovalRequired { get; set; } = true;
+    public bool KitchenApprovalRequired { get; set; }
 
     /// <summary>0 = weighted average, 1 = FIFO, 2 = LIFO (set by the SuperAdmin).</summary>
     public int StoreCostMethod { get; set; }

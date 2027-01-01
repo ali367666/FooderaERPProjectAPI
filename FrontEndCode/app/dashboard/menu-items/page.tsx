@@ -100,6 +100,8 @@ function toNumberOrNull(value: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+const LAST_CATEGORY_KEY = "menu-item-last-category";
+
 export default function MenuItemsPage() {
   const permissions = usePermissionSet();
   const canCreate = permissions.has(AppPermissions.MenuItemCreate);
@@ -553,6 +555,12 @@ export default function MenuItemsPage() {
   const handleAdd = () => {
     if (!canCreate) return;
     resetForm();
+    // Starts on the category the last product was added to: a run of drinks is not picked again each time.
+    const last = categories.find((c) => String(c.id) === localStorage.getItem(LAST_CATEGORY_KEY));
+    if (last) {
+      setMenuCategoryId(String(last.id));
+      if (last.isSetCategory) setIsSet(true);
+    }
     // Added while one branch is picked at the top: it starts on that branch's menu only.
     setBranchIds(headerBranchId != null && branches.length > 1 ? [headerBranchId] : []);
     setIsDialogOpen(true);
@@ -826,6 +834,7 @@ export default function MenuItemsPage() {
         });
       } else {
         await createMenuItem(basePayload);
+        localStorage.setItem(LAST_CATEGORY_KEY, String(categoryId));
       }
 
       setIsDialogOpen(false);
@@ -840,6 +849,16 @@ export default function MenuItemsPage() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  /** Enter in a field of the product window saves it, as the button does. */
+  const saveOnEnter = (e: React.KeyboardEvent) => {
+    const field = e.target as HTMLElement;
+    if (e.key !== "Enter" || e.repeat || e.defaultPrevented || e.nativeEvent.isComposing) return;
+    // Not from buttons or text areas, nor where Enter belongs to the field itself (a barcode scanner ends with it).
+    if (!field.matches("input:not([type=file]), select") || field.closest("[data-no-enter]")) return;
+    e.preventDefault();
+    if (!isSubmitting && !uploadingImage) void handleSave();
   };
 
   if (loading) {
@@ -973,7 +992,7 @@ export default function MenuItemsPage() {
           )}
         </AdvancedTableFilters>
 
-        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto" onKeyDown={saveOnEnter}>
           <DialogHeader>
             <DialogTitle>{isEditMode ? "Menyu elementini redaktə et" : "Menyu elementi əlavə et"}</DialogTitle>
             <DialogDescription>
@@ -1122,7 +1141,7 @@ export default function MenuItemsPage() {
                   />
                 </div>
 
-                <div>
+                <div data-no-enter>
                   <label className="mb-2 block text-sm font-medium text-foreground">Barkod</label>
                   <Input value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="İstəyə bağlı" />
                 </div>
@@ -1436,7 +1455,7 @@ export default function MenuItemsPage() {
               </div>
             </TabsContent>
 
-            <TabsContent value="set" className="space-y-4 pt-2">
+            <TabsContent value="set" className="space-y-4 pt-2" data-no-enter>
               <label className="flex items-center gap-2 text-sm text-foreground">
                 <Checkbox checked={isSet} onCheckedChange={(v) => setIsSet(v === true)} />
                 Bu, SET (paket) məhsuldur
@@ -1591,6 +1610,7 @@ export default function MenuItemsPage() {
                 value={newCategoryName}
                 onChange={(e) => setNewCategoryName(e.target.value)}
                 placeholder="Kateqoriyanın adı"
+                onKeyDown={(e) => e.key === "Enter" && !isCategorySubmitting && newCategoryName.trim() && void handleCreateCategory()}
               />
             </div>
             <div>

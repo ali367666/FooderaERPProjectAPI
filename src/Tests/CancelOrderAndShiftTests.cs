@@ -28,7 +28,12 @@ public class CancelOrderTests
             Orders.GetByIdAsync(Arg.Any<int>(), 1, Arg.Any<CancellationToken>()).Returns(order);
         }
 
-        public CancelOrderCommandHandler Handler() => new(Orders, User, Cancellations, Stock, Substitute.For<ICompanySettingsRepository>());
+        public CancelOrderCommandHandler Handler()
+        {
+            var settings = Substitute.For<ICompanySettingsRepository>();
+            settings.GetByCompanyIdAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new CompanySettings { KitchenApprovalRequired = true });
+            return new(Orders, User, Cancellations, Stock, settings);
+        }
     }
 
     private static Order Draft(OrderStatus status = OrderStatus.Open) => new()

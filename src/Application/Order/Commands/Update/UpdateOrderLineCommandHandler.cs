@@ -226,7 +226,7 @@ public class UpdateOrderLineCommandHandler : IRequestHandler<UpdateOrderLineComm
         if (newQuantity < previousQuantity
             && (line.Status is OrderLineStatus.InPreparation or OrderLineStatus.Served
                 || (line.Status == OrderLineStatus.Ready && line.PreparationType != PreparationType.None))
-            && ((await _companySettingsRepository.GetByCompanyIdAsync(companyId, cancellationToken))?.KitchenApprovalRequired ?? true))
+            && ((await _companySettingsRepository.GetByCompanyIdAsync(companyId, cancellationToken))?.KitchenApprovalRequired ?? false))
             throw new BadRequestException("Bu məhsul artıq hazırlanmağa başlayıb, miqdarı azaltmaq olmaz.");
 
         // Taking some of what the kitchen already has is a cancellation: it needs a reason, goes to the cancellations report,

@@ -97,7 +97,7 @@ public class DeleteOrderLineCommandHandler : IRequestHandler<DeleteOrderLineComm
             throw new BadRequestException("Təsdiqlənmiş məhsulu silmək üçün icazəniz yoxdur.");
 
         // A ready-made product (a cola) is "ready" from the start: that is no work the kitchen did.
-        var kitchenRequired = (await _settingsRepository.GetByCompanyIdAsync(companyId, cancellationToken))?.KitchenApprovalRequired ?? true;
+        var kitchenRequired = (await _settingsRepository.GetByCompanyIdAsync(companyId, cancellationToken))?.KitchenApprovalRequired ?? false;
         if (kitchenRequired
             && (line.Status is OrderLineStatus.InPreparation or OrderLineStatus.Served
                 || (line.Status == OrderLineStatus.Ready && line.PreparationType != PreparationType.None)))

@@ -44,7 +44,14 @@ public class DeleteOrderTests
 
     private DeleteOrderLineCommandHandler LineDeleter()
         => new(_lines, _orders, _stock, _user, _audit, _cancellations, NullLogger<DeleteOrderLineCommandHandler>.Instance,
-            Substitute.For<ICompanySettingsRepository>());
+            KitchenOn());
+
+    private static ICompanySettingsRepository KitchenOn()
+    {
+        var settings = Substitute.For<ICompanySettingsRepository>();
+        settings.GetByCompanyIdAsync(1, Arg.Any<CancellationToken>()).Returns(new CompanySettings { KitchenApprovalRequired = true });
+        return settings;
+    }
 
     // ---- whole order ----
 

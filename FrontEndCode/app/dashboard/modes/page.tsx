@@ -62,7 +62,7 @@ export default function ModesPage() {
             const banks = await getCompanyPaymentBanks(company.id).catch(() => [] as PaymentBankStatus[]);
             return { company, modules, salesLocked: b.salesEditLocked, corrections: b.storeCorrectionsAllowed, kitchenRequired: b.kitchenApprovalRequired, costMethod: b.storeCostMethod, banks } as Row;
           } catch {
-            return { company, modules: null, salesLocked: false, corrections: false, kitchenRequired: true, costMethod: 0, banks: [] } as Row;
+            return { company, modules: null, salesLocked: false, corrections: false, kitchenRequired: false, costMethod: 0, banks: [] } as Row;
           }
         }),
       );

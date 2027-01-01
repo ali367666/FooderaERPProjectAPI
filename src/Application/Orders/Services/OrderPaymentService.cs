@@ -52,7 +52,7 @@ public sealed class OrderPaymentService : IOrderPaymentService
     {
         if (order.IsPaid || order.Status == OrderStatus.Paid)
             throw new BadRequestException("Bu sifariş artıq ödənilib.");
-        var kitchenApproval = (await _settingsRepository.GetByCompanyIdAsync(order.CompanyId, cancellationToken))?.KitchenApprovalRequired ?? true;
+        var kitchenApproval = (await _settingsRepository.GetByCompanyIdAsync(order.CompanyId, cancellationToken))?.KitchenApprovalRequired ?? false;
         if (!OrderPayability.CanPay(order.Status, kitchenApproval))
             throw new BadRequestException(OrderPayability.RefusalMessage(order.Status, kitchenApproval));
         // Payment ends the table-rental timer (a paused one ends where it paused) and fixes the amount.
